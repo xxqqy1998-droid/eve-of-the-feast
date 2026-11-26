@@ -531,11 +531,11 @@ export class DessertBoardRenderer {
       .stroke({ width: 1.8, color: 0x5c3d2e });
     body.addChild(dirGfx);
 
-    // Bars (HP + SP) & selection ring
+    // Bars (HP + SP) & selection ring (always rendered above body)
     const hudGfx = new Graphics();
     hudGfx.label = 'hud';
 
-    root.addChild(hudGfx, body);
+    root.addChild(body, hudGfx);
     return root;
   }
 
@@ -589,8 +589,8 @@ export class DessertBoardRenderer {
 
     // HP Bar
     const hpRatio = Math.max(0, op.hp / op.maxHp);
-    hud.roundRect(-21, -33, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.85 });
-    hud.roundRect(-20, -32, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
+    hud.roundRect(-21, -39, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.88 });
+    hud.roundRect(-20, -38, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
 
     // Primary SP Bar (first skill slot preview) + Ready Sparkle indicator if any skill is ready
     if (op.skills.length > 0) {
@@ -603,13 +603,13 @@ export class DessertBoardRenderer {
         : sk.sp >= sk.def.maxSp
           ? 0xfacc15
           : 0x60a5fa;
-      hud.roundRect(-21, -26, 42, 4.5, 2).fill({ color: 0x4a3728, alpha: 0.75 });
-      hud.roundRect(-20, -25.2, 40 * spRatio, 3, 1.5).fill({ color: spColor });
+      hud.roundRect(-21, -32, 42, 4.5, 2).fill({ color: 0x4a3728, alpha: 0.8 });
+      hud.roundRect(-20, -31.2, 40 * spRatio, 3, 1.5).fill({ color: spColor });
     }
 
     const hasReadySkill = op.skills.some((s) => !s.isActive && s.sp >= s.def.maxSp);
     if (hasReadySkill) {
-      const bobY = -43 + Math.sin(this.pulseTime * 7) * 2.5;
+      const bobY = -48 + Math.sin(this.pulseTime * 7) * 2.5;
       hud.poly([
         { x: 0, y: bobY - 6 },
         { x: 5, y: bobY },
@@ -742,7 +742,7 @@ export class DessertBoardRenderer {
 
     hud.clear();
     const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
-    const barY = hoverY - 28;
+    const barY = hoverY - 33;
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
     hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
   }

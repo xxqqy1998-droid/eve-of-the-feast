@@ -22,7 +22,13 @@ import { BattleEngine } from '../core/BattleEngine';
 import type { BattleSnapshot } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
 import type { Direction, StageDef } from '../data/types';
-import { DessertBoardRenderer, type DeployPreviewState } from '../render/DessertBoardRenderer';
+import {
+  BOARD_PAD_X,
+  BOARD_PAD_Y,
+  DessertBoardRenderer,
+  TILE_SIZE,
+  type DeployPreviewState,
+} from '../render/DessertBoardRenderer';
 import { ChibiAvatar } from './ChibiAvatar';
 
 interface BattleViewProps {
@@ -48,6 +54,31 @@ function computeDirectionFromDelta(dx: number, dy: number): Direction {
     return dx >= 0 ? 'RIGHT' : 'LEFT';
   }
   return dy >= 0 ? 'DOWN' : 'UP';
+}
+
+function getTileAnchoredStyle(
+  gridX: number,
+  gridY: number,
+  stage: StageDef,
+): React.CSSProperties {
+  const logicalW = stage.cols * TILE_SIZE + BOARD_PAD_X * 2;
+  const logicalH = stage.rows * TILE_SIZE + BOARD_PAD_Y * 2;
+  const cxPct = ((BOARD_PAD_X + (gridX + 0.5) * TILE_SIZE) / logicalW) * 100;
+  const cyPct = ((BOARD_PAD_Y + (gridY + 0.5) * TILE_SIZE) / logicalH) * 100;
+
+  const placeAbove = gridY >= Math.floor(stage.rows / 2);
+  let translateX = '-50%';
+  if (gridX <= 1) translateX = '-18%';
+  else if (gridX >= stage.cols - 2) translateX = '-82%';
+
+  const translateY = placeAbove ? '-100%' : '0%';
+  const topOffsetPct = placeAbove ? cyPct - 8.5 : cyPct + 8.5;
+
+  return {
+    left: `${cxPct}%`,
+    top: `${topOffsetPct}%`,
+    transform: `translate(${translateX}, ${translateY})`,
+  };
 }
 
 export function BattleView({ stage, squadIds }: BattleViewProps) {
@@ -531,12 +562,249 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
       {/* Main Board Stage */}
       <main className="relative flex flex-1 items-center justify-center overflow-hidden p-3">
         <div
-          ref={boardContainerRef}
-          onPointerDown={handleBoardPointerDown}
-          onPointerMove={handleBoardPointerMove}
-          className="relative aspect-[836/520] max-h-full max-w-full cursor-pointer"
+          className="relative aspect-[836/520] max-h-full max-w-full"
           style={{ width: 'min(92vw, 940px)' }}
-        />
+        >
+          <div
+            ref={boardContainerRef}
+            onPointerDown={handleBoardPointerDown}
+            onPointerMove={handleBoardPointerMove}
+            className="h-full w-full cursor-pointer"
+          />
+
+          {/* Board-anchored overlays (follow exact unit tile position) */}
+          <div className="pointer-events-none absolute inset-0 z-30">
+            {/* Direction Selection Floating Pad anchored near locked tile */}
+            {deployPreview?.lockedTile && lockedOpDef && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                style={getTileAnchoredStyle(
+                  deployPreview.lockedTile.x,
+                  deployPreview.lockedTile.y,
+                  stage,
+                )}
+                className="pointer-events-auto absolute w-56 rounded-3xl border-2 border-[#E59856]/90 bg-[#FFFDF9]/82 p-3 shadow-xl backdrop-blur-md"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ChibiAvatar visual={lockedOpDef.visual} size={30} />
+                    <div>
+                      <div className="text-xs font-extrabold text-[#4A3728]">{lockedOpDef.name}</div>
+                      <div className="text-[10px] font-bold text-[#B45309]">
+                        朝向：{DIRECTION_LABELS[deployPreview.direction]}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      cancelDeploy();
+                    }}
+                    className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]"
+                    title="取消部署 (Esc)"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1 text-[11px] font-extrabold">
+                  <div />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      confirmDeployDirection('UP');
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#E2C7A8] bg-[#FFF8EC]/90 py-1 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+                  >
+                    上
+                  </button>
+                  <div />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      confirmDeployDirection('LEFT');
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#E2C7A8] bg-[#FFF8EC]/90 py-1 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+                  >
+                    左
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      confirmDeployDirection(deployPreview.direction);
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#10B981] bg-[#A7F3D0]/95 py-1 text-[#065F46] hover:bg-[#6EE7B7]"
+                  >
+                    确定
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      confirmDeployDirection('RIGHT');
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#E2C7A8] bg-[#FFF8EC]/90 py-1 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+                  >
+                    右
+                  </button>
+                  <div />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      confirmDeployDirection('DOWN');
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#E2C7A8] bg-[#FFF8EC]/90 py-1 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+                  >
+                    下
+                  </button>
+                  <div />
+                </div>
+              </div>
+            )}
+
+            {/* Selected Operator Arknights-style Translucent Floating Action Panel */}
+            {selectedOperator && !deployPreview?.lockedTile && (
+              <aside
+                onPointerDown={(e) => e.stopPropagation()}
+                style={getTileAnchoredStyle(
+                  selectedOperator.gridX,
+                  selectedOperator.gridY,
+                  stage,
+                )}
+                className="pointer-events-auto absolute w-68 rounded-3xl border-2 border-[#E2C7A8]/90 bg-[#FFFDF9]/80 p-3 shadow-xl backdrop-blur-md"
+              >
+                {/* Compact Header with Retreat Button */}
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6]/90 p-0.5">
+                      <ChibiAvatar visual={selectedOperator.def.visual} size={34} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="truncate text-xs font-extrabold text-[#4A3728]">
+                          {selectedOperator.def.name}
+                        </span>
+                        <span className="shrink-0 rounded-md bg-[#FDEBD2]/90 px-1 py-0.5 text-[9px] font-bold text-[#9A5B25]">
+                          {ROLE_LABELS[selectedOperator.def.role] ?? selectedOperator.def.role}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-semibold text-[#785A43]">
+                        HP {selectedOperator.hp}/{selectedOperator.maxHp} · 阻挡{' '}
+                        {selectedOperator.blockedEnemyIds.length}/{selectedOperator.def.blockCount}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        handleRetreat(selectedOperator.instanceId);
+                      }}
+                      title={`撤退干员（返还 ${Math.floor(selectedOperator.def.cost * 0.5)} 费用）`}
+                      className="flex cursor-pointer items-center gap-1 rounded-xl border border-[#FDA4AF] bg-[#FFF1F2]/90 px-2 py-1 text-[10px] font-extrabold text-[#BE123C] transition hover:bg-[#FFE4E6] active:scale-95"
+                    >
+                      <Undo2 className="h-3 w-3" />
+                      撤退 +{Math.floor(selectedOperator.def.cost * 0.5)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        setSelectedOpId(null);
+                      }}
+                      className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]/80"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Compact Stats Strip */}
+                <div className="mb-2 flex items-center justify-between rounded-xl bg-[#FFF6EA]/85 px-2.5 py-1 text-[10px] font-bold text-[#6B4F3B]">
+                  <span>攻击 {selectedOperator.def.atk}</span>
+                  <span>防御 {selectedOperator.def.def}</span>
+                  <span>{DIRECTION_LABELS[selectedOperator.direction]}</span>
+                  <span>#{selectedOperator.deployOrder}</span>
+                </div>
+
+                {/* Multi-skill Action Buttons */}
+                <div className="space-y-1.5">
+                  {selectedOperator.skills.map((skill, index) => {
+                    const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
+                    const progressPct = skill.isActive
+                      ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
+                      : (skill.sp / skill.def.maxSp) * 100;
+                    return (
+                      <button
+                        key={skill.def.id}
+                        type="button"
+                        disabled={!ready}
+                        onClick={(e) => {
+                          e.currentTarget.blur();
+                          handleActivateSkill(selectedOperator.instanceId, index);
+                        }}
+                        className={`w-full rounded-2xl border-2 p-2 text-left transition ${
+                          ready
+                            ? 'cursor-pointer border-[#D97706] bg-[#FEF08A]/95 shadow-sm hover:bg-[#FDE047] active:scale-[0.98]'
+                            : skill.isActive
+                              ? 'cursor-default border-[#FB7185]/80 bg-[#FFF1F2]/90'
+                              : 'cursor-not-allowed border-[#EEDCC5]/85 bg-[#FFF8EE]/85'
+                        }`}
+                      >
+                        <div className="mb-1 flex items-center justify-between">
+                          <span className="flex items-center gap-1 text-[11px] font-extrabold text-[#4A3728]">
+                            <Sparkles
+                              className={`h-3.5 w-3.5 ${ready ? 'text-[#D97706]' : 'text-[#F59E0B]'}`}
+                            />
+                            {skill.def.name}
+                          </span>
+                          <span
+                            className={`text-[10px] font-extrabold ${
+                              ready
+                                ? 'text-[#B45309]'
+                                : skill.isActive
+                                  ? 'text-[#E11D48]'
+                                  : 'text-[#8C6D56]'
+                            }`}
+                          >
+                            {skill.isActive
+                              ? `生效中 ${skill.activeRemaining.toFixed(1)}s`
+                              : ready
+                                ? '点击释放！'
+                                : `${Math.floor(skill.sp)}/${skill.def.maxSp}`}
+                          </span>
+                        </div>
+                        <p className="mb-1.5 text-[10px] leading-tight text-[#785A43]">
+                          {skill.def.description}
+                        </p>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]/80">
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, progressPct))}%`,
+                              backgroundColor: skill.isActive
+                                ? '#FB7185'
+                                : ready
+                                  ? '#D97706'
+                                  : '#60A5FA',
+                            }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </aside>
+            )}
+          </div>
+        </div>
 
         {/* Sandbox Debug Panel (left side drawer) */}
         {showDebugPanel && (
@@ -684,213 +952,6 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
           <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border-2 border-[#FB7185] bg-[#FFF1F2]/95 px-4 py-1 text-xs font-extrabold text-[#BE123C] shadow-sm">
             已暂停 · 仍可查看干员或调整部署
           </div>
-        )}
-
-        {/* Direction Selection Floating Pad when tile is locked */}
-        {deployPreview?.lockedTile && lockedOpDef && (
-          <div className="absolute top-4 right-5 z-30 w-60 rounded-3xl border-2 border-[#E59856] bg-[#FFFDF9]/95 p-4 shadow-lg backdrop-blur-sm">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ChibiAvatar visual={lockedOpDef.visual} size={36} />
-                <div>
-                  <div className="text-xs font-extrabold text-[#4A3728]">{lockedOpDef.name}</div>
-                  <div className="text-[11px] font-semibold text-[#B45309]">
-                    选择部署朝向 ({DIRECTION_LABELS[deployPreview.direction]})
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={cancelDeploy}
-                className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]"
-                title="取消部署"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p className="mb-3 text-[11px] text-[#785A43]">
-              在棋盘上按住向任意方向滑动松手，或点击按钮确认落地：
-            </p>
-
-            <div className="grid grid-cols-3 gap-1.5 text-xs font-extrabold">
-              <div />
-              <button
-                type="button"
-                onClick={() => confirmDeployDirection('UP')}
-                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
-              >
-                上
-              </button>
-              <div />
-              <button
-                type="button"
-                onClick={() => confirmDeployDirection('LEFT')}
-                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
-              >
-                左
-              </button>
-              <button
-                type="button"
-                onClick={() => confirmDeployDirection(deployPreview.direction)}
-                className="cursor-pointer rounded-xl border-2 border-[#10B981] bg-[#A7F3D0] py-1.5 text-[#065F46] hover:bg-[#6EE7B7]"
-              >
-                确定
-              </button>
-              <button
-                type="button"
-                onClick={() => confirmDeployDirection('RIGHT')}
-                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
-              >
-                右
-              </button>
-              <div />
-              <button
-                type="button"
-                onClick={() => confirmDeployDirection('DOWN')}
-                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
-              >
-                下
-              </button>
-              <div />
-            </div>
-          </div>
-        )}
-
-        {/* Selected Deployed Operator Panel */}
-        {selectedOperator && !deployPreview?.lockedTile && (
-          <aside className="absolute top-4 right-5 z-30 w-72 rounded-3xl border-2 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-lg backdrop-blur-sm">
-            <div className="mb-3 flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
-                  <ChibiAvatar visual={selectedOperator.def.visual} size={44} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-extrabold text-[#4A3728]">
-                      {selectedOperator.def.name}
-                    </span>
-                    <span className="rounded-lg bg-[#FDEBD2] px-1.5 py-0.5 text-[10px] font-bold text-[#9A5B25]">
-                      {ROLE_LABELS[selectedOperator.def.role] ?? selectedOperator.def.role}
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-medium text-[#8C6D56]">
-                    朝向：{DIRECTION_LABELS[selectedOperator.direction]} · 阻挡{' '}
-                    {selectedOperator.blockedEnemyIds.length}/{selectedOperator.def.blockCount}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOpId(null)}
-                className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* HP Bar */}
-            <div className="mb-3">
-              <div className="mb-1 flex justify-between text-[11px] font-bold">
-                <span className="text-[#6B4F3B]">生命值</span>
-                <span className="text-[#059669]">
-                  {selectedOperator.hp} / {selectedOperator.maxHp}
-                </span>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-[#EFE2D2]">
-                <div
-                  className="h-full rounded-full bg-[#34D399] transition-all"
-                  style={{
-                    width: `${Math.max(0, (selectedOperator.hp / selectedOperator.maxHp) * 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Stats */}
-            <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#FFF6EA] p-2 text-center text-[11px]">
-              <div>
-                <div className="text-[#8C6D56]">攻击</div>
-                <div className="font-extrabold text-[#4A3728]">{selectedOperator.def.atk}</div>
-              </div>
-              <div>
-                <div className="text-[#8C6D56]">防御</div>
-                <div className="font-extrabold text-[#4A3728]">{selectedOperator.def.def}</div>
-              </div>
-              <div>
-                <div className="text-[#8C6D56]">部署序</div>
-                <div className="font-extrabold text-[#4A3728]">#{selectedOperator.deployOrder}</div>
-              </div>
-            </div>
-
-            {/* Multi-skill slots list */}
-            <div className="mb-3 space-y-2">
-              {selectedOperator.skills.map((skill, index) => {
-                const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
-                const progressPct = skill.isActive
-                  ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
-                  : (skill.sp / skill.def.maxSp) * 100;
-                return (
-                  <div
-                    key={skill.def.id}
-                    className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE] p-2.5"
-                  >
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="flex items-center gap-1 text-xs font-extrabold text-[#4A3728]">
-                        <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
-                        {skill.def.name}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#8C6D56]">
-                        {skill.isActive
-                          ? `生效中 ${skill.activeRemaining.toFixed(1)}s`
-                          : `SP ${Math.floor(skill.sp)}/${skill.def.maxSp}`}
-                      </span>
-                    </div>
-                    <p className="mb-2 text-[10px] leading-snug text-[#785A43]">
-                      {skill.def.description}
-                    </p>
-                    <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, progressPct))}%`,
-                          backgroundColor: skill.isActive ? '#FB7185' : '#F59E0B',
-                        }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!ready}
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        handleActivateSkill(selectedOperator.instanceId, index);
-                      }}
-                      className={`w-full rounded-xl py-1.5 text-xs font-extrabold transition ${
-                        ready
-                          ? 'cursor-pointer border-2 border-[#D97706] bg-[#FDE047] text-[#78350F] shadow-xs hover:bg-[#FACC15] active:scale-95'
-                          : 'cursor-not-allowed bg-[#EDE0D0] text-[#9C826C]'
-                      }`}
-                    >
-                      {skill.isActive ? '技能激活中' : ready ? '释放技能！' : '充能中...'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Retreat button */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                handleRetreat(selectedOperator.instanceId);
-              }}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#FECDD3] bg-[#FFF1F2] py-2 text-xs font-extrabold text-[#BE123C] transition hover:bg-[#FFE4E6] active:scale-95"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              撤退干员（返还 {Math.floor(selectedOperator.def.cost * 0.5)} 费用）
-            </button>
-          </aside>
         )}
 
         {/* Dragging Ghost Badge following cursor */}
