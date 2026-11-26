@@ -1,0 +1,784 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FastForward,
+  Heart,
+  Pause,
+  Play,
+  RotateCcw,
+  Shield,
+  Sparkles,
+  Swords,
+  Undo2,
+  X,
+} from 'lucide-react';
+import { BattleEngine } from '../core/BattleEngine';
+import type { BattleSnapshot } from '../core/types';
+import { OPERATOR_MAP } from '../data/operators';
+import type { Direction, StageDef } from '../data/types';
+import { DessertBoardRenderer, type DeployPreviewState } from '../render/DessertBoardRenderer';
+import { ChibiAvatar } from './ChibiAvatar';
+
+interface BattleViewProps {
+  stage: StageDef;
+  squadIds: string[];
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  vanguard: '先锋',
+  medic: '医疗',
+  sniper: '狙击',
+};
+
+const DIRECTION_LABELS: Record<Direction, string> = {
+  UP: '朝上',
+  DOWN: '朝下',
+  LEFT: '朝左',
+  RIGHT: '朝右',
+};
+
+function computeDirectionFromDelta(dx: number, dy: number): Direction {
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? 'RIGHT' : 'LEFT';
+  }
+  return dy >= 0 ? 'DOWN' : 'UP';
+}
+
+export function BattleView({ stage, squadIds }: BattleViewProps) {
+  const [engine] = useState(() => new BattleEngine(stage, squadIds));
+  const engineRef = useRef<BattleEngine>(engine);
+
+  const boardContainerRef = useRef<HTMLDivElement | null>(null);
+  const rendererRef = useRef<DessertBoardRenderer | null>(null);
+
+  const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
+  const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
+
+  const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
+  const [isDraggingDirection, setIsDraggingDirection] = useState(false);
+  const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
+  const [deployPreview, setDeployPreview] = useState<DeployPreviewState | null>(null);
+
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const deployPreviewRef = useRef<DeployPreviewState | null>(null);
+  const selectedOpIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    deployPreviewRef.current = deployPreview;
+  }, [deployPreview]);
+
+  useEffect(() => {
+    selectedOpIdRef.current = selectedOpId;
+  }, [selectedOpId]);
+
+  useEffect(() => {
+    engineRef.current?.setPreviewSlowMo(Boolean(deployPreview));
+  }, [deployPreview]);
+
+  // Mount PixiJS renderer & 60fps simulation loop
+  useEffect(() => {
+    const container = boardContainerRef.current;
+    if (!container) return;
+
+    const renderer = new DessertBoardRenderer(stage);
+    rendererRef.current = renderer;
+    let rafId = 0;
+    let cancelled = false;
+    let lastTime = performance.now();
+    let uiAcc = 0;
+
+    void renderer.mount(container).then(() => {
+      if (cancelled) return;
+
+      const loop = (now: number) => {
+        if (cancelled) return;
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        const engine = engineRef.current!;
+        engine.step(dt);
+        const events = engine.consumeEvents();
+        const snap = engine.getSnapshot();
+
+        renderer.update(
+          dt,
+          snap,
+          events,
+          selectedOpIdRef.current,
+          deployPreviewRef.current,
+        );
+
+        uiAcc += dt;
+        if (uiAcc >= 0.05) {
+          uiAcc = 0;
+          setSnapshot(snap);
+        }
+
+        rafId = requestAnimationFrame(loop);
+      };
+
+      rafId = requestAnimationFrame(loop);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      renderer.destroy();
+      rendererRef.current = null;
+    };
+  }, [stage]);
+
+  // Global pointer tracking for card drag & board direction swipe
+  useEffect(() => {
+    if (!draggingCardId && !isDraggingDirection) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      setPointerPos({ x: e.clientX, y: e.clientY });
+
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+
+      setDeployPreview((prev) => {
+        if (!prev) return prev;
+        if (prev.lockedTile && isDraggingDirection) {
+          const center = renderer.getTileCenterScreenClient(prev.lockedTile.x, prev.lockedTile.y);
+          if (!center) return prev;
+          const dx = e.clientX - center.x;
+          const dy = e.clientY - center.y;
+          if (Math.hypot(dx, dy) < 16) return prev;
+          return {
+            ...prev,
+            direction: computeDirectionFromDelta(dx, dy),
+          };
+        }
+
+        const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
+        return {
+          ...prev,
+          hoverTile: gridPos,
+        };
+      });
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      const current = deployPreviewRef.current;
+      const engine = engineRef.current;
+      const renderer = rendererRef.current;
+
+      if (isDraggingDirection && current?.lockedTile && renderer && engine) {
+        const center = renderer.getTileCenterScreenClient(
+          current.lockedTile.x,
+          current.lockedTile.y,
+        );
+        setIsDraggingDirection(false);
+        if (center) {
+          const dx = e.clientX - center.x;
+          const dy = e.clientY - center.y;
+          if (Math.hypot(dx, dy) >= 24) {
+            const finalDir = computeDirectionFromDelta(dx, dy);
+            const deployed = engine.deployOperator(
+              current.operatorId,
+              current.lockedTile.x,
+              current.lockedTile.y,
+              finalDir,
+            );
+            setDeployPreview(null);
+            if (deployed) {
+              setSelectedOpId(deployed.instanceId);
+              setSnapshot(engine.getSnapshot());
+            }
+          }
+        }
+        return;
+      }
+
+      if (draggingCardId && current && !current.lockedTile && renderer && engine) {
+        const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
+        const start = dragStartRef.current;
+        const movedDist = start ? Math.hypot(e.clientX - start.x, e.clientY - start.y) : 0;
+
+        setDraggingCardId(null);
+        setPointerPos(null);
+
+        if (gridPos && engine.canDeployAt(current.operatorId, gridPos.x, gridPos.y)) {
+          setDeployPreview({
+            operatorId: current.operatorId,
+            hoverTile: gridPos,
+            lockedTile: gridPos,
+            direction: 'RIGHT',
+          });
+          return;
+        }
+
+        // If user merely clicked the card without dragging far, keep card armed for click-to-place
+        if (movedDist < 10) {
+          setDeployPreview({
+            operatorId: current.operatorId,
+            hoverTile: null,
+            lockedTile: null,
+            direction: 'RIGHT',
+          });
+          return;
+        }
+
+        setDeployPreview(null);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [draggingCardId, isDraggingDirection]);
+
+  const selectedOperator = useMemo(
+    () => snapshot.operators.find((op) => op.instanceId === selectedOpId) ?? null,
+    [snapshot.operators, selectedOpId],
+  );
+
+  const handleStartCardDrag = (operatorId: string, e: React.PointerEvent) => {
+    const card = snapshot.cards.find((c) => c.operatorId === operatorId);
+    if (!card || card.isDeployed || card.redeployRemaining > 0 || snapshot.cost < card.def.cost) {
+      return;
+    }
+    e.preventDefault();
+    setSelectedOpId(null);
+
+    // Clicking the already-armed card toggles it off
+    if (deployPreview && !deployPreview.lockedTile && deployPreview.operatorId === operatorId) {
+      setDeployPreview(null);
+      return;
+    }
+
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    setDraggingCardId(operatorId);
+    setPointerPos({ x: e.clientX, y: e.clientY });
+    setDeployPreview({
+      operatorId,
+      hoverTile: null,
+      lockedTile: null,
+      direction: 'RIGHT',
+    });
+  };
+
+  const handleBoardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const renderer = rendererRef.current;
+    const engine = engineRef.current;
+    if (!renderer || !engine) return;
+
+    if (deployPreview?.lockedTile) {
+      setIsDraggingDirection(true);
+      return;
+    }
+
+    const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
+    if (!gridPos) {
+      setDeployPreview(null);
+      setSelectedOpId(null);
+      return;
+    }
+
+    // If a card is armed (clicked from dock), clicking a valid tile locks it for direction selection
+    if (deployPreview && !deployPreview.lockedTile) {
+      if (engine.canDeployAt(deployPreview.operatorId, gridPos.x, gridPos.y)) {
+        setDeployPreview({
+          operatorId: deployPreview.operatorId,
+          hoverTile: gridPos,
+          lockedTile: gridPos,
+          direction: 'RIGHT',
+        });
+      } else {
+        setDeployPreview(null);
+      }
+      return;
+    }
+
+    const clickedOp = snapshot.operators.find(
+      (op) => op.gridX === gridPos.x && op.gridY === gridPos.y,
+    );
+    setSelectedOpId(clickedOp ? clickedOp.instanceId : null);
+  };
+
+  const handleBoardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!deployPreview || deployPreview.lockedTile || draggingCardId) return;
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
+    setDeployPreview((prev) => (prev ? { ...prev, hoverTile: gridPos } : prev));
+  };
+
+  const confirmDeployDirection = (dir: Direction) => {
+    if (!deployPreview?.lockedTile || !engineRef.current) return;
+    const { x, y } = deployPreview.lockedTile;
+    const deployed = engineRef.current.deployOperator(deployPreview.operatorId, x, y, dir);
+    setDeployPreview(null);
+    setDraggingCardId(null);
+    setPointerPos(null);
+    if (deployed) {
+      setSelectedOpId(deployed.instanceId);
+      setSnapshot(engineRef.current.getSnapshot());
+    }
+  };
+
+  const cancelDeploy = () => {
+    setDeployPreview(null);
+    setDraggingCardId(null);
+    setIsDraggingDirection(false);
+    setPointerPos(null);
+  };
+
+  const handleTogglePause = () => {
+    engineRef.current?.togglePaused();
+    setSnapshot(engineRef.current!.getSnapshot());
+  };
+
+  const handleToggleSpeed = () => {
+    const next = snapshot.timeScale === 1 ? 2 : 1;
+    engineRef.current?.setTimeScale(next);
+    setSnapshot(engineRef.current!.getSnapshot());
+  };
+
+  const handleRestart = () => {
+    engineRef.current?.reset();
+    setSelectedOpId(null);
+    cancelDeploy();
+    setSnapshot(engineRef.current!.getSnapshot());
+  };
+
+  const handleRetreat = (instanceId: string) => {
+    engineRef.current?.retreatOperator(instanceId);
+    setSelectedOpId(null);
+    setSnapshot(engineRef.current!.getSnapshot());
+  };
+
+  const handleActivateSkill = (instanceId: string, skillIndex: number) => {
+    engineRef.current?.activateSkill(instanceId, skillIndex);
+    setSnapshot(engineRef.current!.getSnapshot());
+  };
+
+  const lockedOpDef = deployPreview?.lockedTile
+    ? OPERATOR_MAP[deployPreview.operatorId]
+    : null;
+  const draggingOpDef = draggingCardId ? OPERATOR_MAP[draggingCardId] : null;
+  const costProgress = Math.floor((snapshot.cost % 1) * 100);
+
+  return (
+    <div
+      className="relative flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF8EE] via-[#FDF0E0] to-[#F7E3CC] text-[#4A3728]"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (deployPreview) cancelDeploy();
+        else setSelectedOpId(null);
+      }}
+    >
+      {/* Top Dessert HUD */}
+      <header className="z-20 flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-5 py-2.5 shadow-sm backdrop-blur-sm">
+        <div className="flex items-center gap-3">
+          <span className="rounded-xl border-2 border-[#E59856] bg-[#FAD6A5] px-3 py-1 text-xs font-extrabold tracking-wide text-[#5C3D2E] shadow-xs">
+            {stage.code}
+          </span>
+          <div>
+            <h1 className="text-base font-extrabold leading-tight text-[#4A3728]">{stage.name}</h1>
+            <p className="text-[11px] font-medium text-[#8C6D56]">{stage.subtitle}</p>
+          </div>
+        </div>
+
+        {/* Center Status Pills */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 rounded-2xl border-2 border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-1.5 shadow-xs">
+            <Heart className="h-4 w-4 fill-[#FB7185] text-[#E11D48]" />
+            <span className="text-xs font-bold text-[#9F1239]">防线</span>
+            <span className="text-sm font-black text-[#BE123C]">
+              {snapshot.life} / {snapshot.maxLife}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-2xl border-2 border-[#FDE68A] bg-[#FEFCE8] px-3.5 py-1.5 shadow-xs">
+            <Swords className="h-4 w-4 text-[#D97706]" />
+            <span className="text-xs font-bold text-[#92400E]">敌方波次</span>
+            <span className="text-sm font-black text-[#B45309]">
+              {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
+            </span>
+          </div>
+        </div>
+
+        {/* Playback Controls */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleSpeed}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+              snapshot.timeScale === 2
+                ? 'border-[#F59E0B] bg-[#FEF08A] text-[#78350F]'
+                : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
+            }`}
+          >
+            <FastForward className="h-3.5 w-3.5" />
+            {snapshot.timeScale}x
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTogglePause}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+              snapshot.isPaused
+                ? 'border-[#FB7185] bg-[#FFE4E6] text-[#9F1239]'
+                : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
+            }`}
+          >
+            {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {snapshot.isPaused ? '继续' : '暂停'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+            title="重置本关"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            重开
+          </button>
+        </div>
+      </header>
+
+      {/* Main Board Stage */}
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden p-3">
+        <div
+          ref={boardContainerRef}
+          onPointerDown={handleBoardPointerDown}
+          onPointerMove={handleBoardPointerMove}
+          className="relative aspect-[836/520] max-h-full max-w-full cursor-pointer"
+          style={{ width: 'min(92vw, 940px)' }}
+        />
+
+        {/* Paused Banner */}
+        {snapshot.isPaused && snapshot.phase === 'playing' && (
+          <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border-2 border-[#FB7185] bg-[#FFF1F2]/95 px-4 py-1 text-xs font-extrabold text-[#BE123C] shadow-sm">
+            已暂停 · 仍可查看干员或调整部署
+          </div>
+        )}
+
+        {/* Direction Selection Floating Pad when tile is locked */}
+        {deployPreview?.lockedTile && lockedOpDef && (
+          <div className="absolute top-4 right-5 z-30 w-60 rounded-3xl border-2 border-[#E59856] bg-[#FFFDF9]/95 p-4 shadow-lg backdrop-blur-sm">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ChibiAvatar visual={lockedOpDef.visual} size={36} />
+                <div>
+                  <div className="text-xs font-extrabold text-[#4A3728]">{lockedOpDef.name}</div>
+                  <div className="text-[11px] font-semibold text-[#B45309]">
+                    选择部署朝向 ({DIRECTION_LABELS[deployPreview.direction]})
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={cancelDeploy}
+                className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]"
+                title="取消部署"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mb-3 text-[11px] text-[#785A43]">
+              在棋盘上按住向任意方向滑动松手，或点击按钮确认落地：
+            </p>
+
+            <div className="grid grid-cols-3 gap-1.5 text-xs font-extrabold">
+              <div />
+              <button
+                type="button"
+                onClick={() => confirmDeployDirection('UP')}
+                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+              >
+                上
+              </button>
+              <div />
+              <button
+                type="button"
+                onClick={() => confirmDeployDirection('LEFT')}
+                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+              >
+                左
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmDeployDirection(deployPreview.direction)}
+                className="cursor-pointer rounded-xl border-2 border-[#10B981] bg-[#A7F3D0] py-1.5 text-[#065F46] hover:bg-[#6EE7B7]"
+              >
+                确定
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmDeployDirection('RIGHT')}
+                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+              >
+                右
+              </button>
+              <div />
+              <button
+                type="button"
+                onClick={() => confirmDeployDirection('DOWN')}
+                className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 hover:border-[#F59E0B] hover:bg-[#FEF08A]"
+              >
+                下
+              </button>
+              <div />
+            </div>
+          </div>
+        )}
+
+        {/* Selected Deployed Operator Panel */}
+        {selectedOperator && !deployPreview?.lockedTile && (
+          <aside className="absolute top-4 right-5 z-30 w-72 rounded-3xl border-2 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-lg backdrop-blur-sm">
+            <div className="mb-3 flex items-start justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
+                  <ChibiAvatar visual={selectedOperator.def.visual} size={44} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-extrabold text-[#4A3728]">
+                      {selectedOperator.def.name}
+                    </span>
+                    <span className="rounded-lg bg-[#FDEBD2] px-1.5 py-0.5 text-[10px] font-bold text-[#9A5B25]">
+                      {ROLE_LABELS[selectedOperator.def.role] ?? selectedOperator.def.role}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-medium text-[#8C6D56]">
+                    朝向：{DIRECTION_LABELS[selectedOperator.direction]} · 阻挡{' '}
+                    {selectedOperator.blockedEnemyIds.length}/{selectedOperator.def.blockCount}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOpId(null)}
+                className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* HP Bar */}
+            <div className="mb-3">
+              <div className="mb-1 flex justify-between text-[11px] font-bold">
+                <span className="text-[#6B4F3B]">生命值</span>
+                <span className="text-[#059669]">
+                  {selectedOperator.hp} / {selectedOperator.maxHp}
+                </span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-[#EFE2D2]">
+                <div
+                  className="h-full rounded-full bg-[#34D399] transition-all"
+                  style={{
+                    width: `${Math.max(0, (selectedOperator.hp / selectedOperator.maxHp) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Stats */}
+            <div className="mb-3 grid grid-cols-3 gap-1.5 rounded-2xl bg-[#FFF6EA] p-2 text-center text-[11px]">
+              <div>
+                <div className="text-[#8C6D56]">攻击</div>
+                <div className="font-extrabold text-[#4A3728]">{selectedOperator.def.atk}</div>
+              </div>
+              <div>
+                <div className="text-[#8C6D56]">防御</div>
+                <div className="font-extrabold text-[#4A3728]">{selectedOperator.def.def}</div>
+              </div>
+              <div>
+                <div className="text-[#8C6D56]">部署序</div>
+                <div className="font-extrabold text-[#4A3728]">#{selectedOperator.deployOrder}</div>
+              </div>
+            </div>
+
+            {/* Multi-skill slots list */}
+            <div className="mb-3 space-y-2">
+              {selectedOperator.skills.map((skill, index) => {
+                const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
+                const progressPct = skill.isActive
+                  ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
+                  : (skill.sp / skill.def.maxSp) * 100;
+                return (
+                  <div
+                    key={skill.def.id}
+                    className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE] p-2.5"
+                  >
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="flex items-center gap-1 text-xs font-extrabold text-[#4A3728]">
+                        <Sparkles className="h-3.5 w-3.5 text-[#F59E0B]" />
+                        {skill.def.name}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#8C6D56]">
+                        {skill.isActive
+                          ? `生效中 ${skill.activeRemaining.toFixed(1)}s`
+                          : `SP ${Math.floor(skill.sp)}/${skill.def.maxSp}`}
+                      </span>
+                    </div>
+                    <p className="mb-2 text-[10px] leading-snug text-[#785A43]">
+                      {skill.def.description}
+                    </p>
+                    <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, progressPct))}%`,
+                          backgroundColor: skill.isActive ? '#FB7185' : '#F59E0B',
+                        }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!ready}
+                      onClick={() => handleActivateSkill(selectedOperator.instanceId, index)}
+                      className={`w-full rounded-xl py-1.5 text-xs font-extrabold transition ${
+                        ready
+                          ? 'cursor-pointer border-2 border-[#D97706] bg-[#FDE047] text-[#78350F] shadow-xs hover:bg-[#FACC15] active:scale-95'
+                          : 'cursor-not-allowed bg-[#EDE0D0] text-[#9C826C]'
+                      }`}
+                    >
+                      {skill.isActive ? '技能激活中' : ready ? '释放技能！' : '充能中...'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Retreat button */}
+            <button
+              type="button"
+              onClick={() => handleRetreat(selectedOperator.instanceId)}
+              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#FECDD3] bg-[#FFF1F2] py-2 text-xs font-extrabold text-[#BE123C] transition hover:bg-[#FFE4E6] active:scale-95"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              撤退干员（返还 {Math.floor(selectedOperator.def.cost * 0.5)} 费用）
+            </button>
+          </aside>
+        )}
+
+        {/* Dragging Ghost Badge following cursor */}
+        {draggingOpDef && pointerPos && (
+          <div
+            className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#5C3D2E] bg-[#FFF8EC]/90 p-1.5 shadow-xl"
+            style={{ left: pointerPos.x, top: pointerPos.y }}
+          >
+            <ChibiAvatar visual={draggingOpDef.visual} size={48} />
+          </div>
+        )}
+
+        {/* Victory / Defeat Modal */}
+        {snapshot.phase !== 'playing' && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#4A3728]/40 backdrop-blur-xs">
+            <div className="w-88 rounded-3xl border-4 border-[#E59856] bg-[#FFFBF5] p-6 text-center shadow-2xl">
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] px-3 py-1 text-xs font-extrabold text-[#92400E]">
+                <Shield className="h-3.5 w-3.5" />
+                {snapshot.phase === 'victory' ? '演习大成功' : '甜点防线失守'}
+              </div>
+              <h2 className="mb-1 text-2xl font-black text-[#4A3728]">
+                {snapshot.phase === 'victory' ? '甜品屋守住啦！' : '差一点点喵...'}
+              </h2>
+              <p className="mb-5 text-xs font-medium text-[#8C6D56]">
+                {snapshot.phase === 'victory'
+                  ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
+                  : '重新调整一下高台与先锋站位试试看吧~'}
+              </p>
+              <button
+                type="button"
+                onClick={handleRestart}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-[#D97706] bg-[#FAD6A5] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-sm transition hover:bg-[#F5C586] active:scale-95"
+              >
+                <RotateCcw className="h-4 w-4" />
+                再玩一局
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Bottom Squad Dock + DP Counter */}
+      <footer className="z-20 flex items-center justify-between border-t-2 border-[#E6CDB2] bg-[#FFFBF5]/95 px-5 py-2.5 shadow-inner">
+        {/* DP / Cost Badge */}
+        <div className="flex items-center gap-3 rounded-2xl border-2 border-[#F59E0B] bg-[#FEFCE8] px-4 py-2 shadow-xs">
+          <div>
+            <div className="text-[10px] font-extrabold tracking-wider text-[#B45309]">
+              甜点费用 · DP
+            </div>
+            <div className="text-2xl font-black leading-none text-[#78350F]">
+              {Math.floor(snapshot.cost)}
+            </div>
+          </div>
+          <div className="h-9 w-2 overflow-hidden rounded-full bg-[#FDE68A]">
+            <div
+              className="w-full rounded-full bg-[#F59E0B] transition-all"
+              style={{ height: `${costProgress}%`, marginTop: `${100 - costProgress}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Operator Cards */}
+        <div className="flex items-center gap-3">
+          {snapshot.cards.map((card) => {
+            const affordable = snapshot.cost >= card.def.cost;
+            const onCooldown = card.redeployRemaining > 0;
+            const disabled = card.isDeployed || onCooldown || !affordable;
+            const isArmed =
+              deployPreview &&
+              !deployPreview.lockedTile &&
+              deployPreview.operatorId === card.operatorId;
+            const deployLabel = card.def.deployType === 'ground' ? '地面' : '高台';
+
+            return (
+              <div
+                key={card.operatorId}
+                onPointerDown={(e) => handleStartCardDrag(card.operatorId, e)}
+                className={`relative flex w-36 items-center gap-2.5 rounded-2xl border-2 p-2 transition select-none ${
+                  disabled
+                    ? 'cursor-not-allowed border-[#E2D5C5] bg-[#F5EFE6] opacity-65'
+                    : isArmed
+                      ? '-translate-y-1 cursor-pointer border-[#10B981] bg-[#ECFDF5] shadow-md'
+                      : 'cursor-grab border-[#D49661] bg-[#FFFDF9] shadow-sm hover:-translate-y-0.5 hover:border-[#F59E0B] active:cursor-grabbing'
+                }`}
+              >
+                <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6] p-0.5">
+                  <ChibiAvatar visual={card.def.visual} size={42} />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-extrabold text-[#4A3728]">
+                    {card.def.name}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[#8C6D56]">
+                    <span>{ROLE_LABELS[card.def.role]}</span>
+                    <span>·</span>
+                    <span>{deployLabel}</span>
+                  </div>
+                  <div className="mt-1 inline-flex items-center rounded-lg bg-[#FEF08A] px-1.5 py-0.5 text-[10px] font-black text-[#854D0E]">
+                    费用 {card.def.cost}
+                  </div>
+                </div>
+
+                {(card.isDeployed || onCooldown) && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-[#4A3728]/55 text-xs font-extrabold text-white backdrop-blur-[1px]">
+                    {card.isDeployed ? '已部署' : `${card.redeployRemaining.toFixed(1)}s`}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Quick Hint */}
+        <div className="hidden text-right text-[11px] font-medium text-[#8C6D56] lg:block">
+          <div>拖拽或点击卡片，再选择高亮格子</div>
+          <div>拖动选朝向，右键可随时取消</div>
+        </div>
+      </footer>
+    </div>
+  );
+}

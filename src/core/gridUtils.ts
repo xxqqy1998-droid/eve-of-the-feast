@@ -1,0 +1,77 @@
+import type { DeployTerrain, Direction, GridPos, OffsetPos, TileType } from '../data/types';
+
+export function rotateOffset(offset: OffsetPos, direction: Direction): OffsetPos {
+  switch (direction) {
+    case 'RIGHT':
+      return { dx: offset.dx, dy: offset.dy };
+    case 'LEFT':
+      return { dx: -offset.dx, dy: -offset.dy };
+    case 'DOWN':
+      return { dx: -offset.dy, dy: offset.dx };
+    case 'UP':
+      return { dx: offset.dy, dy: -offset.dx };
+  }
+}
+
+export function getOperatorAttackTiles(
+  gridX: number,
+  gridY: number,
+  range: OffsetPos[],
+  direction: Direction,
+  cols: number,
+  rows: number,
+): GridPos[] {
+  const result: GridPos[] = [];
+  for (const offset of range) {
+    const rotated = rotateOffset(offset, direction);
+    const tx = gridX + rotated.dx;
+    const ty = gridY + rotated.dy;
+    if (tx >= 0 && tx < cols && ty >= 0 && ty < rows) {
+      result.push({ x: tx, y: ty });
+    }
+  }
+  return result;
+}
+
+export function isPointInTileSet(x: number, y: number, tiles: GridPos[]): boolean {
+  for (const t of tiles) {
+    if (Math.abs(x - t.x) <= 0.52 && Math.abs(y - t.y) <= 0.52) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function canDeployOnTile(deployType: DeployTerrain, tileType: TileType): boolean {
+  if (tileType === 'wall' || tileType === 'spawn' || tileType === 'goal') {
+    return false;
+  }
+  if (deployType === 'all') {
+    return tileType === 'ground' || tileType === 'high';
+  }
+  return deployType === tileType;
+}
+
+export function distanceBetween(ax: number, ay: number, bx: number, by: number): number {
+  const dx = ax - bx;
+  const dy = ay - by;
+  return Math.hypot(dx, dy);
+}
+
+export function computeRemainingRouteDistance(
+  x: number,
+  y: number,
+  waypoints: GridPos[],
+  nextWaypointIndex: number,
+): number {
+  if (nextWaypointIndex >= waypoints.length) {
+    return 0;
+  }
+  let dist = distanceBetween(x, y, waypoints[nextWaypointIndex].x, waypoints[nextWaypointIndex].y);
+  for (let i = nextWaypointIndex; i < waypoints.length - 1; i++) {
+    const a = waypoints[i];
+    const b = waypoints[i + 1];
+    dist += distanceBetween(a.x, a.y, b.x, b.y);
+  }
+  return dist;
+}

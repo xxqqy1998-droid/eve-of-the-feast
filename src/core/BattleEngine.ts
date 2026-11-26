@@ -1,0 +1,798 @@
+import { ENEMY_MAP } from '../data/enemies';
+import { OPERATOR_MAP } from '../data/operators';
+import type { Direction, OperatorDef, StageDef } from '../data/types';
+import {
+  canDeployOnTile,
+  computeRemainingRouteDistance,
+  distanceBetween,
+  getOperatorAttackTiles,
+  isPointInTileSet,
+} from './gridUtils';
+import type {
+  BattleEvent,
+  BattlePhase,
+  BattleSnapshot,
+  DeployCardState,
+  EnemyInstance,
+  OperatorInstance,
+  SkillInstance,
+} from './types';
+
+interface ScheduledSpawn {
+  enemyId: string;
+  routeId: string;
+  spawnTime: number;
+  spawned: boolean;
+}
+
+export class BattleEngine {
+  private stage: StageDef;
+  private squadIds: string[];
+  private phase: BattlePhase = 'playing';
+  private elapsedTime = 0;
+  private cost: number;
+  private life: number;
+  private isPaused = false;
+  private timeScale: 1 | 2 = 1;
+  private isPreviewSlowMo = false;
+
+  private deployCounter = 0;
+  private instanceSeq = 0;
+
+  private cards: DeployCardState[] = [];
+  private operators: OperatorInstance[] = [];
+  private enemies: EnemyInstance[] = [];
+  private scheduledSpawns: ScheduledSpawn[] = [];
+  private defeatedOrLeakedEnemies = 0;
+  private pendingEvents: BattleEvent[] = [];
+
+  constructor(stage: StageDef, squadOperatorIds: string[]) {
+    this.stage = stage;
+    this.squadIds = squadOperatorIds;
+    this.cost = stage.initialCost;
+    this.life = stage.initialLife;
+    this.initBattle();
+  }
+
+  private initBattle(): void {
+    this.phase = 'playing';
+    this.elapsedTime = 0;
+    this.cost = this.stage.initialCost;
+    this.life = this.stage.initialLife;
+    this.deployCounter = 0;
+    this.instanceSeq = 0;
+    this.operators = [];
+    this.enemies = [];
+    this.defeatedOrLeakedEnemies = 0;
+    this.pendingEvents = [];
+
+    this.cards = this.squadIds
+      .map((id) => OPERATOR_MAP[id])
+      .filter((def): def is OperatorDef => Boolean(def))
+      .map((def) => ({
+        operatorId: def.id,
+        def,
+        isDeployed: false,
+        redeployRemaining: 0,
+      }));
+
+    this.scheduledSpawns = [];
+    for (const wave of this.stage.spawns) {
+      for (let i = 0; i < wave.count; i++) {
+        this.scheduledSpawns.push({
+          enemyId: wave.enemyId,
+          routeId: wave.routeId,
+          spawnTime: wave.startTime + i * wave.interval,
+          spawned: false,
+        });
+      }
+    }
+    this.scheduledSpawns.sort((a, b) => a.spawnTime - b.spawnTime);
+  }
+
+  public reset(): void {
+    this.initBattle();
+  }
+
+  public setPaused(paused: boolean): void {
+    this.isPaused = paused;
+  }
+
+  public togglePaused(): boolean {
+    this.isPaused = !this.isPaused;
+    return this.isPaused;
+  }
+
+  public setTimeScale(scale: 1 | 2): void {
+    this.timeScale = scale;
+  }
+
+  public setPreviewSlowMo(active: boolean): void {
+    this.isPreviewSlowMo = active;
+  }
+
+  public addDebugCost(amount: number): void {
+    this.cost = Math.min(this.stage.maxCost, this.cost + amount);
+  }
+
+  public canDeployAt(operatorId: string, gridX: number, gridY: number): boolean {
+    if (this.phase !== 'playing') return false;
+    if (gridX < 0 || gridX >= this.stage.cols || gridY < 0 || gridY >= this.stage.rows) {
+      return false;
+    }
+
+    const card = this.cards.find((c) => c.operatorId === operatorId);
+    if (!card || card.isDeployed || card.redeployRemaining > 0) return false;
+    if (this.cost < card.def.cost) return false;
+
+    const tileType = this.stage.tiles[gridY][gridX];
+    if (!canDeployOnTile(card.def.deployType, tileType)) return false;
+
+    const occupied = this.operators.some((op) => op.gridX === gridX && op.gridY === gridY);
+    return !occupied;
+  }
+
+  public deployOperator(
+    operatorId: string,
+    gridX: number,
+    gridY: number,
+    direction: Direction,
+  ): OperatorInstance | null {
+    if (!this.canDeployAt(operatorId, gridX, gridY)) {
+      return null;
+    }
+
+    const card = this.cards.find((c) => c.operatorId === operatorId)!;
+    this.cost -= card.def.cost;
+    card.isDeployed = true;
+    card.redeployRemaining = 0;
+
+    const skills: SkillInstance[] = card.def.skills.map((skillDef) => ({
+      def: skillDef,
+      sp: skillDef.initSp,
+      isActive: false,
+      activeRemaining: 0,
+    }));
+
+    const instance: OperatorInstance = {
+      instanceId: `op-inst-${++this.instanceSeq}`,
+      def: card.def,
+      gridX,
+      gridY,
+      direction,
+      deployOrder: ++this.deployCounter,
+      hp: card.def.maxHp,
+      maxHp: card.def.maxHp,
+      attackCooldown: 0.15,
+      skills,
+      blockedEnemyIds: [],
+      hitFlashTimer: 0,
+      attackAnimTimer: 0,
+      spawnAnimTimer: 0.25,
+    };
+
+    this.operators.push(instance);
+    return instance;
+  }
+
+  public retreatOperator(instanceId: string): boolean {
+    const idx = this.operators.findIndex((op) => op.instanceId === instanceId);
+    if (idx === -1) return false;
+
+    const op = this.operators[idx];
+    this.operators.splice(idx, 1);
+
+    // Release blocked enemies
+    for (const enemy of this.enemies) {
+      if (enemy.blockedByOperatorId === op.instanceId) {
+        enemy.blockedByOperatorId = null;
+      }
+    }
+
+    // Refund 50% DP (floored), enter redeploy cooldown
+    const refund = Math.floor(op.def.cost * 0.5);
+    this.cost = Math.min(this.stage.maxCost, this.cost + refund);
+
+    const card = this.cards.find((c) => c.operatorId === op.def.id);
+    if (card) {
+      card.isDeployed = false;
+      card.redeployRemaining = op.def.redeployTime;
+    }
+
+    return true;
+  }
+
+  public activateSkill(instanceId: string, skillIndex = 0): boolean {
+    if (this.phase !== 'playing') return false;
+    const op = this.operators.find((o) => o.instanceId === instanceId);
+    if (!op) return false;
+
+    const skill = op.skills[skillIndex];
+    if (!skill) return false;
+    if (skill.isActive || skill.sp < skill.def.maxSp) return false;
+
+    skill.sp = 0;
+
+    if (skill.def.effects.instantCostGain) {
+      const gain = skill.def.effects.instantCostGain;
+      this.cost = Math.min(this.stage.maxCost, this.cost + gain);
+      this.pendingEvents.push({
+        type: 'cost_gain',
+        x: op.gridX,
+        y: op.gridY,
+        amount: gain,
+      });
+    }
+
+    if (skill.def.duration > 0) {
+      skill.isActive = true;
+      skill.activeRemaining = skill.def.duration;
+    }
+
+    this.pendingEvents.push({
+      type: 'skill_activate',
+      operatorInstanceId: op.instanceId,
+      x: op.gridX,
+      y: op.gridY,
+      skillName: skill.def.name,
+      color: skill.def.accentColor,
+    });
+
+    return true;
+  }
+
+  public consumeEvents(): BattleEvent[] {
+    if (this.pendingEvents.length === 0) return [];
+    const copy = this.pendingEvents;
+    this.pendingEvents = [];
+    return copy;
+  }
+
+  public step(rawDt: number): void {
+    if (this.phase !== 'playing' || this.isPaused) {
+      return;
+    }
+
+    const clampedDt = Math.min(rawDt, 0.05);
+    const speedFactor = this.isPreviewSlowMo ? 0.1 : this.timeScale;
+    const dt = clampedDt * speedFactor;
+    if (dt <= 0) return;
+
+    this.elapsedTime += dt;
+
+    // 1. DP regeneration & redeploy timers
+    this.cost = Math.min(this.stage.maxCost, this.cost + this.stage.costRegenPerSec * dt);
+    for (const card of this.cards) {
+      if (!card.isDeployed && card.redeployRemaining > 0) {
+        card.redeployRemaining = Math.max(0, card.redeployRemaining - dt);
+      }
+    }
+
+    // 2. Spawn scheduled enemies
+    for (const item of this.scheduledSpawns) {
+      if (!item.spawned && this.elapsedTime >= item.spawnTime) {
+        item.spawned = true;
+        this.spawnEnemy(item.enemyId, item.routeId);
+      }
+    }
+
+    // 3. Update operator timers, skills, and blocking
+    this.updateOperatorsTimersAndSkills(dt);
+    this.resolveBlocking();
+
+    // 4. Update enemy movement & enemy attacks
+    this.updateEnemies(dt);
+
+    // 5. Update operator attacks / healing
+    this.updateOperatorActions(dt);
+
+    // 6. Clean up dead operators/enemies and evaluate stage outcome
+    this.cleanupAndEvaluate();
+  }
+
+  private spawnEnemy(enemyId: string, routeId: string): void {
+    const def = ENEMY_MAP[enemyId];
+    const route = this.stage.routes.find((r) => r.id === routeId);
+    if (!def || !route || route.waypoints.length === 0) return;
+
+    const start = route.waypoints[0];
+    const nextIdx = route.waypoints.length > 1 ? 1 : 0;
+
+    const enemy: EnemyInstance = {
+      instanceId: `en-inst-${++this.instanceSeq}`,
+      def,
+      routeId,
+      waypoints: route.waypoints,
+      nextWaypointIndex: nextIdx,
+      x: start.x,
+      y: start.y,
+      hp: def.maxHp,
+      maxHp: def.maxHp,
+      attackCooldown: 0.4,
+      blockedByOperatorId: null,
+      isAttackingRanged: false,
+      facingLeft: false,
+      hitFlashTimer: 0,
+      attackAnimTimer: 0,
+      remainingDistance: computeRemainingRouteDistance(
+        start.x,
+        start.y,
+        route.waypoints,
+        nextIdx,
+      ),
+    };
+
+    this.enemies.push(enemy);
+  }
+
+  private updateOperatorsTimersAndSkills(dt: number): void {
+    for (const op of this.operators) {
+      op.hitFlashTimer = Math.max(0, op.hitFlashTimer - dt);
+      op.attackAnimTimer = Math.max(0, op.attackAnimTimer - dt);
+      op.spawnAnimTimer = Math.max(0, op.spawnAnimTimer - dt);
+      op.attackCooldown = Math.max(0, op.attackCooldown - dt);
+
+      for (let i = 0; i < op.skills.length; i++) {
+        const skill = op.skills[i];
+        if (skill.isActive) {
+          skill.activeRemaining -= dt;
+          if (skill.activeRemaining <= 0) {
+            skill.isActive = false;
+            skill.activeRemaining = 0;
+          }
+        } else if (skill.def.spType === 'auto' && skill.sp < skill.def.maxSp) {
+          skill.sp = Math.min(skill.def.maxSp, skill.sp + dt);
+          if (skill.def.triggerType === 'auto' && skill.sp >= skill.def.maxSp) {
+            this.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+    }
+  }
+
+  private resolveBlocking(): void {
+    // Clear stale block references if enemy is gone or dead
+    const activeEnemyMap = new Map(this.enemies.map((e) => [e.instanceId, e]));
+    const activeOpMap = new Map(this.operators.map((o) => [o.instanceId, o]));
+
+    for (const op of this.operators) {
+      op.blockedEnemyIds = op.blockedEnemyIds.filter((eid) => {
+        const e = activeEnemyMap.get(eid);
+        return Boolean(e && e.hp > 0 && e.blockedByOperatorId === op.instanceId);
+      });
+    }
+
+    for (const enemy of this.enemies) {
+      if (enemy.def.isFlying || enemy.hp <= 0) {
+        enemy.blockedByOperatorId = null;
+        continue;
+      }
+
+      // Keep existing block if blocker still alive and still close enough
+      if (enemy.blockedByOperatorId) {
+        const blocker = activeOpMap.get(enemy.blockedByOperatorId);
+        if (
+          blocker &&
+          blocker.hp > 0 &&
+          distanceBetween(enemy.x, enemy.y, blocker.gridX, blocker.gridY) <= 0.65
+        ) {
+          continue;
+        }
+        if (blocker) {
+          blocker.blockedEnemyIds = blocker.blockedEnemyIds.filter(
+            (id) => id !== enemy.instanceId,
+          );
+        }
+        enemy.blockedByOperatorId = null;
+      }
+
+      // Try to find an available ground operator on or very near the enemy's position
+      // Prefer more recently deployed operators if multiple overlap (standard grid ensures 1 per tile)
+      const candidates = this.operators
+        .filter(
+          (op) =>
+            op.hp > 0 &&
+            op.def.blockCount > op.blockedEnemyIds.length &&
+            distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= 0.45,
+        )
+        .sort((a, b) => b.deployOrder - a.deployOrder);
+
+      if (candidates.length > 0) {
+        const blocker = candidates[0];
+        enemy.blockedByOperatorId = blocker.instanceId;
+        blocker.blockedEnemyIds.push(enemy.instanceId);
+      }
+    }
+  }
+
+  private updateEnemies(dt: number): void {
+    for (const enemy of this.enemies) {
+      if (enemy.hp <= 0) continue;
+
+      enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
+      enemy.attackAnimTimer = Math.max(0, enemy.attackAnimTimer - dt);
+      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+      enemy.isAttackingRanged = false;
+
+      // Case 1: Blocked by a ground operator -> attack blocker
+      if (enemy.blockedByOperatorId) {
+        const blocker = this.operators.find((o) => o.instanceId === enemy.blockedByOperatorId);
+        if (blocker && blocker.hp > 0) {
+          enemy.facingLeft = blocker.gridX < enemy.x;
+          if (enemy.attackCooldown <= 0) {
+            this.performEnemyAttack(enemy, blocker);
+            enemy.attackCooldown = enemy.def.attackInterval;
+          }
+          continue;
+        }
+      }
+
+      // Case 2: Ranged enemy stops to attack highest deployOrder operator in range
+      if (enemy.def.attackRange > 0) {
+        const target = this.findEnemyRangedTarget(enemy);
+        if (target) {
+          enemy.isAttackingRanged = true;
+          enemy.facingLeft = target.gridX < enemy.x;
+          if (enemy.attackCooldown <= 0) {
+            this.performEnemyAttack(enemy, target);
+            enemy.attackCooldown = enemy.def.attackInterval;
+          }
+          continue;
+        }
+      }
+
+      // Case 3: Move along route waypoints
+      if (enemy.nextWaypointIndex < enemy.waypoints.length) {
+        const targetWp = enemy.waypoints[enemy.nextWaypointIndex];
+        const dx = targetWp.x - enemy.x;
+        const dy = targetWp.y - enemy.y;
+        const dist = Math.hypot(dx, dy);
+        const stepDist = enemy.def.moveSpeed * dt;
+
+        if (Math.abs(dx) > 0.01) {
+          enemy.facingLeft = dx < 0;
+        }
+
+        if (dist <= stepDist) {
+          enemy.x = targetWp.x;
+          enemy.y = targetWp.y;
+          enemy.nextWaypointIndex += 1;
+        } else if (dist > 0) {
+          enemy.x += (dx / dist) * stepDist;
+          enemy.y += (dy / dist) * stepDist;
+        }
+
+        enemy.remainingDistance = computeRemainingRouteDistance(
+          enemy.x,
+          enemy.y,
+          enemy.waypoints,
+          enemy.nextWaypointIndex,
+        );
+      }
+    }
+  }
+
+  private findEnemyRangedTarget(enemy: EnemyInstance): OperatorInstance | null {
+    let best: OperatorInstance | null = null;
+    for (const op of this.operators) {
+      if (op.hp <= 0) continue;
+      if (!enemy.def.canAttackHighGround && op.def.deployType === 'high') continue;
+
+      const dist = distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY);
+      if (dist <= enemy.def.attackRange) {
+        // Arknights core rule: enemies prioritize the MOST RECENTLY deployed operator
+        if (!best || op.deployOrder > best.deployOrder) {
+          best = op;
+        }
+      }
+    }
+    return best;
+  }
+
+  private performEnemyAttack(enemy: EnemyInstance, target: OperatorInstance): void {
+    enemy.attackAnimTimer = 0.18;
+    const damage = this.calculateDamage(
+      enemy.def.atk,
+      enemy.def.damageType,
+      target.def.def,
+      target.def.res,
+    );
+
+    target.hp = Math.max(0, target.hp - damage);
+    target.hitFlashTimer = 0.14;
+
+    // Charge hit-recovery SP on target operator if any skill uses 'hit'
+    for (let i = 0; i < target.skills.length; i++) {
+      const sk = target.skills[i];
+      if (!sk.isActive && sk.def.spType === 'hit' && sk.sp < sk.def.maxSp) {
+        sk.sp = Math.min(sk.def.maxSp, sk.sp + 1);
+      }
+    }
+
+    if (enemy.def.attackRange > 0) {
+      this.pendingEvents.push({
+        type: 'projectile',
+        fromX: enemy.x,
+        fromY: enemy.y,
+        toX: target.gridX,
+        toY: target.gridY,
+        color: enemy.def.visual.secondaryColor,
+        damageType: enemy.def.damageType,
+      });
+    }
+
+    this.pendingEvents.push({
+      type: 'hit',
+      x: target.gridX,
+      y: target.gridY,
+      amount: damage,
+      damageType: enemy.def.damageType,
+    });
+  }
+
+  private getEffectiveOperatorStats(op: OperatorInstance): {
+    atk: number;
+    attackInterval: number;
+    maxTargets: number;
+  } {
+    let atkMult = 1;
+    let aspdBonus = 0;
+    let maxTargets = 1;
+
+    for (const sk of op.skills) {
+      if (!sk.isActive) continue;
+      if (sk.def.effects.atkMultiplier) {
+        atkMult *= sk.def.effects.atkMultiplier;
+      }
+      if (sk.def.effects.aspdBonus) {
+        aspdBonus += sk.def.effects.aspdBonus;
+      }
+      if (sk.def.effects.maxTargets) {
+        maxTargets = Math.max(maxTargets, sk.def.effects.maxTargets);
+      }
+    }
+
+    const effectiveAspd = Math.max(20, 100 + aspdBonus);
+    return {
+      atk: Math.round(op.def.atk * atkMult),
+      attackInterval: op.def.attackInterval * (100 / effectiveAspd),
+      maxTargets,
+    };
+  }
+
+  private updateOperatorActions(_dt: number): void {
+    for (const op of this.operators) {
+      if (op.hp <= 0 || op.attackCooldown > 0) continue;
+
+      const attackTiles = getOperatorAttackTiles(
+        op.gridX,
+        op.gridY,
+        op.def.range,
+        op.direction,
+        this.stage.cols,
+        this.stage.rows,
+      );
+      const stats = this.getEffectiveOperatorStats(op);
+
+      if (op.def.damageType === 'heal') {
+        // Medic: heal injured allies in range with lowest HP ratio
+        const injured = this.operators
+          .filter(
+            (ally) =>
+              ally.hp > 0 &&
+              ally.hp < ally.maxHp &&
+              isPointInTileSet(ally.gridX, ally.gridY, attackTiles),
+          )
+          .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
+          .slice(0, stats.maxTargets);
+
+        if (injured.length > 0) {
+          op.attackAnimTimer = 0.2;
+          op.attackCooldown = stats.attackInterval;
+          this.grantAttackSp(op);
+
+          for (const ally of injured) {
+            const healAmount = stats.atk;
+            ally.hp = Math.min(ally.maxHp, ally.hp + healAmount);
+
+            this.pendingEvents.push({
+              type: 'projectile',
+              fromX: op.gridX,
+              fromY: op.gridY,
+              toX: ally.gridX,
+              toY: ally.gridY,
+              color: '#FB7185',
+              damageType: 'heal',
+            });
+            this.pendingEvents.push({
+              type: 'hit',
+              x: ally.gridX,
+              y: ally.gridY,
+              amount: healAmount,
+              damageType: 'heal',
+            });
+          }
+        }
+      } else {
+        // Offensive operator
+        const targets = this.findOperatorAttackTargets(op, attackTiles, stats.maxTargets);
+        if (targets.length > 0) {
+          op.attackAnimTimer = 0.18;
+          op.attackCooldown = stats.attackInterval;
+          this.grantAttackSp(op);
+
+          for (const enemy of targets) {
+            const dmg = this.calculateDamage(
+              stats.atk,
+              op.def.damageType,
+              enemy.def.def,
+              enemy.def.res,
+            );
+            enemy.hp = Math.max(0, enemy.hp - dmg);
+            enemy.hitFlashTimer = 0.14;
+
+            if (op.def.role === 'sniper' || op.def.role === 'caster') {
+              this.pendingEvents.push({
+                type: 'projectile',
+                fromX: op.gridX,
+                fromY: op.gridY,
+                toX: enemy.x,
+                toY: enemy.y,
+                color: op.def.visual.secondaryColor,
+                damageType: op.def.damageType,
+              });
+            }
+
+            this.pendingEvents.push({
+              type: 'hit',
+              x: enemy.x,
+              y: enemy.y,
+              amount: dmg,
+              damageType: op.def.damageType,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  private grantAttackSp(op: OperatorInstance): void {
+    for (let i = 0; i < op.skills.length; i++) {
+      const sk = op.skills[i];
+      if (!sk.isActive && sk.def.spType === 'attack' && sk.sp < sk.def.maxSp) {
+        sk.sp = Math.min(sk.def.maxSp, sk.sp + 1);
+        if (sk.def.triggerType === 'auto' && sk.sp >= sk.def.maxSp) {
+          this.activateSkill(op.instanceId, i);
+        }
+      }
+    }
+  }
+
+  private findOperatorAttackTargets(
+    op: OperatorInstance,
+    attackTiles: { x: number; y: number }[],
+    maxTargets: number,
+  ): EnemyInstance[] {
+    const blockedSet = new Set(op.blockedEnemyIds);
+
+    const candidates = this.enemies.filter((enemy) => {
+      if (enemy.hp <= 0) return false;
+      if (enemy.def.isFlying && !op.def.canTargetAir) return false;
+      // Blocked enemies by this operator are always attackable even if slightly offset
+      if (blockedSet.has(enemy.instanceId)) return true;
+      return isPointInTileSet(enemy.x, enemy.y, attackTiles);
+    });
+
+    candidates.sort((a, b) => {
+      const aBlocked = blockedSet.has(a.instanceId) ? 1 : 0;
+      const bBlocked = blockedSet.has(b.instanceId) ? 1 : 0;
+      if (aBlocked !== bBlocked) return bBlocked - aBlocked;
+
+      if (op.def.prioritizeAir) {
+        const aAir = a.def.isFlying ? 1 : 0;
+        const bAir = b.def.isFlying ? 1 : 0;
+        if (aAir !== bAir) return bAir - aAir;
+      }
+
+      return a.remainingDistance - b.remainingDistance;
+    });
+
+    return candidates.slice(0, maxTargets);
+  }
+
+  private calculateDamage(
+    atk: number,
+    damageType: 'physical' | 'arts',
+    targetDef: number,
+    targetRes: number,
+  ): number {
+    if (damageType === 'physical') {
+      return Math.max(Math.round(atk * 0.05), Math.round(atk - targetDef));
+    }
+    const resFactor = Math.max(0.05, 1 - targetRes / 100);
+    return Math.max(Math.round(atk * 0.05), Math.round(atk * resFactor));
+  }
+
+  private cleanupAndEvaluate(): void {
+    // Operator deaths
+    const deadOps = this.operators.filter((op) => op.hp <= 0);
+    for (const dead of deadOps) {
+      for (const enemy of this.enemies) {
+        if (enemy.blockedByOperatorId === dead.instanceId) {
+          enemy.blockedByOperatorId = null;
+        }
+      }
+      const card = this.cards.find((c) => c.operatorId === dead.def.id);
+      if (card) {
+        card.isDeployed = false;
+        card.redeployRemaining = dead.def.redeployTime;
+      }
+    }
+    if (deadOps.length > 0) {
+      this.operators = this.operators.filter((op) => op.hp > 0);
+    }
+
+    // Enemy deaths and blue-gate leaks
+    const survivingEnemies: EnemyInstance[] = [];
+    for (const enemy of this.enemies) {
+      if (enemy.hp <= 0) {
+        this.defeatedOrLeakedEnemies += 1;
+        this.pendingEvents.push({
+          type: 'enemy_die',
+          x: enemy.x,
+          y: enemy.y,
+          color: enemy.def.visual.primaryColor,
+        });
+        continue;
+      }
+
+      if (enemy.nextWaypointIndex >= enemy.waypoints.length) {
+        this.life = Math.max(0, this.life - enemy.def.lifePointCost);
+        this.defeatedOrLeakedEnemies += 1;
+        this.pendingEvents.push({
+          type: 'enemy_leak',
+          x: enemy.x,
+          y: enemy.y,
+        });
+        continue;
+      }
+
+      survivingEnemies.push(enemy);
+    }
+    this.enemies = survivingEnemies;
+
+    if (this.life <= 0) {
+      this.phase = 'defeat';
+      return;
+    }
+
+    const allSpawned = this.scheduledSpawns.every((s) => s.spawned);
+    if (allSpawned && this.enemies.length === 0) {
+      this.phase = 'victory';
+    }
+  }
+
+  public getSnapshot(): BattleSnapshot {
+    return {
+      stage: this.stage,
+      phase: this.phase,
+      elapsedTime: this.elapsedTime,
+      cost: this.cost,
+      maxCost: this.stage.maxCost,
+      life: this.life,
+      maxLife: this.stage.initialLife,
+      totalEnemies: this.scheduledSpawns.length,
+      defeatedOrLeakedEnemies: this.defeatedOrLeakedEnemies,
+      isPaused: this.isPaused,
+      timeScale: this.timeScale,
+      isPreviewSlowMo: this.isPreviewSlowMo,
+      cards: this.cards.map((c) => ({ ...c })),
+      operators: this.operators.map((op) => ({
+        ...op,
+        skills: op.skills.map((s) => ({ ...s })),
+        blockedEnemyIds: [...op.blockedEnemyIds],
+      })),
+      enemies: this.enemies.map((e) => ({ ...e })),
+    };
+  }
+}

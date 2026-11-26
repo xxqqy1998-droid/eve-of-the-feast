@@ -1,0 +1,863 @@
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
+import type { BattleEvent, BattleSnapshot, EnemyInstance, OperatorInstance } from '../core/types';
+import { OPERATOR_MAP } from '../data/operators';
+import type { Direction, GridPos, StageDef } from '../data/types';
+
+export const TILE_SIZE = 74;
+export const BOARD_PAD_X = 48;
+export const BOARD_PAD_Y = 38;
+
+export interface DeployPreviewState {
+  operatorId: string;
+  hoverTile: GridPos | null;
+  lockedTile: GridPos | null;
+  direction: Direction;
+}
+
+interface ActiveProjectile {
+  gfx: Graphics;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  progress: number;
+  duration: number;
+}
+
+interface FloatingPopup {
+  text: Text;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+interface CandyParticle {
+  gfx: Graphics;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+function hexToNum(hex: string): number {
+  return Number.parseInt(hex.replace('#', ''), 16);
+}
+
+export class DessertBoardRenderer {
+  private app: Application;
+  private stageDef: StageDef;
+  private destroyed = false;
+  private initialized = false;
+
+  private rootContainer = new Container();
+  private mapLayer = new Container();
+  private routeLayer = new Container();
+  private highlightLayer = new Container();
+  private entityLayer = new Container();
+  private fxLayer = new Container();
+  private overlayLayer = new Container();
+
+  private routeGraphics = new Graphics();
+  private highlightGraphics = new Graphics();
+  private previewGraphics = new Graphics();
+
+  private operatorViews = new Map<string, Container>();
+  private enemyViews = new Map<string, Container>();
+  private projectiles: ActiveProjectile[] = [];
+  private popups: FloatingPopup[] = [];
+  private particles: CandyParticle[] = [];
+
+  private pulseTime = 0;
+
+  constructor(stageDef: StageDef) {
+    this.stageDef = stageDef;
+    this.app = new Application();
+  }
+
+  public getLogicalSize(): { width: number; height: number } {
+    return {
+      width: this.stageDef.cols * TILE_SIZE + BOARD_PAD_X * 2,
+      height: this.stageDef.rows * TILE_SIZE + BOARD_PAD_Y * 2,
+    };
+  }
+
+  public async mount(containerEl: HTMLElement): Promise<void> {
+    const { width, height } = this.getLogicalSize();
+    await this.app.init({
+      width,
+      height,
+      backgroundAlpha: 0,
+      antialias: true,
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      autoDensity: true,
+    });
+
+    if (this.destroyed) {
+      this.app.destroy(true);
+      return;
+    }
+
+    const canvas = this.app.canvas;
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.display = 'block';
+    containerEl.appendChild(canvas);
+
+    this.rootContainer.addChild(
+      this.mapLayer,
+      this.routeLayer,
+      this.highlightLayer,
+      this.entityLayer,
+      this.fxLayer,
+      this.overlayLayer,
+    );
+    this.app.stage.addChild(this.rootContainer);
+
+    this.routeLayer.addChild(this.routeGraphics);
+    this.highlightLayer.addChild(this.highlightGraphics);
+    this.overlayLayer.addChild(this.previewGraphics);
+
+    this.drawStaticBoard();
+    this.initialized = true;
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    if (this.initialized) {
+      this.app.destroy(true, { children: true });
+    }
+    this.operatorViews.clear();
+    this.enemyViews.clear();
+    this.projectiles = [];
+    this.popups = [];
+    this.particles = [];
+  }
+
+  public screenToGrid(clientX: number, clientY: number): GridPos | null {
+    if (!this.initialized) return null;
+    const rect = this.app.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    const { width, height } = this.getLogicalSize();
+    const lx = ((clientX - rect.left) / rect.width) * width;
+    const ly = ((clientY - rect.top) / rect.height) * height;
+
+    const gx = Math.floor((lx - BOARD_PAD_X) / TILE_SIZE);
+    const gy = Math.floor((ly - BOARD_PAD_Y) / TILE_SIZE);
+    if (gx < 0 || gx >= this.stageDef.cols || gy < 0 || gy >= this.stageDef.rows) {
+      return null;
+    }
+    return { x: gx, y: gy };
+  }
+
+  public getTileCenterScreenClient(gridX: number, gridY: number): { x: number; y: number } | null {
+    if (!this.initialized) return null;
+    const rect = this.app.canvas.getBoundingClientRect();
+    const { width, height } = this.getLogicalSize();
+    const center = this.tileToPixel(gridX, gridY);
+    return {
+      x: rect.left + (center.x / width) * rect.width,
+      y: rect.top + (center.y / height) * rect.height,
+    };
+  }
+
+  private tileToPixel(gx: number, gy: number): { x: number; y: number } {
+    return {
+      x: BOARD_PAD_X + (gx + 0.5) * TILE_SIZE,
+      y: BOARD_PAD_Y + (gy + 0.5) * TILE_SIZE,
+    };
+  }
+
+  private drawStaticBoard(): void {
+    this.mapLayer.removeChildren();
+    const g = new Graphics();
+
+    // Soft dessert table mat backing
+    const boardW = this.stageDef.cols * TILE_SIZE;
+    const boardH = this.stageDef.rows * TILE_SIZE;
+    g.roundRect(BOARD_PAD_X - 14, BOARD_PAD_Y - 14, boardW + 28, boardH + 28, 26)
+      .fill({ color: 0xfff3e4, alpha: 0.95 })
+      .stroke({ width: 4, color: 0xe7cbb0 });
+
+    for (let y = 0; y < this.stageDef.rows; y++) {
+      for (let x = 0; x < this.stageDef.cols; x++) {
+        const tile = this.stageDef.tiles[y][x];
+        const px = BOARD_PAD_X + x * TILE_SIZE + 3;
+        const py = BOARD_PAD_Y + y * TILE_SIZE + 3;
+        const size = TILE_SIZE - 6;
+
+        if (tile === 'wall') {
+          g.roundRect(px, py, size, size, 14)
+            .fill({ color: 0xead7c3 })
+            .stroke({ width: 2, color: 0xd6bfa8 });
+          // Tiny cocoa sprinkles
+          g.circle(px + 18, py + 18, 3).fill({ color: 0xd5b89e });
+          g.circle(px + size - 18, py + size - 18, 3).fill({ color: 0xd5b89e });
+        } else if (tile === 'ground') {
+          // Cream puff road tile
+          g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xe3c7a7 });
+          g.roundRect(px, py, size, size - 4, 14)
+            .fill({ color: 0xfffaf2 })
+            .stroke({ width: 2.5, color: 0xe6cdb2 });
+          g.circle(px + size / 2, py + size / 2 - 2, 4).fill({ color: 0xf3e1cc });
+        } else if (tile === 'high') {
+          // Crispy waffle biscuit high ground (visually elevated)
+          g.roundRect(px, py + 3, size, size - 1, 14).fill({ color: 0xc2834f });
+          g.roundRect(px, py - 5, size, size - 3, 14)
+            .fill({ color: 0xf9dfb8 })
+            .stroke({ width: 2.5, color: 0xd49661 });
+          // Waffle grid accent
+          g.roundRect(px + 10, py + 5, size - 20, size - 24, 8).stroke({
+            width: 1.5,
+            color: 0xe8bc87,
+            alpha: 0.75,
+          });
+        } else if (tile === 'spawn') {
+          // Strawberry jam spawn portal
+          g.roundRect(px, py, size, size, 16)
+            .fill({ color: 0xffe4ea })
+            .stroke({ width: 3, color: 0xfb7185 });
+          g.circle(px + size / 2, py + size / 2, 18)
+            .fill({ color: 0xfb7185, alpha: 0.28 })
+            .stroke({ width: 2.5, color: 0xf43f5e });
+          g.circle(px + size / 2, py + size / 2, 8).fill({ color: 0xf43f5e });
+        } else if (tile === 'goal') {
+          // Blueberry macaron defense gate
+          g.roundRect(px, py, size, size, 16)
+            .fill({ color: 0xe0f2fe })
+            .stroke({ width: 3, color: 0x38bdf8 });
+          g.circle(px + size / 2, py + size / 2, 19)
+            .fill({ color: 0x60a5fa, alpha: 0.25 })
+            .stroke({ width: 2.5, color: 0x2563eb });
+          g.circle(px + size / 2, py + size / 2, 9).fill({ color: 0x3b82f6 });
+        }
+      }
+    }
+
+    this.mapLayer.addChild(g);
+
+    // Gate labels
+    for (let y = 0; y < this.stageDef.rows; y++) {
+      for (let x = 0; x < this.stageDef.cols; x++) {
+        const tile = this.stageDef.tiles[y][x];
+        if (tile === 'spawn' || tile === 'goal') {
+          const center = this.tileToPixel(x, y);
+          const label = new Text({
+            text: tile === 'spawn' ? 'IN' : 'HOME',
+            style: {
+              fontSize: 10,
+              fontWeight: '800',
+              fill: tile === 'spawn' ? 0xbe123c : 0x1d4ed8,
+            },
+          });
+          label.anchor.set(0.5);
+          label.position.set(center.x, center.y + 24);
+          this.mapLayer.addChild(label);
+        }
+      }
+    }
+  }
+
+  public update(
+    dt: number,
+    snapshot: BattleSnapshot,
+    events: BattleEvent[],
+    selectedOperatorId: string | null,
+    deployPreview: DeployPreviewState | null,
+  ): void {
+    if (!this.initialized || this.destroyed) return;
+    this.pulseTime += dt;
+
+    this.drawRoutes();
+    this.drawHighlights(snapshot, selectedOperatorId, deployPreview);
+    this.syncOperators(snapshot.operators, selectedOperatorId);
+    this.syncEnemies(snapshot.enemies);
+    this.drawDeployPreview(deployPreview);
+    this.consumeBattleEvents(events);
+    this.updateFx(dt);
+  }
+
+  private drawRoutes(): void {
+    const g = this.routeGraphics;
+    g.clear();
+
+    for (const route of this.stageDef.routes) {
+      const color = route.isAirRoute ? 0x38bdf8 : 0xfb7185;
+      const alpha = route.isAirRoute ? 0.42 : 0.34;
+      const wps = route.waypoints;
+      for (let i = 0; i < wps.length - 1; i++) {
+        const a = this.tileToPixel(wps[i].x, wps[i].y);
+        const b = this.tileToPixel(wps[i + 1].x, wps[i + 1].y);
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        const step = 18;
+        const offset = (this.pulseTime * 28) % step;
+
+        for (let d = offset; d < dist; d += step) {
+          const t = d / dist;
+          const px = a.x + (b.x - a.x) * t;
+          const py = a.y + (b.y - a.y) * t - (route.isAirRoute ? 10 : 0);
+          g.circle(px, py, 2.8).fill({ color, alpha });
+        }
+      }
+    }
+  }
+
+  private drawHighlights(
+    snapshot: BattleSnapshot,
+    selectedOperatorId: string | null,
+    deployPreview: DeployPreviewState | null,
+  ): void {
+    const g = this.highlightGraphics;
+    g.clear();
+
+    const pulseAlpha = 0.24 + Math.sin(this.pulseTime * 5) * 0.08;
+
+    // 1. Highlight deployable tiles when dragging an operator card
+    if (deployPreview) {
+      const opDef = OPERATOR_MAP[deployPreview.operatorId];
+      if (opDef) {
+        for (let y = 0; y < this.stageDef.rows; y++) {
+          for (let x = 0; x < this.stageDef.cols; x++) {
+            const tile = this.stageDef.tiles[y][x];
+            const occupied = snapshot.operators.some((o) => o.gridX === x && o.gridY === y);
+            if (!occupied && canDeployOnTile(opDef.deployType, tile)) {
+              const px = BOARD_PAD_X + x * TILE_SIZE + 5;
+              const py = BOARD_PAD_Y + y * TILE_SIZE + (tile === 'high' ? -3 : 2);
+              const size = TILE_SIZE - 10;
+              g.roundRect(px, py, size, size - 4, 12)
+                .fill({ color: 0x6ee7b7, alpha: pulseAlpha })
+                .stroke({ width: 2.5, color: 0x10b981, alpha: 0.85 });
+            }
+          }
+        }
+
+        // Highlight attack range preview when hovering or locked on a valid tile
+        const anchor = deployPreview.lockedTile ?? deployPreview.hoverTile;
+        if (anchor) {
+          const tileType = this.stageDef.tiles[anchor.y][anchor.x];
+          const occupied = snapshot.operators.some(
+            (o) => o.gridX === anchor.x && o.gridY === anchor.y,
+          );
+          if (!occupied && canDeployOnTile(opDef.deployType, tileType)) {
+            const rangeTiles = getOperatorAttackTiles(
+              anchor.x,
+              anchor.y,
+              opDef.range,
+              deployPreview.direction,
+              this.stageDef.cols,
+              this.stageDef.rows,
+            );
+            for (const rt of rangeTiles) {
+              const tType = this.stageDef.tiles[rt.y][rt.x];
+              const px = BOARD_PAD_X + rt.x * TILE_SIZE + 7;
+              const py = BOARD_PAD_Y + rt.y * TILE_SIZE + (tType === 'high' ? -1 : 4);
+              g.roundRect(px, py, TILE_SIZE - 14, TILE_SIZE - 14, 10).fill({
+                color: 0xfde047,
+                alpha: 0.36,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Highlight selected deployed operator's attack range
+    if (selectedOperatorId) {
+      const selectedOp = snapshot.operators.find((o) => o.instanceId === selectedOperatorId);
+      if (selectedOp) {
+        const rangeTiles = getOperatorAttackTiles(
+          selectedOp.gridX,
+          selectedOp.gridY,
+          selectedOp.def.range,
+          selectedOp.direction,
+          this.stageDef.cols,
+          this.stageDef.rows,
+        );
+        for (const rt of rangeTiles) {
+          const tType = this.stageDef.tiles[rt.y][rt.x];
+          const px = BOARD_PAD_X + rt.x * TILE_SIZE + 6;
+          const py = BOARD_PAD_Y + rt.y * TILE_SIZE + (tType === 'high' ? -2 : 3);
+          g.roundRect(px, py, TILE_SIZE - 12, TILE_SIZE - 12, 10)
+            .fill({ color: 0xfef08a, alpha: 0.32 })
+            .stroke({ width: 2, color: 0xf59e0b, alpha: 0.65 });
+        }
+      }
+    }
+  }
+
+  private drawDeployPreview(deployPreview: DeployPreviewState | null): void {
+    const g = this.previewGraphics;
+    g.clear();
+    if (!deployPreview) return;
+
+    const opDef = OPERATOR_MAP[deployPreview.operatorId];
+    if (!opDef) return;
+
+    const target = deployPreview.lockedTile ?? deployPreview.hoverTile;
+    if (!target) return;
+
+    const tileType = this.stageDef.tiles[target.y][target.x];
+    if (!canDeployOnTile(opDef.deployType, tileType)) return;
+
+    const center = this.tileToPixel(target.x, target.y);
+    const yOffset = tileType === 'high' ? -7 : 0;
+
+    // Ghost chibi circle
+    g.circle(center.x, center.y + yOffset, 22)
+      .fill({ color: hexToNum(opDef.visual.primaryColor), alpha: 0.78 })
+      .stroke({ width: 3, color: hexToNum(opDef.visual.outlineColor), alpha: 0.85 });
+
+    // Direction compass ring when locked to choose facing
+    if (deployPreview.lockedTile) {
+      g.circle(center.x, center.y + yOffset, 44).stroke({
+        width: 3,
+        color: 0xf59e0b,
+        alpha: 0.7,
+      });
+
+      const dirVectors: Record<Direction, { dx: number; dy: number }> = {
+        UP: { dx: 0, dy: -1 },
+        DOWN: { dx: 0, dy: 1 },
+        LEFT: { dx: -1, dy: 0 },
+        RIGHT: { dx: 1, dy: 0 },
+      };
+
+      for (const [dir, vec] of Object.entries(dirVectors) as [
+        Direction,
+        { dx: number; dy: number },
+      ][]) {
+        const isCurrent = dir === deployPreview.direction;
+        const ax = center.x + vec.dx * 44;
+        const ay = center.y + yOffset + vec.dy * 44;
+        g.circle(ax, ay, isCurrent ? 11 : 7)
+          .fill({ color: isCurrent ? 0xf59e0b : 0xfff8ec, alpha: 0.95 })
+          .stroke({ width: 2, color: 0x5c3d2e });
+      }
+    }
+  }
+
+  private syncOperators(operators: OperatorInstance[], selectedId: string | null): void {
+    const aliveIds = new Set(operators.map((o) => o.instanceId));
+
+    for (const [id, view] of this.operatorViews.entries()) {
+      if (!aliveIds.has(id)) {
+        this.entityLayer.removeChild(view);
+        view.destroy({ children: true });
+        this.operatorViews.delete(id);
+      }
+    }
+
+    for (const op of operators) {
+      let view = this.operatorViews.get(op.instanceId);
+      if (!view) {
+        view = this.createOperatorView(op);
+        this.operatorViews.set(op.instanceId, view);
+        this.entityLayer.addChild(view);
+      }
+      this.updateOperatorView(view, op, op.instanceId === selectedId);
+    }
+  }
+
+  private createOperatorView(op: OperatorInstance): Container {
+    const root = new Container();
+    const body = new Container();
+    body.label = 'body';
+
+    const g = new Graphics();
+    const outline = hexToNum(op.def.visual.outlineColor);
+    const primary = hexToNum(op.def.visual.primaryColor);
+    const secondary = hexToNum(op.def.visual.secondaryColor);
+    const cheek = hexToNum(op.def.visual.cheekColor);
+
+    // Shadow
+    g.ellipse(0, 19, 20, 7).fill({ color: 0x5c3d2e, alpha: 0.18 });
+
+    // Chibi squishy body
+    g.roundRect(-20, -18, 40, 38, 18)
+      .fill({ color: primary })
+      .stroke({ width: 3, color: outline });
+
+    // Motif hat / accessory
+    if (op.def.visual.motif === 'croissant') {
+      g.ellipse(-10, -18, 9, 6).fill({ color: secondary }).stroke({ width: 2.5, color: outline });
+      g.ellipse(10, -18, 9, 6).fill({ color: secondary }).stroke({ width: 2.5, color: outline });
+    } else if (op.def.visual.motif === 'strawberry') {
+      g.roundRect(-13, -24, 26, 11, 5)
+        .fill({ color: 0xffffff })
+        .stroke({ width: 2.5, color: outline });
+      g.circle(0, -19, 3.5).fill({ color: secondary });
+    } else if (op.def.visual.motif === 'macaron') {
+      g.roundRect(-16, -23, 32, 9, 5)
+        .fill({ color: secondary })
+        .stroke({ width: 2.5, color: outline });
+    }
+
+    // Squishy Trickcal-style cheeks & eyes
+    g.circle(-11, 3, 4).fill({ color: cheek, alpha: 0.7 });
+    g.circle(11, 3, 4).fill({ color: cheek, alpha: 0.7 });
+    g.circle(-7, -2, 2.8).fill({ color: outline });
+    g.circle(7, -2, 2.8).fill({ color: outline });
+    // Tiny cute smile
+    g.moveTo(-3, 3).lineTo(0, 5.5).lineTo(3, 3).stroke({ width: 2, color: outline });
+
+    body.addChild(g);
+
+    // Facing indicator arrow
+    const dirGfx = new Graphics();
+    dirGfx.label = 'dirArrow';
+    dirGfx.poly([
+      { x: 24, y: -5 },
+      { x: 32, y: 0 },
+      { x: 24, y: 5 },
+    ])
+      .fill({ color: 0xf59e0b })
+      .stroke({ width: 1.8, color: 0x5c3d2e });
+    body.addChild(dirGfx);
+
+    // Bars (HP + SP) & selection ring
+    const hudGfx = new Graphics();
+    hudGfx.label = 'hud';
+
+    root.addChild(hudGfx, body);
+    return root;
+  }
+
+  private updateOperatorView(view: Container, op: OperatorInstance, isSelected: boolean): void {
+    const tileType = this.stageDef.tiles[op.gridY][op.gridX];
+    const center = this.tileToPixel(op.gridX, op.gridY);
+    const yOffset = tileType === 'high' ? -7 : 0;
+    view.position.set(center.x, center.y + yOffset);
+
+    const body = view.getChildByLabel('body') as Container;
+    const dirArrow = body.getChildByLabel('dirArrow') as Graphics;
+    const hud = view.getChildByLabel('hud') as Graphics;
+
+    const dirAngles: Record<Direction, number> = {
+      RIGHT: 0,
+      DOWN: Math.PI / 2,
+      LEFT: Math.PI,
+      UP: -Math.PI / 2,
+    };
+    dirArrow.rotation = dirAngles[op.direction];
+
+    // Jelly squash & stretch animation
+    let scaleX = 1;
+    let scaleY = 1;
+    if (op.spawnAnimTimer > 0) {
+      const t = op.spawnAnimTimer / 0.25;
+      scaleX = 1 + Math.sin(t * Math.PI) * 0.25;
+      scaleY = 1 - Math.sin(t * Math.PI) * 0.22;
+    } else if (op.attackAnimTimer > 0) {
+      const t = op.attackAnimTimer / 0.18;
+      scaleX = 1 + t * 0.18;
+      scaleY = 1 - t * 0.14;
+    }
+    body.scale.set(scaleX, scaleY);
+    body.alpha = op.hitFlashTimer > 0 ? 0.65 : 1;
+
+    // Draw HP bar, primary SP bar, block dots, selection highlight
+    hud.clear();
+    if (isSelected) {
+      hud.circle(0, 2, 28).stroke({ width: 3, color: 0xf59e0b, alpha: 0.9 });
+    }
+
+    const activeSkill = op.skills.find((s) => s.isActive);
+    if (activeSkill) {
+      hud.circle(0, 2, 26).stroke({
+        width: 2.5,
+        color: hexToNum(activeSkill.def.accentColor),
+        alpha: 0.75 + Math.sin(this.pulseTime * 8) * 0.25,
+      });
+    }
+
+    // HP Bar
+    const hpRatio = Math.max(0, op.hp / op.maxHp);
+    hud.roundRect(-21, -33, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.85 });
+    hud.roundRect(-20, -32, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
+
+    // Primary SP Bar (first skill slot preview)
+    if (op.skills.length > 0) {
+      const sk = op.skills[0];
+      const spRatio = sk.isActive
+        ? Math.max(0, sk.activeRemaining / Math.max(1, sk.def.duration))
+        : Math.min(1, sk.sp / sk.def.maxSp);
+      const spColor = sk.isActive
+        ? 0xfb7185
+        : sk.sp >= sk.def.maxSp
+          ? 0xfacc15
+          : 0x60a5fa;
+      hud.roundRect(-21, -26, 42, 4.5, 2).fill({ color: 0x4a3728, alpha: 0.75 });
+      hud.roundRect(-20, -25.2, 40 * spRatio, 3, 1.5).fill({ color: spColor });
+    }
+
+    // Block pips at bottom
+    if (op.def.blockCount > 0) {
+      for (let i = 0; i < op.def.blockCount; i++) {
+        const occupied = i < op.blockedEnemyIds.length;
+        const bx = (i - (op.def.blockCount - 1) / 2) * 10;
+        hud.circle(bx, 25, 3.5)
+          .fill({ color: occupied ? 0xfb7185 : 0xfff8ec })
+          .stroke({ width: 1.5, color: 0x5c3d2e });
+      }
+    }
+  }
+
+  private syncEnemies(enemies: EnemyInstance[]): void {
+    const aliveIds = new Set(enemies.map((e) => e.instanceId));
+
+    for (const [id, view] of this.enemyViews.entries()) {
+      if (!aliveIds.has(id)) {
+        this.entityLayer.removeChild(view);
+        view.destroy({ children: true });
+        this.enemyViews.delete(id);
+      }
+    }
+
+    for (const enemy of enemies) {
+      let view = this.enemyViews.get(enemy.instanceId);
+      if (!view) {
+        view = this.createEnemyView(enemy);
+        this.enemyViews.set(enemy.instanceId, view);
+        this.entityLayer.addChild(view);
+      }
+      this.updateEnemyView(view, enemy);
+    }
+  }
+
+  private createEnemyView(enemy: EnemyInstance): Container {
+    const root = new Container();
+    const body = new Container();
+    body.label = 'body';
+
+    const g = new Graphics();
+    const outline = hexToNum(enemy.def.visual.outlineColor);
+    const primary = hexToNum(enemy.def.visual.primaryColor);
+    const secondary = hexToNum(enemy.def.visual.secondaryColor);
+    const cheek = hexToNum(enemy.def.visual.cheekColor);
+
+    if (enemy.def.isFlying) {
+      // Shadow further below for flying unit
+      const shadow = new Graphics();
+      shadow.ellipse(0, 18, 14, 5).fill({ color: 0x334155, alpha: 0.22 });
+      root.addChild(shadow);
+
+      // Wings
+      g.ellipse(-19, -4, 9, 5).fill({ color: 0xffffff }).stroke({ width: 2, color: outline });
+      g.ellipse(19, -4, 9, 5).fill({ color: 0xffffff }).stroke({ width: 2, color: outline });
+      // Marshmallow cloud body
+      g.circle(0, 0, 17).fill({ color: primary }).stroke({ width: 2.8, color: outline });
+      g.circle(-7, 2, 3.5).fill({ color: cheek, alpha: 0.7 });
+      g.circle(7, 2, 3.5).fill({ color: cheek, alpha: 0.7 });
+      g.circle(-5, -2, 2.5).fill({ color: outline });
+      g.circle(5, -2, 2.5).fill({ color: outline });
+      // Propeller crown
+      g.roundRect(-8, -21, 16, 4, 2).fill({ color: secondary }).stroke({ width: 1.5, color: outline });
+    } else if (enemy.def.visual.motif === 'truffle') {
+      g.ellipse(0, 17, 17, 6).fill({ color: 0x2e1065, alpha: 0.2 });
+      g.roundRect(-16, -15, 32, 32, 14).fill({ color: primary }).stroke({ width: 2.8, color: outline });
+      // Witch hat
+      g.poly([
+        { x: -16, y: -12 },
+        { x: 0, y: -29 },
+        { x: 16, y: -12 },
+      ])
+        .fill({ color: secondary })
+        .stroke({ width: 2.5, color: outline });
+      g.circle(-6, -2, 2.5).fill({ color: outline });
+      g.circle(6, -2, 2.5).fill({ color: outline });
+      g.circle(-9, 3, 3).fill({ color: cheek, alpha: 0.7 });
+      g.circle(9, 3, 3).fill({ color: cheek, alpha: 0.7 });
+    } else {
+      // Gingerbread soldier
+      g.ellipse(0, 17, 16, 6).fill({ color: 0x402218, alpha: 0.2 });
+      g.roundRect(-15, -15, 30, 31, 14).fill({ color: primary }).stroke({ width: 2.8, color: outline });
+      // Angry cute eyebrows + eyes
+      g.moveTo(-9, -7).lineTo(-3, -4).stroke({ width: 2, color: outline });
+      g.moveTo(9, -7).lineTo(3, -4).stroke({ width: 2, color: outline });
+      g.circle(-6, -1, 2.4).fill({ color: outline });
+      g.circle(6, -1, 2.4).fill({ color: outline });
+      // Icing button
+      g.circle(0, 7, 3).fill({ color: 0xfff8ec });
+    }
+
+    body.addChild(g);
+
+    const hud = new Graphics();
+    hud.label = 'hud';
+
+    root.addChild(body, hud);
+    return root;
+  }
+
+  private updateEnemyView(view: Container, enemy: EnemyInstance): void {
+    const pos = this.tileToPixel(enemy.x, enemy.y);
+    view.position.set(pos.x, pos.y);
+
+    const body = view.getChildByLabel('body') as Container;
+    const hud = view.getChildByLabel('hud') as Graphics;
+
+    const hoverY = enemy.def.isFlying ? -18 + Math.sin(this.pulseTime * 5 + enemy.x) * 4 : 0;
+    body.y = hoverY;
+
+    const dirSign = enemy.facingLeft ? -1 : 1;
+    let scaleX = dirSign;
+    let scaleY = 1;
+    if (enemy.attackAnimTimer > 0) {
+      const t = enemy.attackAnimTimer / 0.18;
+      scaleX = dirSign * (1 + t * 0.18);
+      scaleY = 1 - t * 0.15;
+    }
+    body.scale.set(scaleX, scaleY);
+    body.alpha = enemy.hitFlashTimer > 0 ? 0.55 : 1;
+
+    hud.clear();
+    const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
+    const barY = hoverY - 28;
+    hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
+    hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
+  }
+
+  private consumeBattleEvents(events: BattleEvent[]): void {
+    for (const ev of events) {
+      if (ev.type === 'projectile') {
+        const from = this.tileToPixel(ev.fromX, ev.fromY);
+        const to = this.tileToPixel(ev.toX, ev.toY);
+        const gfx = new Graphics();
+        gfx.circle(0, 0, ev.damageType === 'heal' ? 5.5 : 5)
+          .fill({ color: hexToNum(ev.color) })
+          .stroke({ width: 1.5, color: 0xffffff });
+        gfx.position.set(from.x, from.y - 6);
+        this.fxLayer.addChild(gfx);
+
+        this.projectiles.push({
+          gfx,
+          fromX: from.x,
+          fromY: from.y - 6,
+          toX: to.x,
+          toY: to.y - 6,
+          progress: 0,
+          duration: 0.14,
+        });
+      } else if (ev.type === 'hit') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const isHeal = ev.damageType === 'heal';
+        const isArts = ev.damageType === 'arts';
+        const txt = new Text({
+          text: isHeal ? `+${ev.amount}` : `-${ev.amount}`,
+          style: {
+            fontSize: 13,
+            fontWeight: '800',
+            fill: isHeal ? 0x10b981 : isArts ? 0x8b5cf6 : 0xe11d48,
+            stroke: { color: 0xffffff, width: 3 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x + (Math.random() - 0.5) * 14, pos.y - 24);
+        this.fxLayer.addChild(txt);
+        this.popups.push({
+          text: txt,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -36,
+          life: 0.65,
+          maxLife: 0.65,
+        });
+      } else if (ev.type === 'cost_gain') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const txt = new Text({
+          text: `+${ev.amount} 费用`,
+          style: {
+            fontSize: 14,
+            fontWeight: '800',
+            fill: 0xd97706,
+            stroke: { color: 0xffffff, width: 3 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 32);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -32, life: 0.9, maxLife: 0.9 });
+      } else if (ev.type === 'skill_activate') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const txt = new Text({
+          text: ev.skillName,
+          style: {
+            fontSize: 13,
+            fontWeight: '800',
+            fill: hexToNum(ev.color),
+            stroke: { color: 0xffffff, width: 3 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 42);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -22, life: 1.0, maxLife: 1.0 });
+      } else if (ev.type === 'enemy_die') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const color = hexToNum(ev.color);
+        for (let i = 0; i < 6; i++) {
+          const g = new Graphics();
+          g.circle(0, 0, 3.5).fill({ color });
+          g.position.set(pos.x, pos.y);
+          this.fxLayer.addChild(g);
+          const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+          const speed = 35 + Math.random() * 45;
+          this.particles.push({
+            gfx: g,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 15,
+            life: 0.4,
+            maxLife: 0.4,
+          });
+        }
+      }
+    }
+  }
+
+  private updateFx(dt: number): void {
+    // Projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.progress += dt / p.duration;
+      if (p.progress >= 1) {
+        this.fxLayer.removeChild(p.gfx);
+        p.gfx.destroy();
+        this.projectiles.splice(i, 1);
+      } else {
+        p.gfx.x = p.fromX + (p.toX - p.fromX) * p.progress;
+        p.gfx.y = p.fromY + (p.toY - p.fromY) * p.progress;
+      }
+    }
+
+    // Popups
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.life -= dt;
+      if (pop.life <= 0) {
+        this.fxLayer.removeChild(pop.text);
+        pop.text.destroy();
+        this.popups.splice(i, 1);
+      } else {
+        pop.text.x += pop.vx * dt;
+        pop.text.y += pop.vy * dt;
+        pop.text.alpha = Math.min(1, pop.life / (pop.maxLife * 0.45));
+      }
+    }
+
+    // Candy particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        this.fxLayer.removeChild(pt.gfx);
+        pt.gfx.destroy();
+        this.particles.splice(i, 1);
+      } else {
+        pt.gfx.x += pt.vx * dt;
+        pt.gfx.y += pt.vy * dt;
+        pt.gfx.alpha = pt.life / pt.maxLife;
+      }
+    }
+  }
+}
