@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@keyframes dessert-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
 html,
 body,
 #root {
@@ -8,8 +18,40 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: #0b0f17;
-  color: #f3f4f6;
+  background-color: #fff8ee;
+  color: #4a3728;
+  font-family:
+    'Nunito',
+    'PingFang SC',
+    'Microsoft YaHei Rounded',
+    'Hiragino Sans GB',
+    system-ui,
+    -apple-system,
+    sans-serif;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.animate-dessert-float {
+  animation: dessert-float 3.6s ease-in-out infinite;
+}
+
+/* Soft cream scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(247, 227, 204, 0.35);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 150, 97, 0.55);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 83, 9, 0.7);
 }

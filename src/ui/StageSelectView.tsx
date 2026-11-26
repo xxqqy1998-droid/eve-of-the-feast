@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Check, MapPin, Play, Star, Users } from 'lucide-react';
 import { ENEMY_MAP } from '../data/enemies';
+import { ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
@@ -23,18 +24,34 @@ const TILE_MINI_CLASS: Record<TileType, string> = {
 
 function StageMiniMap({ stage }: { stage: StageDef }) {
   return (
-    <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2.5">
-      {stage.tiles.map((row, y) => (
-        <div key={y} className="flex gap-1">
-          {row.map((tile, x) => (
-            <div
-              key={`${x}-${y}`}
-              className={`h-4 w-4 rounded-sm ${TILE_MINI_CLASS[tile]}`}
-              title={`${x},${y}: ${tile}`}
-            />
-          ))}
-        </div>
-      ))}
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2.5 shadow-inner">
+        {stage.tiles.map((row, y) => (
+          <div key={y} className="flex gap-1">
+            {row.map((tile, x) => (
+              <div
+                key={`${x}-${y}`}
+                className={`h-4 w-4 rounded-sm ${TILE_MINI_CLASS[tile]}`}
+                title={`${x},${y}: ${tile}`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2.5 text-[10px] font-bold text-[#8C6D56]">
+        <span className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-xs bg-[#FB7185]" /> 红门
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-xs bg-[#38BDF8]" /> 蓝门
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-xs border border-[#E6CDB2] bg-[#FFFBF4]" /> 地面
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-xs border border-[#C88A55] bg-[#F5D3A2]" /> 高台
+        </span>
+      </div>
     </div>
   );
 }
@@ -56,7 +73,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
   const toggleSquadMember = (opId: string) => {
     setSquadIds((prev) => {
       if (prev.includes(opId)) {
-        if (prev.length <= 1) return prev; // Keep at least 1 operator
+        if (prev.length <= 1) return prev;
         return prev.filter((id) => id !== opId);
       }
       return [...prev, opId];
@@ -83,6 +100,9 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
             </p>
           </div>
         </div>
+        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56]">
+          共 {STAGES.length} 个战区
+        </span>
       </header>
 
       {/* Content */}
@@ -126,7 +146,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                   <div className="text-base font-black text-[#4A3728]">{stage.name}</div>
                   <div className="text-xs font-semibold text-[#8C6D56]">{stage.subtitle}</div>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] font-bold text-[#9A5B25]">
+                <div className="tabular-nums flex items-center gap-2.5 text-[11px] font-bold text-[#9A5B25]">
                   <span>初始费用 {stage.initialCost}</span>
                   <span>·</span>
                   <span>防线 {stage.initialLife}</span>
@@ -161,7 +181,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                   <span className="rounded-lg bg-[#FFF1F2] px-2.5 py-1 text-[#BE123C]">
                     红门出怪 · 蓝门守备 {selectedStage.initialLife}
                   </span>
-                  <span className="rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
+                  <span className="tabular-nums rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
                     初始费用 {selectedStage.initialCost} (+{selectedStage.costRegenPerSec}/s)
                   </span>
                   {progress && (
@@ -175,7 +195,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
               <div className="flex flex-col items-end gap-1.5">
                 <span className="flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
                   <MapPin className="h-3.5 w-3.5 text-[#FB7185]" />
-                  战场地形预览（红门 / 蓝门 / 华夫高台）
+                  战场地形预览
                 </span>
                 <StageMiniMap stage={selectedStage} />
               </div>
@@ -184,7 +204,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
             {/* Enemy Intel */}
             <div>
               <h3 className="mb-2 text-xs font-black tracking-wide text-[#8C6D56]">
-                本关出没敌方甜点
+                本关出没敌方甜点（共 {stageEnemies.length} 种）
               </h3>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
                 {stageEnemies.map((enemy) => (
@@ -246,8 +266,15 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                     >
                       <ChibiAvatar visual={op.visual} size={34} />
                       <div>
-                        <div className="text-xs font-black text-[#4A3728]">{op.name}</div>
-                        <div className="text-[10px] font-bold text-[#8C6D56]">费用 {op.cost}</div>
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-black text-[#4A3728]">{op.name}</span>
+                          <span className="rounded bg-[#FDEBD2] px-1 py-0.2 text-[9px] font-bold text-[#9A5B25]">
+                            {ROLE_SHORT_LABELS[op.role]}
+                          </span>
+                        </div>
+                        <div className="tabular-nums text-[10px] font-bold text-[#8C6D56]">
+                          费用 {op.cost} · {op.deployType === 'ground' ? '地面' : '高台'}
+                        </div>
                       </div>
                       <div
                         className={`ml-1 flex h-5 w-5 items-center justify-center rounded-full border ${

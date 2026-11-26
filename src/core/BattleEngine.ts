@@ -17,6 +17,7 @@ import type {
   EnemyInstance,
   OperatorInstance,
   SkillInstance,
+  UpcomingWaveSummary,
 } from './types';
 
 interface ScheduledSpawn {
@@ -992,6 +993,32 @@ export class BattleEngine {
   }
 
   public getSnapshot(): BattleSnapshot {
+    const pendingByGroup = new Map<string, UpcomingWaveSummary>();
+    for (const s of this.scheduledSpawns) {
+      if (s.spawned) continue;
+      const key = `${s.enemyId}::${s.routeId}`;
+      const existing = pendingByGroup.get(key);
+      const waitSec = Math.max(0, s.spawnTime - this.elapsedTime);
+      if (existing) {
+        existing.remainingCount += 1;
+        existing.nextSpawnInSec = Math.min(existing.nextSpawnInSec, waitSec);
+      } else {
+        const enemyDef = ENEMY_MAP[s.enemyId];
+        const route = this.stage.routes.find((r) => r.id === s.routeId);
+        pendingByGroup.set(key, {
+          enemyId: s.enemyId,
+          enemyName: enemyDef?.name ?? s.enemyId,
+          routeLabel: route?.label ?? s.routeId,
+          isFlying: Boolean(enemyDef?.isFlying),
+          nextSpawnInSec: waitSec,
+          remainingCount: 1,
+        });
+      }
+    }
+    const upcomingWaves = Array.from(pendingByGroup.values())
+      .sort((a, b) => a.nextSpawnInSec - b.nextSpawnInSec)
+      .slice(0, 3);
+
     return {
       stage: this.stage,
       phase: this.phase,
@@ -1003,6 +1030,7 @@ export class BattleEngine {
       totalEnemies: this.scheduledSpawns.length,
       defeatedOrLeakedEnemies: this.defeatedOrLeakedEnemies,
       remainingPendingSpawns: this.scheduledSpawns.filter((s) => !s.spawned).length,
+      upcomingWaves,
       isPaused: this.isPaused,
       timeScale: this.timeScale,
       isPreviewSlowMo: this.isPreviewSlowMo,

@@ -237,6 +237,10 @@ describe('BattleEngine core rules & regression simulations', () => {
       { id: 'op-mint', x: 4, y: 1, dir: 'RIGHT', done: false },
     ];
 
+    const initialSnap = engine.getSnapshot();
+    expect(initialSnap.upcomingWaves.length).toBeGreaterThan(0);
+    expect(initialSnap.upcomingWaves[0].nextSpawnInSec).toBeGreaterThan(0);
+
     for (let t = 0; t < 150; t += 0.05) {
       engine.step(0.05);
       const snap = engine.getSnapshot();

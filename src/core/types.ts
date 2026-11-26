@@ -125,6 +125,15 @@ export type BattleEvent =
       y: number;
     };
 
+export interface UpcomingWaveSummary {
+  enemyId: string;
+  enemyName: string;
+  routeLabel: string;
+  isFlying: boolean;
+  nextSpawnInSec: number;
+  remainingCount: number;
+}
+
 export interface BattleSnapshot {
   stage: StageDef;
   phase: BattlePhase;
@@ -136,6 +145,7 @@ export interface BattleSnapshot {
   totalEnemies: number;
   defeatedOrLeakedEnemies: number;
   remainingPendingSpawns: number;
+  upcomingWaves: UpcomingWaveSummary[];
   isPaused: boolean;
   timeScale: 1 | 2;
   isPreviewSlowMo: boolean;

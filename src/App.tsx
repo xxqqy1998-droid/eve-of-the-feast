@@ -97,6 +97,7 @@ export function App() {
       onGoStages={() => setScreen('stages')}
       onGoOperators={() => setScreen('operators')}
       onChangeAssistant={handleChangeAssistant}
+      onToggleMute={handleToggleMute}
       onResetSave={handleResetSave}
     />
   );

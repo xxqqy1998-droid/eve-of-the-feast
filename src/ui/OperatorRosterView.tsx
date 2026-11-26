@@ -1,8 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeft, Crosshair, Shield, Sparkles, Swords } from 'lucide-react';
-import { ROLE_FULL_LABELS, SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
+import {
+  ROLE_FULL_LABELS,
+  ROLE_SHORT_LABELS,
+  SP_TYPE_LABELS,
+  TRIGGER_LABELS,
+} from '../data/labels';
 import { OPERATORS } from '../data/operators';
-import type { OperatorDef } from '../data/types';
+import type { OperatorDef, OperatorRole } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 
 interface OperatorRosterViewProps {
@@ -52,13 +57,26 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
 }
 
 export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
+  const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
-  const selected = OPERATORS.find((op) => op.id === selectedId) ?? OPERATORS[0];
+
+  const availableRoles = useMemo(
+    () => Array.from(new Set(OPERATORS.map((o) => o.role))),
+    [],
+  );
+
+  const filteredOperators = useMemo(
+    () => (roleFilter === 'all' ? OPERATORS : OPERATORS.filter((o) => o.role === roleFilter)),
+    [roleFilter],
+  );
+
+  const selected =
+    filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? OPERATORS[0];
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
       {/* Header */}
-      <header className="flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3.5 shadow-xs">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3.5 shadow-xs">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -75,16 +93,42 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56]">
-          已解锁 {OPERATORS.length} 位干员
-        </span>
+
+        {/* Role Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setRoleFilter('all')}
+            className={`cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
+              roleFilter === 'all'
+                ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
+                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
+            }`}
+          >
+            全部 ({OPERATORS.length})
+          </button>
+          {availableRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setRoleFilter(role)}
+              className={`cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
+                roleFilter === role
+                  ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
+                  : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
+              }`}
+            >
+              {ROLE_SHORT_LABELS[role]}
+            </button>
+          ))}
+        </div>
       </header>
 
       {/* Main Split View */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
         {/* Left Operator Cards List */}
         <section className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1">
-          {OPERATORS.map((op) => {
+          {filteredOperators.map((op) => {
             const active = op.id === selected.id;
             return (
               <button
@@ -103,7 +147,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-black text-[#4A3728]">{op.name}</span>
-                    <span className="rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+                    <span className="tabular-nums rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
                       费用 {op.cost}
                     </span>
                   </div>
@@ -115,7 +159,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                     <span>·</span>
                     <span>阻挡 {op.blockCount}</span>
                     <span>·</span>
-                    <span>{op.skills.length} 个技能</span>
+                    <span>{op.skills.length} 技能</span>
                   </div>
                 </div>
               </button>
@@ -132,14 +176,29 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                 <ChibiAvatar visual={selected.visual} size={94} />
               </div>
               <div>
-                <div className="mb-1 flex items-center gap-2">
+                <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25]">
                     {ROLE_FULL_LABELS[selected.role]}
                   </span>
                   <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-extrabold text-[#065F46]">
                     {selected.deployType === 'ground' ? '近战位（地面）' : '远程位（高台）'}
                   </span>
-                  {selected.canTargetAir && (
+                  {selected.damageType === 'arts' && (
+                    <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#5B21B6]">
+                      法术伤害
+                    </span>
+                  )}
+                  {selected.splashRadius && (
+                    <span className="rounded-full bg-[#FCE7F3] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9D174D]">
+                      群体溅射
+                    </span>
+                  )}
+                  {selected.onHitBuff && (
+                    <span className="rounded-full bg-[#CCFBF1] px-2.5 py-0.5 text-[11px] font-extrabold text-[#115E59]">
+                      附带{selected.onHitBuff.label}
+                    </span>
+                  )}
+                  {selected.prioritizeAir && (
                     <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0369A1]">
                       优先对空
                     </span>
@@ -167,7 +226,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
               <Shield className="h-4 w-4 text-[#E59856]" />
               基础作战面板
             </h3>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
                 { label: '生命上限', value: selected.maxHp },
                 {
@@ -186,7 +245,9 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                   className="rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] px-3.5 py-2.5"
                 >
                   <div className="text-[11px] font-bold text-[#8C6D56]">{stat.label}</div>
-                  <div className="mt-0.5 text-base font-black text-[#4A3728]">{stat.value}</div>
+                  <div className="tabular-nums mt-0.5 text-base font-black text-[#4A3728]">
+                    {stat.value}
+                  </div>
                 </div>
               ))}
             </div>
@@ -196,7 +257,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
           <div>
             <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
               <Swords className="h-4 w-4 text-[#D97706]" />
-              已装配技能槽位（当前支持多技能扩展）
+              已装配技能槽位（支持多技能并发充能）
             </h3>
             <div className="space-y-2.5">
               {selected.skills.map((skill, idx) => (
@@ -214,18 +275,18 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                         {skill.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span className="rounded-lg bg-[#E0F2FE] px-2 py-0.5 text-[#0369A1]">
                         {SP_TYPE_LABELS[skill.spType]}
                       </span>
                       <span className="rounded-lg bg-[#FCE7F3] px-2 py-0.5 text-[#9D174D]">
                         {TRIGGER_LABELS[skill.triggerType]}
                       </span>
-                      <span className="rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
+                      <span className="tabular-nums rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
                         初动 {skill.initSp} / 消耗 {skill.maxSp}
                       </span>
                       {skill.duration > 0 && (
-                        <span className="rounded-lg bg-[#ECFDF5] px-2 py-0.5 text-[#065F46]">
+                        <span className="tabular-nums rounded-lg bg-[#ECFDF5] px-2 py-0.5 text-[#065F46]">
                           持续 {skill.duration}s
                         </span>
                       )}

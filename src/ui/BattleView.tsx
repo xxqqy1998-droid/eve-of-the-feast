@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Clock,
   Coins,
   FastForward,
   Heart,
@@ -805,12 +806,34 @@ export function BattleView({
                 </div>
 
                 {/* Compact Stats Strip */}
-                <div className="mb-2 flex items-center justify-between rounded-xl bg-[#FFF6EA]/85 px-2.5 py-1 text-[10px] font-bold text-[#6B4F3B]">
+                <div className="tabular-nums mb-2 flex items-center justify-between rounded-xl bg-[#FFF6EA]/85 px-2.5 py-1 text-[10px] font-bold text-[#6B4F3B]">
                   <span>攻击 {selectedOperator.def.atk}</span>
                   <span>防御 {selectedOperator.def.def}</span>
                   <span>{DIRECTION_LABELS[selectedOperator.direction]}</span>
                   <span>#{selectedOperator.deployOrder}</span>
                 </div>
+
+                {/* Active Buff Badges */}
+                {selectedOperator.buffs.length > 0 && (
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    {selectedOperator.buffs.map((buff) => (
+                      <span
+                        key={buff.id}
+                        className="tabular-nums inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold text-[#4A3728]"
+                        style={{
+                          borderColor: buff.color,
+                          backgroundColor: `${buff.color}22`,
+                        }}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: buff.color }}
+                        />
+                        {buff.label} {buff.remaining.toFixed(1)}s
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {/* Multi-skill Action Buttons */}
                 <div className="space-y-1.5">
@@ -1022,6 +1045,50 @@ export function BattleView({
                 </button>
               </div>
             </div>
+
+            {/* Sandbox Wave Timeline Preview */}
+            <div className="mt-3 border-t border-[#E6CDB2] pt-2.5">
+              <div className="mb-1.5 flex items-center justify-between text-[10px] font-extrabold text-[#5B21B6]">
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  即将来袭波次预告
+                </span>
+                <span className="tabular-nums text-[#8C6D56]">
+                  已用时 {snapshot.elapsedTime.toFixed(0)}s
+                </span>
+              </div>
+              {snapshot.upcomingWaves.length === 0 ? (
+                <div className="rounded-xl bg-[#FFF8EC] px-2.5 py-1.5 text-[10px] font-bold text-[#8C6D56]">
+                  所有预设敌人已全部出动
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {snapshot.upcomingWaves.map((w) => (
+                    <div
+                      key={`${w.enemyId}-${w.routeLabel}`}
+                      className="flex items-center justify-between rounded-xl border border-[#EDE9FE] bg-[#FAF5FF] px-2 py-1 text-[10px] font-bold"
+                    >
+                      <div className="min-w-0 truncate">
+                        <span className="text-[#4A3728]">{w.enemyName}</span>
+                        <span className="ml-1 text-[#8C6D56]">×{w.remainingCount}</span>
+                        <span
+                          className={`ml-1 rounded px-1 text-[9px] ${
+                            w.isFlying
+                              ? 'bg-[#E0F2FE] text-[#0369A1]'
+                              : 'bg-[#FDEBD2] text-[#9A5B25]'
+                          }`}
+                        >
+                          {w.routeLabel}
+                        </span>
+                      </div>
+                      <span className="tabular-nums shrink-0 text-[#6D28D9]">
+                        {w.nextSpawnInSec.toFixed(1)}s
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </aside>
         )}
 
@@ -1103,12 +1170,12 @@ export function BattleView({
       {/* Bottom Squad Dock + DP Counter */}
       <footer className="z-20 flex items-center justify-between border-t-2 border-[#E6CDB2] bg-[#FFFBF5]/95 px-5 py-2.5 shadow-inner">
         {/* DP / Cost Badge */}
-        <div className="flex items-center gap-3 rounded-2xl border-2 border-[#F59E0B] bg-[#FEFCE8] px-4 py-2 shadow-xs">
+        <div className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-[#F59E0B] bg-[#FEFCE8] px-4 py-2 shadow-xs">
           <div>
             <div className="text-[10px] font-extrabold tracking-wider text-[#B45309]">
               甜点费用 · DP
             </div>
-            <div className="text-2xl font-black leading-none text-[#78350F]">
+            <div className="tabular-nums text-2xl font-black leading-none text-[#78350F]">
               {Math.floor(snapshot.cost)}
             </div>
           </div>
@@ -1121,7 +1188,7 @@ export function BattleView({
         </div>
 
         {/* Operator Cards */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-1 items-center justify-center gap-2.5 overflow-x-auto px-3 py-1">
           {snapshot.cards.map((card) => {
             const affordable = snapshot.cost >= card.def.cost;
             const onCooldown = card.redeployRemaining > 0;
@@ -1136,7 +1203,7 @@ export function BattleView({
               <div
                 key={card.operatorId}
                 onPointerDown={(e) => handleStartCardDrag(card.operatorId, e)}
-                className={`relative flex w-36 items-center gap-2.5 rounded-2xl border-2 p-2 transition select-none ${
+                className={`relative flex w-32 shrink-0 items-center gap-2 rounded-2xl border-2 p-2 transition select-none lg:w-36 ${
                   disabled
                     ? 'cursor-not-allowed border-[#E2D5C5] bg-[#F5EFE6] opacity-65'
                     : isArmed
