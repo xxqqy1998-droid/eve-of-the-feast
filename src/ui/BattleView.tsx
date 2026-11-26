@@ -16,10 +16,13 @@ import {
   Swords,
   Trophy,
   Undo2,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
   Zap,
 } from 'lucide-react';
+import { soundManager } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import type { BattleSnapshot } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
@@ -37,6 +40,8 @@ import { ChibiAvatar } from './ChibiAvatar';
 interface BattleViewProps {
   stage: StageDef;
   squadIds: string[];
+  soundMuted?: boolean;
+  onToggleMute?: () => void;
   onExit?: () => void;
   onVictory?: (stageId: string, stars: number) => void;
 }
@@ -86,10 +91,20 @@ function getTileAnchoredStyle(
   };
 }
 
-export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewProps) {
+export function BattleView({
+  stage,
+  squadIds,
+  soundMuted = false,
+  onToggleMute,
+  onExit,
+  onVictory,
+}: BattleViewProps) {
   const [engine] = useState(() => new BattleEngine(stage, squadIds));
   const engineRef = useRef<BattleEngine>(engine);
   const victoryReportedRef = useRef(false);
+  const defeatSoundPlayedRef = useRef(false);
+  const [leakFlash, setLeakFlash] = useState(false);
+  const leakTimeoutRef = useRef<number | null>(null);
 
   const boardContainerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<DessertBoardRenderer | null>(null);
@@ -192,6 +207,19 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
         const events = engine.consumeEvents();
         const snap = engine.getSnapshot();
 
+        for (const ev of events) {
+          if (ev.type === 'deploy') soundManager.playDeploy();
+          else if (ev.type === 'hit') soundManager.playHit(ev.damageType);
+          else if (ev.type === 'skill_activate') soundManager.playSkill();
+          else if (ev.type === 'cost_gain') soundManager.playCostGain();
+          else if (ev.type === 'enemy_leak') {
+            soundManager.playLeak();
+            setLeakFlash(true);
+            if (leakTimeoutRef.current) window.clearTimeout(leakTimeoutRef.current);
+            leakTimeoutRef.current = window.setTimeout(() => setLeakFlash(false), 450);
+          }
+        }
+
         renderer.update(
           dt,
           snap,
@@ -216,6 +244,7 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      if (leakTimeoutRef.current) window.clearTimeout(leakTimeoutRef.current);
       renderer.destroy();
       rendererRef.current = null;
     };
@@ -436,6 +465,8 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
 
   const handleRestart = () => {
     victoryReportedRef.current = false;
+    defeatSoundPlayedRef.current = false;
+    setLeakFlash(false);
     engineRef.current?.reset();
     setSelectedOpId(null);
     cancelDeploy();
@@ -456,8 +487,12 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
   useEffect(() => {
     if (snapshot.phase === 'victory' && !victoryReportedRef.current) {
       victoryReportedRef.current = true;
+      soundManager.playVictory();
       const stars = calculateClearStars(snapshot.life, snapshot.maxLife);
       onVictory?.(stage.id, stars);
+    } else if (snapshot.phase === 'defeat' && !defeatSoundPlayedRef.current) {
+      defeatSoundPlayedRef.current = true;
+      soundManager.playDefeat();
     }
   }, [snapshot.phase, snapshot.life, snapshot.maxLife, stage.id, onVictory]);
 
@@ -504,7 +539,13 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
 
         {/* Center Status Pills */}
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 rounded-2xl border-2 border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-1.5 shadow-xs">
+          <div
+            className={`flex items-center gap-2 rounded-2xl border-2 px-3.5 py-1.5 shadow-xs transition ${
+              leakFlash
+                ? 'scale-105 border-[#E11D48] bg-[#FFE4E6] ring-4 ring-[#FB7185]/40'
+                : 'border-[#FECDD3] bg-[#FFF1F2]'
+            }`}
+          >
             <Heart className="h-4 w-4 fill-[#FB7185] text-[#E11D48]" />
             <span className="text-xs font-bold text-[#9F1239]">防线</span>
             <span className="text-sm font-black text-[#BE123C]">
@@ -523,6 +564,23 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
 
         {/* Playback Controls */}
         <div className="flex items-center gap-2">
+          {onToggleMute && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onToggleMute();
+              }}
+              className={`flex cursor-pointer items-center justify-center rounded-2xl border-2 p-1.5 transition active:scale-95 ${
+                soundMuted
+                  ? 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
+                  : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
+              }`}
+              title={soundMuted ? '开启音效' : '静音音效'}
+            >
+              {soundMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -590,6 +648,9 @@ export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewPro
 
       {/* Main Board Stage */}
       <main className="relative flex flex-1 items-center justify-center overflow-hidden p-3">
+        {leakFlash && (
+          <div className="pointer-events-none absolute inset-0 z-10 border-8 border-[#F43F5E]/55 bg-[#F43F5E]/10 transition-opacity" />
+        )}
         <div
           className="relative aspect-[836/520] max-h-full max-w-full"
           style={{ width: 'min(92vw, 940px)' }}

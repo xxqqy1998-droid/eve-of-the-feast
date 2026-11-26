@@ -7,6 +7,7 @@ export interface GameSaveData {
   stageProgress: Record<string, StageProgress>;
   lastSquadIds: string[];
   assistantOperatorId: string;
+  soundMuted: boolean;
 }
 
 const SAVE_KEY = 'dessert_defense_save_v1';
@@ -15,6 +16,7 @@ const DEFAULT_SAVE: GameSaveData = {
   stageProgress: {},
   lastSquadIds: ['op-croissant', 'op-strawberry', 'op-macaron'],
   assistantOperatorId: 'op-croissant',
+  soundMuted: false,
 };
 
 export function loadSaveData(): GameSaveData {
@@ -29,6 +31,7 @@ export function loadSaveData(): GameSaveData {
           ? parsed.lastSquadIds
           : [...DEFAULT_SAVE.lastSquadIds],
       assistantOperatorId: parsed.assistantOperatorId ?? DEFAULT_SAVE.assistantOperatorId,
+      soundMuted: Boolean(parsed.soundMuted),
     };
   } catch {
     return { ...DEFAULT_SAVE };
@@ -71,6 +74,7 @@ export function clearSaveData(): GameSaveData {
     stageProgress: {},
     lastSquadIds: [...DEFAULT_SAVE.lastSquadIds],
     assistantOperatorId: DEFAULT_SAVE.assistantOperatorId,
+    soundMuted: loadSaveData().soundMuted,
   };
   writeSaveData(fresh);
   return fresh;

@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { soundManager } from './audio/SoundManager';
 import {
   clearSaveData,
   loadSaveData,
@@ -20,6 +21,18 @@ export function App() {
   const [saveData, setSaveData] = useState<GameSaveData>(() => loadSaveData());
   const [activeStage, setActiveStage] = useState<StageDef>(SANDBOX_STAGE);
   const [activeSquadIds, setActiveSquadIds] = useState<string[]>(() => loadSaveData().lastSquadIds);
+
+  useEffect(() => {
+    soundManager.setMuted(saveData.soundMuted);
+  }, [saveData.soundMuted]);
+
+  const handleToggleMute = useCallback(() => {
+    setSaveData((prev) => {
+      const updated = { ...prev, soundMuted: !prev.soundMuted };
+      writeSaveData(updated);
+      return updated;
+    });
+  }, []);
 
   const handleStartBattle = useCallback((stage: StageDef, squadIds: string[]) => {
     setSaveData((prev) => {
@@ -56,6 +69,8 @@ export function App() {
         key={activeStage.id}
         stage={activeStage}
         squadIds={activeSquadIds}
+        soundMuted={saveData.soundMuted}
+        onToggleMute={handleToggleMute}
         onExit={() => setScreen('stages')}
         onVictory={handleVictory}
       />

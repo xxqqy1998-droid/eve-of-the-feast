@@ -570,12 +570,22 @@ export class DessertBoardRenderer {
       scaleY = 1 - t * 0.14;
     }
     body.scale.set(scaleX, scaleY);
-    body.alpha = op.hitFlashTimer > 0 ? 0.65 : 1;
+    body.tint = op.hitFlashTimer > 0 ? 0xff8fa3 : 0xffffff;
+    body.alpha = 1;
 
-    // Draw HP bar, primary SP bar, block dots, selection highlight
+    // Draw HP bar, primary SP bar, buff rings, block dots, selection highlight
     hud.clear();
     if (isSelected) {
       hud.circle(0, 2, 28).stroke({ width: 3, color: 0xf59e0b, alpha: 0.9 });
+    }
+
+    if (op.buffs.length > 0) {
+      const topBuff = op.buffs[0];
+      hud.ellipse(0, 19, 24, 9).stroke({
+        width: 2.5,
+        color: hexToNum(topBuff.color),
+        alpha: 0.85,
+      });
     }
 
     const activeSkill = op.skills.find((s) => s.isActive);
@@ -738,9 +748,18 @@ export class DessertBoardRenderer {
       scaleY = 1 - t * 0.15;
     }
     body.scale.set(scaleX, scaleY);
-    body.alpha = enemy.hitFlashTimer > 0 ? 0.55 : 1;
+    body.tint = enemy.hitFlashTimer > 0 ? 0xffc2d1 : 0xffffff;
+    body.alpha = 1;
 
     hud.clear();
+    if (enemy.buffs.length > 0) {
+      const topBuff = enemy.buffs[0];
+      hud.ellipse(0, enemy.def.isFlying ? 18 : 17, 20, 7.5).stroke({
+        width: 2.2,
+        color: hexToNum(topBuff.color),
+        alpha: 0.85,
+      });
+    }
     const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
     const barY = hoverY - 33;
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
@@ -772,24 +791,26 @@ export class DessertBoardRenderer {
         const pos = this.tileToPixel(ev.x, ev.y);
         const isHeal = ev.damageType === 'heal';
         const isArts = ev.damageType === 'arts';
+        const prefix = isHeal ? '+' : '-';
+        const labelText = ev.isCrit ? `★${prefix}${ev.amount}` : `${prefix}${ev.amount}`;
         const txt = new Text({
-          text: isHeal ? `+${ev.amount}` : `-${ev.amount}`,
+          text: labelText,
           style: {
-            fontSize: 13,
-            fontWeight: '800',
-            fill: isHeal ? 0x10b981 : isArts ? 0x8b5cf6 : 0xe11d48,
-            stroke: { color: 0xffffff, width: 3 },
+            fontSize: ev.isCrit ? 16 : 13,
+            fontWeight: '900',
+            fill: isHeal ? 0x059669 : isArts ? 0x7c3aed : 0xe11d48,
+            stroke: { color: 0xffffff, width: ev.isCrit ? 3.5 : 3 },
           },
         });
         txt.anchor.set(0.5);
-        txt.position.set(pos.x + (Math.random() - 0.5) * 14, pos.y - 24);
+        txt.position.set(pos.x + (Math.random() - 0.5) * 14, pos.y - 26);
         this.fxLayer.addChild(txt);
         this.popups.push({
           text: txt,
           vx: (Math.random() - 0.5) * 18,
-          vy: -36,
-          life: 0.65,
-          maxLife: 0.65,
+          vy: ev.isCrit ? -44 : -36,
+          life: ev.isCrit ? 0.78 : 0.65,
+          maxLife: ev.isCrit ? 0.78 : 0.65,
         });
       } else if (ev.type === 'cost_gain') {
         const pos = this.tileToPixel(ev.x, ev.y);
@@ -869,6 +890,9 @@ export class DessertBoardRenderer {
       } else {
         pop.text.x += pop.vx * dt;
         pop.text.y += pop.vy * dt;
+        const progress = 1 - pop.life / pop.maxLife;
+        const popScale = progress < 0.25 ? 0.9 + (progress / 0.25) * 0.28 : 1.18 - (progress - 0.25) * 0.24;
+        pop.text.scale.set(Math.max(0.85, popScale));
         pop.text.alpha = Math.min(1, pop.life / (pop.maxLife * 0.45));
       }
     }
