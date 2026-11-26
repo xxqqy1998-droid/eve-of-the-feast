@@ -14,7 +14,14 @@ const SAVE_KEY = 'dessert_defense_save_v1';
 
 const DEFAULT_SAVE: GameSaveData = {
   stageProgress: {},
-  lastSquadIds: ['op-croissant', 'op-strawberry', 'op-macaron'],
+  lastSquadIds: [
+    'op-croissant',
+    'op-strawberry',
+    'op-macaron',
+    'op-pudding',
+    'op-blueberry',
+    'op-mint',
+  ],
   assistantOperatorId: 'op-croissant',
   soundMuted: false,
 };

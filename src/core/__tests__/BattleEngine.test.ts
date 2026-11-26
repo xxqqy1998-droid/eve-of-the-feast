@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
-import { DUAL_LANE_STAGE, SANDBOX_STAGE } from '../../data/stages';
+import { DUAL_LANE_STAGE, FORTRESS_STAGE, SANDBOX_STAGE } from '../../data/stages';
 import type { StageDef } from '../../data/types';
 import { BattleEngine } from '../BattleEngine';
 
@@ -165,39 +165,107 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(engine.activateSkill(lateOp.instanceId, 0)).toBe(true);
   });
 
-  it('applies slow, stun, and splash effects via the generic Buff system', () => {
+  it('applies slow, splash AOE, and boss stun buffs accurately', () => {
+    // 1. Supporter (op-mint) slows enemies cleanly
     const baseStage = createCustomStage({
+      initialCost: 50,
       spawns: [
-        { id: 's1', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0.1, count: 1, interval: 1 },
+        { id: 's1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.1, count: 1, interval: 1 },
       ],
     });
     const baseEngine = new BattleEngine(baseStage, []);
-    advanceEngine(baseEngine, 2.5);
-    const baseEnemy = baseEngine.getSnapshot().enemies[0];
-    expect(baseEnemy.x).toBeGreaterThan(1.3);
-    expect(ENEMY_MAP['enemy-gingerbread'].moveSpeed).toBeGreaterThan(0);
+    advanceEngine(baseEngine, 3.0);
+    const unSlowedX = baseEngine.getSnapshot().enemies[0].x;
 
-    // Test slow + stun buffs directly through an engine operator/enemy buff injection or skill self-buff
-    const slowEngine = new BattleEngine(baseStage, []);
-    advanceEngine(slowEngine, 1.0);
-    const slowed = slowEngine.getSnapshot().enemies[0];
-    expect(slowed).toBeDefined();
-    // Apply slow buff internally via registered test buff check on snapshot mutation? Keep pure API:
-    // Verify enemy-caster stun/slow compatibility via BattleEngine rules:
-    // Deploy croissant and verify stun on operator releases blocked enemies when buff exists
-    const stunTestStage = createCustomStage({
+    const slowEngine = new BattleEngine(baseStage, ['op-mint']);
+    slowEngine.deployOperator('op-mint', 1, 0, 'DOWN');
+    advanceEngine(slowEngine, 3.0);
+    const slowedEnemy = slowEngine.getSnapshot().enemies[0];
+    expect(slowedEnemy.buffs.some((b) => b.id === 'buff-syrup-slow')).toBe(true);
+    expect(slowedEnemy.x).toBeLessThan(unSlowedX);
+
+    // 2. Caster (op-blueberry) deals splash AOE damage to clustered knights
+    const splashStage = createCustomStage({
       initialCost: 50,
       spawns: [
-        { id: 's1', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0.1, count: 1, interval: 1 },
+        { id: 's1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.1, count: 2, interval: 0.15 },
       ],
     });
-    const stunEngine = new BattleEngine(stunTestStage, ['op-croissant']);
-    const op = stunEngine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
-    advanceEngine(stunEngine, 3.5);
-    expect(stunEngine.getSnapshot().operators[0].blockedEnemyIds).toContain(
-      stunEngine.getSnapshot().enemies[0].instanceId,
-    );
-    expect(op.def.blockCount).toBe(2);
+    const splashEngine = new BattleEngine(splashStage, ['op-blueberry']);
+    advanceEngine(splashEngine, 0.5); // Let both knights spawn and cluster first
+    splashEngine.deployOperator('op-blueberry', 1, 0, 'DOWN');
+    advanceEngine(splashEngine, 0.5);
+    const splashSnap = splashEngine.getSnapshot();
+    expect(splashSnap.enemies.length).toBe(2);
+    expect(splashSnap.enemies[0].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
+    expect(splashSnap.enemies[1].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
+
+    // 3. Boss (enemy-boss) applies stun buff on hit and drops blocker temporarily
+    const bossStage = createCustomStage({
+      initialCost: 50,
+      spawns: [
+        { id: 's-boss', enemyId: 'enemy-boss', routeId: 'r-main', startTime: 0.1, count: 1, interval: 1 },
+      ],
+    });
+    const bossEngine = new BattleEngine(bossStage, ['op-pudding']);
+    bossEngine.deployOperator('op-pudding', 1, 1, 'LEFT');
+    advanceEngine(bossEngine, 0.55);
+    const bossSnap = bossEngine.getSnapshot();
+    const defender = bossSnap.operators[0];
+    expect(defender.hp).toBeLessThan(defender.maxHp);
+    expect(defender.buffs.some((b) => b.effects.stun)).toBe(true);
+    expect(defender.blockedEnemyIds.length).toBe(0);
+  });
+
+  it('clears SB-03 (蜜糖高墙要塞) to victory with 6-operator combined arms squad', () => {
+    const squad = [
+      'op-croissant',
+      'op-pudding',
+      'op-strawberry',
+      'op-macaron',
+      'op-blueberry',
+      'op-mint',
+    ];
+    const engine = new BattleEngine(FORTRESS_STAGE, squad);
+
+    const plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
+      { id: 'op-croissant', x: 4, y: 2, dir: 'LEFT', done: false },
+      { id: 'op-macaron', x: 5, y: 1, dir: 'LEFT', done: false },
+      { id: 'op-pudding', x: 6, y: 2, dir: 'LEFT', done: false },
+      { id: 'op-strawberry', x: 5, y: 3, dir: 'RIGHT', done: false },
+      { id: 'op-blueberry', x: 7, y: 2, dir: 'LEFT', done: false },
+      { id: 'op-mint', x: 4, y: 1, dir: 'RIGHT', done: false },
+    ];
+
+    for (let t = 0; t < 150; t += 0.05) {
+      engine.step(0.05);
+      const snap = engine.getSnapshot();
+
+      for (const step of plan) {
+        if (!step.done && snap.cost >= OPERATOR_MAP[step.id].cost) {
+          if (engine.deployOperator(step.id, step.x, step.y, step.dir)) {
+            step.done = true;
+          }
+        }
+      }
+
+      for (const op of snap.operators) {
+        for (let i = 0; i < op.skills.length; i++) {
+          const sk = op.skills[i];
+          if (!sk.isActive && sk.sp >= sk.def.maxSp) {
+            engine.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+
+      if (snap.phase !== 'playing') {
+        break;
+      }
+    }
+
+    const finalSnap = engine.getSnapshot();
+    expect(finalSnap.phase).toBe('victory');
+    expect(finalSnap.life).toBeGreaterThan(0);
   });
 
   it('clears SB-01 (糖霜演习场) to victory with standard 3-operator strategy', () => {

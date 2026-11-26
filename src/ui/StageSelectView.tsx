@@ -215,10 +215,21 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
 
             {/* Squad Selector */}
             <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
-                <Users className="h-4 w-4 text-[#D97706]" />
-                出击编队（点击勾选上场干员，已选 {squadIds.length} 人）
-              </h3>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
+                  <Users className="h-4 w-4 text-[#D97706]" />
+                  出击编队（点击勾选上场干员，已选 {squadIds.length}/{OPERATORS.length} 人）
+                </h3>
+                {squadIds.length < OPERATORS.length && (
+                  <button
+                    type="button"
+                    onClick={() => setSquadIds(OPERATORS.map((o) => o.id))}
+                    className="cursor-pointer rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25] transition hover:bg-[#FAD6A5]"
+                  >
+                    全员上阵
+                  </button>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2.5">
                 {OPERATORS.map((op) => {
                   const selected = squadIds.includes(op.id);

@@ -841,7 +841,11 @@ export class BattleEngine {
             hitEnemyIds.add(enemy.instanceId);
             this.applyOperatorHit(op, enemy, stats.atk, stats.onHitBuffs, false);
 
-            if (op.def.role === 'sniper' || op.def.role === 'caster') {
+            if (
+              op.def.role === 'sniper' ||
+              op.def.role === 'caster' ||
+              op.def.role === 'supporter'
+            ) {
               this.pendingEvents.push({
                 type: 'projectile',
                 fromX: op.gridX,

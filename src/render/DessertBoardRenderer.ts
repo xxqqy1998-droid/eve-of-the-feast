@@ -507,6 +507,26 @@ export class DessertBoardRenderer {
       g.roundRect(-16, -23, 32, 9, 5)
         .fill({ color: secondary })
         .stroke({ width: 2.5, color: outline });
+    } else if (op.def.visual.motif === 'pudding') {
+      // Caramel pudding cap + mini shield crest
+      g.roundRect(-17, -23, 34, 9, 4)
+        .fill({ color: secondary })
+        .stroke({ width: 2.5, color: outline });
+      g.circle(0, -14, 4).fill({ color: 0xfff8ec }).stroke({ width: 1.5, color: outline });
+    } else if (op.def.visual.motif === 'blueberry') {
+      // Blueberry wizard beret
+      g.poly([
+        { x: -18, y: -15 },
+        { x: 0, y: -27 },
+        { x: 18, y: -15 },
+      ])
+        .fill({ color: secondary })
+        .stroke({ width: 2.5, color: outline });
+      g.circle(0, -27, 3.5).fill({ color: 0xfef08a }).stroke({ width: 1.5, color: outline });
+    } else if (op.def.visual.motif === 'mint') {
+      // Mint leaves hair clip
+      g.ellipse(-8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
+      g.ellipse(8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
     }
 
     // Squishy Trickcal-style cheeks & eyes
@@ -707,6 +727,29 @@ export class DessertBoardRenderer {
       g.circle(6, -2, 2.5).fill({ color: outline });
       g.circle(-9, 3, 3).fill({ color: cheek, alpha: 0.7 });
       g.circle(9, 3, 3).fill({ color: cheek, alpha: 0.7 });
+    } else if (enemy.def.visual.motif === 'knight') {
+      g.ellipse(0, 18, 19, 6.5).fill({ color: 0x431407, alpha: 0.24 });
+      g.roundRect(-18, -17, 36, 35, 13).fill({ color: primary }).stroke({ width: 3, color: outline });
+      // Caramel helmet visor + plume
+      g.roundRect(-16, -22, 32, 10, 4).fill({ color: secondary }).stroke({ width: 2.4, color: outline });
+      g.roundRect(-10, -7, 20, 5, 2).fill({ color: outline });
+    } else if (enemy.def.visual.motif === 'boss') {
+      g.ellipse(0, 21, 24, 8).fill({ color: 0x2a1810, alpha: 0.28 });
+      g.roundRect(-22, -21, 44, 42, 18).fill({ color: primary }).stroke({ width: 3.4, color: outline });
+      // Royal choco crown
+      g.poly([
+        { x: -16, y: -19 },
+        { x: -10, y: -30 },
+        { x: 0, y: -23 },
+        { x: 10, y: -30 },
+        { x: 16, y: -19 },
+      ])
+        .fill({ color: 0xfacc15 })
+        .stroke({ width: 2.2, color: outline });
+      g.circle(-7, -2, 3.2).fill({ color: secondary });
+      g.circle(7, -2, 3.2).fill({ color: secondary });
+      g.circle(-11, 5, 4).fill({ color: cheek, alpha: 0.7 });
+      g.circle(11, 5, 4).fill({ color: cheek, alpha: 0.7 });
     } else {
       // Gingerbread soldier
       g.ellipse(0, 17, 16, 6).fill({ color: 0x402218, alpha: 0.2 });

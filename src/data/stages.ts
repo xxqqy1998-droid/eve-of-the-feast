@@ -232,4 +232,114 @@ export const DUAL_LANE_STAGE: StageDef = {
   ],
 };
 
-export const STAGES: StageDef[] = [SANDBOX_STAGE, DUAL_LANE_STAGE];
+export const FORTRESS_STAGE: StageDef = {
+  id: 'stage-sandbox-03',
+  code: 'SB-03',
+  name: '蜜糖高墙要塞',
+  subtitle: '重甲与领主强袭',
+  description: '焦糖重甲骑士与黑森林甜点领主联手来袭！利用十字防线布置重装、群体术师、减速辅助与医疗，稳固防线吧。',
+  cols: 10,
+  rows: 6,
+  initialCost: 20,
+  maxCost: 99,
+  costRegenPerSec: 1.2,
+  initialLife: 5,
+  tiles: [
+    ['wall', 'high', 'high', 'high', 'wall', 'high', 'high', 'high', 'wall', 'wall'],
+    ['spawn', 'ground', 'ground', 'high', 'high', 'high', 'ground', 'ground', 'ground', 'goal'],
+    ['wall', 'wall', 'ground', 'ground', 'ground', 'ground', 'ground', 'high', 'wall', 'wall'],
+    ['wall', 'wall', 'high', 'high', 'ground', 'high', 'ground', 'high', 'wall', 'wall'],
+    ['spawn', 'ground', 'ground', 'ground', 'ground', 'high', 'ground', 'ground', 'ground', 'goal'],
+    ['wall', 'high', 'high', 'high', 'wall', 'high', 'high', 'wall', 'wall', 'wall'],
+  ],
+  routes: [
+    {
+      id: 'sb3-top',
+      label: '北翼走廊',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 2, y: 1 },
+        { x: 2, y: 2 },
+        { x: 6, y: 2 },
+        { x: 6, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+    {
+      id: 'sb3-bot',
+      label: '南翼地道',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 4 },
+        { x: 4, y: 4 },
+        { x: 4, y: 2 },
+        { x: 6, y: 2 },
+        { x: 6, y: 4 },
+        { x: 9, y: 4 },
+      ],
+    },
+    {
+      id: 'sb3-air',
+      label: '高空切入',
+      isAirRoute: true,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 5, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+  ],
+  spawns: [
+    {
+      id: 'sb3-w1',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'sb3-top',
+      startTime: 2.0,
+      count: 3,
+      interval: 3.5,
+    },
+    {
+      id: 'sb3-w2',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'sb3-bot',
+      startTime: 8.0,
+      count: 3,
+      interval: 3.5,
+    },
+    {
+      id: 'sb3-w3-air',
+      enemyId: 'enemy-drone',
+      routeId: 'sb3-air',
+      startTime: 16.0,
+      count: 3,
+      interval: 4.5,
+    },
+    {
+      id: 'sb3-w4-knight',
+      enemyId: 'enemy-knight',
+      routeId: 'sb3-top',
+      startTime: 22.0,
+      count: 2,
+      interval: 6.5,
+    },
+    {
+      id: 'sb3-w5-caster',
+      enemyId: 'enemy-caster',
+      routeId: 'sb3-bot',
+      startTime: 30.0,
+      count: 2,
+      interval: 5.0,
+    },
+    {
+      id: 'sb3-w6-boss',
+      enemyId: 'enemy-boss',
+      routeId: 'sb3-top',
+      startTime: 40.0,
+      count: 1,
+      interval: 1.0,
+    },
+  ],
+};
+
+export const STAGES: StageDef[] = [SANDBOX_STAGE, DUAL_LANE_STAGE, FORTRESS_STAGE];

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Crosshair, Shield, Sparkles, Swords } from 'lucide-react';
+import { ROLE_FULL_LABELS, SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
 import { OPERATORS } from '../data/operators';
 import type { OperatorDef } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
@@ -7,24 +8,6 @@ import { ChibiAvatar } from './ChibiAvatar';
 interface OperatorRosterViewProps {
   onBack: () => void;
 }
-
-const ROLE_LABELS: Record<string, string> = {
-  vanguard: '先锋 · VANGUARD',
-  medic: '医疗 · MEDIC',
-  sniper: '狙击 · SNIPER',
-};
-
-const SP_TYPE_LABELS: Record<string, string> = {
-  auto: '自动回复',
-  attack: '攻击回复',
-  hit: '受击回复',
-};
-
-const TRIGGER_LABELS: Record<string, string> = {
-  manual: '手动触发',
-  auto: '自动触发',
-  passive: '常驻被动',
-};
 
 function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
   const minDx = Math.min(0, ...operator.range.map((r) => r.dx));
@@ -125,7 +108,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                     </span>
                   </div>
                   <div className="mt-0.5 text-[11px] font-bold text-[#9A5B25]">
-                    {ROLE_LABELS[op.role] ?? op.role}
+                    {ROLE_FULL_LABELS[op.role]}
                   </div>
                   <div className="mt-1 flex items-center gap-2 text-[10px] font-semibold text-[#8C6D56]">
                     <span>{op.deployType === 'ground' ? '地面部署' : '高台部署'}</span>
@@ -151,7 +134,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
               <div>
                 <div className="mb-1 flex items-center gap-2">
                   <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25]">
-                    {ROLE_LABELS[selected.role] ?? selected.role}
+                    {ROLE_FULL_LABELS[selected.role]}
                   </span>
                   <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-extrabold text-[#065F46]">
                     {selected.deployType === 'ground' ? '近战位（地面）' : '远程位（高台）'}

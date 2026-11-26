@@ -9,13 +9,15 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
   const isEnemy =
     visual.motif === 'gingerbread' ||
     visual.motif === 'truffle' ||
-    visual.motif === 'marshmallow';
+    visual.motif === 'marshmallow' ||
+    visual.motif === 'knight' ||
+    visual.motif === 'boss';
 
   return (
     <svg
       width={size}
       height={size}
-      viewBox="-30 -34 60 62"
+      viewBox="-32 -34 64 64"
       className="select-none shrink-0"
       aria-hidden="true"
     >
@@ -68,6 +70,68 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
           stroke={visual.outlineColor}
           strokeWidth="2.5"
         />
+      )}
+      {visual.motif === 'pudding' && (
+        <g>
+          <rect
+            x="-17"
+            y="-23"
+            width="34"
+            height="9"
+            rx="4"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2.5"
+          />
+          <circle
+            cx="0"
+            cy="-14"
+            r="4"
+            fill="#FFF8EC"
+            stroke={visual.outlineColor}
+            strokeWidth="1.5"
+          />
+        </g>
+      )}
+      {visual.motif === 'blueberry' && (
+        <g>
+          <polygon
+            points="-18,-14 0,-27 18,-14"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2.5"
+          />
+          <circle
+            cx="0"
+            cy="-27"
+            r="3.5"
+            fill="#FEF08A"
+            stroke={visual.outlineColor}
+            strokeWidth="1.5"
+          />
+        </g>
+      )}
+      {visual.motif === 'mint' && (
+        <g>
+          <ellipse
+            cx="-8"
+            cy="-20"
+            rx="7"
+            ry="4"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2"
+          />
+          <ellipse
+            cx="8"
+            cy="-20"
+            rx="7"
+            ry="4"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2"
+          />
+        </g>
       )}
 
       {/* Enemy Variants */}
@@ -174,6 +238,57 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
           <circle cx="-6" cy="0" r="2.4" fill={visual.outlineColor} />
           <circle cx="6" cy="0" r="2.4" fill={visual.outlineColor} />
           <circle cx="0" cy="8" r="3" fill="#FFF8EC" />
+        </g>
+      )}
+
+      {visual.motif === 'knight' && (
+        <g>
+          <rect
+            x="-18"
+            y="-16"
+            width="36"
+            height="34"
+            rx="13"
+            fill={visual.primaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="3"
+          />
+          <rect
+            x="-16"
+            y="-22"
+            width="32"
+            height="10"
+            rx="4"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2.4"
+          />
+          <rect x="-10" y="-6" width="20" height="5" rx="2" fill={visual.outlineColor} />
+        </g>
+      )}
+
+      {visual.motif === 'boss' && (
+        <g>
+          <rect
+            x="-21"
+            y="-18"
+            width="42"
+            height="40"
+            rx="17"
+            fill={visual.primaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="3.2"
+          />
+          <polygon
+            points="-15,-17 -9,-29 0,-22 9,-29 15,-17"
+            fill="#FACC15"
+            stroke={visual.outlineColor}
+            strokeWidth="2.2"
+          />
+          <circle cx="-7" cy="-1" r="3.2" fill={visual.secondaryColor} />
+          <circle cx="7" cy="-1" r="3.2" fill={visual.secondaryColor} />
+          <circle cx="-11" cy="6" r="3.8" fill={visual.cheekColor} opacity="0.75" />
+          <circle cx="11" cy="6" r="3.8" fill={visual.cheekColor} opacity="0.75" />
         </g>
       )}
 

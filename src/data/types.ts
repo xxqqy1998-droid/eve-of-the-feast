@@ -11,7 +11,14 @@ export interface OffsetPos {
   dy: number;
 }
 
-export type OperatorRole = 'vanguard' | 'medic' | 'sniper' | 'guard' | 'defender' | 'caster';
+export type OperatorRole =
+  | 'vanguard'
+  | 'medic'
+  | 'sniper'
+  | 'guard'
+  | 'defender'
+  | 'caster'
+  | 'supporter';
 
 export type DeployTerrain = 'ground' | 'high' | 'all';
 

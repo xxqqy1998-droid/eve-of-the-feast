@@ -25,6 +25,7 @@ import {
 import { soundManager } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import type { BattleSnapshot } from '../core/types';
+import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATOR_MAP } from '../data/operators';
 import { calculateClearStars } from '../data/saveStore';
 import type { Direction, StageDef } from '../data/types';
@@ -45,19 +46,6 @@ interface BattleViewProps {
   onExit?: () => void;
   onVictory?: (stageId: string, stars: number) => void;
 }
-
-const ROLE_LABELS: Record<string, string> = {
-  vanguard: '先锋',
-  medic: '医疗',
-  sniper: '狙击',
-};
-
-const DIRECTION_LABELS: Record<Direction, string> = {
-  UP: '朝上',
-  DOWN: '朝下',
-  LEFT: '朝左',
-  RIGHT: '朝右',
-};
 
 function computeDirectionFromDelta(dx: number, dy: number): Direction {
   if (Math.abs(dx) >= Math.abs(dy)) {
@@ -780,7 +768,7 @@ export function BattleView({
                           {selectedOperator.def.name}
                         </span>
                         <span className="shrink-0 rounded-md bg-[#FDEBD2]/90 px-1 py-0.5 text-[9px] font-bold text-[#9A5B25]">
-                          {ROLE_LABELS[selectedOperator.def.role] ?? selectedOperator.def.role}
+                          {ROLE_SHORT_LABELS[selectedOperator.def.role]}
                         </span>
                       </div>
                       <div className="text-[10px] font-semibold text-[#785A43]">
@@ -1165,7 +1153,7 @@ export function BattleView({
                     {card.def.name}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[#8C6D56]">
-                    <span>{ROLE_LABELS[card.def.role]}</span>
+                    <span>{ROLE_SHORT_LABELS[card.def.role]}</span>
                     <span>·</span>
                     <span>{deployLabel}</span>
                   </div>
