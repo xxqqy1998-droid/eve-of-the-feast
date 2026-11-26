@@ -38,6 +38,31 @@ export const OPERATORS: OperatorDef[] = [
           atkMultiplier: 1.25,
         },
       },
+      {
+        id: 'sk-butter-guard',
+        name: '黄油旋风护盾',
+        description: '立即获得 5 点费用，并赋予自身 7 秒护盾：防御 +35%、攻速 +40、每秒恢复 60 点生命。',
+        accentColor: '#FB923C',
+        spType: 'attack',
+        triggerType: 'manual',
+        initSp: 3,
+        maxSp: 8,
+        duration: 7,
+        effects: {
+          instantCostGain: 5,
+          selfBuff: {
+            id: 'buff-butter-guard',
+            label: '黄油护盾',
+            duration: 7,
+            color: '#FB923C',
+            effects: {
+              defMultiplier: 1.35,
+              aspdBonus: 40,
+              hotPerSec: 60,
+            },
+          },
+        },
+      },
     ],
     visual: {
       primaryColor: '#FAD6A5',

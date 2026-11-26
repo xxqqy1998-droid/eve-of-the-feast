@@ -1,6 +1,6 @@
 import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
-import type { Direction, OperatorDef, StageDef } from '../data/types';
+import type { BuffDef, Direction, OperatorDef, StageDef } from '../data/types';
 import {
   canDeployOnTile,
   computeRemainingRouteDistance,
@@ -12,6 +12,7 @@ import type {
   BattleEvent,
   BattlePhase,
   BattleSnapshot,
+  BuffInstance,
   DeployCardState,
   EnemyInstance,
   OperatorInstance,
@@ -219,6 +220,7 @@ export class BattleEngine {
       maxHp: card.def.maxHp,
       attackCooldown: 0.15,
       skills,
+      buffs: [],
       blockedEnemyIds: [],
       hitFlashTimer: 0,
       attackAnimTimer: 0,
@@ -226,6 +228,11 @@ export class BattleEngine {
     };
 
     this.operators.push(instance);
+    this.pendingEvents.push({
+      type: 'deploy',
+      x: gridX,
+      y: gridY,
+    });
     return instance;
   }
 
@@ -276,6 +283,10 @@ export class BattleEngine {
         y: op.gridY,
         amount: gain,
       });
+    }
+
+    if (skill.def.effects.selfBuff) {
+      this.applyBuffToList(op.buffs, skill.def.effects.selfBuff);
     }
 
     if (skill.def.duration > 0) {
@@ -375,9 +386,75 @@ export class BattleEngine {
         route.waypoints,
         nextIdx,
       ),
+      buffs: [],
     };
 
     this.enemies.push(enemy);
+  }
+
+  private applyBuffToList(list: BuffInstance[], def: BuffDef): void {
+    const existing = list.find((b) => b.id === def.id);
+    if (existing) {
+      existing.duration = def.duration;
+      existing.remaining = def.duration;
+      existing.effects = def.effects;
+      return;
+    }
+    list.push({
+      id: def.id,
+      label: def.label,
+      color: def.color,
+      duration: def.duration,
+      remaining: def.duration,
+      tickTimer: 0.5,
+      effects: def.effects,
+    });
+  }
+
+  private isUnitStunned(buffs: BuffInstance[]): boolean {
+    return buffs.some((b) => b.effects.stun);
+  }
+
+  private tickBuffList(
+    unit: { hp: number; maxHp: number; buffs: BuffInstance[] },
+    pos: { x: number; y: number },
+    dt: number,
+  ): void {
+    for (let i = unit.buffs.length - 1; i >= 0; i--) {
+      const buff = unit.buffs[i];
+      buff.remaining -= dt;
+      buff.tickTimer -= dt;
+
+      while (buff.tickTimer <= 0 && buff.remaining > -0.001) {
+        buff.tickTimer += 0.5;
+        if (buff.effects.hotPerSec && unit.hp > 0 && unit.hp < unit.maxHp) {
+          const heal = Math.max(1, Math.round(buff.effects.hotPerSec * 0.5));
+          unit.hp = Math.min(unit.maxHp, unit.hp + heal);
+          this.pendingEvents.push({
+            type: 'hit',
+            x: pos.x,
+            y: pos.y,
+            amount: heal,
+            damageType: 'heal',
+          });
+        }
+        if (buff.effects.dotPerSec && unit.hp > 0) {
+          const dot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
+          unit.hp = Math.max(0, unit.hp - dot);
+          this.pendingEvents.push({
+            type: 'hit',
+            x: pos.x,
+            y: pos.y,
+            amount: dot,
+            damageType: 'arts',
+          });
+        }
+      }
+
+      if (buff.remaining <= 0) {
+        unit.buffs.splice(i, 1);
+      }
+    }
   }
 
   private updateOperatorsTimersAndSkills(dt: number): void {
@@ -386,6 +463,7 @@ export class BattleEngine {
       op.attackAnimTimer = Math.max(0, op.attackAnimTimer - dt);
       op.spawnAnimTimer = Math.max(0, op.spawnAnimTimer - dt);
       op.attackCooldown = Math.max(0, op.attackCooldown - dt);
+      this.tickBuffList(op, { x: op.gridX, y: op.gridY }, dt);
 
       for (let i = 0; i < op.skills.length; i++) {
         const skill = op.skills[i];
@@ -411,6 +489,16 @@ export class BattleEngine {
     const activeOpMap = new Map(this.operators.map((o) => [o.instanceId, o]));
 
     for (const op of this.operators) {
+      if (this.isUnitStunned(op.buffs)) {
+        for (const eid of op.blockedEnemyIds) {
+          const enemy = activeEnemyMap.get(eid);
+          if (enemy && enemy.blockedByOperatorId === op.instanceId) {
+            enemy.blockedByOperatorId = null;
+          }
+        }
+        op.blockedEnemyIds = [];
+        continue;
+      }
       op.blockedEnemyIds = op.blockedEnemyIds.filter((eid) => {
         const e = activeEnemyMap.get(eid);
         return Boolean(e && e.hp > 0 && e.blockedByOperatorId === op.instanceId);
@@ -423,12 +511,13 @@ export class BattleEngine {
         continue;
       }
 
-      // Keep existing block if blocker still alive and still close enough
+      // Keep existing block if blocker still alive, unstunned, and close enough
       if (enemy.blockedByOperatorId) {
         const blocker = activeOpMap.get(enemy.blockedByOperatorId);
         if (
           blocker &&
           blocker.hp > 0 &&
+          !this.isUnitStunned(blocker.buffs) &&
           distanceBetween(enemy.x, enemy.y, blocker.gridX, blocker.gridY) <= 0.65
         ) {
           continue;
@@ -441,12 +530,12 @@ export class BattleEngine {
         enemy.blockedByOperatorId = null;
       }
 
-      // Try to find an available ground operator on or very near the enemy's position
-      // Prefer more recently deployed operators if multiple overlap (standard grid ensures 1 per tile)
+      // Try to find an available unstunned ground operator on or very near the enemy's position
       const candidates = this.operators
         .filter(
           (op) =>
             op.hp > 0 &&
+            !this.isUnitStunned(op.buffs) &&
             op.def.blockCount > op.blockedEnemyIds.length &&
             distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= 0.45,
         )
@@ -469,6 +558,10 @@ export class BattleEngine {
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
       enemy.attackPauseTimer = Math.max(0, enemy.attackPauseTimer - dt);
       enemy.isAttackingRanged = false;
+      this.tickBuffList(enemy, { x: enemy.x, y: enemy.y }, dt);
+      if (enemy.hp <= 0 || this.isUnitStunned(enemy.buffs)) {
+        continue;
+      }
 
       // Case 1: Blocked by a ground operator -> stop and attack blocker
       if (enemy.blockedByOperatorId) {
@@ -501,13 +594,19 @@ export class BattleEngine {
         }
       }
 
-      // Case 3: Move along route waypoints
+      // Case 3: Move along route waypoints (respecting slow buffs)
       if (enemy.nextWaypointIndex < enemy.waypoints.length) {
         const targetWp = enemy.waypoints[enemy.nextWaypointIndex];
         const dx = targetWp.x - enemy.x;
         const dy = targetWp.y - enemy.y;
         const dist = Math.hypot(dx, dy);
-        const stepDist = enemy.def.moveSpeed * dt;
+        let speedMult = 1;
+        for (const buff of enemy.buffs) {
+          if (buff.effects.moveSpeedMultiplier !== undefined) {
+            speedMult = Math.min(speedMult, buff.effects.moveSpeedMultiplier);
+          }
+        }
+        const stepDist = enemy.def.moveSpeed * Math.max(0, speedMult) * dt;
 
         if (Math.abs(dx) > 0.01) {
           enemy.facingLeft = dx < 0;
@@ -551,15 +650,20 @@ export class BattleEngine {
 
   private performEnemyAttack(enemy: EnemyInstance, target: OperatorInstance): void {
     enemy.attackAnimTimer = 0.18;
+    const targetStats = this.getEffectiveOperatorStats(target);
     const damage = this.calculateDamage(
       enemy.def.atk,
       enemy.def.damageType,
-      target.def.def,
+      targetStats.def,
       target.def.res,
     );
 
     target.hp = Math.max(0, target.hp - damage);
     target.hitFlashTimer = 0.14;
+
+    if (enemy.def.onHitBuff) {
+      this.applyBuffToList(target.buffs, enemy.def.onHitBuff);
+    }
 
     // Charge hit-recovery SP on target operator if any skill uses 'hit'
     for (let i = 0; i < target.skills.length; i++) {
@@ -592,17 +696,29 @@ export class BattleEngine {
 
   private getEffectiveOperatorStats(op: OperatorInstance): {
     atk: number;
+    def: number;
     attackInterval: number;
     maxTargets: number;
+    splashRadius: number;
+    onHitBuffs: BuffDef[];
   } {
     let atkMult = 1;
+    let defMult = 1;
     let aspdBonus = 0;
     let maxTargets = 1;
+    let splashRadius = op.def.splashRadius ?? 0;
+    const onHitBuffs: BuffDef[] = [];
+    if (op.def.onHitBuff) {
+      onHitBuffs.push(op.def.onHitBuff);
+    }
 
     for (const sk of op.skills) {
       if (!sk.isActive) continue;
       if (sk.def.effects.atkMultiplier) {
         atkMult *= sk.def.effects.atkMultiplier;
+      }
+      if (sk.def.effects.defMultiplier) {
+        defMult *= sk.def.effects.defMultiplier;
       }
       if (sk.def.effects.aspdBonus) {
         aspdBonus += sk.def.effects.aspdBonus;
@@ -610,19 +726,57 @@ export class BattleEngine {
       if (sk.def.effects.maxTargets) {
         maxTargets = Math.max(maxTargets, sk.def.effects.maxTargets);
       }
+      if (sk.def.effects.aoeSplashRadius) {
+        splashRadius = Math.max(splashRadius, sk.def.effects.aoeSplashRadius);
+      }
+      if (sk.def.effects.onHitBuff) {
+        onHitBuffs.push(sk.def.effects.onHitBuff);
+      }
+    }
+
+    for (const buff of op.buffs) {
+      if (buff.effects.atkMultiplier) atkMult *= buff.effects.atkMultiplier;
+      if (buff.effects.defMultiplier) defMult *= buff.effects.defMultiplier;
+      if (buff.effects.aspdBonus) aspdBonus += buff.effects.aspdBonus;
     }
 
     const effectiveAspd = Math.max(20, 100 + aspdBonus);
     return {
       atk: Math.round(op.def.atk * atkMult),
+      def: Math.round(op.def.def * defMult),
       attackInterval: op.def.attackInterval * (100 / effectiveAspd),
       maxTargets,
+      splashRadius,
+      onHitBuffs,
     };
+  }
+
+  private applyOperatorHit(
+    op: OperatorInstance,
+    enemy: EnemyInstance,
+    atk: number,
+    onHitBuffs: BuffDef[],
+    isSplash: boolean,
+  ): void {
+    const dmg = this.calculateDamage(atk, op.def.damageType as 'physical' | 'arts', enemy.def.def, enemy.def.res);
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    enemy.hitFlashTimer = 0.14;
+    for (const buff of onHitBuffs) {
+      this.applyBuffToList(enemy.buffs, buff);
+    }
+    this.pendingEvents.push({
+      type: 'hit',
+      x: enemy.x,
+      y: enemy.y,
+      amount: dmg,
+      damageType: op.def.damageType,
+      isCrit: !isSplash && atk > op.def.atk * 1.15,
+    });
   }
 
   private updateOperatorActions(_dt: number): void {
     for (const op of this.operators) {
-      if (op.hp <= 0 || op.attackCooldown > 0) continue;
+      if (op.hp <= 0 || op.attackCooldown > 0 || this.isUnitStunned(op.buffs)) continue;
 
       const attackTiles = getOperatorAttackTiles(
         op.gridX,
@@ -670,6 +824,7 @@ export class BattleEngine {
               y: ally.gridY,
               amount: healAmount,
               damageType: 'heal',
+              isCrit: stats.atk > op.def.atk * 1.25,
             });
           }
         }
@@ -681,15 +836,10 @@ export class BattleEngine {
           op.attackCooldown = stats.attackInterval;
           this.grantAttackSp(op);
 
+          const hitEnemyIds = new Set<string>();
           for (const enemy of targets) {
-            const dmg = this.calculateDamage(
-              stats.atk,
-              op.def.damageType,
-              enemy.def.def,
-              enemy.def.res,
-            );
-            enemy.hp = Math.max(0, enemy.hp - dmg);
-            enemy.hitFlashTimer = 0.14;
+            hitEnemyIds.add(enemy.instanceId);
+            this.applyOperatorHit(op, enemy, stats.atk, stats.onHitBuffs, false);
 
             if (op.def.role === 'sniper' || op.def.role === 'caster') {
               this.pendingEvents.push({
@@ -703,13 +853,16 @@ export class BattleEngine {
               });
             }
 
-            this.pendingEvents.push({
-              type: 'hit',
-              x: enemy.x,
-              y: enemy.y,
-              amount: dmg,
-              damageType: op.def.damageType,
-            });
+            if (stats.splashRadius > 0) {
+              for (const nearby of this.enemies) {
+                if (nearby.hp <= 0 || hitEnemyIds.has(nearby.instanceId)) continue;
+                if (nearby.def.isFlying && !op.def.canTargetAir) continue;
+                if (distanceBetween(enemy.x, enemy.y, nearby.x, nearby.y) <= stats.splashRadius) {
+                  hitEnemyIds.add(nearby.instanceId);
+                  this.applyOperatorHit(op, nearby, stats.atk, stats.onHitBuffs, true);
+                }
+              }
+            }
           }
         }
       }
@@ -829,7 +982,7 @@ export class BattleEngine {
     }
 
     const allSpawned = this.scheduledSpawns.every((s) => s.spawned);
-    if (allSpawned && this.enemies.length === 0) {
+    if (this.scheduledSpawns.length > 0 && allSpawned && this.enemies.length === 0) {
       this.phase = 'victory';
     }
   }
@@ -854,9 +1007,13 @@ export class BattleEngine {
       operators: this.operators.map((op) => ({
         ...op,
         skills: op.skills.map((s) => ({ ...s })),
+        buffs: op.buffs.map((b) => ({ ...b })),
         blockedEnemyIds: [...op.blockedEnemyIds],
       })),
-      enemies: this.enemies.map((e) => ({ ...e })),
+      enemies: this.enemies.map((e) => ({
+        ...e,
+        buffs: e.buffs.map((b) => ({ ...b })),
+      })),
     };
   }
 }

@@ -1,4 +1,5 @@
 import type {
+  BuffEffect,
   DamageType,
   Direction,
   EnemyDef,
@@ -15,6 +16,16 @@ export interface SkillInstance {
   activeRemaining: number;
 }
 
+export interface BuffInstance {
+  id: string;
+  label: string;
+  color: string;
+  duration: number;
+  remaining: number;
+  tickTimer: number;
+  effects: BuffEffect;
+}
+
 export interface OperatorInstance {
   instanceId: string;
   def: OperatorDef;
@@ -27,6 +38,7 @@ export interface OperatorInstance {
   attackCooldown: number;
   /** Multi-skill instances supported natively */
   skills: SkillInstance[];
+  buffs: BuffInstance[];
   blockedEnemyIds: string[];
   hitFlashTimer: number;
   attackAnimTimer: number;
@@ -52,6 +64,7 @@ export interface EnemyInstance {
   hitFlashTimer: number;
   attackAnimTimer: number;
   remainingDistance: number;
+  buffs: BuffInstance[];
 }
 
 export interface DeployCardState {
@@ -64,6 +77,11 @@ export interface DeployCardState {
 export type BattlePhase = 'playing' | 'victory' | 'defeat';
 
 export type BattleEvent =
+  | {
+      type: 'deploy';
+      x: number;
+      y: number;
+    }
   | {
       type: 'projectile';
       fromX: number;

@@ -21,15 +21,45 @@ export type SpRecoveryType = 'auto' | 'attack' | 'hit';
 
 export type SkillTriggerType = 'manual' | 'auto' | 'passive';
 
+export interface BuffEffect {
+  /** Multiplier on movement speed (e.g. 0.55 = 45% slow) */
+  moveSpeedMultiplier?: number;
+  /** Stun disables movement, attacks, and blocking */
+  stun?: boolean;
+  atkMultiplier?: number;
+  defMultiplier?: number;
+  aspdBonus?: number;
+  /** Damage over time per second (applied every 0.5s) */
+  dotPerSec?: number;
+  /** Heal over time per second (applied every 0.5s) */
+  hotPerSec?: number;
+}
+
+export interface BuffDef {
+  id: string;
+  label: string;
+  duration: number;
+  color: string;
+  effects: BuffEffect;
+}
+
 export interface SkillEffects {
   /** Instant DP gain upon activation */
   instantCostGain?: number;
   /** Attack multiplier while active (e.g., 1.25 = +25% ATK) */
   atkMultiplier?: number;
+  /** Defense multiplier while active */
+  defMultiplier?: number;
   /** Attack speed bonus percentage while active (e.g., 80 = +80 ASPD) */
   aspdBonus?: number;
   /** Max simultaneous targets while active (e.g., medic healing 2 allies) */
   maxTargets?: number;
+  /** Splash damage radius in tiles */
+  aoeSplashRadius?: number;
+  /** Buff applied to targets hit while skill is active */
+  onHitBuff?: BuffDef;
+  /** Buff applied to self upon activation */
+  selfBuff?: BuffDef;
 }
 
 export interface SkillDef {
@@ -52,7 +82,18 @@ export interface CharacterVisualDef {
   secondaryColor: string;
   outlineColor: string;
   cheekColor: string;
-  motif: 'croissant' | 'strawberry' | 'macaron' | 'gingerbread' | 'truffle' | 'marshmallow';
+  motif:
+    | 'croissant'
+    | 'strawberry'
+    | 'macaron'
+    | 'pudding'
+    | 'blueberry'
+    | 'mint'
+    | 'gingerbread'
+    | 'truffle'
+    | 'marshmallow'
+    | 'knight'
+    | 'boss';
   /** Reserved for future AI-generated portrait & spritesheet replacement */
   portraitUrl?: string;
   spriteUrl?: string;
@@ -76,6 +117,10 @@ export interface OperatorDef {
   damageType: DamageType;
   canTargetAir: boolean;
   prioritizeAir?: boolean;
+  /** Optional base splash radius for AOE casters/snipers */
+  splashRadius?: number;
+  /** Optional base buff applied on every hit */
+  onHitBuff?: BuffDef;
   range: OffsetPos[];
   /** Multi-skill slot architecture: supports 1..N equipped skills natively */
   skills: SkillDef[];
@@ -97,6 +142,8 @@ export interface EnemyDef {
   damageType: 'physical' | 'arts';
   canAttackHighGround: boolean;
   lifePointCost: number;
+  /** Optional buff applied to attacked operators (e.g. stun) */
+  onHitBuff?: BuffDef;
   visual: CharacterVisualDef;
 }
 
