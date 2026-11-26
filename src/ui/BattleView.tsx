@@ -1,15 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Coins,
   FastForward,
   Heart,
   Pause,
   Play,
+  Radar,
   RotateCcw,
   Shield,
+  ShieldCheck,
+  SkipForward,
   Sparkles,
   Swords,
+  Trophy,
   Undo2,
+  Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import { BattleEngine } from '../core/BattleEngine';
 import type { BattleSnapshot } from '../core/types';
@@ -52,6 +59,8 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
+  const [showDebugPanel, setShowDebugPanel] = useState(false);
+  const [showEnemyRanges, setShowEnemyRanges] = useState(false);
 
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
   const [isDraggingDirection, setIsDraggingDirection] = useState(false);
@@ -61,6 +70,7 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const deployPreviewRef = useRef<DeployPreviewState | null>(null);
   const selectedOpIdRef = useRef<string | null>(null);
+  const showEnemyRangesRef = useRef<boolean>(false);
 
   useEffect(() => {
     deployPreviewRef.current = deployPreview;
@@ -71,8 +81,54 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
   }, [selectedOpId]);
 
   useEffect(() => {
+    showEnemyRangesRef.current = showEnemyRanges;
+  }, [showEnemyRanges]);
+
+  useEffect(() => {
     engineRef.current?.setPreviewSlowMo(Boolean(deployPreview));
   }, [deployPreview]);
+
+  // Global keyboard shortcuts (capture phase prevents focused buttons from hijacking Space)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        e.stopPropagation();
+        const eng = engineRef.current;
+        if (!eng) return;
+        eng.togglePaused();
+        setSnapshot(eng.getSnapshot());
+        return;
+      }
+
+      if (e.code === 'Escape') {
+        if (deployPreviewRef.current) {
+          setDeployPreview(null);
+          setDraggingCardId(null);
+          setIsDraggingDirection(false);
+          setPointerPos(null);
+        } else if (selectedOpIdRef.current) {
+          setSelectedOpId(null);
+        }
+        return;
+      }
+
+      if (e.key === '1' || e.key === '2') {
+        const eng = engineRef.current;
+        if (!eng) return;
+        eng.setTimeScale(e.key === '2' ? 2 : 1);
+        setSnapshot(eng.getSnapshot());
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
+  }, []);
 
   // Mount PixiJS renderer & 60fps simulation loop
   useEffect(() => {
@@ -105,6 +161,7 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
           events,
           selectedOpIdRef.current,
           deployPreviewRef.current,
+          { showEnemyRanges: showEnemyRangesRef.current },
         );
 
         uiAcc += dt;
@@ -408,7 +465,27 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={handleToggleSpeed}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setShowDebugPanel((prev) => !prev);
+            }}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+              showDebugPanel
+                ? 'border-[#8B5CF6] bg-[#EDE9FE] text-[#5B21B6]'
+                : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
+            }`}
+            title="展开或收起沙盒调试工具条"
+          >
+            <Wrench className="h-3.5 w-3.5" />
+            沙盒调试
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleToggleSpeed();
+            }}
             className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
               snapshot.timeScale === 2
                 ? 'border-[#F59E0B] bg-[#FEF08A] text-[#78350F]'
@@ -421,20 +498,27 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
 
           <button
             type="button"
-            onClick={handleTogglePause}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleTogglePause();
+            }}
             className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
               snapshot.isPaused
                 ? 'border-[#FB7185] bg-[#FFE4E6] text-[#9F1239]'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
             }`}
+            title="空格键 (Space) 快速暂停/继续"
           >
             {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            {snapshot.isPaused ? '继续' : '暂停'}
+            {snapshot.isPaused ? '继续 (Space)' : '暂停 (Space)'}
           </button>
 
           <button
             type="button"
-            onClick={handleRestart}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleRestart();
+            }}
             className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
             title="重置本关"
           >
@@ -453,6 +537,147 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
           className="relative aspect-[836/520] max-h-full max-w-full cursor-pointer"
           style={{ width: 'min(92vw, 940px)' }}
         />
+
+        {/* Sandbox Debug Panel (left side drawer) */}
+        {showDebugPanel && (
+          <aside className="absolute top-4 left-5 z-30 w-64 rounded-3xl border-2 border-[#C4B5FD] bg-[#FFFDF9]/95 p-3.5 shadow-lg backdrop-blur-sm">
+            <div className="mb-2.5 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#5B21B6]">
+                <Wrench className="h-3.5 w-3.5" />
+                甜品沙盒调试盒
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDebugPanel(false)}
+                className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#EDE9FE]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[11px] font-extrabold">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  engineRef.current.addDebugCost(50);
+                  setSnapshot(engineRef.current.getSnapshot());
+                }}
+                className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#FDE68A] bg-[#FEFCE8] py-1.5 text-[#92400E] hover:bg-[#FEF08A] active:scale-95"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                +50 费用
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  engineRef.current.healAndChargeAllOperators();
+                  setSnapshot(engineRef.current.getSnapshot());
+                }}
+                className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#A7F3D0] bg-[#ECFDF5] py-1.5 text-[#065F46] hover:bg-[#D1FAE5] active:scale-95"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                满血满SP
+              </button>
+
+              <button
+                type="button"
+                disabled={snapshot.remainingPendingSpawns === 0}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  engineRef.current.triggerNextWaveNow();
+                  setSnapshot(engineRef.current.getSnapshot());
+                }}
+                className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#FDBA74] bg-[#FFF7ED] py-1.5 text-[#9A3412] hover:bg-[#FFEDD5] disabled:cursor-not-allowed disabled:opacity-50 active:scale-95"
+              >
+                <SkipForward className="h-3.5 w-3.5" />
+                立刻下一波
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  engineRef.current.restoreLife(snapshot.maxLife);
+                  setSnapshot(engineRef.current.getSnapshot());
+                }}
+                className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#FECDD3] bg-[#FFF1F2] py-1.5 text-[#9F1239] hover:bg-[#FFE4E6] active:scale-95"
+              >
+                <Heart className="h-3.5 w-3.5" />
+                防线回满
+              </button>
+            </div>
+
+            <div className="mt-2 space-y-1.5 text-[11px] font-extrabold">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  engineRef.current.setInvincibleLife(!snapshot.invincibleLife);
+                  setSnapshot(engineRef.current.getSnapshot());
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between rounded-xl border-2 px-2.5 py-1.5 transition ${
+                  snapshot.invincibleLife
+                    ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                    : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E]'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  无敌防线（不扣血）
+                </span>
+                <span>{snapshot.invincibleLife ? '开' : '关'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setShowEnemyRanges((prev) => !prev);
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between rounded-xl border-2 px-2.5 py-1.5 transition ${
+                  showEnemyRanges
+                    ? 'border-[#8B5CF6] bg-[#EDE9FE] text-[#5B21B6]'
+                    : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E]'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Radar className="h-3.5 w-3.5" />
+                  显示敌人射程圈
+                </span>
+                <span>{showEnemyRanges ? '开' : '关'}</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    engineRef.current.clearAllActiveEnemies();
+                    setSnapshot(engineRef.current.getSnapshot());
+                  }}
+                  className="cursor-pointer rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-1.5 text-[#5C3D2E] hover:bg-[#FDEBD2] active:scale-95"
+                >
+                  清场敌人
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    engineRef.current.forceVictoryTest();
+                    setSnapshot(engineRef.current.getSnapshot());
+                  }}
+                  className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-[#F59E0B] bg-[#FEF08A] py-1.5 text-[#78350F] hover:bg-[#FDE047] active:scale-95"
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  测试胜利
+                </button>
+              </div>
+            </div>
+          </aside>
+        )}
 
         {/* Paused Banner */}
         {snapshot.isPaused && snapshot.phase === 'playing' && (
@@ -636,7 +861,10 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
                     <button
                       type="button"
                       disabled={!ready}
-                      onClick={() => handleActivateSkill(selectedOperator.instanceId, index)}
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        handleActivateSkill(selectedOperator.instanceId, index);
+                      }}
                       className={`w-full rounded-xl py-1.5 text-xs font-extrabold transition ${
                         ready
                           ? 'cursor-pointer border-2 border-[#D97706] bg-[#FDE047] text-[#78350F] shadow-xs hover:bg-[#FACC15] active:scale-95'
@@ -653,7 +881,10 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
             {/* Retreat button */}
             <button
               type="button"
-              onClick={() => handleRetreat(selectedOperator.instanceId)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleRetreat(selectedOperator.instanceId);
+              }}
               className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#FECDD3] bg-[#FFF1F2] py-2 text-xs font-extrabold text-[#BE123C] transition hover:bg-[#FFE4E6] active:scale-95"
             >
               <Undo2 className="h-3.5 w-3.5" />

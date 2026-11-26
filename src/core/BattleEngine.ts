@@ -35,6 +35,7 @@ export class BattleEngine {
   private isPaused = false;
   private timeScale: 1 | 2 = 1;
   private isPreviewSlowMo = false;
+  private invincibleLife = false;
 
   private deployCounter = 0;
   private instanceSeq = 0;
@@ -113,6 +114,59 @@ export class BattleEngine {
 
   public addDebugCost(amount: number): void {
     this.cost = Math.min(this.stage.maxCost, this.cost + amount);
+  }
+
+  public healAndChargeAllOperators(): void {
+    for (const op of this.operators) {
+      op.hp = op.maxHp;
+      for (const sk of op.skills) {
+        if (!sk.isActive) {
+          sk.sp = sk.def.maxSp;
+        }
+      }
+    }
+  }
+
+  public restoreLife(amount: number): void {
+    this.life = Math.min(this.stage.initialLife, this.life + amount);
+  }
+
+  public setInvincibleLife(enabled: boolean): void {
+    this.invincibleLife = enabled;
+  }
+
+  public triggerNextWaveNow(): boolean {
+    const nextPending = this.scheduledSpawns.find((s) => !s.spawned);
+    if (!nextPending) return false;
+    const shift = Math.max(0, nextPending.spawnTime - this.elapsedTime);
+    if (shift > 0) {
+      for (const s of this.scheduledSpawns) {
+        if (!s.spawned) {
+          s.spawnTime = Math.max(this.elapsedTime, s.spawnTime - shift);
+        }
+      }
+    }
+    return true;
+  }
+
+  public clearAllActiveEnemies(): void {
+    for (const enemy of this.enemies) {
+      enemy.hp = 0;
+    }
+    this.cleanupAndEvaluate();
+  }
+
+  public forceVictoryTest(): void {
+    for (const s of this.scheduledSpawns) {
+      if (!s.spawned) {
+        s.spawned = true;
+        this.defeatedOrLeakedEnemies += 1;
+      }
+    }
+    for (const enemy of this.enemies) {
+      enemy.hp = 0;
+    }
+    this.cleanupAndEvaluate();
   }
 
   public canDeployAt(operatorId: string, gridX: number, gridY: number): boolean {
@@ -311,6 +365,7 @@ export class BattleEngine {
       attackCooldown: 0.4,
       blockedByOperatorId: null,
       isAttackingRanged: false,
+      attackPauseTimer: 0,
       facingLeft: false,
       hitFlashTimer: 0,
       attackAnimTimer: 0,
@@ -412,9 +467,10 @@ export class BattleEngine {
       enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - dt);
       enemy.attackAnimTimer = Math.max(0, enemy.attackAnimTimer - dt);
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+      enemy.attackPauseTimer = Math.max(0, enemy.attackPauseTimer - dt);
       enemy.isAttackingRanged = false;
 
-      // Case 1: Blocked by a ground operator -> attack blocker
+      // Case 1: Blocked by a ground operator -> stop and attack blocker
       if (enemy.blockedByOperatorId) {
         const blocker = this.operators.find((o) => o.instanceId === enemy.blockedByOperatorId);
         if (blocker && blocker.hp > 0) {
@@ -427,16 +483,20 @@ export class BattleEngine {
         }
       }
 
-      // Case 2: Ranged enemy stops to attack highest deployOrder operator in range
-      if (enemy.def.attackRange > 0) {
+      // Case 2: Ranged / flying enemy pauses briefly ONLY while firing, keeps moving between shots
+      if (enemy.attackPauseTimer > 0) {
+        enemy.isAttackingRanged = true;
+        continue;
+      }
+
+      if (enemy.def.attackRange > 0 && enemy.attackCooldown <= 0) {
         const target = this.findEnemyRangedTarget(enemy);
         if (target) {
           enemy.isAttackingRanged = true;
           enemy.facingLeft = target.gridX < enemy.x;
-          if (enemy.attackCooldown <= 0) {
-            this.performEnemyAttack(enemy, target);
-            enemy.attackCooldown = enemy.def.attackInterval;
-          }
+          this.performEnemyAttack(enemy, target);
+          enemy.attackCooldown = enemy.def.attackInterval;
+          enemy.attackPauseTimer = 0.35;
           continue;
         }
       }
@@ -747,7 +807,9 @@ export class BattleEngine {
       }
 
       if (enemy.nextWaypointIndex >= enemy.waypoints.length) {
-        this.life = Math.max(0, this.life - enemy.def.lifePointCost);
+        if (!this.invincibleLife) {
+          this.life = Math.max(0, this.life - enemy.def.lifePointCost);
+        }
         this.defeatedOrLeakedEnemies += 1;
         this.pendingEvents.push({
           type: 'enemy_leak',
@@ -783,9 +845,11 @@ export class BattleEngine {
       maxLife: this.stage.initialLife,
       totalEnemies: this.scheduledSpawns.length,
       defeatedOrLeakedEnemies: this.defeatedOrLeakedEnemies,
+      remainingPendingSpawns: this.scheduledSpawns.filter((s) => !s.spawned).length,
       isPaused: this.isPaused,
       timeScale: this.timeScale,
       isPreviewSlowMo: this.isPreviewSlowMo,
+      invincibleLife: this.invincibleLife,
       cards: this.cards.map((c) => ({ ...c })),
       operators: this.operators.map((op) => ({
         ...op,

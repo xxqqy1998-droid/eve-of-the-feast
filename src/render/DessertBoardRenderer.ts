@@ -266,12 +266,13 @@ export class DessertBoardRenderer {
     events: BattleEvent[],
     selectedOperatorId: string | null,
     deployPreview: DeployPreviewState | null,
+    options?: { showEnemyRanges?: boolean },
   ): void {
     if (!this.initialized || this.destroyed) return;
     this.pulseTime += dt;
 
     this.drawRoutes();
-    this.drawHighlights(snapshot, selectedOperatorId, deployPreview);
+    this.drawHighlights(snapshot, selectedOperatorId, deployPreview, Boolean(options?.showEnemyRanges));
     this.syncOperators(snapshot.operators, selectedOperatorId);
     this.syncEnemies(snapshot.enemies);
     this.drawDeployPreview(deployPreview);
@@ -308,11 +309,25 @@ export class DessertBoardRenderer {
     snapshot: BattleSnapshot,
     selectedOperatorId: string | null,
     deployPreview: DeployPreviewState | null,
+    showEnemyRanges: boolean,
   ): void {
     const g = this.highlightGraphics;
     g.clear();
 
     const pulseAlpha = 0.24 + Math.sin(this.pulseTime * 5) * 0.08;
+
+    // 0. Optional Sandbox Debug: enemy attack range rings
+    if (showEnemyRanges) {
+      for (const enemy of snapshot.enemies) {
+        if (enemy.def.attackRange <= 0) continue;
+        const pos = this.tileToPixel(enemy.x, enemy.y);
+        const radiusPx = enemy.def.attackRange * TILE_SIZE;
+        const ringColor = enemy.def.damageType === 'arts' ? 0x8b5cf6 : 0x0ea5e9;
+        g.circle(pos.x, pos.y, radiusPx)
+          .fill({ color: ringColor, alpha: 0.07 })
+          .stroke({ width: 1.8, color: ringColor, alpha: 0.45 });
+      }
+    }
 
     // 1. Highlight deployable tiles when dragging an operator card
     if (deployPreview) {
@@ -577,7 +592,7 @@ export class DessertBoardRenderer {
     hud.roundRect(-21, -33, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.85 });
     hud.roundRect(-20, -32, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
 
-    // Primary SP Bar (first skill slot preview)
+    // Primary SP Bar (first skill slot preview) + Ready Sparkle indicator if any skill is ready
     if (op.skills.length > 0) {
       const sk = op.skills[0];
       const spRatio = sk.isActive
@@ -590,6 +605,19 @@ export class DessertBoardRenderer {
           : 0x60a5fa;
       hud.roundRect(-21, -26, 42, 4.5, 2).fill({ color: 0x4a3728, alpha: 0.75 });
       hud.roundRect(-20, -25.2, 40 * spRatio, 3, 1.5).fill({ color: spColor });
+    }
+
+    const hasReadySkill = op.skills.some((s) => !s.isActive && s.sp >= s.def.maxSp);
+    if (hasReadySkill) {
+      const bobY = -43 + Math.sin(this.pulseTime * 7) * 2.5;
+      hud.poly([
+        { x: 0, y: bobY - 6 },
+        { x: 5, y: bobY },
+        { x: 0, y: bobY + 6 },
+        { x: -5, y: bobY },
+      ])
+        .fill({ color: 0xfde047 })
+        .stroke({ width: 1.8, color: 0xb45309 });
     }
 
     // Block pips at bottom

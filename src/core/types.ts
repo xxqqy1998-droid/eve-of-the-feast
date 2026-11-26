@@ -47,6 +47,7 @@ export interface EnemyInstance {
   attackCooldown: number;
   blockedByOperatorId: string | null;
   isAttackingRanged: boolean;
+  attackPauseTimer: number;
   facingLeft: boolean;
   hitFlashTimer: number;
   attackAnimTimer: number;
@@ -116,9 +117,11 @@ export interface BattleSnapshot {
   maxLife: number;
   totalEnemies: number;
   defeatedOrLeakedEnemies: number;
+  remainingPendingSpawns: number;
   isPaused: boolean;
   timeScale: 1 | 2;
   isPreviewSlowMo: boolean;
+  invincibleLife: boolean;
   cards: DeployCardState[];
   operators: OperatorInstance[];
   enemies: EnemyInstance[];
