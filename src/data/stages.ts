@@ -122,4 +122,114 @@ export const SANDBOX_STAGE: StageDef = {
   ],
 };
 
-export const STAGES: StageDef[] = [SANDBOX_STAGE];
+export const DUAL_LANE_STAGE: StageDef = {
+  id: 'stage-sandbox-02',
+  code: 'SB-02',
+  name: '焦糖双道试炼',
+  subtitle: '进阶双线关卡',
+  description: '上下双路夹击与高空无人机并发的甜品街区！考验地面阻挡点选择、高台医疗覆盖与手动技能爆发时机。',
+  cols: 10,
+  rows: 6,
+  initialCost: 16,
+  maxCost: 99,
+  costRegenPerSec: 1.1,
+  initialLife: 5,
+  tiles: [
+    ['wall', 'wall', 'high', 'high', 'wall', 'high', 'high', 'wall', 'wall', 'wall'],
+    ['spawn', 'ground', 'ground', 'ground', 'high', 'ground', 'ground', 'ground', 'ground', 'goal'],
+    ['wall', 'high', 'high', 'ground', 'high', 'ground', 'high', 'high', 'ground', 'wall'],
+    ['wall', 'high', 'high', 'ground', 'ground', 'ground', 'high', 'high', 'ground', 'wall'],
+    ['spawn', 'ground', 'ground', 'ground', 'high', 'ground', 'ground', 'ground', 'ground', 'goal'],
+    ['wall', 'wall', 'high', 'high', 'wall', 'high', 'high', 'wall', 'wall', 'wall'],
+  ],
+  routes: [
+    {
+      id: 'route-top-lane',
+      label: '北侧奶盖道',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 3, y: 1 },
+        { x: 3, y: 3 },
+        { x: 5, y: 3 },
+        { x: 5, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+    {
+      id: 'route-bot-lane',
+      label: '南侧布丁街',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 4 },
+        { x: 3, y: 4 },
+        { x: 3, y: 3 },
+        { x: 5, y: 3 },
+        { x: 5, y: 4 },
+        { x: 9, y: 4 },
+      ],
+    },
+    {
+      id: 'route-air-center',
+      label: '高空直飞线',
+      isAirRoute: true,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 5, y: 2 },
+        { x: 9, y: 1 },
+      ],
+    },
+  ],
+  spawns: [
+    {
+      id: 'sb2-w1-top',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'route-top-lane',
+      startTime: 2.5,
+      count: 3,
+      interval: 4.0,
+    },
+    {
+      id: 'sb2-w2-bot',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'route-bot-lane',
+      startTime: 10,
+      count: 3,
+      interval: 4.0,
+    },
+    {
+      id: 'sb2-w3-air',
+      enemyId: 'enemy-drone',
+      routeId: 'route-air-center',
+      startTime: 20,
+      count: 3,
+      interval: 4.5,
+    },
+    {
+      id: 'sb2-w4-caster-top',
+      enemyId: 'enemy-caster',
+      routeId: 'route-top-lane',
+      startTime: 32,
+      count: 2,
+      interval: 5.5,
+    },
+    {
+      id: 'sb2-w5-caster-bot',
+      enemyId: 'enemy-caster',
+      routeId: 'route-bot-lane',
+      startTime: 39,
+      count: 2,
+      interval: 5.5,
+    },
+    {
+      id: 'sb2-w6-final-air',
+      enemyId: 'enemy-drone',
+      routeId: 'route-air-center',
+      startTime: 46,
+      count: 2,
+      interval: 4.5,
+    },
+  ],
+};
+
+export const STAGES: StageDef[] = [SANDBOX_STAGE, DUAL_LANE_STAGE];

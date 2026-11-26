@@ -1,0 +1,272 @@
+import { useMemo, useState } from 'react';
+import { ArrowLeft, Check, MapPin, Play, Star, Users } from 'lucide-react';
+import { ENEMY_MAP } from '../data/enemies';
+import { OPERATORS } from '../data/operators';
+import type { GameSaveData } from '../data/saveStore';
+import { STAGES } from '../data/stages';
+import type { StageDef, TileType } from '../data/types';
+import { ChibiAvatar } from './ChibiAvatar';
+
+interface StageSelectViewProps {
+  saveData: GameSaveData;
+  onBack: () => void;
+  onStartBattle: (stage: StageDef, squadIds: string[]) => void;
+}
+
+const TILE_MINI_CLASS: Record<TileType, string> = {
+  wall: 'bg-[#E6D1BC]',
+  ground: 'bg-[#FFFBF4] border border-[#E6CDB2]',
+  high: 'bg-[#F5D3A2] border border-[#C88A55]',
+  spawn: 'bg-[#FB7185]',
+  goal: 'bg-[#38BDF8]',
+};
+
+function StageMiniMap({ stage }: { stage: StageDef }) {
+  return (
+    <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2.5">
+      {stage.tiles.map((row, y) => (
+        <div key={y} className="flex gap-1">
+          {row.map((tile, x) => (
+            <div
+              key={`${x}-${y}`}
+              className={`h-4 w-4 rounded-sm ${TILE_MINI_CLASS[tile]}`}
+              title={`${x},${y}: ${tile}`}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelectViewProps) {
+  const [selectedStageId, setSelectedStageId] = useState<string>(STAGES[0].id);
+  const [squadIds, setSquadIds] = useState<string[]>(() =>
+    saveData.lastSquadIds.length > 0 ? saveData.lastSquadIds : OPERATORS.map((o) => o.id),
+  );
+
+  const selectedStage = STAGES.find((s) => s.id === selectedStageId) ?? STAGES[0];
+  const progress = saveData.stageProgress[selectedStage.id];
+
+  const stageEnemies = useMemo(() => {
+    const ids = Array.from(new Set(selectedStage.spawns.map((s) => s.enemyId)));
+    return ids.map((id) => ENEMY_MAP[id]).filter(Boolean);
+  }, [selectedStage]);
+
+  const toggleSquadMember = (opId: string) => {
+    setSquadIds((prev) => {
+      if (prev.includes(opId)) {
+        if (prev.length <= 1) return prev; // Keep at least 1 operator
+        return prev.filter((id) => id !== opId);
+      }
+      return [...prev, opId];
+    });
+  };
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
+      {/* Header */}
+      <header className="flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3.5 shadow-xs">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            返回大厅
+          </button>
+          <div>
+            <h1 className="text-lg font-black text-[#4A3728]">作战关卡选择</h1>
+            <p className="text-[11px] font-medium text-[#8C6D56]">
+              预览关卡地形、敌方甜点情报与出击小队编成
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Content */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
+        {/* Left Stage Cards */}
+        <section className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1">
+          {STAGES.map((stage) => {
+            const active = stage.id === selectedStage.id;
+            const stProg = saveData.stageProgress[stage.id];
+            const earnedStars = stProg?.stars ?? 0;
+
+            return (
+              <button
+                key={stage.id}
+                type="button"
+                onClick={() => setSelectedStageId(stage.id)}
+                className={`flex cursor-pointer flex-col gap-2 rounded-3xl border-3 p-4 text-left transition ${
+                  active
+                    ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
+                    : 'border-[#E6CDB2] bg-[#FFFBF5]/80 hover:border-[#E59856] hover:bg-[#FFFDF9]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="rounded-xl border border-[#E59856] bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#5C3D2E]">
+                    {stage.code}
+                  </span>
+                  <div className="flex items-center gap-0.5">
+                    {[1, 2, 3].map((i) => (
+                      <Star
+                        key={i}
+                        className={`h-4 w-4 ${
+                          i <= earnedStars
+                            ? 'fill-[#FACC15] text-[#D97706]'
+                            : 'fill-[#EFE2D2] text-[#D6BFA8]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-base font-black text-[#4A3728]">{stage.name}</div>
+                  <div className="text-xs font-semibold text-[#8C6D56]">{stage.subtitle}</div>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-bold text-[#9A5B25]">
+                  <span>初始费用 {stage.initialCost}</span>
+                  <span>·</span>
+                  <span>防线 {stage.initialLife}</span>
+                  {stProg && (
+                    <>
+                      <span>·</span>
+                      <span>通关 {stProg.clears} 次</span>
+                    </>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Right Stage Briefing & Squad Check */}
+        <section className="flex flex-1 flex-col justify-between gap-4 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-6 shadow-lg">
+          <div className="space-y-5">
+            {/* Title + MiniMap */}
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#F3E1CC] pb-4">
+              <div className="max-w-md">
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="rounded-xl bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#5C3D2E]">
+                    {selectedStage.code}
+                  </span>
+                  <h2 className="text-2xl font-black text-[#4A3728]">{selectedStage.name}</h2>
+                </div>
+                <p className="text-xs font-medium leading-relaxed text-[#6B4F3B]">
+                  {selectedStage.description}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                  <span className="rounded-lg bg-[#FFF1F2] px-2.5 py-1 text-[#BE123C]">
+                    红门出怪 · 蓝门守备 {selectedStage.initialLife}
+                  </span>
+                  <span className="rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
+                    初始费用 {selectedStage.initialCost} (+{selectedStage.costRegenPerSec}/s)
+                  </span>
+                  {progress && (
+                    <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
+                      最佳纪录：{progress.stars} 星
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col items-end gap-1.5">
+                <span className="flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
+                  <MapPin className="h-3.5 w-3.5 text-[#FB7185]" />
+                  战场地形预览（红门 / 蓝门 / 华夫高台）
+                </span>
+                <StageMiniMap stage={selectedStage} />
+              </div>
+            </div>
+
+            {/* Enemy Intel */}
+            <div>
+              <h3 className="mb-2 text-xs font-black tracking-wide text-[#8C6D56]">
+                本关出没敌方甜点
+              </h3>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                {stageEnemies.map((enemy) => (
+                  <div
+                    key={enemy.id}
+                    className="flex items-start gap-2.5 rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] p-3"
+                  >
+                    <ChibiAvatar visual={enemy.visual} size={42} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-black text-[#4A3728]">
+                          {enemy.name}
+                        </span>
+                        {enemy.isFlying && (
+                          <span className="shrink-0 rounded bg-[#E0F2FE] px-1 text-[9px] font-bold text-[#0369A1]">
+                            空中
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[10px] leading-snug text-[#785A43]">
+                        {enemy.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Squad Selector */}
+            <div>
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
+                <Users className="h-4 w-4 text-[#D97706]" />
+                出击编队（点击勾选上场干员，已选 {squadIds.length} 人）
+              </h3>
+              <div className="flex flex-wrap gap-2.5">
+                {OPERATORS.map((op) => {
+                  const selected = squadIds.includes(op.id);
+                  return (
+                    <button
+                      key={op.id}
+                      type="button"
+                      onClick={() => toggleSquadMember(op.id)}
+                      className={`flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-3 py-2 text-left transition ${
+                        selected
+                          ? 'border-[#10B981] bg-[#ECFDF5] shadow-xs'
+                          : 'border-[#E6CDB2] bg-[#FFF8EE] opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <ChibiAvatar visual={op.visual} size={34} />
+                      <div>
+                        <div className="text-xs font-black text-[#4A3728]">{op.name}</div>
+                        <div className="text-[10px] font-bold text-[#8C6D56]">费用 {op.cost}</div>
+                      </div>
+                      <div
+                        className={`ml-1 flex h-5 w-5 items-center justify-center rounded-full border ${
+                          selected
+                            ? 'border-[#059669] bg-[#10B981] text-white'
+                            : 'border-[#D6BFA8] bg-white text-transparent'
+                        }`}
+                      >
+                        <Check className="h-3 w-3" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Launch Battle Button */}
+          <div className="flex items-center justify-end border-t-2 border-[#F3E1CC] pt-4">
+            <button
+              type="button"
+              onClick={() => onStartBattle(selectedStage, squadIds)}
+              className="flex cursor-pointer items-center gap-2 rounded-2xl border-3 border-[#D97706] bg-[#FDE047] px-8 py-3 text-base font-black text-[#5C3D2E] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FACC15] active:scale-95"
+            >
+              <Play className="h-5 w-5 fill-[#5C3D2E]" />
+              开始作战 · {selectedStage.code}
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,262 @@
+import { useState } from 'react';
+import { ArrowLeft, Crosshair, Shield, Sparkles, Swords } from 'lucide-react';
+import { OPERATORS } from '../data/operators';
+import type { OperatorDef } from '../data/types';
+import { ChibiAvatar } from './ChibiAvatar';
+
+interface OperatorRosterViewProps {
+  onBack: () => void;
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  vanguard: '先锋 · VANGUARD',
+  medic: '医疗 · MEDIC',
+  sniper: '狙击 · SNIPER',
+};
+
+const SP_TYPE_LABELS: Record<string, string> = {
+  auto: '自动回复',
+  attack: '攻击回复',
+  hit: '受击回复',
+};
+
+const TRIGGER_LABELS: Record<string, string> = {
+  manual: '手动触发',
+  auto: '自动触发',
+  passive: '常驻被动',
+};
+
+function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
+  const minDx = Math.min(0, ...operator.range.map((r) => r.dx));
+  const maxDx = Math.max(0, ...operator.range.map((r) => r.dx));
+  const minDy = Math.min(0, ...operator.range.map((r) => r.dy));
+  const maxDy = Math.max(0, ...operator.range.map((r) => r.dy));
+
+  const cols: number[] = [];
+  for (let x = minDx; x <= maxDx; x++) cols.push(x);
+  const rows: number[] = [];
+  for (let y = minDy; y <= maxDy; y++) rows.push(y);
+
+  const rangeSet = new Set(operator.range.map((r) => `${r.dx},${r.dy}`));
+
+  return (
+    <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE] p-3">
+      {rows.map((dy) => (
+        <div key={dy} className="flex gap-1">
+          {cols.map((dx) => {
+            const isSelf = dx === 0 && dy === 0;
+            const inRange = rangeSet.has(`${dx},${dy}`);
+            return (
+              <div
+                key={`${dx},${dy}`}
+                className={`flex h-6 w-6 items-center justify-center rounded-md border text-[9px] font-black ${
+                  isSelf
+                    ? 'border-[#5C3D2E] bg-[#FAD6A5] text-[#5C3D2E]'
+                    : inRange
+                      ? 'border-[#F59E0B] bg-[#FEF08A] text-[#92400E]'
+                      : 'border-[#EDE0D0] bg-[#FFFDF9] text-transparent'
+                }`}
+                title={isSelf ? '干员站位' : inRange ? '攻击范围' : ''}
+              >
+                {isSelf ? '我' : inRange ? '·' : ''}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
+  const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
+  const selected = OPERATORS.find((op) => op.id === selectedId) ?? OPERATORS[0];
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
+      {/* Header */}
+      <header className="flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3.5 shadow-xs">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            返回大厅
+          </button>
+          <div>
+            <h1 className="text-lg font-black text-[#4A3728]">干员档案列表</h1>
+            <p className="text-[11px] font-medium text-[#8C6D56]">
+              查看甜品干员基础属性、射程范围与多技能槽位配置
+            </p>
+          </div>
+        </div>
+        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56]">
+          已解锁 {OPERATORS.length} 位干员
+        </span>
+      </header>
+
+      {/* Main Split View */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
+        {/* Left Operator Cards List */}
+        <section className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1">
+          {OPERATORS.map((op) => {
+            const active = op.id === selected.id;
+            return (
+              <button
+                key={op.id}
+                type="button"
+                onClick={() => setSelectedId(op.id)}
+                className={`flex cursor-pointer items-center gap-3.5 rounded-3xl border-3 p-3.5 text-left transition ${
+                  active
+                    ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
+                    : 'border-[#E6CDB2] bg-[#FFFBF5]/80 hover:border-[#E59856] hover:bg-[#FFFDF9]'
+                }`}
+              >
+                <div className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
+                  <ChibiAvatar visual={op.visual} size={56} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-black text-[#4A3728]">{op.name}</span>
+                    <span className="rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+                      费用 {op.cost}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] font-bold text-[#9A5B25]">
+                    {ROLE_LABELS[op.role] ?? op.role}
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 text-[10px] font-semibold text-[#8C6D56]">
+                    <span>{op.deployType === 'ground' ? '地面部署' : '高台部署'}</span>
+                    <span>·</span>
+                    <span>阻挡 {op.blockCount}</span>
+                    <span>·</span>
+                    <span>{op.skills.length} 个技能</span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Right Operator Detail Sheet */}
+        <section className="flex flex-1 flex-col gap-5 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-6 shadow-lg">
+          {/* Top Identity Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#F3E1CC] pb-5">
+            <div className="flex items-center gap-5">
+              <div className="flex h-28 w-28 items-center justify-center rounded-3xl border-3 border-[#E59856] bg-[#FFF4E6] shadow-inner">
+                <ChibiAvatar visual={selected.visual} size={94} />
+              </div>
+              <div>
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25]">
+                    {ROLE_LABELS[selected.role] ?? selected.role}
+                  </span>
+                  <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-extrabold text-[#065F46]">
+                    {selected.deployType === 'ground' ? '近战位（地面）' : '远程位（高台）'}
+                  </span>
+                  {selected.canTargetAir && (
+                    <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0369A1]">
+                      优先对空
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-2xl font-black text-[#4A3728]">{selected.name}</h2>
+                <p className="text-xs font-bold tracking-wider text-[#A17C5E]">
+                  {selected.codename} · {selected.title}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-end">
+              <span className="mb-1 flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
+                <Crosshair className="h-3.5 w-3.5 text-[#D97706]" />
+                默认朝右攻击范围
+              </span>
+              <AttackRangeGrid operator={selected} />
+            </div>
+          </div>
+
+          {/* Core Stats Grid */}
+          <div>
+            <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
+              <Shield className="h-4 w-4 text-[#E59856]" />
+              基础作战面板
+            </h3>
+            <div className="grid grid-cols-4 gap-3">
+              {[
+                { label: '生命上限', value: selected.maxHp },
+                {
+                  label: selected.damageType === 'heal' ? '基础治疗量' : '基础攻击力',
+                  value: selected.atk,
+                },
+                { label: '物理防御', value: selected.def },
+                { label: '法术抗性', value: `${selected.res}%` },
+                { label: '阻挡数', value: selected.blockCount },
+                { label: '部署费用', value: selected.cost },
+                { label: '攻击间隔', value: `${selected.attackInterval}s` },
+                { label: '再部署时间', value: `${selected.redeployTime}s` },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  className="rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] px-3.5 py-2.5"
+                >
+                  <div className="text-[11px] font-bold text-[#8C6D56]">{stat.label}</div>
+                  <div className="mt-0.5 text-base font-black text-[#4A3728]">{stat.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Multi-skill Slots Showcase */}
+          <div>
+            <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
+              <Swords className="h-4 w-4 text-[#D97706]" />
+              已装配技能槽位（当前支持多技能扩展）
+            </h3>
+            <div className="space-y-2.5">
+              {selected.skills.map((skill, idx) => (
+                <div
+                  key={skill.id}
+                  className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE] p-4"
+                >
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF08A] text-xs font-black text-[#92400E]">
+                        S{idx + 1}
+                      </span>
+                      <span className="flex items-center gap-1 text-sm font-black text-[#4A3728]">
+                        <Sparkles className="h-4 w-4 text-[#F59E0B]" />
+                        {skill.name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                      <span className="rounded-lg bg-[#E0F2FE] px-2 py-0.5 text-[#0369A1]">
+                        {SP_TYPE_LABELS[skill.spType]}
+                      </span>
+                      <span className="rounded-lg bg-[#FCE7F3] px-2 py-0.5 text-[#9D174D]">
+                        {TRIGGER_LABELS[skill.triggerType]}
+                      </span>
+                      <span className="rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
+                        初动 {skill.initSp} / 消耗 {skill.maxSp}
+                      </span>
+                      {skill.duration > 0 && (
+                        <span className="rounded-lg bg-[#ECFDF5] px-2 py-0.5 text-[#065F46]">
+                          持续 {skill.duration}s
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs font-medium leading-relaxed text-[#6B4F3B]">
+                    {skill.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

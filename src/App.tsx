@@ -1,10 +1,90 @@
-import { OPERATORS } from './data/operators';
+import { useCallback, useState } from 'react';
+import {
+  clearSaveData,
+  loadSaveData,
+  recordStageClear,
+  writeSaveData,
+  type GameSaveData,
+} from './data/saveStore';
 import { SANDBOX_STAGE } from './data/stages';
+import type { StageDef } from './data/types';
 import { BattleView } from './ui/BattleView';
+import { HomeView } from './ui/HomeView';
+import { OperatorRosterView } from './ui/OperatorRosterView';
+import { StageSelectView } from './ui/StageSelectView';
+
+type Screen = 'home' | 'stages' | 'operators' | 'battle';
 
 export function App() {
-  const squadIds = OPERATORS.map((op) => op.id);
-  return <BattleView stage={SANDBOX_STAGE} squadIds={squadIds} />;
+  const [screen, setScreen] = useState<Screen>('home');
+  const [saveData, setSaveData] = useState<GameSaveData>(() => loadSaveData());
+  const [activeStage, setActiveStage] = useState<StageDef>(SANDBOX_STAGE);
+  const [activeSquadIds, setActiveSquadIds] = useState<string[]>(() => loadSaveData().lastSquadIds);
+
+  const handleStartBattle = useCallback((stage: StageDef, squadIds: string[]) => {
+    setSaveData((prev) => {
+      const updated = { ...prev, lastSquadIds: squadIds };
+      writeSaveData(updated);
+      return updated;
+    });
+    setActiveStage(stage);
+    setActiveSquadIds(squadIds);
+    setScreen('battle');
+  }, []);
+
+  const handleVictory = useCallback((stageId: string, stars: number) => {
+    setSaveData(recordStageClear(stageId, stars));
+  }, []);
+
+  const handleChangeAssistant = useCallback((operatorId: string) => {
+    setSaveData((prev) => {
+      const updated = { ...prev, assistantOperatorId: operatorId };
+      writeSaveData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleResetSave = useCallback(() => {
+    const fresh = clearSaveData();
+    setSaveData(fresh);
+    setActiveSquadIds(fresh.lastSquadIds);
+  }, []);
+
+  if (screen === 'battle') {
+    return (
+      <BattleView
+        key={activeStage.id}
+        stage={activeStage}
+        squadIds={activeSquadIds}
+        onExit={() => setScreen('stages')}
+        onVictory={handleVictory}
+      />
+    );
+  }
+
+  if (screen === 'stages') {
+    return (
+      <StageSelectView
+        saveData={saveData}
+        onBack={() => setScreen('home')}
+        onStartBattle={handleStartBattle}
+      />
+    );
+  }
+
+  if (screen === 'operators') {
+    return <OperatorRosterView onBack={() => setScreen('home')} />;
+  }
+
+  return (
+    <HomeView
+      saveData={saveData}
+      onGoStages={() => setScreen('stages')}
+      onGoOperators={() => setScreen('operators')}
+      onChangeAssistant={handleChangeAssistant}
+      onResetSave={handleResetSave}
+    />
+  );
 }
 
 export default App;

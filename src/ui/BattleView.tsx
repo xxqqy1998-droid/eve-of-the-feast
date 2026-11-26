@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Coins,
   FastForward,
   Heart,
@@ -11,6 +12,7 @@ import {
   ShieldCheck,
   SkipForward,
   Sparkles,
+  Star,
   Swords,
   Trophy,
   Undo2,
@@ -21,6 +23,7 @@ import {
 import { BattleEngine } from '../core/BattleEngine';
 import type { BattleSnapshot } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
+import { calculateClearStars } from '../data/saveStore';
 import type { Direction, StageDef } from '../data/types';
 import {
   BOARD_PAD_X,
@@ -34,6 +37,8 @@ import { ChibiAvatar } from './ChibiAvatar';
 interface BattleViewProps {
   stage: StageDef;
   squadIds: string[];
+  onExit?: () => void;
+  onVictory?: (stageId: string, stars: number) => void;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -81,9 +86,10 @@ function getTileAnchoredStyle(
   };
 }
 
-export function BattleView({ stage, squadIds }: BattleViewProps) {
+export function BattleView({ stage, squadIds, onExit, onVictory }: BattleViewProps) {
   const [engine] = useState(() => new BattleEngine(stage, squadIds));
   const engineRef = useRef<BattleEngine>(engine);
+  const victoryReportedRef = useRef(false);
 
   const boardContainerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<DessertBoardRenderer | null>(null);
@@ -271,7 +277,7 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
             );
             setDeployPreview(null);
             if (deployed) {
-              setSelectedOpId(deployed.instanceId);
+              setSelectedOpId(null);
               setSnapshot(engine.getSnapshot());
             }
           }
@@ -405,7 +411,7 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
     setDraggingCardId(null);
     setPointerPos(null);
     if (deployed) {
-      setSelectedOpId(deployed.instanceId);
+      setSelectedOpId(null);
       setSnapshot(engineRef.current.getSnapshot());
     }
   };
@@ -429,6 +435,7 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
   };
 
   const handleRestart = () => {
+    victoryReportedRef.current = false;
     engineRef.current?.reset();
     setSelectedOpId(null);
     cancelDeploy();
@@ -445,6 +452,14 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
     engineRef.current?.activateSkill(instanceId, skillIndex);
     setSnapshot(engineRef.current!.getSnapshot());
   };
+
+  useEffect(() => {
+    if (snapshot.phase === 'victory' && !victoryReportedRef.current) {
+      victoryReportedRef.current = true;
+      const stars = calculateClearStars(snapshot.life, snapshot.maxLife);
+      onVictory?.(stage.id, stars);
+    }
+  }, [snapshot.phase, snapshot.life, snapshot.maxLife, stage.id, onVictory]);
 
   const lockedOpDef = deployPreview?.lockedTile
     ? OPERATOR_MAP[deployPreview.operatorId]
@@ -464,6 +479,20 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
       {/* Top Dessert HUD */}
       <header className="z-20 flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-5 py-2.5 shadow-sm backdrop-blur-sm">
         <div className="flex items-center gap-3">
+          {onExit && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onExit();
+              }}
+              className="flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+              title="撤出并回到关卡选择"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              撤退返回
+            </button>
+          )}
           <span className="rounded-xl border-2 border-[#E59856] bg-[#FAD6A5] px-3 py-1 text-xs font-extrabold tracking-wide text-[#5C3D2E] shadow-xs">
             {stage.code}
           </span>
@@ -967,11 +996,28 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
         {/* Victory / Defeat Modal */}
         {snapshot.phase !== 'playing' && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#4A3728]/40 backdrop-blur-xs">
-            <div className="w-88 rounded-3xl border-4 border-[#E59856] bg-[#FFFBF5] p-6 text-center shadow-2xl">
+            <div className="w-92 rounded-3xl border-4 border-[#E59856] bg-[#FFFBF5] p-6 text-center shadow-2xl">
               <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] px-3 py-1 text-xs font-extrabold text-[#92400E]">
                 <Shield className="h-3.5 w-3.5" />
                 {snapshot.phase === 'victory' ? '演习大成功' : '甜点防线失守'}
               </div>
+              {snapshot.phase === 'victory' && (
+                <div className="my-2 flex items-center justify-center gap-2">
+                  {[1, 2, 3].map((idx) => {
+                    const earned = idx <= calculateClearStars(snapshot.life, snapshot.maxLife);
+                    return (
+                      <Star
+                        key={idx}
+                        className={`h-8 w-8 transition-transform ${
+                          earned
+                            ? 'scale-105 fill-[#FACC15] text-[#D97706] drop-shadow-xs'
+                            : 'fill-[#EFE2D2] text-[#D6BFA8]'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              )}
               <h2 className="mb-1 text-2xl font-black text-[#4A3728]">
                 {snapshot.phase === 'victory' ? '甜品屋守住啦！' : '差一点点喵...'}
               </h2>
@@ -980,14 +1026,26 @@ export function BattleView({ stage, squadIds }: BattleViewProps) {
                   ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
                   : '重新调整一下高台与先锋站位试试看吧~'}
               </p>
-              <button
-                type="button"
-                onClick={handleRestart}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-[#D97706] bg-[#FAD6A5] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-sm transition hover:bg-[#F5C586] active:scale-95"
-              >
-                <RotateCcw className="h-4 w-4" />
-                再玩一局
-              </button>
+              <div className="flex gap-2.5">
+                {onExit && (
+                  <button
+                    type="button"
+                    onClick={onExit}
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs transition hover:bg-[#FDEBD2] active:scale-95"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    返回选关
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-[#FAD6A5] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-sm transition hover:bg-[#F5C586] active:scale-95"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  再玩一局
+                </button>
+              </div>
             </div>
           </div>
         )}
