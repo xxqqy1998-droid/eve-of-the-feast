@@ -23,5 +23,5 @@
 | **模块 C** | 主线战役、突袭词条与剧场系统 | 每章 10 关锚点、Rank 掉落、突袭挑战、轻日常剧场、无尽剿灭资源关 | [module-c-campaign-and-theater.md](./modules/module-c-campaign-and-theater.md) |
 | **模块 D** | 甜品奇境肉鸽（集成战略） | **【已封存保留】** 初版暂不实装重玩法，仅保留 `BattleSquadMember` 快照与 `HookBus` 扩展接口 | [module-d-roguelike-reserved.md](./modules/module-d-roguelike-reserved.md) |
 | **模块 E** | 甜品工坊与高扩展 Mod 生态 | 地图/干员双工作台（兼顾 AI Agent Schema）、内置共享动作/特效/音效资料库、积木+进阶扩展接口 | [module-e-workbench-and-mods.md](./modules/module-e-workbench-and-mods.md) |
-| **模块 F** | 甜品正式美术与音频资产管线 | Trickcal 人设规范、立绘/皮肤/序列帧懒加载释放、BGM 与语音 | 待讨论落盘 |
-| **模块 G** | 单机打包与存档健壮性 | 存档导入导出、Electron/Tauri 桌面 `.exe` 打包 | 待讨论落盘 |
+| **模块 F** | 甜品正式美术与音频资产管线 | 多工具生产流（GPT/ComfyUI）、两级元数据+引用计数懒加载防爆内存、三轨音频与语音槽 | [module-f-art-and-audio-pipeline.md](./modules/module-f-art-and-audio-pipeline.md) |
+| **模块 G** | 单机打包与存档健壮性 | Tauri v2 轻量化桌面 `.exe`、双份原子本地存档、`saveVersion` 迁移与导出备份 | [module-g-packaging-and-saves.md](./modules/module-g-packaging-and-saves.md) |

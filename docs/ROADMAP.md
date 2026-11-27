@@ -4,7 +4,7 @@
 
 ---
 
-## 已完成阶段（Stage 1 ~ Stage 7）
+## 已完成阶段（Stage 1 ~ Stage 7 + 动骨小样本验证）
 
 - [x] **Stage 1** (`1a4f31e`)：初始化项目结构，建立纯 TS `BattleEngine`、PixiJS 甜品风棋盘渲染器、`SB-01` 沙盒关与 3 名基础干员（先锋/医疗/狙击）、拖拽部署选朝向。
 - [x] **Stage 2** (`e4b7114` / `a737a1a`)：修复 `Space` 全局暂停快捷键、还原远程敌人攻击瞬间停顿+间隔继续前进逻辑、调整 `SB-01` 平衡性、加入甜品沙盒调试盒、修复血条/SP条遮挡并改为跟随干员的半透明方舟式操作浮窗。
@@ -13,28 +13,46 @@
 - [x] **Stage 5** (`f9693bf`)：精简临时模型动画，落地高复用受击 `tint` 变色、Buff 脚底光环、暴击/物理/法术/治疗弹性飘字、蓝门受损红框预警与 Web Audio 程序化合成音效及静音持久化。
 - [x] **Stage 6** (`25b9b97`)：扩充至 6 职业阵营（新增重装「布丁·千层盾」、群体术师「蓝莓·黑巧塔」、减速辅助「薄荷·圣代」），新增高甲骑士与震慑小 Boss 及 `SB-03 蜜糖高墙要塞`，补全对应自动化模拟通关测试。
 - [x] **Stage 7** (`d038693`)：精修 Trickcal 高级感甜品卡通 UI（字体、奶油滚动条、看板呼吸动效、职业筛选、小地图图例、Buff 实时胶囊）并在沙盒调试盒加入「波次预告时间轴」。
+- [x] **小样本验证** (`eb3db19` ~ `2329672`)：搭建统一 12 骨 2D 切片动骨播放器 `DessertRigPlayer` 与 `Rig Lab` 实验室；实测接入 GPT 生成的 **泡芙·可颂** 10 部件切片 + 2×2 表情头，完成武器握持校准、一/二技能独立动作与特效、背面接敌自动转身、方舟式跪地撤退与打击帧/弹道落点伤害全同步。
 
 ---
 
-## 模块规格讨论进度（Architecture & Spec）
+## 全模块规格定稿总览（Architecture & Spec — 全部完成）
 
-- [x] **模块 A**：底层战斗与地图机制内核 — 已定稿（[module-a-combat-core.md](./modules/module-a-combat-core.md)）
-- [x] **模块 B**：职业生态、多技能构筑、养成经济与 Mod/DLC 架构 — 主体已定稿，且已完成 Q 版动骨小样本验证（[module-b-operators-and-progression.md](./modules/module-b-operators-and-progression.md)）
-- [x] **模块 C**：主线战役、突袭挑战、剧场系统与无尽资源关 — 已定稿（[module-c-campaign-and-theater.md](./modules/module-c-campaign-and-theater.md)）
-- [x] **模块 D**：甜品奇境肉鸽（集成战略） — 已封存保留，仅预留架构扩展接口（[module-d-roguelike-reserved.md](./modules/module-d-roguelike-reserved.md)）
-- [x] **模块 E**：甜品工坊（双工作台）与高扩展 Mod 生态 — 已定稿（[module-e-workbench-and-mods.md](./modules/module-e-workbench-and-mods.md)）
-- [ ] **模块 F ~ G**：正式美术音频资产管线、单机打包与存档健壮性（待讨论）
+- [x] **模块 A**：底层战斗与地图机制内核 — [module-a-combat-core.md](./modules/module-a-combat-core.md)
+- [x] **模块 B**：职业生态、多技能构筑、养成经济与 Mod/DLC 架构 — [module-b-operators-and-progression.md](./modules/module-b-operators-and-progression.md)
+- [x] **模块 C**：主线战役、突袭挑战、剧场系统与无尽资源关 — [module-c-campaign-and-theater.md](./modules/module-c-campaign-and-theater.md)
+- [x] **模块 D**：甜品奇境肉鸽（集成战略）— **已封存保留，仅预留接口** — [module-d-roguelike-reserved.md](./modules/module-d-roguelike-reserved.md)
+- [x] **模块 E**：甜品工坊（双工作台）与高扩展 Mod 生态 — [module-e-workbench-and-mods.md](./modules/module-e-workbench-and-mods.md)
+- [x] **模块 F**：正式美术、音频与多 Mod 高性能懒加载管线 — [module-f-art-and-audio-pipeline.md](./modules/module-f-art-and-audio-pipeline.md)
+- [x] **模块 G**：单机桌面端打包与存档健壮性 — [module-g-packaging-and-saves.md](./modules/module-g-packaging-and-saves.md)
 
 ---
 
-## 待规划推进阶段（模块 A 拆步草案，待其余模块讨论后最终排期）
+## 正式施工分步路线图（Stage 8 ~ Stage 22）
 
-> 以下为模块 A 的初步细化小步拆解，每一步对应独立可测试、可验收、可存档的迭代单元：
+> 遵循：**先补齐单角色全套视听闭环 & 底层战斗内核（模块 A） -> 再搭职业养成与卡池注册（模块 B） -> 同步做地图工坊加速造图（模块 E-1） -> 落主线/无尽/剧场（模块 C） -> 补干员工坊与打包（模块 E-2 & G）**。
 
-- [ ] **Stage 8（模块 A-1）**：三段式实时属性计算管线（`StatPipeline`）+ 再部署动态修饰器 + 浮窗/图鉴属性实时绿/红变色可视化。
-- [ ] **Stage 9（模块 A-2）**：攻击动作帧（前摇 Windup / 后摇）+ 逻辑弹道实体（`ProjectileEntity` 实际飞行结算）+ 技能重置普攻机制。
-- [ ] **Stage 10（模块 A-3）**：敌我双端嘲讽矩阵（`tauntLevel` + `targetPriority`）+ 隐匿/迷彩与反隐机制 + 完整索敌矩阵单元测试。
-- [ ] **Stage 11（模块 A-4）**：伤害与防御扩展（真实伤害 `true`、防穿/法穿、闪避、独立白色护盾、脆弱）+ 多阻挡消耗（`blockConsume`）+ 状态异常与控制免疫（束缚/沉睡/浮空）。
-- [ ] **Stage 12（模块 A-5）**：物理重量（`weight`）与推拉位移系统（`force` 演算、撞墙停止、坑洞地形杀）。
-- [ ] **Stage 13（模块 A-6）**：动态网格寻路（A* / 检查点）+ 不可部署地面 + 障碍箱改路与防堵死校验 + 全局部署人数上限。
-- [ ] **Stage 14（模块 A-7）**：地形特性贴片（加攻/回血/灼烧/加速等）+ 战场中立装置接口 + 全局事件钩子总线（`HookBus`）。
+### Phase 1：单角色视听闭环 + 战斗底层内核（模块 A & F-1）
+- [ ] **Stage 8（单角色全资产闭环小步）**：接入 `AssetLifecycleManager` 懒加载与引用计数释放雏形；为 **泡芙·可颂** 补齐正式立绘/看板展示、三轨音频接口（BGM + SFX + 语音槽位预留），跑通单名干员全路径体验。
+- [ ] **Stage 9（模块 A-1）**：三段式实时属性计算管线（`StatPipeline`）+ 再部署动态修饰器 + 浮窗/图鉴属性实时绿/红变色与加成来源明细；预留 `BattleSquadMember` 快照与 `externalModifiers` 肉鸽扩展口。
+- [ ] **Stage 10（模块 A-2）**：逻辑攻击前后摇（Windup / Cooldown）+ 独立物理飞行实体 `ProjectileEntity` + 技能重置普攻（`resetAttackCooldown`）。
+- [ ] **Stage 11（模块 A-3）**：敌我双端嘲讽权重矩阵（`tauntLevel` + `targetPriority`）+ 隐匿/迷彩与反隐 + 完整索敌矩阵单元测试。
+- [ ] **Stage 12（模块 A-4）**：伤害与防御扩展（真实伤害 `true`、穿透、闪避、独立白色护盾、脆弱）+ 多阻挡消耗（`blockConsume`）+ 状态异常与免疫（束缚/沉睡/浮空）。
+- [ ] **Stage 13（模块 A-5）**：物理重量（`weight`）与推拉位移系统（`force` 演算、撞墙停止、坑洞地形杀）。
+- [ ] **Stage 14（模块 A-6）**：动态网格寻路（A* / 检查点）+ 不可部署地面 + 障碍箱改路与防堵死校验 + 全局部署人数上限。
+- [ ] **Stage 15（模块 A-7）**：地形特性贴片（加攻/回血/灼烧/加速等）+ 战场中立装置 + 全局事件钩子总线（`HookBus`）。
+
+### Phase 2：职业生态、养成、双技能规范与抽卡（模块 B）
+- [ ] **Stage 16（模块 B-1）**：三层职业模型（Base Class / Archetype / OperatorDef）重构 + `ContentRegistry` 动态内容注册中心（Metadata-Only 启动索引）。
+- [ ] **Stage 17（模块 B-2）**：落实精二双技能解锁规则 + 双主动互斥清槽 + 自动小技能于主动技持续期暂停充能规则 + 干员养成（等级/精英化/技能等级专精/模组/好感礼物）与 Rank 素材表。
+- [ ] **Stage 18（模块 B-3）**：单机商城兑换 + 解锁券自由 UP 池与伪抽卡系统（软硬保底、潜能转化、满潜溢出兑井、动态卡池注册表）。
+
+### Phase 3：甜品工坊前期工具 + 主线无尽与剧场（模块 E & C）
+- [ ] **Stage 19（模块 E-1）**：工作台 1「地图、地形特性与波次时间轴编辑器」（含连通校验、JSON Schema、一键试玩），用于批量生产正式关卡。
+- [ ] **Stage 20（模块 C-1）**：第 1 章 10 关主线地图（第 5/10 关头目锚点）+ 突袭词条模式 + 个人专属试炼关 + 轻日常剧场 AVG 对话系统 + 游戏指南教学百科。
+- [ ] **Stage 21（模块 C-2）**：多难度多波次 / 无尽剿灭专属资源关卡（代币/经验书/技能书/模组块）及剿灭数结算体系。
+
+### Phase 4：干员 Mod 工坊、独立扩展包与桌面打包（模块 E-2 & F & G）
+- [ ] **Stage 22（模块 E-2）**：工作台 2「向导式干员/骨骼/积木技能/卡池制作台」+ 内置可复用官方动作/特效/音效库 + 游戏内 Mod 管理器（`.zip`/目录导入与校验）。
+- [ ] **Stage 23（模块 G）**：接入 Tauri v2 桌面打包（本地文件系统流式加载 `mods/` 与双份原子 `saves/`）+ `saveVersion` 自动迁移与导入/导出备份。
