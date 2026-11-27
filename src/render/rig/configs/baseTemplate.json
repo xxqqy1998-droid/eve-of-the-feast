@@ -1,0 +1,335 @@
+{
+  "defaultClip": "idle",
+  "clips": {
+    "idle": {
+      "id": "idle",
+      "name": "待机呼吸 (Idle)",
+      "duration": 1.8,
+      "loop": true,
+      "tracks": {
+        "pelvis": [
+          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1, "easing": "easeInOut" },
+          { "time": 0.5, "y": 2.2, "scaleX": 1.03, "scaleY": 0.96, "easing": "easeInOut" },
+          { "time": 1.0, "y": 0, "scaleX": 1, "scaleY": 1, "easing": "easeInOut" }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 0, "scaleY": 1 },
+          { "time": 0.5, "rotation": 1.5, "scaleY": 0.97 },
+          { "time": 1.0, "rotation": 0, "scaleY": 1 }
+        ],
+        "head": [
+          { "time": 0, "rotation": -1.5, "y": 0 },
+          { "time": 0.5, "rotation": 2.5, "y": 1.2 },
+          { "time": 1.0, "rotation": -1.5, "y": 0 }
+        ],
+        "hairBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.55, "rotation": 4.5 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "hat": [
+          { "time": 0, "y": 0, "rotation": 0 },
+          { "time": 0.52, "y": 1.4, "rotation": -2.5 },
+          { "time": 1.0, "y": 0, "rotation": 0 }
+        ],
+        "armFront": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.5, "rotation": 6 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "weapon": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.5, "rotation": 5 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "armBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.5, "rotation": -5 },
+          { "time": 1.0, "rotation": 0 }
+        ]
+      }
+    },
+    "move": {
+      "id": "move",
+      "name": "小跑前进 (Move)",
+      "duration": 0.55,
+      "loop": true,
+      "tracks": {
+        "pelvis": [
+          { "time": 0, "y": 0, "scaleX": 1.04, "scaleY": 0.95 },
+          { "time": 0.25, "y": -6, "scaleX": 0.96, "scaleY": 1.05, "easing": "easeOutBack" },
+          { "time": 0.5, "y": 0, "scaleX": 1.04, "scaleY": 0.95 },
+          { "time": 0.75, "y": -6, "scaleX": 0.96, "scaleY": 1.05, "easing": "easeOutBack" },
+          { "time": 1.0, "y": 0, "scaleX": 1.04, "scaleY": 0.95 }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 5 },
+          { "time": 0.5, "rotation": 8 },
+          { "time": 1.0, "rotation": 5 }
+        ],
+        "head": [
+          { "time": 0, "rotation": -3 },
+          { "time": 0.25, "rotation": 2 },
+          { "time": 0.5, "rotation": -3 },
+          { "time": 0.75, "rotation": 2 },
+          { "time": 1.0, "rotation": -3 }
+        ],
+        "hairBack": [
+          { "time": 0, "rotation": 8 },
+          { "time": 0.25, "rotation": 18 },
+          { "time": 0.5, "rotation": 8 },
+          { "time": 0.75, "rotation": 18 },
+          { "time": 1.0, "rotation": 8 }
+        ],
+        "legFront": [
+          { "time": 0, "rotation": 26, "y": -2 },
+          { "time": 0.5, "rotation": -24, "y": 0 },
+          { "time": 1.0, "rotation": 26, "y": -2 }
+        ],
+        "legBack": [
+          { "time": 0, "rotation": -24, "y": 0 },
+          { "time": 0.5, "rotation": 26, "y": -2 },
+          { "time": 1.0, "rotation": -24, "y": 0 }
+        ],
+        "armFront": [
+          { "time": 0, "rotation": -20 },
+          { "time": 0.5, "rotation": 18 },
+          { "time": 1.0, "rotation": -20 }
+        ],
+        "armBack": [
+          { "time": 0, "rotation": 18 },
+          { "time": 0.5, "rotation": -16 },
+          { "time": 1.0, "rotation": 18 }
+        ]
+      }
+    },
+    "attack": {
+      "id": "attack",
+      "name": "普通攻击 (Attack)",
+      "duration": 0.6,
+      "loop": false,
+      "hitPoint": 0.48,
+      "tracks": {
+        "pelvis": [
+          { "time": 0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.34, "x": -4, "y": 2.5, "scaleX": 1.05, "scaleY": 0.94, "easing": "easeInOut" },
+          { "time": 0.5, "x": 7, "y": -3, "scaleX": 0.95, "scaleY": 1.05, "easing": "easeOutBack" },
+          { "time": 0.78, "x": 2, "y": 1.5, "scaleX": 1.03, "scaleY": 0.97 },
+          { "time": 1.0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": -10 },
+          { "time": 0.5, "rotation": 12, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "head": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": 6 },
+          { "time": 0.5, "rotation": -5 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "hairBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": -8 },
+          { "time": 0.56, "rotation": 16 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "armFront": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": -32, "easing": "easeInOut" },
+          { "time": 0.5, "rotation": 22, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "weapon": [
+          { "time": 0, "rotation": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.34, "rotation": -12, "scaleX": 1.05, "scaleY": 1.05 },
+          { "time": 0.5, "rotation": 18, "scaleX": 1.15, "scaleY": 1.15, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "armBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": 14 },
+          { "time": 0.5, "rotation": -16 },
+          { "time": 1.0, "rotation": 0 }
+        ]
+      }
+    },
+    "skill": {
+      "id": "skill",
+      "name": "专属技能 (Skill)",
+      "duration": 0.95,
+      "loop": false,
+      "hitPoint": 0.44,
+      "tracks": {
+        "pelvis": [
+          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.22, "y": 5, "scaleX": 1.08, "scaleY": 0.91, "easing": "easeInOut" },
+          { "time": 0.45, "y": -14, "scaleX": 0.94, "scaleY": 1.08, "easing": "easeOutBack" },
+          { "time": 0.75, "y": -6, "scaleX": 0.98, "scaleY": 1.02 },
+          { "time": 1.0, "y": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.22, "rotation": -12 },
+          { "time": 0.45, "rotation": 14, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "head": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.22, "rotation": -8 },
+          { "time": 0.45, "rotation": -4 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "hairBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.45, "rotation": 24 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "hat": [
+          { "time": 0, "y": 0, "rotation": 0 },
+          { "time": 0.45, "y": -4, "rotation": -7, "easing": "easeOutBack" },
+          { "time": 1.0, "y": 0, "rotation": 0 }
+        ],
+        "armFront": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.22, "rotation": -36 },
+          { "time": 0.45, "rotation": 28, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "weapon": [
+          { "time": 0, "rotation": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.45, "rotation": 22, "scaleX": 1.2, "scaleY": 1.2, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "armBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.45, "rotation": -28, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "shield": [
+          { "time": 0, "scaleX": 1, "scaleY": 1, "rotation": 0 },
+          { "time": 0.45, "scaleX": 1.22, "scaleY": 1.22, "rotation": -16, "easing": "easeOutBack" },
+          { "time": 1.0, "scaleX": 1, "scaleY": 1, "rotation": 0 }
+        ]
+      }
+    },
+    "hit": {
+      "id": "hit",
+      "name": "受击弹跳 (Hit)",
+      "duration": 0.42,
+      "loop": false,
+      "tracks": {
+        "pelvis": [
+          { "time": 0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.25, "x": -7, "y": -3, "scaleX": 1.12, "scaleY": 0.88, "easing": "easeOutBack" },
+          { "time": 1.0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.25, "rotation": -15 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "head": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.25, "rotation": -13 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "hat": [
+          { "time": 0, "y": 0 },
+          { "time": 0.3, "y": -4.5 },
+          { "time": 1.0, "y": 0 }
+        ]
+      }
+    },
+    "retreat": {
+      "id": "retreat",
+      "name": "撤退退场 (Retreat)",
+      "duration": 0.95,
+      "loop": false,
+      "tracks": {
+        "root": [
+          { "time": 0, "alpha": 1 },
+          { "time": 0.56, "alpha": 1, "easing": "linear" },
+          { "time": 1.0, "alpha": 0, "easing": "easeInQuad" }
+        ],
+        "pelvis": [
+          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.34, "y": 10, "scaleX": 1.04, "scaleY": 0.94, "easing": "easeInOut" },
+          { "time": 1.0, "y": 11, "scaleX": 1.04, "scaleY": 0.94 }
+        ],
+        "legFront": [
+          { "time": 0, "y": 0, "rotation": 0 },
+          { "time": 0.34, "y": -4, "rotation": 22, "easing": "easeInOut" },
+          { "time": 1.0, "y": -4, "rotation": 22 }
+        ],
+        "legBack": [
+          { "time": 0, "y": 0, "rotation": 0 },
+          { "time": 0.34, "y": -4, "rotation": -20, "easing": "easeInOut" },
+          { "time": 1.0, "y": -4, "rotation": -20 }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": 14, "easing": "easeInOut" },
+          { "time": 1.0, "rotation": 14 }
+        ],
+        "head": [
+          { "time": 0, "y": 0, "rotation": 0 },
+          { "time": 0.34, "y": 2, "rotation": 12, "easing": "easeInOut" },
+          { "time": 1.0, "y": 2, "rotation": 12 }
+        ],
+        "hat": [
+          { "time": 0, "y": 0, "rotation": 0 },
+          { "time": 0.34, "y": 2, "rotation": 5, "easing": "easeInOut" },
+          { "time": 1.0, "y": 2, "rotation": 5 }
+        ],
+        "armFront": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": 18, "easing": "easeInOut" },
+          { "time": 1.0, "rotation": 18 }
+        ],
+        "armBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.34, "rotation": 14, "easing": "easeInOut" },
+          { "time": 1.0, "rotation": 14 }
+        ]
+      }
+    }
+  },
+  "extraVariants": [
+    {
+      "id": "lazy_soft",
+      "label": "慵懒软萌（差分补丁）",
+      "description": "继承同一套动画，降低节奏 0.82x 并增大歪头回弹。",
+      "params": {
+        "tempoMultiplier": 0.82,
+        "bounceAmplitude": 1.28,
+        "swingAmplitude": 0.85
+      },
+      "clipOverrides": {
+        "idle": {
+          "head": [{ "time": 0.5, "rotation": 7.5, "y": 2.2 }],
+          "hat": [{ "time": 0.52, "y": 2.5, "rotation": -8 }]
+        }
+      }
+    },
+    {
+      "id": "fierce_heavy",
+      "label": "重击豪爽（差分补丁）",
+      "description": "继承同一套动画，提高动作力度与武器张力。",
+      "params": {
+        "tempoMultiplier": 1.14,
+        "bounceAmplitude": 1.15,
+        "swingAmplitude": 1.32
+      },
+      "clipOverrides": {
+        "attack": {
+          "torso": [
+            { "time": 0.34, "rotation": -18 },
+            { "time": 0.5, "rotation": 22 }
+          ]
+        }
+      }
+    }
+  ]
+}

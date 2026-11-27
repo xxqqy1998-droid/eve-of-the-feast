@@ -1,0 +1,92 @@
+{
+  "id": "rig-macaron",
+  "name": "柠檬·马卡龙",
+  "codename": "MACARON",
+  "projectileStyle": "citrus_star",
+  "skillFx": {
+    "style": "citrus_burst_ring",
+    "primaryColor": "#FACC15",
+    "secondaryColor": "#86EFAC",
+    "accentColor": "#FEF08A"
+  },
+  "bones": [
+    { "name": "root", "label": "根节点 (Root)", "parent": null, "restX": 0, "restY": 0, "restRotation": 0, "zIndex": 0 },
+    { "name": "pelvis", "label": "骨盆重心 (Pelvis)", "parent": "root", "restX": 0, "restY": -30, "restRotation": 0, "zIndex": 5 },
+    { "name": "legBack", "label": "后腿靴 (Leg Back)", "parent": "pelvis", "restX": 8, "restY": -3, "restRotation": -8, "zIndex": 20, "partId": "legBack", "anchorX": 0.5, "anchorY": 0.22, "width": 14, "height": 36 },
+    { "name": "legFront", "label": "前腿靴 (Leg Front)", "parent": "pelvis", "restX": -7, "restY": -1, "restRotation": 6, "zIndex": 40, "partId": "legFront", "anchorX": 0.5, "anchorY": 0.22, "width": 14, "height": 36 },
+    { "name": "torso", "label": "躯干裙装 (Torso)", "parent": "pelvis", "restX": 0, "restY": 2, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.5, "anchorY": 0.72, "width": 49, "height": 55 },
+    { "name": "armBack", "label": "副手左臂 (Arm Back)", "parent": "torso", "restX": 12, "restY": -24, "restRotation": -46, "zIndex": 30, "partId": "armBack", "anchorX": 0.75, "anchorY": 0.76, "width": 29, "height": 27 },
+    { "name": "shield", "label": "柠檬狙击靶徽 (Shield)", "parent": "armBack", "restX": -22, "restY": 4, "restRotation": 46, "zIndex": 18, "partId": "shield", "anchorX": 0.5, "anchorY": 0.5, "width": 30, "height": 31 },
+    { "name": "head", "label": "头部五官 (Head)", "parent": "torso", "restX": 1, "restY": -36, "restRotation": 0, "zIndex": 60, "partId": "head", "anchorX": 0.52, "anchorY": 0.85, "width": 72, "height": 75 },
+    { "name": "hairBack", "label": "双马尾发束 (Hair Back)", "parent": "head", "restX": -2, "restY": -28, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.5, "anchorY": 0.35, "width": 80, "height": 73 },
+    { "name": "hat", "label": "马卡龙护目镜帽 (Hat)", "parent": "head", "restX": 4, "restY": -49, "restRotation": 4, "zIndex": 68, "partId": "hat", "anchorX": 0.5, "anchorY": 0.72, "width": 60, "height": 44 },
+    { "name": "armFront", "label": "主手右臂 (Arm Front)", "parent": "torso", "restX": -10, "restY": -24, "restRotation": 52, "zIndex": 74, "partId": "armFront", "anchorX": 0.22, "anchorY": 0.78, "width": 29, "height": 31 },
+    { "name": "weapon", "label": "柠檬苏打长铳 (Weapon)", "parent": "armFront", "restX": 18, "restY": -13, "restRotation": -24, "zIndex": 70, "partId": "weapon", "anchorX": 0.26, "anchorY": 0.76, "width": 68, "height": 50 }
+  ],
+  "clipOverrides": {
+    "idle": {
+      "overrides": {
+        "pelvis": [
+          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.5, "y": 1.8, "scaleX": 1.03, "scaleY": 0.97 },
+          { "time": 1.0, "y": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "weapon": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.5, "rotation": -3 },
+          { "time": 1.0, "rotation": 0 }
+        ]
+      }
+    },
+    "attack": {
+      "name": "跳跳糖狙击连射 (Attack)",
+      "duration": 0.46,
+      "hitPoint": 0.4,
+      "overrides": {
+        "pelvis": [
+          { "time": 0.34, "x": -2, "y": 1, "scaleX": 1.04, "scaleY": 0.96 },
+          { "time": 0.45, "x": -5, "y": -2, "scaleX": 0.97, "scaleY": 1.04 }
+        ],
+        "armFront": [
+          { "time": 0.3, "rotation": -8 },
+          { "time": 0.45, "rotation": -18 },
+          { "time": 0.7, "rotation": 6 }
+        ],
+        "weapon": [
+          { "time": 0.3, "rotation": -4, "scaleX": 1.02, "scaleY": 1.02 },
+          { "time": 0.45, "rotation": -10, "scaleX": 1.14, "scaleY": 1.14 }
+        ]
+      }
+    },
+    "skill": {
+      "name": "连珠跳跳糖 (Skill)",
+      "duration": 0.85,
+      "hitPoint": 0.42,
+      "overrides": {
+        "pelvis": [
+          { "time": 0.2, "y": 4, "scaleX": 1.08, "scaleY": 0.92 },
+          { "time": 0.42, "y": -16, "scaleX": 0.95, "scaleY": 1.08 },
+          { "time": 0.65, "y": -10, "scaleX": 0.98, "scaleY": 1.03 }
+        ],
+        "armFront": [
+          { "time": 0.2, "rotation": 10 },
+          { "time": 0.42, "rotation": -20 },
+          { "time": 0.65, "rotation": -12 }
+        ],
+        "weapon": [
+          { "time": 0.42, "rotation": -12, "scaleX": 1.22, "scaleY": 1.22 }
+        ]
+      }
+    }
+  },
+  "defaultVariant": {
+    "id": "standard",
+    "label": "俏皮速射（马卡龙基准）",
+    "description": "明快利落的狙击点射（1.14x 节奏），端平柠檬长铳快速点射后坐力回弹。",
+    "params": {
+      "tempoMultiplier": 1.14,
+      "bounceAmplitude": 1.06,
+      "swingAmplitude": 0.9
+    }
+  }
+}

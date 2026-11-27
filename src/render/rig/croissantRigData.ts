@@ -10,6 +10,13 @@ export const CROISSANT_RIG_DEF: RigCharacterDef = {
   name: '泡芙·可颂',
   codename: 'CROISSANT',
   defaultClip: 'idle',
+  projectileStyle: 'butter_spark',
+  skillFx: {
+    style: 'butter_whirlwind',
+    primaryColor: '#FDE047',
+    secondaryColor: '#FB923C',
+    accentColor: '#FB7185',
+  },
   bones: [
     {
       name: 'root',

@@ -152,21 +152,101 @@ export class DessertRigPlayer {
   private drawWhirlwindFxGraphic(): void {
     const g = this.whirlwindFxGfx;
     g.clear();
+    const style = this.def.skillFx?.style ?? 'butter_whirlwind';
+    const primary = Number.parseInt((this.def.skillFx?.primaryColor ?? '#FDE047').replace('#', ''), 16);
+    const secondary = Number.parseInt((this.def.skillFx?.secondaryColor ?? '#FB923C').replace('#', ''), 16);
+    const accent = Number.parseInt((this.def.skillFx?.accentColor ?? '#FB7185').replace('#', ''), 16);
 
-    // Outer butter-gold whirlwind ring arcs
-    g.arc(0, 0, 56, 0.2, Math.PI * 0.92).stroke({ width: 7, color: 0xfde047, alpha: 0.82 });
-    g.arc(0, 0, 56, Math.PI + 0.25, Math.PI * 1.92).stroke({ width: 7, color: 0xfb923c, alpha: 0.8 });
+    if (style === 'cream_heal_bloom') {
+      // Soft whipped-cream pink swirl & healing crosses
+      g.arc(0, 0, 52, 0.1, Math.PI * 0.95).stroke({ width: 6, color: primary, alpha: 0.72 });
+      g.arc(0, 0, 52, Math.PI + 0.15, Math.PI * 1.95).stroke({ width: 6, color: secondary, alpha: 0.9 });
+      g.arc(0, 0, 36, -0.3, Math.PI * 0.75).stroke({ width: 4, color: 0xffffff, alpha: 0.92 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.3;
+        const cx = Math.cos(a) * 56;
+        const cy = Math.sin(a) * 56;
+        g.roundRect(cx - 5, cy - 1.6, 10, 3.2, 1.5).fill({ color: accent, alpha: 0.9 });
+        g.roundRect(cx - 1.6, cy - 5, 3.2, 10, 1.5).fill({ color: accent, alpha: 0.9 });
+      }
+      return;
+    }
+
+    if (style === 'citrus_burst_ring') {
+      // Crisp lemon & mint starburst shockwaves
+      g.circle(0, 0, 50).stroke({ width: 4.5, color: primary, alpha: 0.85 });
+      g.arc(0, 0, 60, 0.25, Math.PI * 0.85).stroke({ width: 5.5, color: secondary, alpha: 0.85 });
+      g.arc(0, 0, 60, Math.PI + 0.25, Math.PI * 1.85).stroke({ width: 5.5, color: secondary, alpha: 0.85 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const sx = Math.cos(a) * 58;
+        const sy = Math.sin(a) * 58;
+        g.poly([
+          { x: sx, y: sy - 5.5 },
+          { x: sx + 4, y: sy },
+          { x: sx, y: sy + 5.5 },
+          { x: sx - 4, y: sy },
+        ]).fill({ color: i % 2 === 0 ? primary : accent });
+      }
+      return;
+    }
+
+    if (style === 'caramel_fortress_shield') {
+      // Hexagonal amber caramel barrier dome + emerald regen pips
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+        pts.push({ x: Math.cos(a) * 54, y: Math.sin(a) * 54 });
+      }
+      g.poly(pts).fill({ color: secondary, alpha: 0.22 }).stroke({ width: 5.5, color: primary, alpha: 0.9 });
+      g.circle(0, 0, 38).stroke({ width: 3.5, color: 0xfef3c7, alpha: 0.85 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        g.circle(Math.cos(a) * 60, Math.sin(a) * 60, 4).fill({ color: accent, alpha: 0.9 });
+      }
+      return;
+    }
+
+    if (style === 'blueberry_meteor_aura') {
+      // Arcane indigo-purple star circle + orbiting berry orbs
+      g.circle(0, 0, 56).stroke({ width: 3.5, color: primary, alpha: 0.88 });
+      g.circle(0, 0, 42).stroke({ width: 2.5, color: secondary, alpha: 0.8 });
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const ox = Math.cos(a) * 56;
+        const oy = Math.sin(a) * 56;
+        g.circle(ox, oy, 6.5).fill({ color: accent, alpha: 0.95 }).stroke({ width: 2, color: 0xffffff });
+      }
+      return;
+    }
+
+    if (style === 'polar_mint_frost') {
+      // 6-point icy snowflake mandala + frost ribbons
+      g.circle(0, 0, 52).stroke({ width: 4, color: primary, alpha: 0.8 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        g.moveTo(0, 0)
+          .lineTo(Math.cos(a) * 62, Math.sin(a) * 62)
+          .stroke({ width: 3.2, color: secondary, alpha: 0.9 });
+        g.circle(Math.cos(a) * 58, Math.sin(a) * 58, 3.6).fill({ color: accent, alpha: 0.95 });
+      }
+      return;
+    }
+
+    // Default: Outer butter-gold whirlwind ring arcs (Croissant)
+    g.arc(0, 0, 56, 0.2, Math.PI * 0.92).stroke({ width: 7, color: primary, alpha: 0.82 });
+    g.arc(0, 0, 56, Math.PI + 0.25, Math.PI * 1.92).stroke({ width: 7, color: secondary, alpha: 0.8 });
 
     // Inner cream slash ring
     g.arc(0, 0, 42, -0.4, Math.PI * 0.65).stroke({ width: 4.5, color: 0xfffbeb, alpha: 0.92 });
-    g.arc(0, 0, 42, Math.PI - 0.3, Math.PI * 1.72).stroke({ width: 4.5, color: 0xfda4af, alpha: 0.78 });
+    g.arc(0, 0, 42, Math.PI - 0.3, Math.PI * 1.72).stroke({ width: 4.5, color: accent, alpha: 0.78 });
 
     // Tiny golden butter stars around the ring
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       const sx = Math.cos(a) * 62;
       const sy = Math.sin(a) * 62;
-      g.circle(sx, sy, i % 2 === 0 ? 4 : 2.8).fill({ color: i % 2 === 0 ? 0xfacc15 : 0xfb7185 });
+      g.circle(sx, sy, i % 2 === 0 ? 4 : 2.8).fill({ color: i % 2 === 0 ? 0xfacc15 : accent });
     }
   }
 
@@ -469,14 +549,19 @@ export class DessertRigPlayer {
       }
     }
 
-    // Update skill whirlwind VFX ring during 'skill'
-    if (this.currentClipId === 'skill' && normTime >= 0.18 && normTime <= 0.85) {
-      const fxProgress = (normTime - 0.18) / (0.85 - 0.18);
+    // Update skill VFX ring/aura during 'skill'
+    if (this.currentClipId === 'skill' && normTime >= 0.16 && normTime <= 0.88) {
+      const fxProgress = (normTime - 0.16) / (0.88 - 0.16);
+      const fxStyle = this.def.skillFx?.style ?? 'butter_whirlwind';
       this.whirlwindFxLayer.visible = true;
-      this.whirlwindFxLayer.position.set(0, -34);
-      this.whirlwindFxLayer.rotation = fxProgress * Math.PI * 5;
+      this.whirlwindFxLayer.position.set(0, fxStyle === 'caramel_fortress_shield' ? -38 : -34);
+      this.whirlwindFxLayer.rotation =
+        fxStyle === 'caramel_fortress_shield'
+          ? Math.sin(fxProgress * Math.PI * 2) * 0.12
+          : fxProgress * Math.PI * (fxStyle === 'cream_heal_bloom' ? 2.5 : 4.5);
       const pulse = fxProgress < 0.35 ? 0.55 + (fxProgress / 0.35) * 0.75 : 1.3 - (fxProgress - 0.35) * 0.25;
-      this.whirlwindFxLayer.scale.set(pulse, pulse * 0.44);
+      const yFlatten = fxStyle === 'caramel_fortress_shield' ? 0.78 : 0.48;
+      this.whirlwindFxLayer.scale.set(pulse, pulse * yFlatten);
       this.whirlwindFxLayer.alpha =
         fxProgress < 0.2 ? fxProgress / 0.2 : fxProgress > 0.7 ? (1 - fxProgress) / 0.3 : 0.95;
     } else {

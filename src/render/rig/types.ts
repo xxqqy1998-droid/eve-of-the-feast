@@ -87,6 +87,29 @@ export interface RigPersonalityVariant {
   clipOverrides?: Record<string, Partial<Record<BoneName, Keyframe[]>>>;
 }
 
+export type SkillFxStyle =
+  | 'butter_whirlwind'
+  | 'cream_heal_bloom'
+  | 'citrus_burst_ring'
+  | 'caramel_fortress_shield'
+  | 'blueberry_meteor_aura'
+  | 'polar_mint_frost';
+
+export type ProjectileVisualStyle =
+  | 'butter_spark'
+  | 'cream_puff'
+  | 'citrus_star'
+  | 'caramel_bolt'
+  | 'blueberry_meteor'
+  | 'mint_snowflake';
+
+export interface RigSkillFxConfig {
+  style: SkillFxStyle;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor?: string;
+}
+
 export interface RigCharacterDef {
   id: string;
   name: string;
@@ -95,4 +118,6 @@ export interface RigCharacterDef {
   defaultClip: string;
   clips: Record<string, AnimationClipDef>;
   variants: RigPersonalityVariant[];
+  skillFx?: RigSkillFxConfig;
+  projectileStyle?: ProjectileVisualStyle;
 }

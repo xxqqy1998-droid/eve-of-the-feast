@@ -116,6 +116,9 @@ describe('rigAnimationMath', () => {
     const rigIds = getRegisteredRigIds();
     expect(rigIds).toEqual(['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint']);
 
+    const skillFxStyles = new Set<string>();
+    const projectileStyles = new Set<string>();
+
     for (const rigId of rigIds) {
       const def = getRigDef(rigId);
       const boneNames = new Set(def.bones.map((b) => b.name));
@@ -125,8 +128,18 @@ describe('rigAnimationMath', () => {
         }
       }
       const attackTracks = resolveClipTracks('attack', def.clips);
+      const skillTracks = resolveClipTracks('skill', def.clips);
       expect(attackTracks.armFront?.length).toBeGreaterThan(0);
       expect(attackTracks.weapon?.length).toBeGreaterThan(0);
+      expect(skillTracks.pelvis?.length).toBeGreaterThan(0);
+
+      expect(def.skillFx?.style).toBeTruthy();
+      expect(def.projectileStyle).toBeTruthy();
+      skillFxStyles.add(def.skillFx!.style);
+      projectileStyles.add(def.projectileStyle!);
     }
+
+    expect(skillFxStyles.size).toBe(6);
+    expect(projectileStyles.size).toBe(6);
   });
 });

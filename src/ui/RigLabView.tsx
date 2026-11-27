@@ -21,15 +21,11 @@ interface RigLabViewProps {
   onBack: () => void;
 }
 
-const CLIP_BUTTONS: { id: string; label: string; badge: string }[] = [
-  { id: 'idle', label: '待机呼吸', badge: 'Loop' },
-  { id: 'move', label: '小跑前进', badge: 'Loop' },
-  { id: 'attack', label: '普通挥砍', badge: 'Once' },
-  { id: 'skill_charge', label: '焦糖冲锋号', badge: 'Skill 1' },
-  { id: 'skill', label: '黄油旋风盾', badge: 'Skill 2' },
-  { id: 'hit', label: '受击弹跳', badge: 'Once' },
-  { id: 'retreat', label: '撤退退场', badge: 'Once' },
-];
+const CLIP_ORDER = ['idle', 'move', 'attack', 'skill_charge', 'skill', 'hit', 'retreat'] as const;
+
+function stripClipSuffix(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, '').trim();
+}
 
 const MOOD_BUTTONS: { id: ExpressionMood; label: string }[] = [
   { id: 'normal', label: '自动联动' },
@@ -201,7 +197,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   // Optional auto combat cadence demo
   useEffect(() => {
     if (!autoCombatDemo) return;
-    const sequence = ['attack', 'skill_charge', 'attack', 'skill', 'hit'] as const;
+    const sequence = rigDef.clips.skill_charge
+      ? (['attack', 'skill_charge', 'attack', 'skill', 'hit'] as const)
+      : (['attack', 'skill', 'hit'] as const);
     let idx = 0;
 
     const timer = window.setInterval(() => {
@@ -218,7 +216,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     }, 1350);
 
     return () => window.clearInterval(timer);
-  }, [autoCombatDemo]);
+  }, [autoCombatDemo, rigDef]);
 
   const handlePlayClip = (clipId: string) => {
     setAutoCombatDemo(false);
@@ -257,11 +255,38 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     setParams({ ...nextDef.variants[0].params });
   };
 
+  const clipButtons = useMemo(() => {
+    const orderedIds = CLIP_ORDER.filter((id) => Boolean(rigDef.clips[id]));
+    const extraIds = Object.keys(rigDef.clips).filter(
+      (id) => !(CLIP_ORDER as readonly string[]).includes(id),
+    );
+    return [...orderedIds, ...extraIds].map((id) => {
+      const clip = rigDef.clips[id];
+      const badge = clip.loop
+        ? 'Loop'
+        : id === 'skill_charge'
+          ? 'Skill 1'
+          : id === 'skill'
+            ? rigDef.clips.skill_charge
+              ? 'Skill 2'
+              : 'Skill 1'
+            : 'Once';
+      return {
+        id,
+        label: stripClipSuffix(clip.name),
+        badge,
+      };
+    });
+  }, [rigDef]);
+
   const diffPreviewJson = useMemo(() => {
     return JSON.stringify(
       {
-        extends: 'vanguard_croissant_base',
+        rigId: rigDef.id,
+        extends: 'baseTemplate.json',
         variant: selectedVariant.id,
+        skillFx: rigDef.skillFx ?? null,
+        projectileStyle: rigDef.projectileStyle ?? null,
         params: {
           tempoMultiplier: Number(params.tempoMultiplier.toFixed(2)),
           bounceAmplitude: Number(params.bounceAmplitude.toFixed(2)),
@@ -272,7 +297,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       null,
       2,
     );
-  }, [params, selectedVariant]);
+  }, [params, rigDef, selectedVariant]);
 
   const partList = useMemo(() => {
     return rigDef.bones
@@ -410,7 +435,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
           <div>
             <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">动作触发（自动柔和交叉融合回待机）</div>
             <div className="grid grid-cols-3 gap-2">
-              {CLIP_BUTTONS.map((btn) => {
+              {clipButtons.map((btn) => {
                 const isActive = activeClip === btn.id;
                 return (
                   <button

@@ -15,7 +15,8 @@ interface RigModelPreviewProps {
   rigScale?: number;
 }
 
-const DEMO_CLIPS = ['attack', 'skill_charge', 'skill'] as const;
+const DEFAULT_DEMO_CLIPS = ['attack', 'skill'] as const;
+const CHARGE_DEMO_CLIPS = ['attack', 'skill_charge', 'skill'] as const;
 
 /**
  * Compact live PixiJS 2D skeletal rig preview for the Operator Roster info panel.
@@ -111,7 +112,8 @@ export function RigModelPreview({
   const handlePlayNextClip = () => {
     const player = playerRef.current;
     if (!player) return;
-    const clip = DEMO_CLIPS[demoIdxRef.current % DEMO_CLIPS.length];
+    const clips = getRigDef(rigId).clips.skill_charge ? CHARGE_DEMO_CLIPS : DEFAULT_DEMO_CLIPS;
+    const clip = clips[demoIdxRef.current % clips.length];
     demoIdxRef.current += 1;
     player.play(clip, { forceRestart: true });
   };

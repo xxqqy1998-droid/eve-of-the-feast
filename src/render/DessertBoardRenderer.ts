@@ -13,6 +13,7 @@ import { OPERATOR_MAP } from '../data/operators';
 import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
 import { getRigDef } from './rig/rigRegistry';
+import type { ProjectileVisualStyle } from './rig/types';
 import { DessertRigPlayer } from './rig/DessertRigPlayer';
 
 export const TILE_SIZE = 74;
@@ -66,6 +67,7 @@ export class DessertBoardRenderer {
 
   private operatorViews = new Map<string, Container>();
   private operatorRigs = new Map<string, DessertRigPlayer>();
+  private operatorDefIdByInstance = new Map<string, string>();
   private previewRigs = new Map<string, DessertRigPlayer>();
   private prevOpTimers = new Map<
     string,
@@ -169,6 +171,7 @@ export class DessertBoardRenderer {
     }
     this.previewRigs.clear();
     this.operatorRigs.clear();
+    this.operatorDefIdByInstance.clear();
     this.prevOpTimers.clear();
     this.retreatingRigs = [];
     this.impactFlashTimers.clear();
@@ -589,6 +592,7 @@ export class DessertBoardRenderer {
           });
         }
         this.prevOpTimers.delete(id);
+        this.operatorDefIdByInstance.delete(id);
         this.entityLayer.removeChild(view);
         view.destroy({ children: true });
         this.operatorViews.delete(id);
@@ -596,6 +600,7 @@ export class DessertBoardRenderer {
     }
 
     for (const op of operators) {
+      this.operatorDefIdByInstance.set(op.instanceId, op.def.id);
       let view = this.operatorViews.get(op.instanceId);
       if (!view) {
         view = this.createOperatorView(op);
@@ -1096,6 +1101,90 @@ export class DessertBoardRenderer {
     }
   }
 
+  private drawThemedProjectile(
+    gfx: Graphics,
+    p: ProjectileEntity,
+    style?: ProjectileVisualStyle,
+  ): void {
+    const color = hexToNum(p.color);
+    if (p.kind === 'enemy_attack') {
+      gfx.circle(0, 0, 7).fill({ color, alpha: 0.25 });
+      gfx.poly([
+        { x: 7, y: 0 },
+        { x: 0, y: 4.5 },
+        { x: -7, y: 0 },
+        { x: 0, y: -4.5 },
+      ])
+        .fill({ color })
+        .stroke({ width: 1.5, color: 0xfef2f2 });
+      return;
+    }
+
+    if (style === 'cream_puff') {
+      // Fluffy strawberry whipped-cream puff
+      gfx.circle(0, 0, 8.5).fill({ color: 0xfbcfe8, alpha: 0.35 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        gfx.circle(Math.cos(a) * 3.2, Math.sin(a) * 3.2, 3.6).fill({ color: 0xfff1f2 });
+      }
+      gfx.circle(0, 0, 4.4)
+        .fill({ color })
+        .stroke({ width: 1.4, color: 0xffffff });
+      return;
+    }
+
+    if (style === 'citrus_star') {
+      // Popping-candy citrus star bolt with speed streak tail
+      gfx.moveTo(-12, 0).lineTo(-2, -2.5).lineTo(-2, 2.5).closePath().fill({ color: 0x86efac, alpha: 0.8 });
+      gfx.poly([
+        { x: 8, y: 0 },
+        { x: 2.2, y: 2.2 },
+        { x: 0, y: 8 },
+        { x: -2.2, y: 2.2 },
+        { x: -7, y: 0 },
+        { x: -2.2, y: -2.2 },
+        { x: 0, y: -8 },
+        { x: 2.2, y: -2.2 },
+      ])
+        .fill({ color })
+        .stroke({ width: 1.4, color: 0xffffff });
+      return;
+    }
+
+    if (style === 'blueberry_meteor') {
+      // Glowing blueberry meteor orb with comet flame tail
+      const r = p.splashRadius && p.splashRadius > 0 ? 7.2 : 5.8;
+      gfx.moveTo(-14, 0)
+        .lineTo(-2, -r * 0.75)
+        .lineTo(-2, r * 0.75)
+        .closePath()
+        .fill({ color: 0xa855f7, alpha: 0.55 });
+      gfx.circle(0, 0, r + 3.5).fill({ color, alpha: 0.28 });
+      gfx.circle(0, 0, r).fill({ color }).stroke({ width: 1.8, color: 0xe0e7ff });
+      gfx.circle(1.5, -1.5, r * 0.35).fill({ color: 0xffffff, alpha: 0.85 });
+      return;
+    }
+
+    if (style === 'mint_snowflake') {
+      // 6-arm icy mint frost crystal
+      gfx.circle(0, 0, 8.5).fill({ color: 0x99f6e4, alpha: 0.28 });
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI;
+        gfx.moveTo(-Math.cos(a) * 7, -Math.sin(a) * 7)
+          .lineTo(Math.cos(a) * 7, Math.sin(a) * 7)
+          .stroke({ width: 2.2, color: 0xffffff });
+      }
+      gfx.circle(0, 0, 4.2).fill({ color }).stroke({ width: 1.4, color: 0xecfeff });
+      return;
+    }
+
+    const radius = p.damageType === 'heal' ? 5.5 : p.splashRadius && p.splashRadius > 0 ? 6.5 : 5;
+    gfx.circle(0, 0, radius + 2.5).fill({ color, alpha: 0.25 });
+    gfx.circle(0, 0, radius)
+      .fill({ color })
+      .stroke({ width: 1.6, color: 0xffffff });
+  }
+
   private syncProjectiles(projectiles: ProjectileEntity[]): void {
     const aliveIds = new Set(projectiles.map((p) => p.id));
     for (const [id, gfx] of this.projectileViews.entries()) {
@@ -1108,19 +1197,22 @@ export class DessertBoardRenderer {
 
     for (const p of projectiles) {
       let gfx = this.projectileViews.get(p.id);
+      const sourceOpId = this.operatorDefIdByInstance.get(p.sourceInstanceId);
+      const rigId = sourceOpId ? OPERATOR_MAP[sourceOpId]?.visual.rigId : undefined;
+      const projStyle = rigId ? getRigDef(rigId).projectileStyle : undefined;
       if (!gfx) {
         gfx = new Graphics();
-        const radius = p.damageType === 'heal' ? 5.5 : p.splashRadius && p.splashRadius > 0 ? 6.5 : 5;
-        gfx.circle(0, 0, radius + 2.5).fill({ color: hexToNum(p.color), alpha: 0.25 });
-        gfx.circle(0, 0, radius)
-          .fill({ color: hexToNum(p.color) })
-          .stroke({ width: 1.6, color: 0xffffff });
+        this.drawThemedProjectile(gfx, p, projStyle);
         this.fxLayer.addChild(gfx);
         this.projectileViews.set(p.id, gfx);
       }
       const pos = this.tileToPixel(p.x, p.y);
       gfx.position.set(pos.x, pos.y - 6);
-      gfx.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
+      if (projStyle === 'mint_snowflake' || projStyle === 'cream_puff') {
+        gfx.rotation += 0.12;
+      } else {
+        gfx.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
+      }
     }
   }
 
@@ -1145,6 +1237,27 @@ export class DessertBoardRenderer {
         this.popups.push({ text: txt, vx: 0, vy: -32, life: 0.9, maxLife: 0.9 });
       } else if (ev.type === 'skill_activate') {
         const pos = this.tileToPixel(ev.x, ev.y);
+        const sourceOpId = this.operatorDefIdByInstance.get(ev.operatorInstanceId);
+        const rigId = sourceOpId ? OPERATOR_MAP[sourceOpId]?.visual.rigId : undefined;
+        const skillFx = rigId ? getRigDef(rigId).skillFx : undefined;
+        const pColor = hexToNum(skillFx?.primaryColor ?? ev.color);
+        const sColor = hexToNum(skillFx?.secondaryColor ?? '#FFFFFF');
+        for (let i = 0; i < 8; i++) {
+          const ptGfx = new Graphics();
+          ptGfx
+            .circle(0, 0, i % 2 === 0 ? 4.2 : 3.0)
+            .fill({ color: i % 2 === 0 ? pColor : sColor });
+          ptGfx.position.set(pos.x, pos.y - 8);
+          this.fxLayer.addChild(ptGfx);
+          const angle = (Math.PI * 2 * i) / 8;
+          this.particles.push({
+            gfx: ptGfx,
+            vx: Math.cos(angle) * 58,
+            vy: Math.sin(angle) * 38 - 14,
+            life: 0.45,
+            maxLife: 0.45,
+          });
+        }
         const txt = new Text({
           text: ev.skillName,
           style: {
@@ -1173,6 +1286,21 @@ export class DessertBoardRenderer {
     const pos = this.tileToPixel(ev.x, ev.y);
     const isHeal = ev.damageType === 'heal';
     const isArts = ev.damageType === 'arts';
+    const impactColor = isHeal ? 0xfb7185 : isArts ? 0x8b5cf6 : 0xf59e0b;
+    for (let i = 0; i < 3; i++) {
+      const spark = new Graphics();
+      spark.circle(0, 0, isArts ? 3.4 : 2.5).fill({ color: impactColor, alpha: 0.85 });
+      spark.position.set(pos.x, pos.y - 6);
+      this.fxLayer.addChild(spark);
+      const angle = (Math.PI * 2 * i) / 3 + Math.random() * 0.6;
+      this.particles.push({
+        gfx: spark,
+        vx: Math.cos(angle) * (isHeal ? 22 : 42),
+        vy: Math.sin(angle) * (isHeal ? 16 : 30) - (isHeal ? 26 : 10),
+        life: 0.28,
+        maxLife: 0.28,
+      });
+    }
     const prefix = isHeal ? '+' : '-';
     const labelText = ev.isCrit ? `★${prefix}${ev.amount}` : `${prefix}${ev.amount}`;
     const txt = new Text({
