@@ -13,15 +13,13 @@ import {
   SkipForward,
   Sparkles,
   Star,
-  Swords,
   Trophy,
   Undo2,
-  Users,
   Wrench,
   X,
   Zap,
 } from 'lucide-react';
-import { UI_DECORS, UI_ICONS } from '../assets/uiAssets';
+import { UI_DECORS, UI_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
@@ -620,42 +618,45 @@ export function BattleView({
           </div>
         </div>
 
-        {/* Unified Carved Cream Status Plaque (replaces traffic-light pills) */}
+        {/* Unified Carved Cream Status Plaque */}
         <div className="flex items-center divide-x divide-[#E6CDB2]/90 rounded-2xl border-2 border-[#D4A373]/80 bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/88 shadow-[0_4px_12px_rgba(92,61,46,0.10),inset_0_1px_0_rgba(255,255,255,0.95)]">
           <div
-            className={`flex items-center gap-2 rounded-l-xl px-3.5 py-1.5 transition ${
+            className={`flex items-center gap-2 rounded-l-xl px-3.5 py-1 transition ${
               leakFlash ? 'bg-[#FFE4E6] ring-2 ring-[#FB7185]/60' : ''
             }`}
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FFE4E6] text-[#E11D48] shadow-2xs">
-              <Heart className="h-3.5 w-3.5 fill-[#FB7185]" />
-            </span>
+            <img
+              src={UI_ICONS.hudLifeCrest}
+              alt="防线生命"
+              className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
+              draggable={false}
+            />
             <span className="text-xs font-bold text-[#785A43]">防线</span>
             <span className="tabular-nums text-sm font-black text-[#9F1239]">
               {snapshot.life} / {snapshot.maxLife}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 px-3.5 py-1.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309] shadow-2xs">
-              <Swords className="h-3.5 w-3.5" />
-            </span>
+          <div className="flex items-center gap-2 px-3.5 py-1">
+            <img
+              src={UI_ICONS.hudWaveCrest}
+              alt="敌方波次"
+              className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
+              draggable={false}
+            />
             <span className="text-xs font-bold text-[#785A43]">敌方波次</span>
             <span className="tabular-nums text-sm font-black text-[#78350F]">
               {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 rounded-r-xl px-3.5 py-1.5">
-            <span
-              className={`flex h-6 w-6 items-center justify-center rounded-lg shadow-2xs ${
-                snapshot.deploymentCount >= snapshot.deploymentLimit
-                  ? 'bg-[#FFE4E6] text-[#BE123C]'
-                  : 'bg-[#E0F2FE] text-[#0369A1]'
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-            </span>
+          <div className="flex items-center gap-2 rounded-r-xl px-3.5 py-1">
+            <img
+              src={UI_ICONS.hudDeployCrest}
+              alt="可部署人数"
+              className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
+              draggable={false}
+            />
             <span className="text-xs font-bold text-[#785A43]">可部署</span>
             <span
               className={`tabular-nums text-sm font-black ${
@@ -701,14 +702,19 @@ export function BattleView({
               e.currentTarget.blur();
               setShowDebugPanel((prev) => !prev);
             }}
-            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold ${
+            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3 py-1 text-xs font-extrabold ${
               showDebugPanel
                 ? 'border-[#8B5CF6] bg-[#EDE9FE] text-[#5B21B6]'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
             }`}
             title="展开或收起沙盒调试工具条"
           >
-            <Wrench className="h-3.5 w-3.5" />
+            <img
+              src={UI_ICONS.hudDebugCrest}
+              alt=""
+              className="h-5 w-5 shrink-0 object-contain drop-shadow-2xs"
+              draggable={false}
+            />
             沙盒调试
           </button>
 
@@ -1422,7 +1428,12 @@ export function BattleView({
         <div className="flex h-28 w-44 shrink-0 flex-col justify-between rounded-3xl border-3 border-[#D97706]/85 bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] px-4 py-2.5 shadow-[0_6px_16px_rgba(217,119,6,0.18),inset_0_1px_0_rgba(255,255,255,0.92)]">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1 text-[11px] font-black tracking-wide text-[#92400E]">
-              <Coins className="h-3.5 w-3.5 text-[#D97706]" />
+              <img
+                src={UI_ICONS.dpCrystal}
+                alt=""
+                className="h-5 w-5 shrink-0 object-contain drop-shadow-2xs"
+                draggable={false}
+              />
               甜点费用
             </span>
             <span className="rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#B45309]">
@@ -1484,10 +1495,16 @@ export function BattleView({
                   />
                 </div>
 
-                {/* Top-Left Role & Ground/High Tag */}
+                {/* Top-Left Role Emblem & Ground/High Tag */}
                 <div className="pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
-                  <span className="rounded-md border border-[#E6CDB2]/90 bg-[#FFFDF9]/92 px-1 py-0.2 text-[9px] font-black text-[#785A43] shadow-2xs backdrop-blur-[2px]">
-                    {ROLE_SHORT_LABELS[card.def.role]} · {deployLabel}
+                  <span className="flex items-center gap-1 rounded-md border border-[#E6CDB2]/90 bg-[#FFFDF9]/92 px-1 py-0.2 text-[9px] font-black text-[#785A43] shadow-2xs backdrop-blur-[2px]">
+                    <img
+                      src={getRoleBadgeIcon(card.def.role)}
+                      alt={ROLE_SHORT_LABELS[card.def.role]}
+                      className="h-3.5 w-3.5 shrink-0 object-contain"
+                      draggable={false}
+                    />
+                    <span>{deployLabel}</span>
                   </span>
                 </div>
 

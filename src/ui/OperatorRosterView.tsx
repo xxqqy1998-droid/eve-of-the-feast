@@ -1,19 +1,14 @@
-import { useMemo, useState, type ComponentType } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Crosshair,
-  Crown,
-  HeartPulse,
   Mic,
   Shield,
-  Snowflake,
   Sparkles,
-  Sword,
   Swords,
   Volume2,
-  Wand2,
 } from 'lucide-react';
-import { UI_ICONS } from '../assets/uiAssets';
+import { UI_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { computeOperatorStats, type StatModifier } from '../core/StatPipeline';
 import {
@@ -36,48 +31,14 @@ import { RigModelPreview } from './RigModelPreview';
 import { getToneCardClass, getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
 
-interface RoleBadgeStyle {
-  icon: ComponentType<{ className?: string }>;
-  chipBg: string;
-  activeRing: string;
-}
-
-const ROLE_BADGE_STYLES: Record<OperatorRole, RoleBadgeStyle> = {
-  vanguard: {
-    icon: Swords,
-    chipBg: 'from-[#FEF3C7] to-[#FDE68A] text-[#B45309]',
-    activeRing: 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5]',
-  },
-  medic: {
-    icon: HeartPulse,
-    chipBg: 'from-[#FFE4E6] to-[#FBCFE8] text-[#BE123C]',
-    activeRing: 'border-[#F43F5E] bg-gradient-to-br from-[#FFE4E6] to-[#FBCFE8]',
-  },
-  sniper: {
-    icon: Crosshair,
-    chipBg: 'from-[#FFEDD5] to-[#FED7AA] text-[#C2410C]',
-    activeRing: 'border-[#EA580C] bg-gradient-to-br from-[#FFEDD5] to-[#FED7AA]',
-  },
-  guard: {
-    icon: Sword,
-    chipBg: 'from-[#FCE7F3] to-[#FDE68A] text-[#9D174D]',
-    activeRing: 'border-[#DB2777] bg-gradient-to-br from-[#FCE7F3] to-[#FDE68A]',
-  },
-  defender: {
-    icon: Shield,
-    chipBg: 'from-[#FEF3C7] to-[#FDEBD2] text-[#78350F]',
-    activeRing: 'border-[#B45309] bg-gradient-to-br from-[#FDE68A] to-[#EEDCC5]',
-  },
-  caster: {
-    icon: Wand2,
-    chipBg: 'from-[#EDE9FE] to-[#DDD6FE] text-[#6D28D9]',
-    activeRing: 'border-[#8B5CF6] bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE]',
-  },
-  supporter: {
-    icon: Snowflake,
-    chipBg: 'from-[#E0F2FE] to-[#CCFBF1] text-[#0369A1]',
-    activeRing: 'border-[#0EA5E9] bg-gradient-to-br from-[#E0F2FE] to-[#CCFBF1]',
-  },
+const ROLE_ACTIVE_RING: Record<OperatorRole, string> = {
+  vanguard: 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] ring-[#F59E0B]/35',
+  medic: 'border-[#F43F5E] bg-gradient-to-br from-[#FFE4E6] to-[#FBCFE8] ring-[#FB7185]/35',
+  sniper: 'border-[#EA580C] bg-gradient-to-br from-[#FFEDD5] to-[#FED7AA] ring-[#F97316]/35',
+  guard: 'border-[#DB2777] bg-gradient-to-br from-[#FCE7F3] to-[#FDE68A] ring-[#EC4899]/35',
+  defender: 'border-[#B45309] bg-gradient-to-br from-[#FDE68A] to-[#EEDCC5] ring-[#D97706]/35',
+  caster: 'border-[#8B5CF6] bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE] ring-[#8B5CF6]/35',
+  supporter: 'border-[#0EA5E9] bg-gradient-to-br from-[#E0F2FE] to-[#CCFBF1] ring-[#0EA5E9]/35',
 };
 
 interface OperatorRosterViewProps {
@@ -830,7 +791,7 @@ export function OperatorRosterView({
           </div>
         </section>
 
-        {/* Far-Right Icon-First Vertical Role Filter Rail */}
+        {/* Far-Right Bespoke Fantasy Patisserie Role Emblem Rail */}
         <aside className="dessert-banner-card flex w-19 shrink-0 flex-col items-center gap-2.5 rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/92 px-2 py-3 backdrop-blur-md">
           <div className="pb-0.5 text-center text-[10px] font-black tracking-wider text-[#9A5B25]">
             职业
@@ -843,13 +804,18 @@ export function OperatorRosterView({
             }}
             title={`全部职业 (${OPERATORS.length})`}
             aria-label={`全部职业 (${OPERATORS.length})`}
-            className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 shadow-xs ${
+            className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 p-1 shadow-xs ${
               roleFilter === 'all'
-                ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#92400E] ring-2 ring-[#F59E0B]/30'
-                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#9A5B25] hover:border-[#E59856]'
+                ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] ring-2 ring-[#F59E0B]/35'
+                : 'border-[#E6CDB2] bg-[#FFFDF9] hover:border-[#E59856]'
             }`}
           >
-            <Crown className="h-6 w-6 transition-transform duration-200 group-hover:scale-110" />
+            <img
+              src={UI_ROLE_ICONS.all}
+              alt="全部职业"
+              className="h-10 w-10 object-contain drop-shadow-2xs transition-transform duration-200 group-hover:scale-110"
+              draggable={false}
+            />
             <span className="tabular-nums absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#D97706] px-1 text-[9px] font-black text-white shadow-2xs">
               {OPERATORS.length}
             </span>
@@ -858,8 +824,6 @@ export function OperatorRosterView({
           <div className="h-px w-10 bg-[#E6CDB2]/80" />
 
           {availableRoles.map((role) => {
-            const style = ROLE_BADGE_STYLES[role];
-            const RoleIcon = style.icon;
             const active = roleFilter === role;
             return (
               <button
@@ -871,17 +835,18 @@ export function OperatorRosterView({
                 }}
                 title={ROLE_FULL_LABELS[role]}
                 aria-label={ROLE_FULL_LABELS[role]}
-                className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 shadow-xs ${
+                className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 p-1 shadow-xs ${
                   active
-                    ? `${style.activeRing} ring-2 ring-[#E59856]/35`
+                    ? `${ROLE_ACTIVE_RING[role]} ring-2`
                     : 'border-[#E6CDB2] bg-[#FFFDF9] hover:border-[#E59856]'
                 }`}
               >
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${style.chipBg} shadow-inner transition-transform duration-200 group-hover:scale-110`}
-                >
-                  <RoleIcon className="h-5 w-5" />
-                </span>
+                <img
+                  src={getRoleBadgeIcon(role)}
+                  alt={ROLE_SHORT_LABELS[role]}
+                  className="h-10 w-10 object-contain drop-shadow-2xs transition-transform duration-200 group-hover:scale-110"
+                  draggable={false}
+                />
                 <span className="sr-only">{ROLE_SHORT_LABELS[role]}</span>
               </button>
             );

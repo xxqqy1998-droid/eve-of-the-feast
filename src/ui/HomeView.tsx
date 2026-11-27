@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Croissant,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { Check, Croissant, Sparkles, Trash2 } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
@@ -472,35 +465,45 @@ export function HomeView({
 
       {/* Main Content: Left Edge Arrow | Left Banner Stack + Right Grand Portrait Showcase | Right Edge Arrow */}
       <main className="relative z-10 flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
-        {/* Game-Themed Left Wallpaper Switcher Button (Edge Arrow) */}
+        {/* Game-Themed Left Wallpaper Switcher Medallion */}
         <button
           type="button"
           onClick={() => handleStepWallpaper(-1)}
           title={`上一张场景壁纸（当前：${activeWallpaper.name}）`}
           aria-label="上一张大厅壁纸"
-          className="dessert-btn-jelly group absolute top-1/2 left-3 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1 rounded-3xl border-3 border-[#E59856]/90 bg-gradient-to-b from-[#FFFDF9]/94 to-[#FDEBD2]/92 p-2.5 text-[#9A5B25] shadow-[0_8px_20px_rgba(92,61,46,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-md hover:border-[#D97706] hover:text-[#78350F]"
+          className="dessert-btn-jelly group absolute top-1/2 left-2 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1 rounded-full bg-transparent p-1 focus:outline-none xl:left-4"
         >
-          <ChevronLeft className="h-7 w-7 stroke-[2.75] transition-transform duration-200 group-hover:-translate-x-0.5" />
-          <span className="hidden text-[9px] font-black tracking-tight opacity-75 group-hover:opacity-100 xl:block">
+          <img
+            src={UI_DECORS.arrowWallpaperLeft}
+            alt="上一张壁纸"
+            className="h-16 w-16 object-contain drop-shadow-[0_10px_20px_rgba(92,61,46,0.28)] transition-transform duration-200 group-hover:scale-110 group-hover:-translate-x-1 xl:h-18 xl:w-18"
+            draggable={false}
+          />
+          <span className="rounded-full border border-[#E59856]/70 bg-[#FFFDF9]/92 px-2 py-0.5 text-[9px] font-black text-[#9A5B25] opacity-0 shadow-xs backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
             上一幕
           </span>
         </button>
 
-        {/* Game-Themed Right Wallpaper Switcher Button (Edge Arrow) */}
+        {/* Game-Themed Right Wallpaper Switcher Medallion */}
         <button
           type="button"
           onClick={() => handleStepWallpaper(1)}
           title={`下一张场景壁纸（当前：${activeWallpaper.name}）`}
           aria-label="下一张大厅壁纸"
-          className="dessert-btn-jelly group absolute top-1/2 right-3 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1 rounded-3xl border-3 border-[#E59856]/90 bg-gradient-to-b from-[#FFFDF9]/94 to-[#FDEBD2]/92 p-2.5 text-[#9A5B25] shadow-[0_8px_20px_rgba(92,61,46,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-md hover:border-[#D97706] hover:text-[#78350F]"
+          className="dessert-btn-jelly group absolute top-1/2 right-2 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1 rounded-full bg-transparent p-1 focus:outline-none xl:right-4"
         >
-          <ChevronRight className="h-7 w-7 stroke-[2.75] transition-transform duration-200 group-hover:translate-x-0.5" />
-          <span className="hidden text-[9px] font-black tracking-tight opacity-75 group-hover:opacity-100 xl:block">
+          <img
+            src={UI_DECORS.arrowWallpaperRight}
+            alt="下一张壁纸"
+            className="h-16 w-16 object-contain drop-shadow-[0_10px_20px_rgba(92,61,46,0.28)] transition-transform duration-200 group-hover:scale-110 group-hover:translate-x-1 xl:h-18 xl:w-18"
+            draggable={false}
+          />
+          <span className="rounded-full border border-[#E59856]/70 bg-[#FFFDF9]/92 px-2 py-0.5 text-[9px] font-black text-[#9A5B25] opacity-0 shadow-xs backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
             下一幕
           </span>
         </button>
 
-        <div className="mx-auto flex h-full w-full max-w-[82rem] items-center justify-between gap-4 px-16 xl:px-20">
+        <div className="mx-auto flex h-full w-full max-w-[82rem] items-center justify-between gap-4 px-18 xl:px-22">
           {/* Left: Harmonized Rich-Styled Banners & Briefing Stack */}
           <section className="dessert-scroll-subtle relative z-20 flex max-h-full w-full max-w-[25rem] shrink-0 flex-col gap-3 overflow-y-auto py-3 pr-1">
             {/* Primary Hero Card: Stage Select */}
@@ -557,7 +560,7 @@ export function HomeView({
               </div>
             </button>
 
-            {/* Secondary Banner 1: Operator Roster (Harmonized Strawberry Gradient & Sheen) */}
+            {/* Secondary Banner 1: Operator Roster (Harmonized Strawberry Gradient + Corner Clasp) */}
             <button
               type="button"
               onClick={() => {
@@ -567,12 +570,12 @@ export function HomeView({
               className="dessert-btn-jelly dessert-btn-shine dessert-banner-card group relative flex cursor-pointer items-center justify-between rounded-3xl border-3 border-[#FB7185]/80 bg-gradient-to-r from-[#FFE4E6]/96 via-[#FFF1F2]/96 to-[#FDEBD2]/95 p-4 text-left backdrop-blur-md hover:border-[#F43F5E]"
             >
               <img
-                src={UI_DECORS.sparkles}
+                src={UI_DECORS.rosterRibbon}
                 alt=""
-                className="pointer-events-none absolute top-1.5 left-1.5 h-5 w-5 object-contain opacity-65 transition-transform duration-300 group-hover:scale-125 group-hover:rotate-12"
+                className="pointer-events-none absolute -top-1.5 -left-1.5 h-11 w-11 -rotate-6 object-contain opacity-95 drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12"
                 draggable={false}
               />
-              <div className="relative z-10 pl-1">
+              <div className="relative z-10 pl-2">
                 <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-[#FDA4AF]/60 bg-white/92 px-2.5 py-0.5 text-[11px] font-extrabold text-[#BE123C] shadow-2xs">
                   <Sparkles className="h-3 w-3 text-[#F43F5E]" />
                   ROSTER · 甜点名册
@@ -592,7 +595,7 @@ export function HomeView({
               </div>
             </button>
 
-            {/* Secondary Banner 2: Rig Lab (Harmonized Mint-Sky Sugar Crystal Gradient & Sheen) */}
+            {/* Secondary Banner 2: Rig Lab (Harmonized Mint-Sky Crystal Gradient + Corner Clasp) */}
             <button
               type="button"
               onClick={() => {
@@ -602,12 +605,12 @@ export function HomeView({
               className="dessert-btn-jelly dessert-btn-shine dessert-banner-card group relative flex cursor-pointer items-center justify-between rounded-3xl border-3 border-[#38BDF8]/80 bg-gradient-to-r from-[#E0F2FE]/96 via-[#F0F9FF]/96 to-[#FEF3C7]/90 p-4 text-left backdrop-blur-md hover:border-[#0EA5E9]"
             >
               <img
-                src={UI_DECORS.sparkles}
+                src={UI_DECORS.rigLabCorner}
                 alt=""
-                className="pointer-events-none absolute top-1.5 left-1.5 h-5 w-5 object-contain opacity-65 transition-transform duration-300 group-hover:scale-125 group-hover:-rotate-12"
+                className="pointer-events-none absolute -top-1.5 -left-1.5 h-11 w-11 -rotate-6 object-contain opacity-95 drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12"
                 draggable={false}
               />
-              <div className="relative z-10 pl-1">
+              <div className="relative z-10 pl-2">
                 <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-[#7DD3FC]/65 bg-white/92 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0369A1] shadow-2xs">
                   <Sparkles className="h-3 w-3 text-[#0EA5E9]" />
                   RIG LAB · Q 版动骨实验室

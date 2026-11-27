@@ -8,7 +8,14 @@ import {
 } from '../../data/wallpapers';
 import { loadSaveData, writeSaveData } from '../../data/saveStore';
 import { AssetLifecycleManager } from '../AssetLifecycleManager';
-import { UI_DECORS, UI_ICONS, acquireHomeWallpaper, hasWallpaperLoader } from '../uiAssets';
+import {
+  UI_DECORS,
+  UI_ICONS,
+  UI_ROLE_ICONS,
+  acquireHomeWallpaper,
+  getRoleBadgeIcon,
+  hasWallpaperLoader,
+} from '../uiAssets';
 
 describe('UI assets & home wallpapers', () => {
   beforeEach(() => {
@@ -35,8 +42,10 @@ describe('UI assets & home wallpapers', () => {
       expect(getHomeWallpaperDef(wp.id).name).toBe(wp.name);
     }
     expect(normalizeHomeWallpaperId('unknown-bg')).toBe(DEFAULT_HOME_WALLPAPER_ID);
-    expect(Object.keys(UI_ICONS)).toHaveLength(10);
-    expect(Object.keys(UI_DECORS)).toHaveLength(4);
+    expect(Object.keys(UI_ICONS)).toHaveLength(15);
+    expect(Object.keys(UI_DECORS)).toHaveLength(8);
+    expect(Object.keys(UI_ROLE_ICONS)).toHaveLength(7);
+    expect(getRoleBadgeIcon('caster')).toBe(UI_ROLE_ICONS.caster);
   });
 
   it('lazy-loads wallpapers on demand via AssetScope LRU cache without loading unused presets', async () => {
