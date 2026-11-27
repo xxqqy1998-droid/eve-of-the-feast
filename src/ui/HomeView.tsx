@@ -13,9 +13,10 @@ import {
 } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
 import { ROLE_SHORT_LABELS } from '../data/labels';
-import { OPERATOR_MAP, OPERATORS } from '../data/operators';
+import { HOME_VOICE_SLOTS, OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
+import type { VoiceLineDef, VoiceLineSlot } from '../data/types';
 import { OperatorPortrait } from './OperatorPortrait';
 
 interface HomeViewProps {
@@ -33,27 +34,33 @@ interface HomeViewProps {
 const ASSISTANT_LINES: Record<string, string[]> = {
   'op-croissant': [
     '黄油和焦糖今天也香气十足！随时准备去路口守门啦~',
-    '只要有我在，黑糖姜饼卒一只都别想溜进甜品屋！',
+    '只要有我在，黑糖姜饼卒，一只都别想溜进甜品屋啦~',
+    '指挥官辛苦啦~要不要先尝一口刚出炉的蜂蜜牛角包再继续作战？',
   ],
   'op-strawberry': [
     '鲜奶油备好两倍份量了，大家受伤了就尽管交给我吧~',
     '高台视野真好呀，能一眼看到所有辛苦战斗的小伙伴。',
+    '刚烤好的舒芙蕾还冒着暖呼呼的甜香，趁热休息一会儿吧？',
   ],
   'op-macaron': [
     '天上的棉花糖无人机？正好拿来当跳跳糖的靶子！',
     '只要角度摆得对，一条线上的甜点小怪统统拦下来~',
+    '酸酸甜甜的柠檬马卡龙可不止外表精致，连发起来也很有力道呢！',
   ],
   'op-pudding': [
     '焦糖盾牌已经刷好亮晶晶的糖衣了，三只小怪一起上也没问题！',
     '站在防线最前面让人特别安心呢，要不要尝一口布丁？',
+    '千层酥皮和蛋奶可是一层一层叠起来的，绝对不会轻易晃动哦~',
   ],
   'op-blueberry': [
     '遇到厚甲重装骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
     '扎堆过来的敌方甜品，刚好一发爆浆溅射全部带走！',
+    '黑巧魔导书的午后研读时间到了，今天想看哪种甜点秘术呢？',
   ],
   'op-mint': [
     '用冰爽薄荷糖浆把急匆匆的敌人全都黏住减速吧~',
     '慢下来之后，甜品屋的大家就能从容喝着下午茶防守啦。',
+    '来一杯加双份薄荷碎冰的圣代吗？能让整个指挥室都清醒过来哦！',
   ],
 };
 
@@ -72,8 +79,23 @@ export function HomeView({
   const [confirmReset, setConfirmReset] = useState(false);
 
   const assistant = OPERATOR_MAP[saveData.assistantOperatorId] ?? OPERATORS[0];
-  const lines = ASSISTANT_LINES[assistant.id] ?? ['欢迎回到甜品防线指挥室~'];
-  const currentLine = lines[lineIndex % lines.length];
+  const configuredHomeEntries = HOME_VOICE_SLOTS.map((slot) => {
+    const line = assistant.voiceLines?.[slot];
+    return line ? { slot, line } : null;
+  }).filter((entry): entry is { slot: VoiceLineSlot; line: VoiceLineDef } => entry !== null);
+
+  const fallbackLines = ASSISTANT_LINES[assistant.id] ?? ['欢迎回到甜品防线指挥室~'];
+  const homeEntries: { slot: VoiceLineSlot; line: VoiceLineDef }[] =
+    configuredHomeEntries.length > 0
+      ? configuredHomeEntries
+      : fallbackLines.map((text, idx) => ({
+          slot: HOME_VOICE_SLOTS[idx] ?? 'homeTap',
+          line: { text },
+        }));
+
+  const safeLineIndex = lineIndex % homeEntries.length;
+  const activeHomeEntry = homeEntries[safeLineIndex];
+  const currentLine = activeHomeEntry.line.text;
 
   const totalStarsEarned = STAGES.reduce(
     (sum, st) => sum + (saveData.stageProgress[st.id]?.stars ?? 0),
@@ -90,14 +112,11 @@ export function HomeView({
   };
 
   const handleTapAssistant = () => {
-    const nextIdx = lineIndex + 1;
+    const nextIdx = (safeLineIndex + 1) % homeEntries.length;
+    const nextEntry = homeEntries[nextIdx];
     setLineIndex(nextIdx);
     soundManager.playUiClick();
-    soundManager.playVoice(
-      assistant.id,
-      'homeTap',
-      assistant.voiceLines?.homeTap ?? { text: lines[nextIdx % lines.length] },
-    );
+    soundManager.playVoice(assistant.id, nextEntry.slot, nextEntry.line);
   };
 
   return (
@@ -310,6 +329,9 @@ export function HomeView({
                 </span>
                 <span className="font-black text-[#5C3D2E]">{assistant.name}</span>
                 <span className="text-[10px] text-[#B45309]">· {assistant.title}</span>
+                <span className="tabular-nums rounded bg-[#F5EFE6] px-1 py-0.2 text-[9px] font-extrabold text-[#8C6D56]">
+                  {safeLineIndex + 1}/{homeEntries.length}
+                </span>
               </span>
               <button
                 type="button"
@@ -343,9 +365,9 @@ export function HomeView({
           <div className="relative z-20 mt-1 flex shrink-0 items-center gap-2 rounded-full border border-[#E6CDB2]/80 bg-[#FFFDF9]/85 px-4 py-1 text-[11px] font-bold text-[#8C6D56] shadow-xs backdrop-blur-xs">
             <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
             <span>点击立绘互动触发语音台词</span>
-            {assistant.voiceLines?.homeTap && (
+            {configuredHomeEntries.length > 0 && (
               <span className="rounded-full bg-[#E0F2FE] px-2 py-0.5 text-[10px] font-black text-[#0369A1]">
-                VO 槽位已绑定
+                VO 槽位已绑定（{configuredHomeEntries.length}句）
               </span>
             )}
           </div>

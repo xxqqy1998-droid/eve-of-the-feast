@@ -3,17 +3,23 @@ import croissantSkill1Url from '../assets/characters/croissant/skill_s1.webp';
 import croissantSkill2Url from '../assets/characters/croissant/skill_s2.webp';
 import croissantVoJaDeployUrl from '../assets/audio/vo/croissant/ja/deploy.wav';
 import croissantVoJaHomeTapUrl from '../assets/audio/vo/croissant/ja/homeTap.wav';
+import croissantVoJaHomeTap2Url from '../assets/audio/vo/croissant/ja/homeTap2.wav';
+import croissantVoJaHomeTap3Url from '../assets/audio/vo/croissant/ja/homeTap3.wav';
 import croissantVoJaSelectUrl from '../assets/audio/vo/croissant/ja/select.wav';
 import croissantVoJaSkill1Url from '../assets/audio/vo/croissant/ja/skill1.wav';
 import croissantVoJaSkill2Url from '../assets/audio/vo/croissant/ja/skill2.wav';
 import croissantVoJaVictoryUrl from '../assets/audio/vo/croissant/ja/victory.wav';
 import croissantVoZhDeployUrl from '../assets/audio/vo/croissant/zh/deploy.wav';
 import croissantVoZhHomeTapUrl from '../assets/audio/vo/croissant/zh/homeTap.wav';
+import croissantVoZhHomeTap2Url from '../assets/audio/vo/croissant/zh/homeTap2.wav';
+import croissantVoZhHomeTap3Url from '../assets/audio/vo/croissant/zh/homeTap3.wav';
 import croissantVoZhSelectUrl from '../assets/audio/vo/croissant/zh/select.wav';
 import croissantVoZhSkill1Url from '../assets/audio/vo/croissant/zh/skill1.wav';
 import croissantVoZhSkill2Url from '../assets/audio/vo/croissant/zh/skill2.wav';
 import croissantVoZhVictoryUrl from '../assets/audio/vo/croissant/zh/victory.wav';
-import type { OperatorDef } from './types';
+import type { OperatorDef, VoiceLineSlot } from './types';
+
+export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
 
 export const OPERATORS: OperatorDef[] = [
   {
@@ -88,6 +94,22 @@ export const OPERATORS: OperatorDef[] = [
         audioUrls: {
           zh: croissantVoZhHomeTapUrl,
           ja: croissantVoJaHomeTapUrl,
+        },
+      },
+      homeTap2: {
+        text: '只要有我在，黑糖姜饼卒，一只都别想溜进甜品屋啦~',
+        textJa: 'わたしがいる限り、黒糖ジンジャー兵は一匹だってスイーツショップには通しません！',
+        audioUrls: {
+          zh: croissantVoZhHomeTap2Url,
+          ja: croissantVoJaHomeTap2Url,
+        },
+      },
+      homeTap3: {
+        text: '指挥官辛苦啦~要不要先尝一口刚出炉的蜂蜜牛角包再继续作战？',
+        textJa: '指揮官さん、お疲れさまです！作戦の前に、焼きたてのハニー・クロワッサンはいかがですか？',
+        audioUrls: {
+          zh: croissantVoZhHomeTap3Url,
+          ja: croissantVoJaHomeTap3Url,
         },
       },
       deploy: {

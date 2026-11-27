@@ -153,7 +153,9 @@ export type VoiceLineSlot =
   | 'skill1'
   | 'skill2'
   | 'victory'
-  | 'homeTap';
+  | 'homeTap'
+  | 'homeTap2'
+  | 'homeTap3';
 
 export interface OperatorDef {
   id: string;

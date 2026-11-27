@@ -29,7 +29,9 @@ interface OperatorRosterViewProps {
 }
 
 const VO_SLOT_META: { slot: VoiceLineSlot; label: string }[] = [
-  { slot: 'homeTap', label: '大厅看板问候' },
+  { slot: 'homeTap', label: '大厅看板问候 · I' },
+  { slot: 'homeTap2', label: '大厅看板问候 · II' },
+  { slot: 'homeTap3', label: '大厅看板问候 · III' },
   { slot: 'deploy', label: '战场部署登场' },
   { slot: 'select', label: '选中待命回应' },
   { slot: 'skill1', label: '一技能发动' },
