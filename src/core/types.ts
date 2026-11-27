@@ -40,6 +40,7 @@ export interface OperatorInstance {
   skills: SkillInstance[];
   buffs: BuffInstance[];
   blockedEnemyIds: string[];
+  lastTargetX?: number | null;
   hitFlashTimer: number;
   attackAnimTimer: number;
   spawnAnimTimer: number;
@@ -102,6 +103,7 @@ export type BattleEvent =
   | {
       type: 'skill_activate';
       operatorInstanceId: string;
+      skillId: string;
       x: number;
       y: number;
       skillName: string;

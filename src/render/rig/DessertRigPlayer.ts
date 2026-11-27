@@ -38,6 +38,8 @@ export class DessertRigPlayer {
   private readonly shadowGfx = new Graphics();
   private readonly whirlwindFxLayer = new Container();
   private readonly whirlwindFxGfx = new Graphics();
+  private readonly chargeFxLayer = new Container();
+  private readonly chargeFxGfx = new Graphics();
   private readonly gizmoLayer = new Graphics();
   private readonly expressionLayer = new Container();
   private readonly expressionGfx = new Graphics();
@@ -86,7 +88,16 @@ export class DessertRigPlayer {
     this.whirlwindFxLayer.visible = false;
     this.drawWhirlwindFxGraphic();
 
-    this.facingRoot.addChild(this.shadowGfx, this.whirlwindFxLayer, this.entityContainer);
+    this.chargeFxLayer.addChild(this.chargeFxGfx);
+    this.chargeFxLayer.visible = false;
+    this.drawChargeFxGraphic();
+
+    this.facingRoot.addChild(
+      this.shadowGfx,
+      this.chargeFxLayer,
+      this.whirlwindFxLayer,
+      this.entityContainer,
+    );
     this.view.addChild(this.facingRoot, this.gizmoLayer);
 
     this.buildSkeletonAndSlots();
@@ -155,6 +166,25 @@ export class DessertRigPlayer {
       const sx = Math.cos(a) * 62;
       const sy = Math.sin(a) * 62;
       g.circle(sx, sy, i % 2 === 0 ? 4 : 2.8).fill({ color: i % 2 === 0 ? 0xfacc15 : 0xfb7185 });
+    }
+  }
+
+  private drawChargeFxGraphic(): void {
+    const g = this.chargeFxGfx;
+    g.clear();
+
+    // Warm golden rally pillar & radial horn rays behind raised sword
+    g.roundRect(-24, -125, 48, 125, 24).fill({ color: 0xfde047, alpha: 0.24 });
+    g.roundRect(-12, -135, 24, 135, 12).fill({ color: 0xfef9c3, alpha: 0.4 });
+    g.ellipse(0, 0, 48, 16).stroke({ width: 4, color: 0xf59e0b, alpha: 0.85 });
+
+    for (let i = 0; i < 5; i++) {
+      const angle = -Math.PI * 0.8 + (i / 4) * Math.PI * 0.6;
+      const x1 = Math.cos(angle) * 44;
+      const y1 = -62 + Math.sin(angle) * 44;
+      const x2 = Math.cos(angle) * 66;
+      const y2 = -62 + Math.sin(angle) * 66;
+      g.moveTo(x1, y1).lineTo(x2, y2).stroke({ width: 3.5, color: 0xfbbf24, alpha: 0.9 });
     }
   }
 
@@ -260,7 +290,10 @@ export class DessertRigPlayer {
     this.hitFired = false;
     this.activeOptions = options;
 
-    const aspdScale = clipId === 'attack' || clipId === 'skill' ? 100 / this.aspd : 1;
+    const aspdScale =
+      clipId === 'attack' || clipId === 'skill' || clipId === 'skill_charge'
+        ? 100 / this.aspd
+        : 1;
     const baseDuration = options.durationOverride ?? clip.duration;
     this.activeDuration = Math.max(
       0.15,
@@ -421,6 +454,19 @@ export class DessertRigPlayer {
       this.whirlwindFxLayer.visible = false;
     }
 
+    // Update skill_charge golden rally pillar VFX
+    if (this.currentClipId === 'skill_charge' && normTime >= 0.18 && normTime <= 0.88) {
+      const fxProgress = (normTime - 0.18) / (0.88 - 0.18);
+      this.chargeFxLayer.visible = true;
+      this.chargeFxLayer.position.set(0, 0);
+      const scalePop = fxProgress < 0.3 ? 0.5 + (fxProgress / 0.3) * 0.65 : 1.15 - (fxProgress - 0.3) * 0.15;
+      this.chargeFxLayer.scale.set(scalePop, scalePop);
+      this.chargeFxLayer.alpha =
+        fxProgress < 0.2 ? fxProgress / 0.2 : fxProgress > 0.7 ? (1 - fxProgress) / 0.3 : 0.95;
+    } else {
+      this.chargeFxLayer.visible = false;
+    }
+
     if (this.showBones) {
       this.drawBoneGizmos();
     }
@@ -433,7 +479,9 @@ export class DessertRigPlayer {
     if (this.currentClipId === 'retreat') {
       effectiveMood = 'blink';
     } else if (this.expressionMood === 'normal') {
-      if (this.currentClipId === 'attack' || this.currentClipId === 'skill') {
+      if (this.currentClipId === 'skill_charge') {
+        effectiveMood = 'happy';
+      } else if (this.currentClipId === 'attack' || this.currentClipId === 'skill') {
         effectiveMood = 'focus';
       } else if (this.currentClipId === 'hit') {
         effectiveMood = 'hurt';

@@ -223,6 +223,7 @@ export class BattleEngine {
       skills,
       buffs: [],
       blockedEnemyIds: [],
+      lastTargetX: null,
       hitFlashTimer: 0,
       attackAnimTimer: 0,
       spawnAnimTimer: 0.25,
@@ -298,6 +299,7 @@ export class BattleEngine {
     this.pendingEvents.push({
       type: 'skill_activate',
       operatorInstanceId: op.instanceId,
+      skillId: skill.def.id,
       x: op.gridX,
       y: op.gridY,
       skillName: skill.def.name,
@@ -833,6 +835,7 @@ export class BattleEngine {
         // Offensive operator
         const targets = this.findOperatorAttackTargets(op, attackTiles, stats.maxTargets);
         if (targets.length > 0) {
+          op.lastTargetX = targets[0].x;
           op.attackAnimTimer = 0.18;
           op.attackCooldown = stats.attackInterval;
           this.grantAttackSp(op);

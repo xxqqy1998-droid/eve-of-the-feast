@@ -28,7 +28,8 @@ const CLIP_BUTTONS: { id: string; label: string; badge: string }[] = [
   { id: 'idle', label: '待机呼吸', badge: 'Loop' },
   { id: 'move', label: '小跑前进', badge: 'Loop' },
   { id: 'attack', label: '普通挥砍', badge: 'Once' },
-  { id: 'skill', label: '黄油旋风盾', badge: 'Skill' },
+  { id: 'skill_charge', label: '焦糖冲锋号', badge: 'Skill 1' },
+  { id: 'skill', label: '黄油旋风盾', badge: 'Skill 2' },
   { id: 'hit', label: '受击弹跳', badge: 'Once' },
   { id: 'retreat', label: '撤退退场', badge: 'Once' },
 ];
@@ -192,7 +193,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   // Optional auto combat cadence demo
   useEffect(() => {
     if (!autoCombatDemo) return;
-    const sequence = ['attack', 'attack', 'skill', 'hit'] as const;
+    const sequence = ['attack', 'skill_charge', 'attack', 'skill', 'hit'] as const;
     let idx = 0;
 
     const timer = window.setInterval(() => {

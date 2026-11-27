@@ -24,7 +24,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
+import croissantHeadUrl from '../assets/characters/croissant_rig/head.png';
 import { BattleEngine } from '../core/BattleEngine';
+import { canDeployOnTile } from '../core/gridUtils';
 import type { BattleSnapshot } from '../core/types';
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATOR_MAP } from '../data/operators';
@@ -489,6 +491,19 @@ export function BattleView({
     ? OPERATOR_MAP[deployPreview.operatorId]
     : null;
   const draggingOpDef = draggingCardId ? OPERATOR_MAP[draggingCardId] : null;
+  const isHoveringDeployableTile = Boolean(
+    draggingOpDef &&
+      deployPreview?.hoverTile &&
+      stage.tiles[deployPreview.hoverTile.y]?.[deployPreview.hoverTile.x] &&
+      canDeployOnTile(
+        draggingOpDef.deployType,
+        stage.tiles[deployPreview.hoverTile.y][deployPreview.hoverTile.x],
+      ) &&
+      !snapshot.operators.some(
+        (op) =>
+          op.gridX === deployPreview.hoverTile!.x && op.gridY === deployPreview.hoverTile!.y,
+      ),
+  );
   const costProgress = Math.floor((snapshot.cost % 1) * 100);
 
   return (
@@ -1099,13 +1114,21 @@ export function BattleView({
           </div>
         )}
 
-        {/* Dragging Ghost Badge following cursor */}
-        {draggingOpDef && pointerPos && (
+        {/* Dragging Ghost Badge following cursor (hidden once board tile rig preview takes over) */}
+        {draggingOpDef && pointerPos && !isHoveringDeployableTile && (
           <div
             className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#5C3D2E] bg-[#FFF8EC]/90 p-1.5 shadow-xl"
             style={{ left: pointerPos.x, top: pointerPos.y }}
           >
-            <ChibiAvatar visual={draggingOpDef.visual} size={48} />
+            {draggingOpDef.id === 'op-croissant' ? (
+              <img
+                src={croissantHeadUrl}
+                alt={draggingOpDef.name}
+                className="h-12 w-12 object-contain"
+              />
+            ) : (
+              <ChibiAvatar visual={draggingOpDef.visual} size={48} />
+            )}
           </div>
         )}
 
@@ -1212,7 +1235,15 @@ export function BattleView({
                 }`}
               >
                 <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6] p-0.5">
-                  <ChibiAvatar visual={card.def.visual} size={42} />
+                  {card.operatorId === 'op-croissant' ? (
+                    <img
+                      src={croissantHeadUrl}
+                      alt={card.def.name}
+                      className="h-[42px] w-[42px] object-contain"
+                    />
+                  ) : (
+                    <ChibiAvatar visual={card.def.visual} size={42} />
+                  )}
                 </div>
 
                 <div className="min-w-0 flex-1">

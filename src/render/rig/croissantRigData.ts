@@ -396,6 +396,62 @@ export const CROISSANT_RIG_DEF: RigCharacterDef = {
         ],
       },
     },
+    skill_charge: {
+      id: 'skill_charge',
+      name: '焦糖冲锋号 (Skill 1)',
+      duration: 0.9,
+      loop: false,
+      hitPoint: 0.42,
+      tracks: {
+        pelvis: [
+          { time: 0, y: 0, scaleX: 1, scaleY: 1 },
+          { time: 0.18, y: 5, scaleX: 1.08, scaleY: 0.92, easing: 'easeInOut' },
+          { time: 0.42, y: -15, scaleX: 0.95, scaleY: 1.07, easing: 'easeOutBack' },
+          { time: 0.72, y: -10, scaleX: 0.98, scaleY: 1.02 },
+          { time: 1.0, y: 0, scaleX: 1, scaleY: 1 },
+        ],
+        torso: [
+          { time: 0, rotation: 0 },
+          { time: 0.42, rotation: -12, easing: 'easeOutBack' },
+          { time: 0.74, rotation: -8 },
+          { time: 1.0, rotation: 0 },
+        ],
+        head: [
+          { time: 0, rotation: 0 },
+          { time: 0.42, rotation: -10, easing: 'easeOutBack' },
+          { time: 0.74, rotation: -6 },
+          { time: 1.0, rotation: 0 },
+        ],
+        hat: [
+          { time: 0, y: 0, rotation: 0 },
+          { time: 0.42, y: -5, rotation: -6 },
+          { time: 1.0, y: 0, rotation: 0 },
+        ],
+        armFront: [
+          { time: 0, rotation: 0 },
+          { time: 0.18, rotation: -35 },
+          { time: 0.42, rotation: -135, easing: 'easeOutBack' },
+          { time: 0.75, rotation: -125 },
+          { time: 1.0, rotation: 0 },
+        ],
+        weapon: [
+          { time: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+          { time: 0.42, rotation: -24, scaleX: 1.18, scaleY: 1.18, easing: 'easeOutBack' },
+          { time: 0.75, rotation: -20, scaleX: 1.14, scaleY: 1.14 },
+          { time: 1.0, rotation: 0, scaleX: 1, scaleY: 1 },
+        ],
+        armBack: [
+          { time: 0, rotation: 0 },
+          { time: 0.42, rotation: 22, easing: 'easeOutBack' },
+          { time: 1.0, rotation: 0 },
+        ],
+        shield: [
+          { time: 0, rotation: 0 },
+          { time: 0.42, rotation: -14 },
+          { time: 1.0, rotation: 0 },
+        ],
+      },
+    },
     hit: {
       id: 'hit',
       name: '受击弹跳 (Hit)',

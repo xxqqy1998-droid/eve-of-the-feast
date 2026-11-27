@@ -73,6 +73,7 @@ export class DessertBoardRenderer {
 
   private operatorViews = new Map<string, Container>();
   private operatorRigs = new Map<string, DessertRigPlayer>();
+  private previewRig: DessertRigPlayer | null = null;
   private prevOpTimers = new Map<string, { attack: number; hit: number }>();
   private retreatingRigs: { rig: DessertRigPlayer; done: boolean }[] = [];
   private croissantRigAssets: Record<string, RigPartAssetEntry> | null = null;
@@ -120,6 +121,13 @@ export class DessertBoardRenderer {
     this.croissantRigAssets = rigAssets;
     this.croissantExprHeads = exprHeads;
 
+    this.previewRig = new DessertRigPlayer(CROISSANT_RIG_DEF, rigAssets);
+    this.previewRig.setExpressionHeadTextures(exprHeads);
+    this.previewRig.setScale(0.5);
+    this.previewRig.view.alpha = 0.78;
+    this.previewRig.view.visible = false;
+    this.overlayLayer.addChild(this.previewRig.view);
+
     const canvas = this.app.canvas;
     canvas.style.width = '100%';
     canvas.style.height = '100%';
@@ -152,6 +160,8 @@ export class DessertBoardRenderer {
     for (const item of this.retreatingRigs) {
       item.rig.destroy();
     }
+    this.previewRig?.destroy();
+    this.previewRig = null;
     this.operatorRigs.clear();
     this.prevOpTimers.clear();
     this.retreatingRigs = [];
@@ -310,18 +320,22 @@ export class DessertBoardRenderer {
       if (ev.type === 'skill_activate') {
         this.skillTriggeredThisFrame.add(ev.operatorInstanceId);
         const rig = this.operatorRigs.get(ev.operatorInstanceId);
-        rig?.play('skill', { forceRestart: true });
+        const clipId = ev.skillId === 'sk-caramel-charge' ? 'skill_charge' : 'skill';
+        rig?.play(clipId, { forceRestart: true });
       }
     }
 
     this.drawRoutes();
     this.drawHighlights(snapshot, selectedOperatorId, deployPreview, Boolean(options?.showEnemyRanges));
-    this.syncOperators(snapshot.operators, selectedOperatorId);
+    this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.syncEnemies(snapshot.enemies);
     this.drawDeployPreview(deployPreview);
     this.consumeBattleEvents(events);
     this.updateFx(dt);
 
+    if (this.previewRig?.view.visible) {
+      this.previewRig.update(dt);
+    }
     for (const rig of this.operatorRigs.values()) {
       rig.update(simDt);
     }
@@ -461,6 +475,9 @@ export class DessertBoardRenderer {
   private drawDeployPreview(deployPreview: DeployPreviewState | null): void {
     const g = this.previewGraphics;
     g.clear();
+    if (this.previewRig) {
+      this.previewRig.view.visible = false;
+    }
     if (!deployPreview) return;
 
     const opDef = OPERATOR_MAP[deployPreview.operatorId];
@@ -475,10 +492,16 @@ export class DessertBoardRenderer {
     const center = this.tileToPixel(target.x, target.y);
     const yOffset = tileType === 'high' ? -7 : 0;
 
-    // Ghost chibi circle
-    g.circle(center.x, center.y + yOffset, 22)
-      .fill({ color: hexToNum(opDef.visual.primaryColor), alpha: 0.78 })
-      .stroke({ width: 3, color: hexToNum(opDef.visual.outlineColor), alpha: 0.85 });
+    // Show actual skeletal rig ghost preview if available, else fallback ghost circle
+    if (opDef.id === 'op-croissant' && this.previewRig) {
+      this.previewRig.view.visible = true;
+      this.previewRig.view.position.set(center.x, center.y + yOffset + 21);
+      this.previewRig.setFacing(deployPreview.direction === 'LEFT' ? 'left' : 'right');
+    } else {
+      g.circle(center.x, center.y + yOffset, 22)
+        .fill({ color: hexToNum(opDef.visual.primaryColor), alpha: 0.78 })
+        .stroke({ width: 3, color: hexToNum(opDef.visual.outlineColor), alpha: 0.85 });
+    }
 
     // Direction compass ring when locked to choose facing
     if (deployPreview.lockedTile) {
@@ -509,8 +532,13 @@ export class DessertBoardRenderer {
     }
   }
 
-  private syncOperators(operators: OperatorInstance[], selectedId: string | null): void {
+  private syncOperators(
+    operators: OperatorInstance[],
+    enemies: EnemyInstance[],
+    selectedId: string | null,
+  ): void {
     const aliveIds = new Set(operators.map((o) => o.instanceId));
+    const enemyMap = new Map(enemies.map((e) => [e.instanceId, e]));
 
     for (const [id, view] of this.operatorViews.entries()) {
       if (!aliveIds.has(id)) {
@@ -543,7 +571,7 @@ export class DessertBoardRenderer {
         this.operatorViews.set(op.instanceId, view);
         this.entityLayer.addChild(view);
       }
-      this.updateOperatorView(view, op, op.instanceId === selectedId);
+      this.updateOperatorView(view, op, enemyMap, op.instanceId === selectedId);
     }
   }
 
@@ -645,7 +673,12 @@ export class DessertBoardRenderer {
     return root;
   }
 
-  private updateOperatorView(view: Container, op: OperatorInstance, isSelected: boolean): void {
+  private updateOperatorView(
+    view: Container,
+    op: OperatorInstance,
+    enemyMap: Map<string, EnemyInstance>,
+    isSelected: boolean,
+  ): void {
     const tileType = this.stageDef.tiles[op.gridY][op.gridX];
     const center = this.tileToPixel(op.gridX, op.gridY);
     const yOffset = tileType === 'high' ? -7 : 0;
@@ -665,13 +698,32 @@ export class DessertBoardRenderer {
     dirArrow.rotation = dirAngles[op.direction];
 
     if (rig) {
-      rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');
+      // Auto-turn to face blocked enemy or current attack target when engaged from behind
+      let visualFacing: 'left' | 'right' = op.direction === 'LEFT' ? 'left' : 'right';
+      const blockedEnemy =
+        op.blockedEnemyIds.length > 0 ? enemyMap.get(op.blockedEnemyIds[0]) : undefined;
+      const engagedX = blockedEnemy
+        ? blockedEnemy.x
+        : op.attackAnimTimer > 0 && op.lastTargetX != null
+          ? op.lastTargetX
+          : null;
+      if (engagedX !== null) {
+        if (engagedX < op.gridX - 0.08) {
+          visualFacing = 'left';
+        } else if (engagedX > op.gridX + 0.08) {
+          visualFacing = 'right';
+        }
+      }
+      rig.setFacing(visualFacing);
+
       const prev = this.prevOpTimers.get(op.instanceId) ?? { attack: 0, hit: 0 };
+      const currentClip = rig.getCurrentClipId();
 
       if (
         !this.skillTriggeredThisFrame.has(op.instanceId) &&
         op.attackAnimTimer > prev.attack &&
-        rig.getCurrentClipId() !== 'skill'
+        currentClip !== 'skill' &&
+        currentClip !== 'skill_charge'
       ) {
         rig.play('attack', { forceRestart: true });
       }
