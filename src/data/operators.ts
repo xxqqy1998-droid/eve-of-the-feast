@@ -37,6 +37,7 @@ export const OPERATORS: OperatorDef[] = [
     def: 270,
     res: 0,
     attackInterval: 1.05,
+    attackWindup: 0.28,
     damageType: 'physical',
     canTargetAir: false,
     range: [
@@ -71,6 +72,7 @@ export const OPERATORS: OperatorDef[] = [
         initSp: 3,
         maxSp: 8,
         duration: 7,
+        resetAttackCooldown: true,
         effects: {
           instantCostGain: 5,
           selfBuff: {
@@ -180,6 +182,8 @@ export const OPERATORS: OperatorDef[] = [
     def: 115,
     res: 0,
     attackInterval: 2.6,
+    attackWindup: 0.22,
+    projectileSpeed: 8.5,
     damageType: 'heal',
     canTargetAir: false,
     range: [
@@ -236,6 +240,8 @@ export const OPERATORS: OperatorDef[] = [
     def: 120,
     res: 0,
     attackInterval: 1.0,
+    attackWindup: 0.18,
+    projectileSpeed: 9.5,
     damageType: 'physical',
     canTargetAir: true,
     prioritizeAir: true,
@@ -265,6 +271,7 @@ export const OPERATORS: OperatorDef[] = [
         initSp: 8,
         maxSp: 18,
         duration: 12,
+        resetAttackCooldown: true,
         effects: {
           aspdBonus: 80,
           atkMultiplier: 1.2,
@@ -294,6 +301,7 @@ export const OPERATORS: OperatorDef[] = [
     def: 580,
     res: 15,
     attackInterval: 1.2,
+    attackWindup: 0.26,
     damageType: 'physical',
     canTargetAir: false,
     range: [{ dx: 0, dy: 0 }],
@@ -345,6 +353,8 @@ export const OPERATORS: OperatorDef[] = [
     def: 115,
     res: 20,
     attackInterval: 2.25,
+    attackWindup: 0.20,
+    projectileSpeed: 7.5,
     damageType: 'arts',
     canTargetAir: true,
     splashRadius: 1.2,
@@ -401,6 +411,8 @@ export const OPERATORS: OperatorDef[] = [
     def: 105,
     res: 25,
     attackInterval: 1.75,
+    attackWindup: 0.20,
+    projectileSpeed: 7.5,
     damageType: 'arts',
     canTargetAir: true,
     onHitBuff: {

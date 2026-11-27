@@ -200,7 +200,7 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(splashSnap.enemies[0].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
     expect(splashSnap.enemies[1].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
 
-    // 3. Boss (enemy-boss) applies stun buff on hit and drops blocker temporarily
+    // 3. Boss (enemy-boss) winds up, fires physical projectile, and stuns on projectile impact
     const bossStage = createCustomStage({
       initialCost: 50,
       spawns: [
@@ -209,7 +209,12 @@ describe('BattleEngine core rules & regression simulations', () => {
     });
     const bossEngine = new BattleEngine(bossStage, ['op-pudding']);
     bossEngine.deployOperator('op-pudding', 1, 1, 'LEFT');
-    advanceEngine(bossEngine, 0.55);
+    advanceEngine(bossEngine, 0.75);
+    const midBossSnap = bossEngine.getSnapshot();
+    expect(midBossSnap.projectiles.length).toBeGreaterThan(0);
+    expect(midBossSnap.operators[0].hp).toBe(midBossSnap.operators[0].maxHp);
+
+    advanceEngine(bossEngine, 0.25);
     const bossSnap = bossEngine.getSnapshot();
     const defender = bossSnap.operators[0];
     expect(defender.hp).toBeLessThan(defender.maxHp);
@@ -457,5 +462,145 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(afterRetreat.deploymentCount).toBe(0);
     const updatedCard = afterRetreat.cards.find((c) => c.operatorId === 'op-croissant')!;
     expect(updatedCard.redeployRemaining).toBeCloseTo(25.2, 2);
+  });
+
+  it('enforces 3-phase attack windup/cooldown scaled by ASPD and cancels windup when target dies or retreats', () => {
+    const stage = createCustomStage({
+      initialCost: 50,
+      spawns: [
+        { id: 's1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 2, interval: 5 },
+      ],
+    });
+
+    // Place knight at spawn (0,1); deploy Croissant at (1,1) facing LEFT so knight is immediately in range
+    const engine = new BattleEngine(stage, ['op-croissant']);
+    engine.deployOperator('op-croissant', 1, 1, 'LEFT');
+
+    // Step 0.15s -> deploy cooldown (0.05s) passed, Croissant is inside her 0.28s melee windup (zero dmg yet)
+    advanceEngine(engine, 0.15);
+    let snap = engine.getSnapshot();
+    expect(snap.operators[0].attackState).toBe('windup');
+    expect(snap.operators[0].windupRemaining).toBeGreaterThan(0);
+    expect(snap.enemies[0].hp).toBe(snap.enemies[0].maxHp);
+
+    // Clear enemy #1 mid-windup (enemy #2 spawns later so stage stays playing) -> windup cancels cleanly
+    engine.clearAllActiveEnemies();
+    engine.step(0.05);
+    snap = engine.getSnapshot();
+    expect(snap.operators[0].attackState).toBe('idle');
+    expect(snap.operators[0].attackCooldown).toBe(0);
+
+    // Verify ASPD scaling (+100 ASPD halves windup time and attack interval)
+    const fastEngine = new BattleEngine(
+      stage,
+      ['op-croissant'],
+      {
+        externalModifiers: [
+          {
+            id: 'aspd-boost',
+            stat: 'aspd',
+            sourceKind: 'relic',
+            sourceLabel: '双倍攻速糖浆',
+            flat: 100, // effectiveAspd = 200 -> 0.28 * 0.5 = 0.14s windup
+          },
+        ],
+      },
+    );
+    fastEngine.deployOperator('op-croissant', 1, 1, 'LEFT');
+    advanceEngine(fastEngine, 0.1);
+    const fastOp = fastEngine.getSnapshot().operators[0];
+    expect(fastOp.attackState).toBe('windup');
+    expect(fastOp.windupDuration).toBeCloseTo(0.14, 2);
+
+    // By 0.25s, doubled-ASPD melee hit has already landed (0.05 + 0.14 = 0.19s)
+    advanceEngine(fastEngine, 0.15);
+    expect(fastEngine.getSnapshot().enemies[0].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
+  });
+
+  it('spawns physical ProjectileEntity for ranged attacks/heals, deals impact on arrival, and supports retreat dodge', () => {
+    const stage = createCustomStage({
+      initialCost: 50,
+      spawns: [
+        { id: 's-caster', enemyId: 'enemy-caster', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const engine = new BattleEngine(stage, ['op-croissant', 'op-macaron']);
+    const bait = engine.deployOperator('op-croissant', 2, 1, 'RIGHT')!; // Facing away so caster stays alive
+    expect(bait).not.toBeNull();
+
+    // Advance until enemy-caster finishes cooldown (0.4s) + windup (0.20s) and fires a ProjectileEntity
+    advanceEngine(engine, 0.70);
+    let snap = engine.getSnapshot();
+    expect(snap.projectiles.length).toBe(1);
+    expect(snap.projectiles[0].kind).toBe('enemy_attack');
+    // Operator has NOT taken projectile damage while projectile is still mid-flight!
+    expect(snap.operators[0].hp).toBe(snap.operators[0].maxHp);
+    engine.consumeEvents();
+
+    // Retreat bait operator while projectile is still flying -> "撤退躲刀" results in zero hit events!
+    expect(engine.retreatOperator(bait.instanceId)).toBe(true);
+    advanceEngine(engine, 0.50);
+    snap = engine.getSnapshot();
+    expect(snap.projectiles.length).toBe(0);
+    const hitEvents = engine.consumeEvents().filter((e) => e.type === 'hit');
+    expect(hitEvents.length).toBe(0);
+
+    // Verify ranged operator (op-macaron) + medic (op-strawberry) spawn physical projectiles on windup release
+    const combatStage = createCustomStage({
+      initialCost: 50,
+      spawns: [
+        { id: 's-boss', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const duelEngine = new BattleEngine(combatStage, ['op-pudding', 'op-strawberry', 'op-macaron']);
+    const tank = duelEngine.deployOperator('op-pudding', 1, 1, 'LEFT')!;
+    duelEngine.deployOperator('op-strawberry', 4, 0, 'LEFT');
+    duelEngine.deployOperator('op-macaron', 3, 0, 'LEFT');
+
+    // Advance just past macaron's windup (0.05 + 0.18 = 0.23s) -> projectile spawned in mid-air over ~3 tiles!
+    advanceEngine(duelEngine, 0.30);
+    snap = duelEngine.getSnapshot();
+    expect(snap.projectiles.some((p) => p.kind === 'operator_attack')).toBe(true);
+    expect(snap.enemies[0].hp).toBe(snap.enemies[0].maxHp);
+
+    // Wait for sniper arrow to fly ~3 tiles (speed 9.5 -> ~0.32s)
+    advanceEngine(duelEngine, 0.50);
+    snap = duelEngine.getSnapshot();
+    expect(snap.enemies[0].hp).toBeLessThan(snap.enemies[0].maxHp);
+
+    // Advance until knight hits tank and medic fires & lands a healing projectile
+    advanceEngine(duelEngine, 2.5);
+    const healHits = duelEngine
+      .consumeEvents()
+      .filter((e) => e.type === 'hit' && e.damageType === 'heal' && e.targetId === tank.instanceId);
+    expect(healHits.length).toBeGreaterThan(0);
+  });
+
+  it('resets basic attack cooldown when activating skills with resetAttackCooldown (A-skill-A)', () => {
+    const stage = createCustomStage({
+      initialCost: 50,
+      spawns: [
+        { id: 's1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const engine = new BattleEngine(stage, ['op-croissant']);
+    const op = engine.deployOperator('op-croissant', 1, 1, 'LEFT')!;
+
+    // Manually charge S2 (Butter Whirlwind Shield, resetAttackCooldown: true) just shy of full
+    advanceEngine(engine, 0.40);
+    const snapAfterHit = engine.getSnapshot();
+    const afterFirstHitHp = snapAfterHit.enemies[0].hp;
+    expect(afterFirstHitHp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
+    // Croissant is in deep post-swing cooldown (>0.6s remaining on 1.05s cycle)
+    expect(snapAfterHit.operators[0].attackCooldown).toBeGreaterThan(0.5);
+
+    // Charge S2 via debug helper and activate -> attackCooldown resets to 0 immediately!
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(op.instanceId, 1)).toBe(true);
+    expect(engine.getSnapshot().operators[0].attackCooldown).toBe(0);
+
+    // Within just 0.35s (far earlier than the remaining >0.6s cooldown), empowered AA #2 lands!
+    advanceEngine(engine, 0.35);
+    expect(engine.getSnapshot().enemies[0].hp).toBeLessThan(afterFirstHitHp);
   });
 });

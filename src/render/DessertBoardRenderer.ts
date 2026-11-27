@@ -2,11 +2,17 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
-import type { BattleEvent, BattleSnapshot, EnemyInstance, OperatorInstance } from '../core/types';
+import type {
+  BattleEvent,
+  BattleSnapshot,
+  EnemyInstance,
+  OperatorInstance,
+  ProjectileEntity,
+} from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
 import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
-import type { LoadedRigBundle } from './rig/croissantCutoutAssets';
-import { CROISSANT_RIG_DEF } from './rig/croissantRigData';
+import type { LoadedRigBundle } from './rig/rigCutoutLoader';
+import { getRigDef } from './rig/rigRegistry';
 import { DessertRigPlayer } from './rig/DessertRigPlayer';
 
 export const TILE_SIZE = 74;
@@ -18,16 +24,6 @@ export interface DeployPreviewState {
   hoverTile: GridPos | null;
   lockedTile: GridPos | null;
   direction: Direction;
-}
-
-interface ActiveProjectile {
-  gfx: Graphics;
-  fromX: number;
-  fromY: number;
-  toX: number;
-  toY: number;
-  progress: number;
-  duration: number;
 }
 
 interface FloatingPopup {
@@ -70,22 +66,20 @@ export class DessertBoardRenderer {
 
   private operatorViews = new Map<string, Container>();
   private operatorRigs = new Map<string, DessertRigPlayer>();
-  private previewRig: DessertRigPlayer | null = null;
-  private prevOpTimers = new Map<string, { attack: number; hit: number }>();
+  private previewRigs = new Map<string, DessertRigPlayer>();
+  private prevOpTimers = new Map<
+    string,
+    { attackState: 'idle' | 'windup'; windupRemaining: number; attack: number; hit: number }
+  >();
   private retreatingRigs: { rig: DessertRigPlayer; done: boolean }[] = [];
   private squadIds: string[];
   private assetScope: AssetScope;
   private rigBundles: Record<string, LoadedRigBundle> = {};
   private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
-  private dyingEnemyViews = new Map<string, { view: Container; maxLife: number }>();
-  private visualHpHold = new Map<string, number>();
-  private pendingImpactCount = new Map<string, number>();
   private impactFlashTimers = new Map<string, number>();
-  private delayedHits: { timer: number; ev: Extract<BattleEvent, { type: 'hit' }> }[] = [];
-  private deferredDeaths = new Map<string, { x: number; y: number; color: string }>();
+  private projectileViews = new Map<string, Graphics>();
   private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
-  private projectiles: ActiveProjectile[] = [];
   private popups: FloatingPopup[] = [];
   private particles: CandyParticle[] = [];
 
@@ -127,13 +121,15 @@ export class DessertBoardRenderer {
 
     this.rigBundles = rigBundles;
 
-    if (this.rigBundles.croissant) {
-      this.previewRig = new DessertRigPlayer(CROISSANT_RIG_DEF, this.rigBundles.croissant.parts);
-      this.previewRig.setExpressionHeadTextures(this.rigBundles.croissant.expressionHeads);
-      this.previewRig.setScale(0.5);
-      this.previewRig.view.alpha = 0.78;
-      this.previewRig.view.visible = false;
-      this.overlayLayer.addChild(this.previewRig.view);
+    for (const [rigId, bundle] of Object.entries(this.rigBundles)) {
+      const rigDef = getRigDef(rigId);
+      const previewRig = new DessertRigPlayer(rigDef, bundle.parts);
+      previewRig.setExpressionHeadTextures(bundle.expressionHeads);
+      previewRig.setScale(0.5);
+      previewRig.view.alpha = 0.78;
+      previewRig.view.visible = false;
+      this.overlayLayer.addChild(previewRig.view);
+      this.previewRigs.set(rigId, previewRig);
     }
 
     const canvas = this.app.canvas;
@@ -168,20 +164,18 @@ export class DessertBoardRenderer {
     for (const item of this.retreatingRigs) {
       item.rig.destroy();
     }
-    for (const dying of this.dyingEnemyViews.values()) {
-      dying.view.destroy({ children: true });
+    for (const previewRig of this.previewRigs.values()) {
+      previewRig.destroy();
     }
-    this.previewRig?.destroy();
-    this.previewRig = null;
+    this.previewRigs.clear();
     this.operatorRigs.clear();
     this.prevOpTimers.clear();
     this.retreatingRigs = [];
-    this.dyingEnemyViews.clear();
-    this.visualHpHold.clear();
-    this.pendingImpactCount.clear();
     this.impactFlashTimers.clear();
-    this.delayedHits = [];
-    this.deferredDeaths.clear();
+    for (const gfx of this.projectileViews.values()) {
+      gfx.destroy();
+    }
+    this.projectileViews.clear();
 
     if (this.initialized) {
       this.app.destroy(true, { children: true });
@@ -190,7 +184,6 @@ export class DessertBoardRenderer {
     this.assetScope.dispose();
     this.operatorViews.clear();
     this.enemyViews.clear();
-    this.projectiles = [];
     this.popups = [];
     this.particles = [];
   }
@@ -355,35 +348,21 @@ export class DessertBoardRenderer {
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies);
+    this.syncProjectiles(snapshot.projectiles);
     this.drawDeployPreview(deployPreview);
 
-    // Tick delayed hits & impact flash timers at simulation pace
-    for (let i = this.delayedHits.length - 1; i >= 0; i--) {
-      const dh = this.delayedHits[i];
-      dh.timer -= simDt;
-      if (dh.timer <= 0) {
-        this.delayedHits.splice(i, 1);
-        this.resolveVisualHit(dh.ev, true);
-      }
-    }
     for (const [id, t] of this.impactFlashTimers.entries()) {
       const nt = t - simDt;
       if (nt <= 0) this.impactFlashTimers.delete(id);
       else this.impactFlashTimers.set(id, nt);
     }
-    for (const [id, dying] of this.dyingEnemyViews.entries()) {
-      dying.maxLife -= dt;
-      if (dying.maxLife <= 0) {
-        this.entityLayer.removeChild(dying.view);
-        dying.view.destroy({ children: true });
-        this.dyingEnemyViews.delete(id);
+
+    this.updateFx(dt);
+
+    for (const previewRig of this.previewRigs.values()) {
+      if (previewRig.view.visible) {
+        previewRig.update(dt);
       }
-    }
-
-    this.updateFx(dt, simDt);
-
-    if (this.previewRig?.view.visible) {
-      this.previewRig.update(dt);
     }
     for (const rig of this.operatorRigs.values()) {
       rig.update(simDt);
@@ -524,8 +503,8 @@ export class DessertBoardRenderer {
   private drawDeployPreview(deployPreview: DeployPreviewState | null): void {
     const g = this.previewGraphics;
     g.clear();
-    if (this.previewRig) {
-      this.previewRig.view.visible = false;
+    for (const previewRig of this.previewRigs.values()) {
+      previewRig.view.visible = false;
     }
     if (!deployPreview) return;
 
@@ -542,10 +521,11 @@ export class DessertBoardRenderer {
     const yOffset = tileType === 'high' ? -7 : 0;
 
     // Show actual skeletal rig ghost preview if available, else fallback ghost circle
-    if (opDef.visual.rigId && this.rigBundles[opDef.visual.rigId] && this.previewRig) {
-      this.previewRig.view.visible = true;
-      this.previewRig.view.position.set(center.x, center.y + yOffset + 21);
-      this.previewRig.setFacing(deployPreview.direction === 'LEFT' ? 'left' : 'right');
+    const previewRig = opDef.visual.rigId ? this.previewRigs.get(opDef.visual.rigId) : undefined;
+    if (previewRig) {
+      previewRig.view.visible = true;
+      previewRig.view.position.set(center.x, center.y + yOffset + 21);
+      previewRig.setFacing(deployPreview.direction === 'LEFT' ? 'left' : 'right');
     } else {
       g.circle(center.x, center.y + yOffset, 22)
         .fill({ color: hexToNum(opDef.visual.primaryColor), alpha: 0.78 })
@@ -631,7 +611,8 @@ export class DessertBoardRenderer {
 
     const rigBundle = op.def.visual.rigId ? this.rigBundles[op.def.visual.rigId] : undefined;
     if (rigBundle) {
-      const rig = new DessertRigPlayer(CROISSANT_RIG_DEF, rigBundle.parts);
+      const rigDef = getRigDef(op.def.visual.rigId);
+      const rig = new DessertRigPlayer(rigDef, rigBundle.parts);
       rig.setExpressionHeadTextures(rigBundle.expressionHeads);
       rig.setScale(0.5);
       rig.view.position.set(0, 21);
@@ -639,6 +620,8 @@ export class DessertBoardRenderer {
       body.addChild(rig.view);
       this.operatorRigs.set(op.instanceId, rig);
       this.prevOpTimers.set(op.instanceId, {
+        attackState: op.attackState,
+        windupRemaining: op.windupRemaining,
         attack: op.attackAnimTimer,
         hit: op.hitFlashTimer,
       });
@@ -767,16 +750,36 @@ export class DessertBoardRenderer {
       rig.setFacing(visualFacing);
       rig.setAspd(op.computedStats.aspd.final);
 
-      const prev = this.prevOpTimers.get(op.instanceId) ?? { attack: 0, hit: 0 };
+      const prev = this.prevOpTimers.get(op.instanceId) ?? {
+        attackState: 'idle' as const,
+        windupRemaining: 0,
+        attack: 0,
+        hit: 0,
+      };
       const currentClip = rig.getCurrentClipId();
+      const windupStarted =
+        op.attackState === 'windup' &&
+        (prev.attackState !== 'windup' || op.windupRemaining > prev.windupRemaining + 0.01);
 
       if (
         !this.skillTriggeredThisFrame.has(op.instanceId) &&
-        op.attackAnimTimer > prev.attack &&
+        windupStarted &&
         currentClip !== 'skill' &&
         currentClip !== 'skill_charge'
       ) {
-        rig.play('attack', { forceRestart: true });
+        const baseWindup = op.def.attackWindup ?? 0.28;
+        rig.play('attack', {
+          forceRestart: true,
+          durationOverride: Math.max(0.25, baseWindup / 0.48),
+        });
+      } else if (
+        prev.attackState === 'windup' &&
+        op.attackState === 'idle' &&
+        op.attackCooldown === 0 &&
+        currentClip === 'attack'
+      ) {
+        // Canceled windup before impact -> smoothly drop attack swing back to idle
+        rig.play('idle', { blendDuration: 0.1 });
       }
       if (op.hitFlashTimer > prev.hit) {
         rig.triggerHitFlash();
@@ -785,6 +788,8 @@ export class DessertBoardRenderer {
         }
       }
       this.prevOpTimers.set(op.instanceId, {
+        attackState: op.attackState,
+        windupRemaining: op.windupRemaining,
         attack: op.attackAnimTimer,
         hit: op.hitFlashTimer,
       });
@@ -843,10 +848,8 @@ export class DessertBoardRenderer {
       });
     }
 
-    // HP Bar (respects visualHpHold so bar drops only when delayed sword/projectile hits)
-    const heldHp = this.visualHpHold.get(op.instanceId) ?? 0;
-    const shownOpHp = Math.max(0, Math.min(op.maxHp, op.hp + heldHp));
-    const hpRatio = Math.max(0, shownOpHp / op.maxHp);
+    // HP Bar synced directly with authoritative engine HP
+    const hpRatio = Math.max(0, Math.min(1, op.hp / op.maxHp));
     hud.roundRect(-21, -39 + barYOffset, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.88 });
     hud.roundRect(-20, -38 + barYOffset, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
 
@@ -897,12 +900,8 @@ export class DessertBoardRenderer {
     for (const [id, view] of this.enemyViews.entries()) {
       if (!aliveIds.has(id)) {
         this.enemyViews.delete(id);
-        if ((this.pendingImpactCount.get(id) ?? 0) > 0) {
-          this.dyingEnemyViews.set(id, { view, maxLife: 0.55 });
-        } else {
-          this.entityLayer.removeChild(view);
-          view.destroy({ children: true });
-        }
+        this.entityLayer.removeChild(view);
+        view.destroy({ children: true });
       }
     }
 
@@ -1023,10 +1022,9 @@ export class DessertBoardRenderer {
       scaleX = dirSign * (1 + t * 0.18);
       scaleY = 1 - t * 0.15;
     }
-    const hasPendingHit = (this.pendingImpactCount.get(enemy.instanceId) ?? 0) > 0;
     const impactFlash = (this.impactFlashTimers.get(enemy.instanceId) ?? 0) > 0;
     body.scale.set(scaleX, scaleY);
-    body.tint = impactFlash || (!hasPendingHit && enemy.hitFlashTimer > 0) ? 0xffc2d1 : 0xffffff;
+    body.tint = impactFlash || enemy.hitFlashTimer > 0 ? 0xffc2d1 : 0xffffff;
     body.alpha = 1;
 
     hud.clear();
@@ -1038,55 +1036,44 @@ export class DessertBoardRenderer {
         alpha: 0.85,
       });
     }
-    const heldHp = this.visualHpHold.get(enemy.instanceId) ?? 0;
-    const shownHp = Math.max(0, Math.min(enemy.maxHp, enemy.hp + heldHp));
-    const hpRatio = Math.max(0, shownHp / enemy.maxHp);
+    const hpRatio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
     const barY = hoverY - 33;
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
     hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
   }
 
+  private syncProjectiles(projectiles: ProjectileEntity[]): void {
+    const aliveIds = new Set(projectiles.map((p) => p.id));
+    for (const [id, gfx] of this.projectileViews.entries()) {
+      if (!aliveIds.has(id)) {
+        this.fxLayer.removeChild(gfx);
+        gfx.destroy();
+        this.projectileViews.delete(id);
+      }
+    }
+
+    for (const p of projectiles) {
+      let gfx = this.projectileViews.get(p.id);
+      if (!gfx) {
+        gfx = new Graphics();
+        const radius = p.damageType === 'heal' ? 5.5 : p.splashRadius && p.splashRadius > 0 ? 6.5 : 5;
+        gfx.circle(0, 0, radius + 2.5).fill({ color: hexToNum(p.color), alpha: 0.25 });
+        gfx.circle(0, 0, radius)
+          .fill({ color: hexToNum(p.color) })
+          .stroke({ width: 1.6, color: 0xffffff });
+        this.fxLayer.addChild(gfx);
+        this.projectileViews.set(p.id, gfx);
+      }
+      const pos = this.tileToPixel(p.x, p.y);
+      gfx.position.set(pos.x, pos.y - 6);
+      gfx.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
+    }
+  }
+
   private consumeBattleEvents(events: BattleEvent[]): void {
     for (const ev of events) {
-      if (ev.type === 'projectile') {
-        const from = this.tileToPixel(ev.fromX, ev.fromY);
-        const to = this.tileToPixel(ev.toX, ev.toY);
-        const gfx = new Graphics();
-        gfx.circle(0, 0, ev.damageType === 'heal' ? 5.5 : 5)
-          .fill({ color: hexToNum(ev.color) })
-          .stroke({ width: 1.5, color: 0xffffff });
-        gfx.position.set(from.x, from.y - 6);
-        this.fxLayer.addChild(gfx);
-
-        this.projectiles.push({
-          gfx,
-          fromX: from.x,
-          fromY: from.y - 6,
-          toX: to.x,
-          toY: to.y - 6,
-          progress: 0,
-          duration: 0.14,
-        });
-      } else if (ev.type === 'hit') {
-        const targetId = ev.targetId;
-        const delta = ev.damageType === 'heal' ? -ev.amount : ev.amount;
-
-        if (ev.viaProjectile) {
-          if (targetId) {
-            this.visualHpHold.set(targetId, (this.visualHpHold.get(targetId) ?? 0) + delta);
-            this.pendingImpactCount.set(targetId, (this.pendingImpactCount.get(targetId) ?? 0) + 1);
-          }
-          this.delayedHits.push({ timer: 0.14, ev });
-        } else if (ev.sourceOperatorId && this.operatorRigs.has(ev.sourceOperatorId)) {
-          const rig = this.operatorRigs.get(ev.sourceOperatorId)!;
-          if (targetId) {
-            this.visualHpHold.set(targetId, (this.visualHpHold.get(targetId) ?? 0) + delta);
-            this.pendingImpactCount.set(targetId, (this.pendingImpactCount.get(targetId) ?? 0) + 1);
-          }
-          rig.queueOnHitFrame(() => this.resolveVisualHit(ev, true));
-        } else {
-          this.resolveVisualHit(ev, false);
-        }
+      if (ev.type === 'hit') {
+        this.resolveVisualHit(ev);
       } else if (ev.type === 'cost_gain') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const txt = new Text({
@@ -1118,53 +1105,15 @@ export class DessertBoardRenderer {
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -22, life: 1.0, maxLife: 1.0 });
       } else if (ev.type === 'enemy_die') {
-        if (ev.enemyId && (this.pendingImpactCount.get(ev.enemyId) ?? 0) > 0) {
-          this.deferredDeaths.set(ev.enemyId, { x: ev.x, y: ev.y, color: ev.color });
-        } else {
-          this.spawnDeathBurst(ev.x, ev.y, ev.color);
-        }
+        this.spawnDeathBurst(ev.x, ev.y, ev.color);
       }
     }
   }
 
-  private resolveVisualHit(
-    ev: Extract<BattleEvent, { type: 'hit' }>,
-    wasQueued: boolean,
-  ): void {
-    const targetId = ev.targetId;
-    if (wasQueued && targetId) {
-      const delta = ev.damageType === 'heal' ? -ev.amount : ev.amount;
-      const nextHold = (this.visualHpHold.get(targetId) ?? 0) - delta;
-      if (Math.abs(nextHold) < 0.001) {
-        this.visualHpHold.delete(targetId);
-      } else {
-        this.visualHpHold.set(targetId, nextHold);
-      }
-
-      const nextCount = Math.max(0, (this.pendingImpactCount.get(targetId) ?? 1) - 1);
-      if (nextCount === 0) {
-        this.pendingImpactCount.delete(targetId);
-      } else {
-        this.pendingImpactCount.set(targetId, nextCount);
-      }
-
-      this.impactFlashTimers.set(targetId, 0.14);
-
-      if (nextCount === 0) {
-        const dying = this.dyingEnemyViews.get(targetId);
-        if (dying) {
-          this.entityLayer.removeChild(dying.view);
-          dying.view.destroy({ children: true });
-          this.dyingEnemyViews.delete(targetId);
-        }
-        const deathFx = this.deferredDeaths.get(targetId);
-        if (deathFx) {
-          this.deferredDeaths.delete(targetId);
-          this.spawnDeathBurst(deathFx.x, deathFx.y, deathFx.color);
-        }
-      }
+  private resolveVisualHit(ev: Extract<BattleEvent, { type: 'hit' }>): void {
+    if (ev.targetId) {
+      this.impactFlashTimers.set(ev.targetId, 0.14);
     }
-
     this.onHitImpactCallback?.(ev.damageType);
 
     const pos = this.tileToPixel(ev.x, ev.y);
@@ -1213,21 +1162,7 @@ export class DessertBoardRenderer {
     }
   }
 
-  private updateFx(dt: number, simDt: number): void {
-    // Projectiles advance with simulation pace (so pause / 2x matches delayedHits)
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-      p.progress += simDt / p.duration;
-      if (p.progress >= 1) {
-        this.fxLayer.removeChild(p.gfx);
-        p.gfx.destroy();
-        this.projectiles.splice(i, 1);
-      } else {
-        p.gfx.x = p.fromX + (p.toX - p.fromX) * p.progress;
-        p.gfx.y = p.fromY + (p.toY - p.fromY) * p.progress;
-      }
-    }
-
+  private updateFx(dt: number): void {
     // Popups
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];

@@ -1,5 +1,5 @@
 import { OPERATOR_MAP } from '../data/operators';
-import type { LoadedRigBundle } from '../render/rig/croissantCutoutAssets';
+import type { LoadedRigBundle } from '../render/rig/rigCutoutLoader';
 import type { AssetScope } from './AssetLifecycleManager';
 
 export type PortraitLoader = () => Promise<string>;

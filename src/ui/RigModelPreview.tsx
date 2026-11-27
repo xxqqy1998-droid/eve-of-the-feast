@@ -3,7 +3,7 @@ import { Application } from 'pixi.js';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { acquireRigBundle, hasRigLoader } from '../assets/characterAssets';
 import type { CharacterVisualDef } from '../data/types';
-import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
+import { getRigDef } from '../render/rig/rigRegistry';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
 import { ChibiAvatar } from './ChibiAvatar';
 
@@ -77,7 +77,7 @@ export function RigModelPreview({
         app.canvas.style.height = '100%';
         app.canvas.style.objectFit = 'contain';
 
-        player = new DessertRigPlayer(CROISSANT_RIG_DEF, bundle.parts);
+        player = new DessertRigPlayer(getRigDef(rigId), bundle.parts);
         player.setExpressionHeadTextures(bundle.expressionHeads);
         player.setScale(rigScale);
         player.view.position.set(width * 0.5, height * 0.84);

@@ -1,4 +1,5 @@
 import type {
+  BuffDef,
   BuffEffect,
   DamageType,
   Direction,
@@ -69,6 +70,34 @@ export interface BuffInstance {
   effects: BuffEffect;
 }
 
+export type AttackState = 'idle' | 'windup';
+
+export type ProjectileKind = 'operator_attack' | 'operator_heal' | 'enemy_attack';
+
+export interface ProjectileEntity {
+  id: string;
+  kind: ProjectileKind;
+  sourceInstanceId: string;
+  targetInstanceId: string;
+  /** Current physical coordinates in tile units */
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  /** Last tracked target coordinates in tile units */
+  targetX: number;
+  targetY: number;
+  /** Physical flight speed in tiles/sec */
+  speed: number;
+  damage: number;
+  damageType: DamageType;
+  color: string;
+  isCrit?: boolean;
+  splashRadius?: number;
+  canTargetAir?: boolean;
+  onHitBuffs?: BuffDef[];
+}
+
 export interface OperatorInstance {
   instanceId: string;
   def: OperatorDef;
@@ -80,6 +109,10 @@ export interface OperatorInstance {
   hp: number;
   maxHp: number;
   attackCooldown: number;
+  attackState: AttackState;
+  windupRemaining: number;
+  windupDuration: number;
+  windupTargetIds: string[];
   /** Real-time 3-stage StatPipeline output + source breakdown */
   computedStats: OperatorComputedStats;
   /** Multi-skill instances supported natively */
@@ -104,6 +137,11 @@ export interface EnemyInstance {
   hp: number;
   maxHp: number;
   attackCooldown: number;
+  attackState: AttackState;
+  windupRemaining: number;
+  windupDuration: number;
+  windupTargetId: string | null;
+  windupIsRanged: boolean;
   computedStats: EnemyComputedStats;
   blockedByOperatorId: string | null;
   isAttackingRanged: boolean;
@@ -135,15 +173,6 @@ export type BattleEvent =
       type: 'deploy';
       x: number;
       y: number;
-    }
-  | {
-      type: 'projectile';
-      fromX: number;
-      fromY: number;
-      toX: number;
-      toY: number;
-      color: string;
-      damageType: DamageType;
     }
   | {
       type: 'hit';
@@ -214,4 +243,5 @@ export interface BattleSnapshot {
   cards: DeployCardState[];
   operators: OperatorInstance[];
   enemies: EnemyInstance[];
+  projectiles: ProjectileEntity[];
 }

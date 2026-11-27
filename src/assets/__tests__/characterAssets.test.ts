@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AssetLifecycleManager } from '../AssetLifecycleManager';
 import { preloadBattleRigs } from '../characterAssets';
-import type { LoadedRigBundle } from '../../render/rig/croissantCutoutAssets';
+import type { LoadedRigBundle } from '../../render/rig/rigCutoutLoader';
 
 describe('preloadBattleRigs', () => {
   it('only loads rig bundles for operators present in squadIds and disposes on scope exit', async () => {

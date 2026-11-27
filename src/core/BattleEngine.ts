@@ -1,6 +1,6 @@
 import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
-import type { BuffDef, Direction, StageDef } from '../data/types';
+import type { BuffDef, Direction, EnemyDef, OperatorDef, StageDef } from '../data/types';
 import {
   canDeployOnTile,
   computeRemainingRouteDistance,
@@ -23,6 +23,7 @@ import type {
   DeployCardState,
   EnemyInstance,
   OperatorInstance,
+  ProjectileEntity,
   SkillInstance,
   UpcomingWaveSummary,
 } from './types';
@@ -56,6 +57,7 @@ export class BattleEngine {
   private cards: DeployCardState[] = [];
   private operators: OperatorInstance[] = [];
   private enemies: EnemyInstance[] = [];
+  private projectiles: ProjectileEntity[] = [];
   private scheduledSpawns: ScheduledSpawn[] = [];
   private defeatedOrLeakedEnemies = 0;
   private pendingEvents: BattleEvent[] = [];
@@ -318,6 +320,7 @@ export class BattleEngine {
     this.instanceSeq = 0;
     this.operators = [];
     this.enemies = [];
+    this.projectiles = [];
     this.defeatedOrLeakedEnemies = 0;
     this.pendingEvents = [];
     this.memberMap.clear();
@@ -493,7 +496,11 @@ export class BattleEngine {
       countsTowardDeployLimit: card.countsTowardDeployLimit,
       hp: initialStats.maxHp.final,
       maxHp: initialStats.maxHp.final,
-      attackCooldown: 0.15,
+      attackCooldown: 0.05,
+      attackState: 'idle',
+      windupRemaining: 0,
+      windupDuration: 0,
+      windupTargetIds: [],
       computedStats: initialStats,
       skills,
       buffs: [],
@@ -573,6 +580,12 @@ export class BattleEngine {
       skill.activeRemaining = skill.def.duration;
     }
 
+    if (skill.def.resetAttackCooldown) {
+      op.attackCooldown = 0;
+      this.clearOperatorWindup(op);
+      op.attackAnimTimer = 0;
+    }
+
     this.refreshOperatorStats(op);
 
     this.pendingEvents.push({
@@ -633,7 +646,10 @@ export class BattleEngine {
     // 5. Update operator attacks / healing
     this.updateOperatorActions(dt);
 
-    // 6. Clean up dead operators/enemies and evaluate stage outcome
+    // 6. Advance logical physical projectiles & resolve impacts
+    this.updateProjectiles(dt);
+
+    // 7. Clean up dead operators/enemies and evaluate stage outcome
     this.cleanupAndEvaluate();
   }
 
@@ -657,6 +673,11 @@ export class BattleEngine {
       hp: initialStats.maxHp.final,
       maxHp: initialStats.maxHp.final,
       attackCooldown: 0.4,
+      attackState: 'idle',
+      windupRemaining: 0,
+      windupDuration: 0,
+      windupTargetId: null,
+      windupIsRanged: false,
       computedStats: initialStats,
       blockedByOperatorId: null,
       isAttackingRanged: false,
@@ -835,6 +856,49 @@ export class BattleEngine {
     }
   }
 
+  private computeScaledWindup(baseWindup: number, aspd: number): number {
+    return (baseWindup * 100) / Math.max(20, aspd);
+  }
+
+  private getDefaultOperatorWindup(def: OperatorDef): number {
+    if (def.attackWindup !== undefined) return def.attackWindup;
+    return def.role === 'vanguard' || def.role === 'defender' || def.role === 'guard' ? 0.25 : 0.2;
+  }
+
+  private getDefaultOperatorProjectileSpeed(def: OperatorDef): number {
+    if (def.projectileSpeed !== undefined) return def.projectileSpeed;
+    if (def.role === 'sniper') return 9.5;
+    if (def.damageType === 'heal') return 8.5;
+    return 7.5;
+  }
+
+  private getDefaultEnemyWindup(def: EnemyDef): number {
+    if (def.attackWindup !== undefined) return def.attackWindup;
+    return def.attackRange > 0 ? 0.2 : 0.22;
+  }
+
+  private clearOperatorWindup(op: OperatorInstance): void {
+    op.attackState = 'idle';
+    op.windupRemaining = 0;
+    op.windupDuration = 0;
+    op.windupTargetIds = [];
+  }
+
+  private clearEnemyWindup(enemy: EnemyInstance): void {
+    enemy.attackState = 'idle';
+    enemy.windupRemaining = 0;
+    enemy.windupDuration = 0;
+    enemy.windupTargetId = null;
+    enemy.windupIsRanged = false;
+  }
+
+  private spawnProjectile(spec: Omit<ProjectileEntity, 'id'>): void {
+    this.projectiles.push({
+      id: `proj-${++this.instanceSeq}`,
+      ...spec,
+    });
+  }
+
   private updateEnemies(dt: number): void {
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue;
@@ -847,23 +911,99 @@ export class BattleEngine {
       this.tickBuffList(enemy, { x: enemy.x, y: enemy.y }, dt);
       this.refreshEnemyStats(enemy);
       if (enemy.hp <= 0 || this.isUnitStunned(enemy.buffs)) {
+        this.clearEnemyWindup(enemy);
         continue;
       }
 
-      // Case 1: Blocked by a ground operator -> stop and attack blocker
+      // Active windup stage (can be canceled if target retreats/dies or blocker breaks)
+      if (enemy.attackState === 'windup') {
+        const target = this.operators.find((o) => o.instanceId === enemy.windupTargetId);
+        const stillValid =
+          target &&
+          target.hp > 0 &&
+          (!enemy.windupIsRanged
+            ? enemy.blockedByOperatorId === target.instanceId
+            : distanceBetween(enemy.x, enemy.y, target.gridX, target.gridY) <=
+                enemy.def.attackRange + 0.2 &&
+              (enemy.def.canAttackHighGround || target.def.deployType !== 'high'));
+
+        if (!stillValid || !target) {
+          this.clearEnemyWindup(enemy);
+          enemy.attackAnimTimer = 0;
+          enemy.attackPauseTimer = 0;
+          continue;
+        }
+
+        enemy.facingLeft = target.gridX < enemy.x;
+        if (enemy.windupIsRanged) {
+          enemy.isAttackingRanged = true;
+        }
+        enemy.windupRemaining -= dt;
+        if (enemy.windupRemaining > 0) {
+          continue;
+        }
+
+        const overshoot = Math.max(-dt, enemy.windupRemaining);
+        const windupDur = enemy.windupDuration;
+        const isRanged = enemy.windupIsRanged;
+        this.clearEnemyWindup(enemy);
+        enemy.attackCooldown = Math.max(
+          0.02,
+          enemy.computedStats.attackInterval - windupDur + overshoot,
+        );
+
+        if (isRanged) {
+          enemy.attackPauseTimer = 0.2;
+          this.spawnProjectile({
+            kind: 'enemy_attack',
+            sourceInstanceId: enemy.instanceId,
+            targetInstanceId: target.instanceId,
+            x: enemy.x,
+            y: enemy.y,
+            startX: enemy.x,
+            startY: enemy.y,
+            targetX: target.gridX,
+            targetY: target.gridY,
+            speed: enemy.def.projectileSpeed ?? 6.5,
+            damage: enemy.computedStats.atk.final,
+            damageType: enemy.def.damageType,
+            color: enemy.def.visual.secondaryColor,
+            onHitBuffs: enemy.def.onHitBuff ? [enemy.def.onHitBuff] : undefined,
+          });
+        } else {
+          this.resolveEnemyHit(
+            enemy.computedStats.atk.final,
+            enemy.def.damageType,
+            enemy.def.onHitBuff ? [enemy.def.onHitBuff] : undefined,
+            target,
+            false,
+          );
+        }
+        continue;
+      }
+
+      // Case 1: Blocked by a ground operator -> stop and enter melee windup
       if (enemy.blockedByOperatorId) {
         const blocker = this.operators.find((o) => o.instanceId === enemy.blockedByOperatorId);
         if (blocker && blocker.hp > 0) {
           enemy.facingLeft = blocker.gridX < enemy.x;
           if (enemy.attackCooldown <= 0) {
-            this.performEnemyAttack(enemy, blocker);
-            enemy.attackCooldown = enemy.computedStats.attackInterval;
+            const windup = this.computeScaledWindup(
+              this.getDefaultEnemyWindup(enemy.def),
+              enemy.computedStats.aspd.final,
+            );
+            enemy.attackState = 'windup';
+            enemy.windupDuration = windup;
+            enemy.windupRemaining = windup;
+            enemy.windupTargetId = blocker.instanceId;
+            enemy.windupIsRanged = false;
+            enemy.attackAnimTimer = Math.max(0.18, windup);
           }
           continue;
         }
       }
 
-      // Case 2: Ranged / flying enemy pauses briefly ONLY while firing, keeps moving between shots
+      // Case 2: Ranged / flying enemy pauses briefly right after releasing shot, marches between cooldowns
       if (enemy.attackPauseTimer > 0) {
         enemy.isAttackingRanged = true;
         continue;
@@ -872,11 +1012,18 @@ export class BattleEngine {
       if (enemy.def.attackRange > 0 && enemy.attackCooldown <= 0) {
         const target = this.findEnemyRangedTarget(enemy);
         if (target) {
+          const windup = this.computeScaledWindup(
+            this.getDefaultEnemyWindup(enemy.def),
+            enemy.computedStats.aspd.final,
+          );
+          enemy.attackState = 'windup';
+          enemy.windupDuration = windup;
+          enemy.windupRemaining = windup;
+          enemy.windupTargetId = target.instanceId;
+          enemy.windupIsRanged = true;
           enemy.isAttackingRanged = true;
           enemy.facingLeft = target.gridX < enemy.x;
-          this.performEnemyAttack(enemy, target);
-          enemy.attackCooldown = enemy.computedStats.attackInterval;
-          enemy.attackPauseTimer = 0.35;
+          enemy.attackAnimTimer = Math.max(0.18, windup);
           continue;
         }
       }
@@ -929,13 +1076,17 @@ export class BattleEngine {
     return best;
   }
 
-  private performEnemyAttack(enemy: EnemyInstance, target: OperatorInstance): void {
-    enemy.attackAnimTimer = 0.18;
-    this.refreshEnemyStats(enemy);
+  private resolveEnemyHit(
+    rawAtk: number,
+    damageType: 'physical' | 'arts',
+    onHitBuffs: BuffDef[] | undefined,
+    target: OperatorInstance,
+    viaProjectile: boolean,
+  ): void {
     this.refreshOperatorStats(target);
     const damage = this.calculateDamage(
-      enemy.computedStats.atk.final,
-      enemy.def.damageType,
+      rawAtk,
+      damageType,
       target.computedStats.def.final,
       target.computedStats.res.final,
     );
@@ -943,8 +1094,10 @@ export class BattleEngine {
     target.hp = Math.max(0, target.hp - damage);
     target.hitFlashTimer = 0.14;
 
-    if (enemy.def.onHitBuff) {
-      this.applyBuffToList(target.buffs, enemy.def.onHitBuff);
+    if (onHitBuffs && onHitBuffs.length > 0) {
+      for (const buff of onHitBuffs) {
+        this.applyBuffToList(target.buffs, buff);
+      }
       this.refreshOperatorStats(target);
     }
 
@@ -956,26 +1109,14 @@ export class BattleEngine {
       }
     }
 
-    if (enemy.def.attackRange > 0) {
-      this.pendingEvents.push({
-        type: 'projectile',
-        fromX: enemy.x,
-        fromY: enemy.y,
-        toX: target.gridX,
-        toY: target.gridY,
-        color: enemy.def.visual.secondaryColor,
-        damageType: enemy.def.damageType,
-      });
-    }
-
     this.pendingEvents.push({
       type: 'hit',
       x: target.gridX,
       y: target.gridY,
       amount: damage,
-      damageType: enemy.def.damageType,
+      damageType,
       targetId: target.instanceId,
-      viaProjectile: enemy.def.attackRange > 0,
+      viaProjectile,
     });
   }
 
@@ -1019,17 +1160,20 @@ export class BattleEngine {
   }
 
   private applyOperatorHit(
-    op: OperatorInstance,
+    sourceInstanceId: string,
+    baseAtk: number,
+    damageType: 'physical' | 'arts',
     enemy: EnemyInstance,
     atk: number,
     onHitBuffs: BuffDef[],
     isSplash: boolean,
     viaProjectile = false,
+    isCritOverride?: boolean,
   ): void {
     this.refreshEnemyStats(enemy);
     const dmg = this.calculateDamage(
       atk,
-      op.def.damageType as 'physical' | 'arts',
+      damageType,
       enemy.computedStats.def.final,
       enemy.computedStats.res.final,
     );
@@ -1046,17 +1190,24 @@ export class BattleEngine {
       x: enemy.x,
       y: enemy.y,
       amount: dmg,
-      damageType: op.def.damageType,
-      isCrit: !isSplash && atk > op.def.atk * 1.15,
+      damageType,
+      isCrit: isCritOverride !== undefined ? !isSplash && isCritOverride : !isSplash && atk > baseAtk * 1.15,
       targetId: enemy.instanceId,
-      sourceOperatorId: op.instanceId,
+      sourceOperatorId: sourceInstanceId,
       viaProjectile,
     });
   }
 
-  private updateOperatorActions(_dt: number): void {
+  private isOperatorRangedProjectile(def: OperatorDef): boolean {
+    return def.role === 'sniper' || def.role === 'caster' || def.role === 'supporter';
+  }
+
+  private updateOperatorActions(dt: number): void {
     for (const op of this.operators) {
-      if (op.hp <= 0 || op.attackCooldown > 0 || this.isUnitStunned(op.buffs)) continue;
+      if (op.hp <= 0 || this.isUnitStunned(op.buffs)) {
+        this.clearOperatorWindup(op);
+        continue;
+      }
 
       const attackTiles = getOperatorAttackTiles(
         op.gridX,
@@ -1068,8 +1219,162 @@ export class BattleEngine {
       );
       const stats = this.getEffectiveOperatorStats(op);
 
+      if (op.attackState === 'windup') {
+        const primaryId = op.windupTargetIds[0];
+        if (!primaryId) {
+          this.clearOperatorWindup(op);
+          op.attackAnimTimer = 0;
+          continue;
+        }
+
+        if (op.def.damageType === 'heal') {
+          const validAllies = op.windupTargetIds
+            .map((id) => this.operators.find((ally) => ally.instanceId === id))
+            .filter(
+              (ally): ally is OperatorInstance =>
+                Boolean(
+                  ally &&
+                    ally.hp > 0 &&
+                    ally.hp < ally.maxHp &&
+                    isPointInTileSet(ally.gridX, ally.gridY, attackTiles),
+                ),
+            );
+
+          if (!validAllies.some((a) => a.instanceId === primaryId)) {
+            this.clearOperatorWindup(op);
+            op.attackAnimTimer = 0;
+            continue;
+          }
+
+          op.windupRemaining -= dt;
+          if (op.windupRemaining > 0) continue;
+
+          const overshoot = Math.max(-dt, op.windupRemaining);
+          const windupDur = op.windupDuration;
+          this.clearOperatorWindup(op);
+          op.attackCooldown = Math.max(0.02, stats.attackInterval - windupDur + overshoot);
+          this.grantAttackSp(op);
+
+          const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
+          for (const ally of validAllies) {
+            this.spawnProjectile({
+              kind: 'operator_heal',
+              sourceInstanceId: op.instanceId,
+              targetInstanceId: ally.instanceId,
+              x: op.gridX,
+              y: op.gridY,
+              startX: op.gridX,
+              startY: op.gridY,
+              targetX: ally.gridX,
+              targetY: ally.gridY,
+              speed: projSpeed,
+              damage: stats.atk,
+              damageType: 'heal',
+              color: '#FB7185',
+              isCrit: stats.atk > op.def.atk * 1.25,
+            });
+          }
+          continue;
+        }
+
+        // Offensive windup validation
+        const blockedSet = new Set(op.blockedEnemyIds);
+        const validEnemies = op.windupTargetIds
+          .map((id) => this.enemies.find((e) => e.instanceId === id))
+          .filter(
+            (e): e is EnemyInstance =>
+              Boolean(
+                e &&
+                  e.hp > 0 &&
+                  (!e.def.isFlying || op.def.canTargetAir) &&
+                  (blockedSet.has(e.instanceId) || isPointInTileSet(e.x, e.y, attackTiles)),
+              ),
+          );
+
+        if (!validEnemies.some((e) => e.instanceId === primaryId)) {
+          this.clearOperatorWindup(op);
+          op.attackAnimTimer = 0;
+          continue;
+        }
+
+        op.lastTargetX = validEnemies[0].x;
+        op.windupRemaining -= dt;
+        if (op.windupRemaining > 0) continue;
+
+        const overshoot = Math.max(-dt, op.windupRemaining);
+        const windupDur = op.windupDuration;
+        this.clearOperatorWindup(op);
+        op.attackCooldown = Math.max(0.02, stats.attackInterval - windupDur + overshoot);
+        this.grantAttackSp(op);
+
+        const isRanged = this.isOperatorRangedProjectile(op.def);
+        const damageType = op.def.damageType as 'physical' | 'arts';
+        if (isRanged) {
+          const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
+          for (const enemy of validEnemies) {
+            this.spawnProjectile({
+              kind: 'operator_attack',
+              sourceInstanceId: op.instanceId,
+              targetInstanceId: enemy.instanceId,
+              x: op.gridX,
+              y: op.gridY,
+              startX: op.gridX,
+              startY: op.gridY,
+              targetX: enemy.x,
+              targetY: enemy.y,
+              speed: projSpeed,
+              damage: stats.atk,
+              damageType,
+              color: op.def.visual.secondaryColor,
+              isCrit: stats.atk > op.def.atk * 1.15,
+              splashRadius: stats.splashRadius,
+              canTargetAir: op.def.canTargetAir,
+              onHitBuffs: stats.onHitBuffs,
+            });
+          }
+        } else {
+          const hitEnemyIds = new Set<string>();
+          for (const enemy of validEnemies) {
+            hitEnemyIds.add(enemy.instanceId);
+            this.applyOperatorHit(
+              op.instanceId,
+              op.def.atk,
+              damageType,
+              enemy,
+              stats.atk,
+              stats.onHitBuffs,
+              false,
+              false,
+            );
+
+            if (stats.splashRadius > 0) {
+              for (const nearby of this.enemies) {
+                if (nearby.hp <= 0 || hitEnemyIds.has(nearby.instanceId)) continue;
+                if (nearby.def.isFlying && !op.def.canTargetAir) continue;
+                if (distanceBetween(enemy.x, enemy.y, nearby.x, nearby.y) <= stats.splashRadius) {
+                  hitEnemyIds.add(nearby.instanceId);
+                  this.applyOperatorHit(
+                    op.instanceId,
+                    op.def.atk,
+                    damageType,
+                    nearby,
+                    stats.atk,
+                    stats.onHitBuffs,
+                    true,
+                    false,
+                  );
+                }
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      // Idle: start windup if cooldown finished
+      if (op.attackCooldown > 0) continue;
+
       if (op.def.damageType === 'heal') {
-        // Medic: heal injured allies in range with lowest HP ratio
         const injured = this.operators
           .filter(
             (ally) =>
@@ -1081,78 +1386,140 @@ export class BattleEngine {
           .slice(0, stats.maxTargets);
 
         if (injured.length > 0) {
-          op.attackAnimTimer = 0.2;
-          op.attackCooldown = stats.attackInterval;
-          this.grantAttackSp(op);
-
-          for (const ally of injured) {
-            const healAmount = stats.atk;
-            ally.hp = Math.min(ally.maxHp, ally.hp + healAmount);
-
-            this.pendingEvents.push({
-              type: 'projectile',
-              fromX: op.gridX,
-              fromY: op.gridY,
-              toX: ally.gridX,
-              toY: ally.gridY,
-              color: '#FB7185',
-              damageType: 'heal',
-            });
-            this.pendingEvents.push({
-              type: 'hit',
-              x: ally.gridX,
-              y: ally.gridY,
-              amount: healAmount,
-              damageType: 'heal',
-              isCrit: stats.atk > op.def.atk * 1.25,
-              targetId: ally.instanceId,
-              sourceOperatorId: op.instanceId,
-              viaProjectile: true,
-            });
-          }
+          const windup = this.computeScaledWindup(
+            this.getDefaultOperatorWindup(op.def),
+            op.computedStats.aspd.final,
+          );
+          op.attackState = 'windup';
+          op.windupDuration = windup;
+          op.windupRemaining = windup;
+          op.windupTargetIds = injured.map((ally) => ally.instanceId);
+          op.attackAnimTimer = Math.max(0.18, windup);
         }
       } else {
-        // Offensive operator
         const targets = this.findOperatorAttackTargets(op, attackTiles, stats.maxTargets);
         if (targets.length > 0) {
+          const windup = this.computeScaledWindup(
+            this.getDefaultOperatorWindup(op.def),
+            op.computedStats.aspd.final,
+          );
           op.lastTargetX = targets[0].x;
-          op.attackAnimTimer = 0.18;
-          op.attackCooldown = stats.attackInterval;
-          this.grantAttackSp(op);
+          op.attackState = 'windup';
+          op.windupDuration = windup;
+          op.windupRemaining = windup;
+          op.windupTargetIds = targets.map((t) => t.instanceId);
+          op.attackAnimTimer = Math.max(0.18, windup);
+        }
+      }
+    }
+  }
 
-          const isRangedProjectile =
-            op.def.role === 'sniper' ||
-            op.def.role === 'caster' ||
-            op.def.role === 'supporter';
+  private updateProjectiles(dt: number): void {
+    const enemyMap = new Map(this.enemies.map((e) => [e.instanceId, e]));
+    const opMap = new Map(this.operators.map((o) => [o.instanceId, o]));
 
-          const hitEnemyIds = new Set<string>();
-          for (const enemy of targets) {
-            hitEnemyIds.add(enemy.instanceId);
-            this.applyOperatorHit(op, enemy, stats.atk, stats.onHitBuffs, false, isRangedProjectile);
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
 
-            if (isRangedProjectile) {
-              this.pendingEvents.push({
-                type: 'projectile',
-                fromX: op.gridX,
-                fromY: op.gridY,
-                toX: enemy.x,
-                toY: enemy.y,
-                color: op.def.visual.secondaryColor,
-                damageType: op.def.damageType,
-              });
-            }
+      // Update homing coordinates while live target remains on field
+      if (p.kind === 'operator_attack') {
+        const targetEnemy = enemyMap.get(p.targetInstanceId);
+        if (targetEnemy && targetEnemy.hp > 0) {
+          p.targetX = targetEnemy.x;
+          p.targetY = targetEnemy.y;
+        }
+      } else {
+        const targetOp = opMap.get(p.targetInstanceId);
+        if (targetOp && targetOp.hp > 0) {
+          p.targetX = targetOp.gridX;
+          p.targetY = targetOp.gridY;
+        }
+      }
 
-            if (stats.splashRadius > 0) {
-              for (const nearby of this.enemies) {
-                if (nearby.hp <= 0 || hitEnemyIds.has(nearby.instanceId)) continue;
-                if (nearby.def.isFlying && !op.def.canTargetAir) continue;
-                if (distanceBetween(enemy.x, enemy.y, nearby.x, nearby.y) <= stats.splashRadius) {
-                  hitEnemyIds.add(nearby.instanceId);
-                  this.applyOperatorHit(op, nearby, stats.atk, stats.onHitBuffs, true, isRangedProjectile);
-                }
-              }
+      const dx = p.targetX - p.x;
+      const dy = p.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      const stepDist = p.speed * dt;
+
+      if (dist > stepDist && dist > 0.0001) {
+        p.x += (dx / dist) * stepDist;
+        p.y += (dy / dist) * stepDist;
+        continue;
+      }
+
+      // Projectile reached destination / target
+      p.x = p.targetX;
+      p.y = p.targetY;
+      this.projectiles.splice(i, 1);
+
+      if (p.kind === 'operator_attack') {
+        const sourceDef = this.operators.find((o) => o.instanceId === p.sourceInstanceId)?.def;
+        const baseAtk = sourceDef?.atk ?? p.damage;
+        const hitIds = new Set<string>();
+        const targetEnemy = enemyMap.get(p.targetInstanceId);
+        const dmgType = p.damageType as 'physical' | 'arts';
+        const buffs = p.onHitBuffs ?? [];
+
+        if (targetEnemy && targetEnemy.hp > 0) {
+          hitIds.add(targetEnemy.instanceId);
+          this.applyOperatorHit(
+            p.sourceInstanceId,
+            baseAtk,
+            dmgType,
+            targetEnemy,
+            p.damage,
+            buffs,
+            false,
+            true,
+            p.isCrit,
+          );
+        }
+
+        if (p.splashRadius && p.splashRadius > 0) {
+          for (const nearby of this.enemies) {
+            if (nearby.hp <= 0 || hitIds.has(nearby.instanceId)) continue;
+            if (nearby.def.isFlying && !p.canTargetAir) continue;
+            if (distanceBetween(p.x, p.y, nearby.x, nearby.y) <= p.splashRadius) {
+              hitIds.add(nearby.instanceId);
+              this.applyOperatorHit(
+                p.sourceInstanceId,
+                baseAtk,
+                dmgType,
+                nearby,
+                p.damage,
+                buffs,
+                true,
+                true,
+              );
             }
           }
+        }
+      } else if (p.kind === 'operator_heal') {
+        const ally = opMap.get(p.targetInstanceId);
+        if (ally && ally.hp > 0) {
+          ally.hp = Math.min(ally.maxHp, ally.hp + p.damage);
+          this.pendingEvents.push({
+            type: 'hit',
+            x: ally.gridX,
+            y: ally.gridY,
+            amount: p.damage,
+            damageType: 'heal',
+            isCrit: p.isCrit,
+            targetId: ally.instanceId,
+            sourceOperatorId: p.sourceInstanceId,
+            viaProjectile: true,
+          });
+        }
+      } else if (p.kind === 'enemy_attack') {
+        const op = opMap.get(p.targetInstanceId);
+        if (op && op.hp > 0) {
+          this.resolveEnemyHit(
+            p.damage,
+            p.damageType as 'physical' | 'arts',
+            p.onHitBuffs,
+            op,
+            true,
+          );
         }
       }
     }
@@ -1333,6 +1700,10 @@ export class BattleEngine {
       enemies: this.enemies.map((e) => ({
         ...e,
         buffs: e.buffs.map((b) => ({ ...b })),
+      })),
+      projectiles: this.projectiles.map((p) => ({
+        ...p,
+        onHitBuffs: p.onHitBuffs ? [...p.onHitBuffs] : undefined,
       })),
     };
   }

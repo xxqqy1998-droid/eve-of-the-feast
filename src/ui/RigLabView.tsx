@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { acquireRigBundle } from '../assets/characterAssets';
-import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
+import { getRegisteredRigIds, getRigDef } from '../render/rig/rigRegistry';
 import type { RigPartAssetEntry } from '../render/rig/croissantPlaceholderTextures';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
 import type { ExpressionMood, RigModParameters } from '../render/rig/types';
@@ -43,12 +43,16 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   const stageHostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<DessertRigPlayer | null>(null);
 
+  const registeredRigIds = useMemo(() => getRegisteredRigIds(), []);
+  const [selectedRigId, setSelectedRigId] = useState<string>(registeredRigIds[0] ?? 'croissant');
+  const rigDef = useMemo(() => getRigDef(selectedRigId), [selectedRigId]);
+
   const [activeClip, setActiveClip] = useState<string>('idle');
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
-    CROISSANT_RIG_DEF.variants[0].id,
+    rigDef.variants[0].id,
   );
   const [params, setParams] = useState<RigModParameters>({
-    ...CROISSANT_RIG_DEF.variants[0].params,
+    ...rigDef.variants[0].params,
   });
   const [aspd, setAspd] = useState<number>(100);
   const [mood, setMood] = useState<ExpressionMood>('normal');
@@ -63,9 +67,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
 
   const selectedVariant = useMemo(
     () =>
-      CROISSANT_RIG_DEF.variants.find((v) => v.id === selectedVariantId) ??
-      CROISSANT_RIG_DEF.variants[0],
-    [selectedVariantId],
+      rigDef.variants.find((v) => v.id === selectedVariantId) ??
+      rigDef.variants[0],
+    [rigDef, selectedVariantId],
   );
 
   // Initialize PixiJS preview stage
@@ -76,13 +80,13 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     let disposed = false;
     let appInitialized = false;
     const app = new Application();
-    const assetScope = assetLifecycleManager.createScope('riglab');
+    const assetScope = assetLifecycleManager.createScope(`riglab:${selectedRigId}`);
     let player: DessertRigPlayer | null = null;
 
     const init = async () => {
       try {
         const [bundle] = await Promise.all([
-          acquireRigBundle(assetScope, 'croissant'),
+          acquireRigBundle(assetScope, selectedRigId),
           app
             .init({
               width: 520,
@@ -106,7 +110,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         }
 
         setRigParts(bundle.parts);
-        setRigRefCount(assetLifecycleManager.getRefCount('rig:croissant'));
+        setRigRefCount(assetLifecycleManager.getRefCount(`rig:${selectedRigId}`));
 
         host.innerHTML = '';
         host.appendChild(app.canvas);
@@ -131,7 +135,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         stageBg.ellipse(cx, cy + 2, 42, 14).stroke({ width: 2, color: 0xf59e0b, alpha: 0.45 });
         app.stage.addChild(stageBg);
 
-        player = new DessertRigPlayer(CROISSANT_RIG_DEF, bundle.parts);
+        player = new DessertRigPlayer(rigDef, bundle.parts);
         player.setExpressionHeadTextures(bundle.expressionHeads);
         player.view.position.set(cx, cy);
         player.setScale(zoomScale);
@@ -166,9 +170,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       }
       assetScope.dispose();
     };
-    // Run once on mount; live state sync handled in dedicated effects below
+    // Re-init Pixi stage when selectedRigId changes; live state sync handled in dedicated effects below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [selectedRigId]);
 
   useEffect(() => {
     playerRef.current?.setVariantConfig(params, selectedVariant.clipOverrides ?? {});
@@ -239,10 +243,18 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   };
 
   const handleSelectVariant = (variantId: string) => {
-    const v = CROISSANT_RIG_DEF.variants.find((item) => item.id === variantId);
+    const v = rigDef.variants.find((item) => item.id === variantId);
     if (!v) return;
     setSelectedVariantId(v.id);
     setParams({ ...v.params });
+  };
+
+  const handleSelectRig = (rigId: string) => {
+    const nextDef = getRigDef(rigId);
+    setSelectedRigId(rigId);
+    setActiveClip('idle');
+    setSelectedVariantId(nextDef.variants[0].id);
+    setParams({ ...nextDef.variants[0].params });
   };
 
   const diffPreviewJson = useMemo(() => {
@@ -263,14 +275,14 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   }, [params, selectedVariant]);
 
   const partList = useMemo(() => {
-    return CROISSANT_RIG_DEF.bones
+    return rigDef.bones
       .filter((b) => Boolean(b.partId && rigParts[b.partId]))
       .map((b) => ({
         bone: b,
         asset: rigParts[b.partId!],
       }))
       .sort((a, b) => b.bone.zIndex - a.bone.zIndex);
-  }, [rigParts]);
+  }, [rigDef, rigParts]);
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-[#FFF9F0] via-[#FCEFD9] to-[#F7E0C4] text-[#4A3728]">
@@ -299,6 +311,24 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          {registeredRigIds.length > 1 && (
+            <div className="flex items-center gap-1 rounded-xl border border-[#E2C7A8] bg-[#FFFDF9] p-1">
+              {registeredRigIds.map((rid) => (
+                <button
+                  key={rid}
+                  type="button"
+                  onClick={() => handleSelectRig(rid)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
+                    rid === selectedRigId
+                      ? 'bg-[#FEF08A] text-[#78350F]'
+                      : 'text-[#8C6D56] hover:bg-[#FFF4E6]'
+                  }`}
+                >
+                  {getRigDef(rid).name}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="rounded-xl border border-[#BAE6FD] bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0369A1]">
             纹理引用计数：<strong className="tabular-nums">{rigRefCount}</strong>
           </span>
@@ -315,10 +345,10 @@ export function RigLabView({ onBack }: RigLabViewProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-black text-[#9A5B25]">
-                {CROISSANT_RIG_DEF.name}
+                {rigDef.name}
               </span>
               <span className="text-xs font-bold text-[#8C6D56]">
-                当前动作：{CROISSANT_RIG_DEF.clips[activeClip]?.name ?? activeClip}
+                当前动作：{rigDef.clips[activeClip]?.name ?? activeClip}
               </span>
             </div>
 
@@ -449,7 +479,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
 
           {/* Variant Presets */}
           <div className="flex flex-col gap-2">
-            {CROISSANT_RIG_DEF.variants.map((v) => {
+            {rigDef.variants.map((v) => {
               const selected = v.id === selectedVariantId;
               return (
                 <button

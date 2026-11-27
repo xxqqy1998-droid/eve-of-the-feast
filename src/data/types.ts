@@ -88,6 +88,8 @@ export interface SkillDef {
   maxSp: number;
   /** Duration in seconds; 0 means instant trigger */
   duration: number;
+  /** Immediately resets basic attack windup/cooldown upon skill activation (Module A §1) */
+  resetAttackCooldown?: boolean;
   effects: SkillEffects;
 }
 
@@ -172,6 +174,10 @@ export interface OperatorDef {
   def: number;
   res: number;
   attackInterval: number;
+  /** Base attack windup duration in seconds at 100 ASPD (Module A §1) */
+  attackWindup?: number;
+  /** Projectile speed in tiles/sec for ranged/heal operators (Module A §1) */
+  projectileSpeed?: number;
   damageType: DamageType;
   canTargetAir: boolean;
   prioritizeAir?: boolean;
@@ -198,7 +204,11 @@ export interface EnemyDef {
   res: number;
   moveSpeed: number; // tiles per second
   attackInterval: number;
+  /** Base attack windup duration in seconds at 100 ASPD */
+  attackWindup?: number;
   attackRange: number; // 0 = melee (only attacks blocker), >0 = ranged radius in tiles
+  /** Projectile flight speed in tiles/sec when attackRange > 0 */
+  projectileSpeed?: number;
   damageType: 'physical' | 'arts';
   canAttackHighGround: boolean;
   lifePointCost: number;
