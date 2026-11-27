@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Bone,
   BookOpen,
   Croissant,
   Sparkles,
@@ -19,6 +20,7 @@ interface HomeViewProps {
   saveData: GameSaveData;
   onGoStages: () => void;
   onGoOperators: () => void;
+  onGoRigLab: () => void;
   onChangeAssistant: (operatorId: string) => void;
   onToggleMute: () => void;
   onResetSave: () => void;
@@ -55,6 +57,7 @@ export function HomeView({
   saveData,
   onGoStages,
   onGoOperators,
+  onGoRigLab,
   onChangeAssistant,
   onToggleMute,
   onResetSave,
@@ -245,6 +248,26 @@ export function HomeView({
             </div>
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[#FECDD3] bg-[#FFF1F2] text-[#E11D48] transition group-hover:scale-105">
               <BookOpen className="h-6 w-6" />
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={onGoRigLab}
+            className="group flex cursor-pointer items-center justify-between rounded-3xl border-3 border-[#BAE6FD] bg-[#FFFDF9]/95 p-4 text-left shadow-md transition hover:-translate-y-0.5 hover:border-[#0EA5E9] hover:shadow-lg active:scale-[0.99]"
+          >
+            <div>
+              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0369A1]">
+                <Bone className="h-3.5 w-3.5" />
+                RIG LAB · Q 版动骨实验室
+              </div>
+              <h2 className="text-lg font-black text-[#4A3728]">骨骼动作与拆件预览</h2>
+              <p className="mt-0.5 text-xs font-semibold text-[#8C6D56]">
+                10 部件分层骨架 · 关键帧差分微调 · 待导入精绘拆件
+              </p>
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-[#BAE6FD] bg-[#E0F2FE] text-[#0284C7] transition group-hover:scale-105">
+              <Bone className="h-5 w-5" />
             </div>
           </button>
 

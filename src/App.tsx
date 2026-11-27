@@ -12,9 +12,10 @@ import type { StageDef } from './data/types';
 import { BattleView } from './ui/BattleView';
 import { HomeView } from './ui/HomeView';
 import { OperatorRosterView } from './ui/OperatorRosterView';
+import { RigLabView } from './ui/RigLabView';
 import { StageSelectView } from './ui/StageSelectView';
 
-type Screen = 'home' | 'stages' | 'operators' | 'battle';
+type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab';
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -91,11 +92,16 @@ export function App() {
     return <OperatorRosterView onBack={() => setScreen('home')} />;
   }
 
+  if (screen === 'riglab') {
+    return <RigLabView onBack={() => setScreen('home')} />;
+  }
+
   return (
     <HomeView
       saveData={saveData}
       onGoStages={() => setScreen('stages')}
       onGoOperators={() => setScreen('operators')}
+      onGoRigLab={() => setScreen('riglab')}
       onChangeAssistant={handleChangeAssistant}
       onToggleMute={handleToggleMute}
       onResetSave={handleResetSave}

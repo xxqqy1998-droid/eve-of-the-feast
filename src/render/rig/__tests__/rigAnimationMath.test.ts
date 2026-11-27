@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { CROISSANT_RIG_DEF } from '../croissantRigData';
+import {
+  mergeTrackKeyframes,
+  resolveClipTracks,
+  sampleBoneTransform,
+} from '../rigAnimationMath';
+import type { AnimationClipDef, BoneNodeDef } from '../types';
+
+describe('rigAnimationMath', () => {
+  it('merges override keyframes by replacing close timestamps and inserting new ones', () => {
+    const base = [
+      { time: 0, rotation: 0 },
+      { time: 0.5, rotation: 10 },
+      { time: 1, rotation: 0 },
+    ];
+    const merged = mergeTrackKeyframes(base, [
+      { time: 0.5, rotation: 24 },
+      { time: 0.25, rotation: -8 },
+    ]);
+
+    expect(merged.map((k) => k.time)).toEqual([0, 0.25, 0.5, 1]);
+    expect(merged[1].rotation).toBe(-8);
+    expect(merged[2].rotation).toBe(24);
+  });
+
+  it('resolves inherited tracks via extends and applies variant clipOverrides', () => {
+    const clips: Record<string, AnimationClipDef> = {
+      base_slash: {
+        id: 'base_slash',
+        name: 'Base Slash',
+        duration: 0.6,
+        loop: false,
+        tracks: {
+          torso: [
+            { time: 0, rotation: 0 },
+            { time: 0.5, rotation: 14 },
+            { time: 1, rotation: 0 },
+          ],
+          armFront: [
+            { time: 0, rotation: 0 },
+            { time: 0.5, rotation: 60 },
+            { time: 1, rotation: 0 },
+          ],
+        },
+      },
+      heavy_slash: {
+        id: 'heavy_slash',
+        name: 'Heavy Slash',
+        duration: 0.7,
+        loop: false,
+        extends: 'base_slash',
+        tracks: {},
+        overrides: {
+          armFront: [{ time: 0.5, rotation: 95 }],
+        },
+      },
+    };
+
+    const resolved = resolveClipTracks('heavy_slash', clips, {
+      torso: [{ time: 0.5, rotation: 24 }],
+    });
+
+    expect(resolved.torso?.find((k) => k.time === 0.5)?.rotation).toBe(24);
+    expect(resolved.armFront?.find((k) => k.time === 0.5)?.rotation).toBe(95);
+  });
+
+  it('scales swing and bounce amplitudes when sampling bone transforms', () => {
+    const armBone = CROISSANT_RIG_DEF.bones.find((b) => b.name === 'armFront') as BoneNodeDef;
+    const pelvisBone = CROISSANT_RIG_DEF.bones.find((b) => b.name === 'pelvis') as BoneNodeDef;
+    const idleTracks = resolveClipTracks('idle', CROISSANT_RIG_DEF.clips);
+
+    const standardArm = sampleBoneTransform(armBone, idleTracks.armFront, 0.5, {
+      tempoMultiplier: 1,
+      bounceAmplitude: 1,
+      swingAmplitude: 1,
+    });
+    const wideArm = sampleBoneTransform(armBone, idleTracks.armFront, 0.5, {
+      tempoMultiplier: 1,
+      bounceAmplitude: 1,
+      swingAmplitude: 1.5,
+    });
+    expect(wideArm.rotation).toBeGreaterThan(standardArm.rotation);
+
+    const softPelvis = sampleBoneTransform(pelvisBone, idleTracks.pelvis, 0.5, {
+      tempoMultiplier: 1,
+      bounceAmplitude: 1.4,
+      swingAmplitude: 1,
+    });
+    const flatPelvis = sampleBoneTransform(pelvisBone, idleTracks.pelvis, 0.5, {
+      tempoMultiplier: 1,
+      bounceAmplitude: 0.5,
+      swingAmplitude: 1,
+    });
+    expect(softPelvis.y - pelvisBone.restY).toBeGreaterThan(flatPelvis.y - pelvisBone.restY);
+  });
+});

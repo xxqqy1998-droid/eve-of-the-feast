@@ -1,0 +1,442 @@
+import { Container, Graphics, Matrix, Sprite } from 'pixi.js';
+import type { RigPartAssetEntry } from './croissantPlaceholderTextures';
+import { lerpTransform, resolveClipTracks, sampleBoneTransform } from './rigAnimationMath';
+import type {
+  BoneName,
+  BoneNodeDef,
+  BoneTransform,
+  ExpressionMood,
+  Keyframe,
+  RigCharacterDef,
+  RigModParameters,
+} from './types';
+
+export interface RigPlayOptions {
+  /** Override duration (seconds) — useful to sync attack clip to module A ASPD/windup */
+  durationOverride?: number;
+  blendDuration?: number;
+  forceRestart?: boolean;
+  onHitFrame?: () => void;
+  onComplete?: () => void;
+}
+
+const DEFAULT_PARAMS: RigModParameters = {
+  tempoMultiplier: 1.0,
+  bounceAmplitude: 1.0,
+  swingAmplitude: 1.0,
+};
+
+/**
+ * Reusable PixiJS v8 hierarchical 2D cutout skeletal animation player.
+ * Uses Spine-style decoupled bone transform hierarchy + flat z-ordered draw slots,
+ * so child bones (e.g. hairBack under head) follow parent motion while rendering behind torso.
+ */
+export class DessertRigPlayer {
+  readonly view = new Container();
+  private readonly facingRoot = new Container();
+  private readonly entityContainer = new Container();
+  private readonly shadowGfx = new Graphics();
+  private readonly gizmoLayer = new Graphics();
+  private readonly expressionLayer = new Container();
+  private readonly expressionGfx = new Graphics();
+
+  private readonly boneMap = new Map<BoneName, BoneNodeDef>();
+  private readonly boneOrder: BoneNodeDef[] = [];
+  private readonly localMatrices = new Map<BoneName, Matrix>();
+  private readonly worldMatrices = new Map<BoneName, Matrix>();
+  private readonly partSprites = new Map<BoneName, Sprite>();
+  private readonly lastTransforms = new Map<BoneName, BoneTransform>();
+  private readonly blendFromTransforms = new Map<BoneName, BoneTransform>();
+
+  private readonly def: RigCharacterDef;
+  private assets: Record<string, RigPartAssetEntry>;
+  private params: RigModParameters = { ...DEFAULT_PARAMS };
+  private clipOverrides: Record<string, Partial<Record<BoneName, Keyframe[]>>> = {};
+  private resolvedTracksCache = new Map<string, Partial<Record<BoneName, Keyframe[]>>>();
+
+  private currentClipId: string;
+  private elapsed = 0;
+  private activeDuration = 1.0;
+  private blendElapsed = 0;
+  private blendDuration = 0.12;
+  private isBlending = false;
+  private hitFired = false;
+  private hitFlashTimer = 0;
+  private showBones = false;
+  private expressionMood: ExpressionMood = 'normal';
+  private blinkTimer = 2.4;
+  private isBlinking = false;
+  private aspd = 100;
+
+  private activeOptions: RigPlayOptions = {};
+
+  constructor(def: RigCharacterDef, assets: Record<string, RigPartAssetEntry>) {
+    this.def = def;
+    this.assets = assets;
+    this.currentClipId = def.defaultClip;
+
+    this.entityContainer.sortableChildren = true;
+    this.shadowGfx.ellipse(0, 2, 34, 11).fill({ color: 0x5c3d2e, alpha: 0.22 });
+
+    this.facingRoot.addChild(this.shadowGfx, this.entityContainer);
+    this.view.addChild(this.facingRoot, this.gizmoLayer);
+
+    this.buildSkeletonAndSlots();
+    this.rebuildTrackCache();
+    this.play(def.defaultClip, { blendDuration: 0, forceRestart: true });
+    this.update(0);
+  }
+
+  private buildSkeletonAndSlots(): void {
+    for (const bone of this.def.bones) {
+      this.boneMap.set(bone.name, bone);
+      this.localMatrices.set(bone.name, new Matrix());
+      this.worldMatrices.set(bone.name, new Matrix());
+    }
+
+    // Topological order so parents always precede children
+    const visited = new Set<BoneName>();
+    const visit = (bone: BoneNodeDef) => {
+      if (visited.has(bone.name)) return;
+      if (bone.parent) {
+        const parentDef = this.boneMap.get(bone.parent);
+        if (parentDef) visit(parentDef);
+      }
+      visited.add(bone.name);
+      this.boneOrder.push(bone);
+    };
+    for (const bone of this.def.bones) {
+      visit(bone);
+    }
+
+    for (const bone of this.def.bones) {
+      if (bone.partId && this.assets[bone.partId]) {
+        const sprite = new Sprite(this.assets[bone.partId].texture);
+        sprite.anchor.set(bone.anchorX ?? 0.5, bone.anchorY ?? 0.5);
+        if (bone.width && bone.height) {
+          sprite.width = bone.width;
+          sprite.height = bone.height;
+        }
+        sprite.zIndex = bone.zIndex;
+        this.entityContainer.addChild(sprite);
+        this.partSprites.set(bone.name, sprite);
+      }
+    }
+
+    // Expression overlay sits directly above head sprite (zIndex 65) and below hat (68)
+    this.expressionLayer.zIndex = 65;
+    this.expressionLayer.addChild(this.expressionGfx);
+    this.entityContainer.addChild(this.expressionLayer);
+  }
+
+  private rebuildTrackCache(): void {
+    this.resolvedTracksCache.clear();
+    for (const clipId of Object.keys(this.def.clips)) {
+      this.resolvedTracksCache.set(
+        clipId,
+        resolveClipTracks(clipId, this.def.clips, this.clipOverrides[clipId]),
+      );
+    }
+  }
+
+  setVariantConfig(
+    params: RigModParameters,
+    clipOverrides: Record<string, Partial<Record<BoneName, Keyframe[]>>> = {},
+  ): void {
+    this.params = { ...params };
+    this.clipOverrides = clipOverrides;
+    this.rebuildTrackCache();
+  }
+
+  setPartAssets(assets: Record<string, RigPartAssetEntry>): void {
+    this.assets = assets;
+    for (const bone of this.def.bones) {
+      if (!bone.partId) continue;
+      const sprite = this.partSprites.get(bone.name);
+      const entry = assets[bone.partId];
+      if (sprite && entry) {
+        sprite.texture = entry.texture;
+      }
+    }
+  }
+
+  setFacing(facing: 'left' | 'right'): void {
+    this.facingRoot.scale.x = facing === 'left' ? -1 : 1;
+    if (this.showBones) {
+      this.drawBoneGizmos();
+    }
+  }
+
+  setScale(scale: number): void {
+    this.view.scale.set(scale);
+  }
+
+  setShowBones(show: boolean): void {
+    this.showBones = show;
+    if (!show) {
+      this.gizmoLayer.clear();
+    } else {
+      this.drawBoneGizmos();
+    }
+  }
+
+  setAspd(aspd: number): void {
+    this.aspd = Math.max(30, Math.min(300, aspd));
+  }
+
+  setExpression(mood: ExpressionMood): void {
+    this.expressionMood = mood;
+    this.renderExpressionOverlay();
+  }
+
+  triggerHitFlash(): void {
+    this.hitFlashTimer = 0.16;
+  }
+
+  getCurrentClipId(): string {
+    return this.currentClipId;
+  }
+
+  play(clipId: string, options: RigPlayOptions = {}): void {
+    const clip = this.def.clips[clipId];
+    if (!clip) return;
+
+    if (!options.forceRestart && this.currentClipId === clipId && clip.loop) {
+      return;
+    }
+
+    const blendDur = options.blendDuration ?? 0.12;
+    if (blendDur > 0 && this.lastTransforms.size > 0) {
+      for (const [name, tf] of this.lastTransforms.entries()) {
+        this.blendFromTransforms.set(name, { ...tf });
+      }
+      this.blendDuration = blendDur;
+      this.blendElapsed = 0;
+      this.isBlending = true;
+    } else {
+      this.isBlending = false;
+    }
+
+    this.currentClipId = clipId;
+    this.elapsed = 0;
+    this.hitFired = false;
+    this.activeOptions = options;
+
+    const aspdScale = clipId === 'attack' || clipId === 'skill' ? 100 / this.aspd : 1;
+    const baseDuration = options.durationOverride ?? clip.duration;
+    this.activeDuration = Math.max(
+      0.15,
+      (baseDuration * aspdScale) / Math.max(0.4, this.params.tempoMultiplier),
+    );
+  }
+
+  update(dt: number): void {
+    const clip = this.def.clips[this.currentClipId];
+    if (!clip) return;
+
+    this.elapsed += dt;
+    if (this.isBlending) {
+      this.blendElapsed += dt;
+      if (this.blendElapsed >= this.blendDuration) {
+        this.isBlending = false;
+      }
+    }
+
+    // Automatic blink cycle when in normal expression
+    this.blinkTimer -= dt;
+    if (this.blinkTimer <= 0) {
+      if (this.isBlinking) {
+        this.isBlinking = false;
+        this.blinkTimer = 2.1 + Math.random() * 2.2;
+      } else {
+        this.isBlinking = true;
+        this.blinkTimer = 0.11;
+      }
+      this.renderExpressionOverlay();
+    }
+
+    // Hit flash decay
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      const tint = this.hitFlashTimer > 0 ? 0xffb3ba : 0xffffff;
+      for (const sp of this.partSprites.values()) {
+        sp.tint = tint;
+      }
+    }
+
+    let normTime = this.activeDuration > 0 ? this.elapsed / this.activeDuration : 0;
+    if (clip.loop) {
+      normTime = normTime % 1;
+    } else {
+      if (clip.hitPoint !== undefined && !this.hitFired && normTime >= clip.hitPoint) {
+        this.hitFired = true;
+        this.activeOptions.onHitFrame?.();
+      }
+      if (normTime >= 1) {
+        normTime = 1;
+        this.applyPose(1);
+        const onDone = this.activeOptions.onComplete;
+        this.activeOptions = {};
+        onDone?.();
+        if (clip.id !== 'retreat' && clip.id !== this.def.defaultClip) {
+          this.play(this.def.defaultClip, { blendDuration: 0.14 });
+        }
+        return;
+      }
+    }
+
+    this.applyPose(normTime);
+  }
+
+  private applyPose(normTime: number): void {
+    const tracks = this.resolvedTracksCache.get(this.currentClipId) ?? {};
+    const blendT =
+      this.isBlending && this.blendDuration > 0 ? Math.min(1, this.blendElapsed / this.blendDuration) : 1;
+
+    for (const bone of this.boneOrder) {
+      const targetTf = sampleBoneTransform(bone, tracks[bone.name], normTime, this.params);
+      const fromTf = this.blendFromTransforms.get(bone.name);
+      const finalTf = this.isBlending && fromTf ? lerpTransform(fromTf, targetTf, blendT) : targetTf;
+
+      this.lastTransforms.set(bone.name, finalTf);
+
+      const localMat = this.localMatrices.get(bone.name)!;
+      localMat.setTransform(finalTf.x, finalTf.y, 0, 0, finalTf.scaleX, finalTf.scaleY, finalTf.rotation, 0, 0);
+
+      const worldMat = this.worldMatrices.get(bone.name)!;
+      if (bone.parent && this.worldMatrices.has(bone.parent)) {
+        const parentMat = this.worldMatrices.get(bone.parent)!;
+        worldMat.copyFrom(parentMat).append(localMat);
+      } else {
+        worldMat.copyFrom(localMat);
+      }
+
+      const sprite = this.partSprites.get(bone.name);
+      if (sprite) {
+        // Decompose affine matrix onto sprite transform while preserving sprite's own base scale from texture->bone size
+        const posX = worldMat.tx;
+        const posY = worldMat.ty;
+        const rot = Math.atan2(worldMat.b, worldMat.a);
+        const worldScaleX = Math.hypot(worldMat.a, worldMat.b);
+        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
+        const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
+        const signedScaleY = det < 0 ? -worldScaleY : worldScaleY;
+
+        const baseScaleX =
+          bone.width && sprite.texture.width > 0 ? bone.width / sprite.texture.width : 1;
+        const baseScaleY =
+          bone.height && sprite.texture.height > 0 ? bone.height / sprite.texture.height : 1;
+
+        sprite.position.set(posX, posY);
+        sprite.rotation = rot;
+        sprite.scale.set(worldScaleX * baseScaleX, signedScaleY * baseScaleY);
+        sprite.alpha = finalTf.alpha;
+      }
+
+      if (bone.name === 'head') {
+        const rot = Math.atan2(worldMat.b, worldMat.a);
+        const worldScaleX = Math.hypot(worldMat.a, worldMat.b);
+        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
+        // Offset (0, -30) in head local space
+        const ox = worldMat.tx + (-30) * worldMat.c;
+        const oy = worldMat.ty + (-30) * worldMat.d;
+        this.expressionLayer.position.set(ox, oy);
+        this.expressionLayer.rotation = rot;
+        this.expressionLayer.scale.set(worldScaleX, worldScaleY);
+        this.expressionLayer.alpha = finalTf.alpha;
+      }
+    }
+
+    if (this.showBones) {
+      this.drawBoneGizmos();
+    }
+  }
+
+  private renderExpressionOverlay(): void {
+    this.expressionGfx.clear();
+    const effectiveMood: ExpressionMood =
+      this.expressionMood === 'normal' && this.isBlinking ? 'blink' : this.expressionMood;
+
+    if (effectiveMood === 'normal') {
+      return;
+    }
+
+    if (effectiveMood === 'blink') {
+      this.expressionGfx
+        .roundRect(-18, -9, 14, 9, 4)
+        .fill({ color: 0xffefe0 })
+        .roundRect(4, -9, 14, 9, 4)
+        .fill({ color: 0xffefe0 });
+      this.expressionGfx
+        .moveTo(-16, -4)
+        .quadraticCurveTo(-11, -1, -6, -4)
+        .moveTo(6, -4)
+        .quadraticCurveTo(11, -1, 16, -4)
+        .stroke({ width: 2.2, color: 0x5c3d2e });
+    } else if (effectiveMood === 'happy') {
+      this.expressionGfx
+        .roundRect(-18, -10, 14, 11, 4)
+        .fill({ color: 0xffefe0 })
+        .roundRect(4, -10, 14, 11, 4)
+        .fill({ color: 0xffefe0 });
+      this.expressionGfx
+        .moveTo(-16, -3)
+        .quadraticCurveTo(-11, -9, -6, -3)
+        .moveTo(6, -3)
+        .quadraticCurveTo(11, -9, 16, -3)
+        .stroke({ width: 2.4, color: 0x5c3d2e });
+    } else if (effectiveMood === 'focus') {
+      this.expressionGfx
+        .moveTo(-16, -11)
+        .lineTo(-5, -8)
+        .moveTo(16, -11)
+        .lineTo(5, -8)
+        .stroke({ width: 2.4, color: 0x5c3d2e });
+    } else if (effectiveMood === 'hurt') {
+      this.expressionGfx
+        .roundRect(-18, -10, 14, 11, 4)
+        .fill({ color: 0xffefe0 })
+        .roundRect(4, -10, 14, 11, 4)
+        .fill({ color: 0xffefe0 });
+      this.expressionGfx
+        .moveTo(-16, -8)
+        .lineTo(-8, -4)
+        .lineTo(-16, 0)
+        .moveTo(16, -8)
+        .lineTo(8, -4)
+        .lineTo(16, 0)
+        .stroke({ width: 2.3, color: 0x5c3d2e });
+    }
+  }
+
+  private drawBoneGizmos(): void {
+    this.gizmoLayer.clear();
+    const flipX = this.facingRoot.scale.x < 0 ? -1 : 1;
+
+    for (const bone of this.boneOrder) {
+      const mat = this.worldMatrices.get(bone.name);
+      if (!mat) continue;
+      const px = mat.tx * flipX;
+      const py = mat.ty;
+
+      if (bone.parent) {
+        const pMat = this.worldMatrices.get(bone.parent);
+        if (pMat) {
+          this.gizmoLayer
+            .moveTo(pMat.tx * flipX, pMat.ty)
+            .lineTo(px, py)
+            .stroke({ width: 1.8, color: 0x0ea5e9, alpha: 0.85 });
+        }
+      }
+
+      this.gizmoLayer
+        .circle(px, py, bone.partId ? 3.2 : 4.2)
+        .fill({ color: bone.partId ? 0xf59e0b : 0xec4899 })
+        .stroke({ width: 1.2, color: 0xffffff });
+    }
+  }
+
+  destroy(): void {
+    this.view.destroy({ children: true });
+  }
+}
