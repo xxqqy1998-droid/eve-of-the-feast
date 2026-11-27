@@ -428,12 +428,19 @@ export class DessertRigPlayer {
 
   private renderExpressionOverlay(): void {
     this.expressionGfx.clear();
-    const isRetreatClosed = this.currentClipId === 'retreat';
-    const effectiveMood: ExpressionMood = isRetreatClosed
-      ? 'blink'
-      : this.expressionMood === 'normal' && this.isBlinking
-        ? 'blink'
-        : this.expressionMood;
+    let effectiveMood: ExpressionMood = this.expressionMood;
+
+    if (this.currentClipId === 'retreat') {
+      effectiveMood = 'blink';
+    } else if (this.expressionMood === 'normal') {
+      if (this.currentClipId === 'attack' || this.currentClipId === 'skill') {
+        effectiveMood = 'focus';
+      } else if (this.currentClipId === 'hit') {
+        effectiveMood = 'hurt';
+      } else if (this.isBlinking) {
+        effectiveMood = 'blink';
+      }
+    }
 
     // If an imported head texture exists for this mood (or fallback normal head), swap cleanly
     const headSprite = this.partSprites.get('head');
@@ -449,7 +456,7 @@ export class DessertRigPlayer {
       }
     }
 
-    // Only draw procedural closed-eye blink curve (when no custom blink head PNG is loaded yet)
+    // Fallback procedural closed-eye blink curve (only used if no custom blink head PNG is loaded)
     if (effectiveMood === 'blink') {
       this.expressionGfx
         .roundRect(-16, -6, 12, 11, 4)

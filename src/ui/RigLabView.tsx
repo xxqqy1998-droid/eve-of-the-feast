@@ -14,6 +14,7 @@ import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
 import {
   CROISSANT_STATIC_THUMBNAILS,
   loadCroissantCutoutAssets,
+  loadCroissantExpressionHeads,
 } from '../render/rig/croissantCutoutAssets';
 import type { RigPartAssetEntry } from '../render/rig/croissantPlaceholderTextures';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
@@ -32,11 +33,12 @@ const CLIP_BUTTONS: { id: string; label: string; badge: string }[] = [
   { id: 'retreat', label: '撤退退场', badge: 'Once' },
 ];
 
-const MOOD_BUTTONS: { id: ExpressionMood; label: string; ready: boolean }[] = [
-  { id: 'normal', label: '自然眨眼', ready: true },
-  { id: 'blink', label: '闭眼休息', ready: true },
-  { id: 'happy', label: '开心 (待切图)', ready: false },
-  { id: 'hurt', label: '委屈 (待切图)', ready: false },
+const MOOD_BUTTONS: { id: ExpressionMood; label: string }[] = [
+  { id: 'normal', label: '自动联动' },
+  { id: 'happy', label: '开心笑容' },
+  { id: 'focus', label: '认真出击' },
+  { id: 'hurt', label: '委屈晕眩' },
+  { id: 'blink', label: '闭眼休息' },
 ];
 
 export function RigLabView({ onBack }: RigLabViewProps) {
@@ -78,8 +80,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
 
     const init = async () => {
       try {
-        const [assets] = await Promise.all([
+        const [assets, exprHeads] = await Promise.all([
           loadCroissantCutoutAssets(),
+          loadCroissantExpressionHeads(),
           app
             .init({
               width: 520,
@@ -125,6 +128,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         app.stage.addChild(stageBg);
 
         player = new DessertRigPlayer(CROISSANT_RIG_DEF, assets as Record<string, RigPartAssetEntry>);
+        player.setExpressionHeadTextures(exprHeads);
         player.view.position.set(cx, cy);
         player.setScale(zoomScale);
         player.setShowBones(showBones);
@@ -395,21 +399,18 @@ export function RigLabView({ onBack }: RigLabViewProps) {
           {/* Expression Mood Selector */}
           <div>
             <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">
-              面部表情插槽（支持直换 GPT 表情差分整头图）
+              面部表情差分切换（自动联动会在出招/受击/撤退时自动切换表情）
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-5 gap-1.5">
               {MOOD_BUTTONS.map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  disabled={!m.ready}
                   onClick={() => setMood(m.id)}
-                  className={`rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
-                    !m.ready
-                      ? 'cursor-not-allowed border-dashed border-[#E2D5C5] bg-[#FAF4EC] text-[#B49A83] opacity-75'
-                      : mood === m.id
-                        ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
-                        : 'cursor-pointer border-[#EEDCC5] bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#FDBA74]'
+                  className={`cursor-pointer rounded-xl border px-1.5 py-1.5 text-[11px] font-bold transition ${
+                    mood === m.id
+                      ? 'border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
+                      : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#FDBA74]'
                   }`}
                 >
                   {m.label}
