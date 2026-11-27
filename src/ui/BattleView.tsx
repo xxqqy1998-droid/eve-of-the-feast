@@ -925,11 +925,19 @@ export function BattleView({
                               : 'cursor-not-allowed border-[#EEDCC5]/85 bg-[#FFF8EE]/85'
                         }`}
                       >
-                        <div className="mb-1 flex items-center justify-between">
-                          <span className="flex items-center gap-1 text-[11px] font-extrabold text-[#4A3728]">
-                            <Sparkles
-                              className={`h-3.5 w-3.5 ${ready ? 'text-[#D97706]' : 'text-[#F59E0B]'}`}
-                            />
+                        <div className="mb-1 flex items-center justify-between gap-1.5">
+                          <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#4A3728]">
+                            {skill.def.iconUrl ? (
+                              <img
+                                src={skill.def.iconUrl}
+                                alt={skill.def.name}
+                                className="h-5 w-5 rounded-md object-cover shadow-2xs"
+                              />
+                            ) : (
+                              <Sparkles
+                                className={`h-3.5 w-3.5 ${ready ? 'text-[#D97706]' : 'text-[#F59E0B]'}`}
+                              />
+                            )}
                             {skill.def.name}
                           </span>
                           <span

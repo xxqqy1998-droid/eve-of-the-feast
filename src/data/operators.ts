@@ -1,4 +1,6 @@
 import croissantAvatarUrl from '../assets/characters/croissant/avatar.webp';
+import croissantSkill1Url from '../assets/characters/croissant/skill_s1.webp';
+import croissantSkill2Url from '../assets/characters/croissant/skill_s2.webp';
 import type { OperatorDef } from './types';
 
 export const OPERATORS: OperatorDef[] = [
@@ -29,6 +31,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '焦糖冲锋号',
         description: '立即获得 12 点甜点费用，并在 8 秒内提升 25% 攻击力。',
         accentColor: '#F59E0B',
+        iconUrl: croissantSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
@@ -44,6 +47,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '黄油旋风护盾',
         description: '立即获得 5 点费用，并赋予自身 7 秒护盾：防御 +35%、攻速 +40、每秒恢复 60 点生命。',
         accentColor: '#FB923C',
+        iconUrl: croissantSkill2Url,
         spType: 'attack',
         triggerType: 'manual',
         initSp: 3,
@@ -81,6 +85,7 @@ export const OPERATORS: OperatorDef[] = [
       motif: 'croissant',
       avatarUrl: croissantAvatarUrl,
       portraitId: 'croissant',
+      portraitE2Id: 'croissant:e2',
       rigId: 'croissant',
     },
   },

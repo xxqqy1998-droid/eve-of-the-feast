@@ -5,9 +5,9 @@ import type { AssetScope } from './AssetLifecycleManager';
 export type PortraitLoader = () => Promise<string>;
 export type RigBundleLoader = () => Promise<LoadedRigBundle>;
 
-const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
-  croissant: async () => {
-    const mod = await import('./characters/croissant/portrait.webp');
+function makeLazyPortraitLoader(importer: () => Promise<{ default: string }>): PortraitLoader {
+  return async () => {
+    const mod = await importer();
     const url = mod.default;
     if (typeof Image !== 'undefined') {
       await new Promise<void>((resolve, reject) => {
@@ -18,7 +18,12 @@ const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
       });
     }
     return url;
-  },
+  };
+}
+
+const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
+  croissant: makeLazyPortraitLoader(() => import('./characters/croissant/portrait.webp')),
+  'croissant:e2': makeLazyPortraitLoader(() => import('./characters/croissant/portrait_e2.webp')),
 };
 
 const RIG_LOADERS: Record<string, RigBundleLoader> = {
