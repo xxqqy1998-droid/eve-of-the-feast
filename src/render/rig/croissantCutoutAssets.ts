@@ -1,4 +1,4 @@
-import { Assets, type Texture } from 'pixi.js';
+import { Texture } from 'pixi.js';
 import armBackUrl from '../../assets/characters/croissant_rig/armBack.png';
 import armFrontUrl from '../../assets/characters/croissant_rig/armFront.png';
 import hairBackUrl from '../../assets/characters/croissant_rig/hairBack.png';
@@ -27,10 +27,20 @@ const CUTOUT_PART_SPECS: { partId: string; label: string; url: string }[] = [
 export const CROISSANT_STATIC_THUMBNAILS: { partId: string; label: string; url: string }[] =
   CUTOUT_PART_SPECS;
 
+function loadImageElement(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load rig part image: ${url}`));
+    img.src = url;
+  });
+}
+
 export async function loadCroissantCutoutAssets(): Promise<Record<string, RigPartAssetEntry>> {
   const entries = await Promise.all(
     CUTOUT_PART_SPECS.map(async (spec) => {
-      const texture = (await Assets.load<Texture>(spec.url)) as Texture;
+      const img = await loadImageElement(spec.url);
+      const texture = Texture.from(img);
       return [
         spec.partId,
         {

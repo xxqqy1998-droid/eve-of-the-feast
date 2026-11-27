@@ -57,6 +57,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   const [showBones, setShowBones] = useState<boolean>(false);
   const [autoCombatDemo, setAutoCombatDemo] = useState<boolean>(false);
   const [hitPulseCount, setHitPulseCount] = useState<number>(0);
+  const [stageError, setStageError] = useState<string | null>(null);
 
   const selectedVariant = useMemo(
     () =>
@@ -71,65 +72,79 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     if (!host) return;
 
     let disposed = false;
+    let appInitialized = false;
     const app = new Application();
     let player: DessertRigPlayer | null = null;
 
     const init = async () => {
-      const [assets] = await Promise.all([
-        loadCroissantCutoutAssets(),
-        app.init({
-          width: 520,
-          height: 420,
-          backgroundAlpha: 0,
-          antialias: true,
-          resolution: window.devicePixelRatio || 1,
-          autoDensity: true,
-        }),
-      ]);
+      try {
+        const [assets] = await Promise.all([
+          loadCroissantCutoutAssets(),
+          app
+            .init({
+              width: 520,
+              height: 420,
+              backgroundAlpha: 0,
+              antialias: true,
+              resolution: window.devicePixelRatio || 1,
+              autoDensity: true,
+            })
+            .then(() => {
+              appInitialized = true;
+            }),
+        ]);
 
-      if (disposed) {
-        app.destroy(true);
-        return;
+        if (disposed) {
+          if (appInitialized) {
+            app.destroy(true, { children: true });
+          }
+          return;
+        }
+
+        host.innerHTML = '';
+        host.appendChild(app.canvas);
+        app.canvas.style.width = '100%';
+        app.canvas.style.height = '100%';
+        app.canvas.style.objectFit = 'contain';
+
+        // Draw a cozy dessert pedestal grid under the character
+        const stageBg = new Graphics();
+        const cx = 260;
+        const cy = 322;
+        // 3-tile dessert floor strip
+        for (let i = -1; i <= 1; i++) {
+          const tx = cx + i * 96 - 44;
+          const ty = cy - 26;
+          stageBg
+            .roundRect(tx, ty, 88, 52, 14)
+            .fill({ color: i === 0 ? 0xfef3c7 : 0xfdebd2, alpha: i === 0 ? 0.95 : 0.72 })
+            .stroke({ width: 2.5, color: i === 0 ? 0xd97706 : 0xe5c199 });
+        }
+        // Subtle center tile highlight ring
+        stageBg.ellipse(cx, cy + 2, 42, 14).stroke({ width: 2, color: 0xf59e0b, alpha: 0.45 });
+        app.stage.addChild(stageBg);
+
+        player = new DessertRigPlayer(CROISSANT_RIG_DEF, assets as Record<string, RigPartAssetEntry>);
+        player.view.position.set(cx, cy);
+        player.setScale(zoomScale);
+        player.setShowBones(showBones);
+        player.setFacing(facing);
+        player.setAspd(aspd);
+        player.setExpression(mood);
+        player.setVariantConfig(params, selectedVariant.clipOverrides ?? {});
+        app.stage.addChild(player.view);
+        playerRef.current = player;
+        setStageError(null);
+
+        app.ticker.add((ticker) => {
+          const dt = Math.min(0.05, ticker.deltaMS / 1000);
+          player?.update(dt);
+        });
+      } catch (err) {
+        if (!disposed) {
+          setStageError(err instanceof Error ? err.message : String(err));
+        }
       }
-
-      host.innerHTML = '';
-      host.appendChild(app.canvas);
-      app.canvas.style.width = '100%';
-      app.canvas.style.height = '100%';
-      app.canvas.style.objectFit = 'contain';
-
-      // Draw a cozy dessert pedestal grid under the character
-      const stageBg = new Graphics();
-      const cx = 260;
-      const cy = 322;
-      // 3-tile dessert floor strip
-      for (let i = -1; i <= 1; i++) {
-        const tx = cx + i * 96 - 44;
-        const ty = cy - 26;
-        stageBg
-          .roundRect(tx, ty, 88, 52, 14)
-          .fill({ color: i === 0 ? 0xfef3c7 : 0xfdebd2, alpha: i === 0 ? 0.95 : 0.72 })
-          .stroke({ width: 2.5, color: i === 0 ? 0xd97706 : 0xe5c199 });
-      }
-      // Subtle center tile highlight ring
-      stageBg.ellipse(cx, cy + 2, 42, 14).stroke({ width: 2, color: 0xf59e0b, alpha: 0.45 });
-      app.stage.addChild(stageBg);
-
-      player = new DessertRigPlayer(CROISSANT_RIG_DEF, assets as Record<string, RigPartAssetEntry>);
-      player.view.position.set(cx, cy);
-      player.setScale(zoomScale);
-      player.setShowBones(showBones);
-      player.setFacing(facing);
-      player.setAspd(aspd);
-      player.setExpression(mood);
-      player.setVariantConfig(params, selectedVariant.clipOverrides ?? {});
-      app.stage.addChild(player.view);
-      playerRef.current = player;
-
-      app.ticker.add((ticker) => {
-        const dt = Math.min(0.05, ticker.deltaMS / 1000);
-        player?.update(dt);
-      });
     };
 
     void init();
@@ -138,7 +153,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       disposed = true;
       playerRef.current = null;
       player?.destroy();
-      app.destroy(true);
+      if (appInitialized) {
+        app.destroy(true, { children: true });
+      }
     };
     // Run once on mount; live state sync handled in dedicated effects below
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -324,6 +341,11 @@ export function RigLabView({ onBack }: RigLabViewProps) {
           {/* Canvas Stage */}
           <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#EAD5BC] bg-gradient-to-b from-[#FFF8EC] to-[#FCE9CF]">
             <div ref={stageHostRef} className="h-full w-full" />
+            {stageError && (
+              <div className="absolute inset-4 flex items-center justify-center rounded-xl bg-white/90 p-4 text-xs font-bold text-[#BE123C]">
+                渲染初始化异常：{stageError}
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setAutoCombatDemo((v) => !v)}
