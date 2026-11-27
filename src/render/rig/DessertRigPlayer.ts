@@ -1,4 +1,4 @@
-import { Container, Graphics, Matrix, Sprite } from 'pixi.js';
+import { Container, Graphics, Matrix, Sprite, type Texture } from 'pixi.js';
 import type { RigPartAssetEntry } from './croissantPlaceholderTextures';
 import { lerpTransform, resolveClipTracks, sampleBoneTransform } from './rigAnimationMath';
 import type {
@@ -36,6 +36,8 @@ export class DessertRigPlayer {
   private readonly facingRoot = new Container();
   private readonly entityContainer = new Container();
   private readonly shadowGfx = new Graphics();
+  private readonly whirlwindFxLayer = new Container();
+  private readonly whirlwindFxGfx = new Graphics();
   private readonly gizmoLayer = new Graphics();
   private readonly expressionLayer = new Container();
   private readonly expressionGfx = new Graphics();
@@ -44,9 +46,11 @@ export class DessertRigPlayer {
   private readonly boneOrder: BoneNodeDef[] = [];
   private readonly localMatrices = new Map<BoneName, Matrix>();
   private readonly worldMatrices = new Map<BoneName, Matrix>();
+  private readonly worldAlphas = new Map<BoneName, number>();
   private readonly partSprites = new Map<BoneName, Sprite>();
   private readonly lastTransforms = new Map<BoneName, BoneTransform>();
   private readonly blendFromTransforms = new Map<BoneName, BoneTransform>();
+  private expressionHeadTextures: Partial<Record<ExpressionMood, Texture>> = {};
 
   private readonly def: RigCharacterDef;
   private assets: Record<string, RigPartAssetEntry>;
@@ -78,7 +82,11 @@ export class DessertRigPlayer {
     this.entityContainer.sortableChildren = true;
     this.shadowGfx.ellipse(0, 2, 34, 11).fill({ color: 0x5c3d2e, alpha: 0.22 });
 
-    this.facingRoot.addChild(this.shadowGfx, this.entityContainer);
+    this.whirlwindFxLayer.addChild(this.whirlwindFxGfx);
+    this.whirlwindFxLayer.visible = false;
+    this.drawWhirlwindFxGraphic();
+
+    this.facingRoot.addChild(this.shadowGfx, this.whirlwindFxLayer, this.entityContainer);
     this.view.addChild(this.facingRoot, this.gizmoLayer);
 
     this.buildSkeletonAndSlots();
@@ -129,6 +137,27 @@ export class DessertRigPlayer {
     this.entityContainer.addChild(this.expressionLayer);
   }
 
+  private drawWhirlwindFxGraphic(): void {
+    const g = this.whirlwindFxGfx;
+    g.clear();
+
+    // Outer butter-gold whirlwind ring arcs
+    g.arc(0, 0, 56, 0.2, Math.PI * 0.92).stroke({ width: 7, color: 0xfde047, alpha: 0.82 });
+    g.arc(0, 0, 56, Math.PI + 0.25, Math.PI * 1.92).stroke({ width: 7, color: 0xfb923c, alpha: 0.8 });
+
+    // Inner cream slash ring
+    g.arc(0, 0, 42, -0.4, Math.PI * 0.65).stroke({ width: 4.5, color: 0xfffbeb, alpha: 0.92 });
+    g.arc(0, 0, 42, Math.PI - 0.3, Math.PI * 1.72).stroke({ width: 4.5, color: 0xfda4af, alpha: 0.78 });
+
+    // Tiny golden butter stars around the ring
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const sx = Math.cos(a) * 62;
+      const sy = Math.sin(a) * 62;
+      g.circle(sx, sy, i % 2 === 0 ? 4 : 2.8).fill({ color: i % 2 === 0 ? 0xfacc15 : 0xfb7185 });
+    }
+  }
+
   private rebuildTrackCache(): void {
     this.resolvedTracksCache.clear();
     for (const clipId of Object.keys(this.def.clips)) {
@@ -158,6 +187,15 @@ export class DessertRigPlayer {
         sprite.texture = entry.texture;
       }
     }
+  }
+
+  /**
+   * Registers optional full-head expression textures (from a multi-expression sheet)
+   * so switching moods swaps the head sprite cleanly without procedural masks.
+   */
+  setExpressionHeadTextures(textures: Partial<Record<ExpressionMood, Texture>>): void {
+    this.expressionHeadTextures = { ...textures };
+    this.renderExpressionOverlay();
   }
 
   setFacing(facing: 'left' | 'right'): void {
@@ -228,6 +266,7 @@ export class DessertRigPlayer {
       0.15,
       (baseDuration * aspdScale) / Math.max(0.4, this.params.tempoMultiplier),
     );
+    this.renderExpressionOverlay();
   }
 
   update(dt: number): void {
@@ -304,23 +343,35 @@ export class DessertRigPlayer {
       localMat.setTransform(finalTf.x, finalTf.y, 0, 0, finalTf.scaleX, finalTf.scaleY, finalTf.rotation, 0, 0);
 
       const worldMat = this.worldMatrices.get(bone.name)!;
+      let worldAlpha = finalTf.alpha;
       if (bone.parent && this.worldMatrices.has(bone.parent)) {
         const parentMat = this.worldMatrices.get(bone.parent)!;
         worldMat.copyFrom(parentMat).append(localMat);
+        worldAlpha *= this.worldAlphas.get(bone.parent) ?? 1;
       } else {
         worldMat.copyFrom(localMat);
+      }
+      this.worldAlphas.set(bone.name, worldAlpha);
+
+      if (bone.name === 'root') {
+        this.shadowGfx.alpha = worldAlpha;
       }
 
       const sprite = this.partSprites.get(bone.name);
       if (sprite) {
-        // Decompose affine matrix onto sprite transform while preserving sprite's own base scale from texture->bone size
+        // Decompose affine matrix onto sprite transform preserving horizontal flips
         const posX = worldMat.tx;
         const posY = worldMat.ty;
-        const rot = Math.atan2(worldMat.b, worldMat.a);
-        const worldScaleX = Math.hypot(worldMat.a, worldMat.b);
-        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
         const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
-        const signedScaleY = det < 0 ? -worldScaleY : worldScaleY;
+        let worldScaleX = Math.hypot(worldMat.a, worldMat.b);
+        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
+        if (det < 0) {
+          worldScaleX = -worldScaleX;
+        }
+        const rot =
+          worldScaleX < 0
+            ? Math.atan2(-worldMat.b, -worldMat.a)
+            : Math.atan2(worldMat.b, worldMat.a);
 
         const baseScaleX =
           bone.width && sprite.texture.width > 0 ? bone.width / sprite.texture.width : 1;
@@ -329,14 +380,21 @@ export class DessertRigPlayer {
 
         sprite.position.set(posX, posY);
         sprite.rotation = rot;
-        sprite.scale.set(worldScaleX * baseScaleX, signedScaleY * baseScaleY);
-        sprite.alpha = finalTf.alpha;
+        sprite.scale.set(worldScaleX * baseScaleX, worldScaleY * baseScaleY);
+        sprite.alpha = worldAlpha;
       }
 
       if (bone.name === 'head') {
-        const rot = Math.atan2(worldMat.b, worldMat.a);
-        const worldScaleX = Math.hypot(worldMat.a, worldMat.b);
+        const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
+        let worldScaleX = Math.hypot(worldMat.a, worldMat.b);
         const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
+        if (det < 0) {
+          worldScaleX = -worldScaleX;
+        }
+        const rot =
+          worldScaleX < 0
+            ? Math.atan2(-worldMat.b, -worldMat.a)
+            : Math.atan2(worldMat.b, worldMat.a);
         // Eye region center in 3/4 head local space (pivot is at chin/neck bottom)
         const lx = 8;
         const ly = -14;
@@ -345,8 +403,22 @@ export class DessertRigPlayer {
         this.expressionLayer.position.set(ox, oy);
         this.expressionLayer.rotation = rot;
         this.expressionLayer.scale.set(worldScaleX, worldScaleY);
-        this.expressionLayer.alpha = finalTf.alpha;
+        this.expressionLayer.alpha = worldAlpha;
       }
+    }
+
+    // Update skill whirlwind VFX ring during 'skill'
+    if (this.currentClipId === 'skill' && normTime >= 0.18 && normTime <= 0.85) {
+      const fxProgress = (normTime - 0.18) / (0.85 - 0.18);
+      this.whirlwindFxLayer.visible = true;
+      this.whirlwindFxLayer.position.set(0, -34);
+      this.whirlwindFxLayer.rotation = fxProgress * Math.PI * 5;
+      const pulse = fxProgress < 0.35 ? 0.55 + (fxProgress / 0.35) * 0.75 : 1.3 - (fxProgress - 0.35) * 0.25;
+      this.whirlwindFxLayer.scale.set(pulse, pulse * 0.44);
+      this.whirlwindFxLayer.alpha =
+        fxProgress < 0.2 ? fxProgress / 0.2 : fxProgress > 0.7 ? (1 - fxProgress) / 0.3 : 0.95;
+    } else {
+      this.whirlwindFxLayer.visible = false;
     }
 
     if (this.showBones) {
@@ -356,13 +428,28 @@ export class DessertRigPlayer {
 
   private renderExpressionOverlay(): void {
     this.expressionGfx.clear();
-    const effectiveMood: ExpressionMood =
-      this.expressionMood === 'normal' && this.isBlinking ? 'blink' : this.expressionMood;
+    const isRetreatClosed = this.currentClipId === 'retreat';
+    const effectiveMood: ExpressionMood = isRetreatClosed
+      ? 'blink'
+      : this.expressionMood === 'normal' && this.isBlinking
+        ? 'blink'
+        : this.expressionMood;
 
-    if (effectiveMood === 'normal') {
-      return;
+    // If an imported head texture exists for this mood (or fallback normal head), swap cleanly
+    const headSprite = this.partSprites.get('head');
+    const customMoodTex = this.expressionHeadTextures[effectiveMood];
+    const baseHeadTex = this.assets.head?.texture;
+    if (headSprite) {
+      if (customMoodTex) {
+        headSprite.texture = customMoodTex;
+        return;
+      }
+      if (baseHeadTex) {
+        headSprite.texture = baseHeadTex;
+      }
     }
 
+    // Only draw procedural closed-eye blink curve (when no custom blink head PNG is loaded yet)
     if (effectiveMood === 'blink') {
       this.expressionGfx
         .roundRect(-16, -6, 12, 11, 4)
@@ -374,39 +461,6 @@ export class DessertRigPlayer {
         .quadraticCurveTo(-10, 3, -5, 0)
         .moveTo(6, 0)
         .quadraticCurveTo(10, 3, 14, 0)
-        .stroke({ width: 2.3, color: 0x4c1f0e });
-    } else if (effectiveMood === 'happy') {
-      this.expressionGfx
-        .roundRect(-16, -6, 12, 11, 4)
-        .fill({ color: 0xfdd5c3 })
-        .roundRect(5, -6, 10, 11, 4)
-        .fill({ color: 0xfdd5c3 });
-      this.expressionGfx
-        .moveTo(-15, 1)
-        .quadraticCurveTo(-10, -5, -5, 1)
-        .moveTo(6, 1)
-        .quadraticCurveTo(10, -5, 14, 1)
-        .stroke({ width: 2.4, color: 0x4c1f0e });
-    } else if (effectiveMood === 'focus') {
-      this.expressionGfx
-        .moveTo(-16, -9)
-        .lineTo(-5, -6)
-        .moveTo(15, -9)
-        .lineTo(6, -6)
-        .stroke({ width: 2.4, color: 0x4c1f0e });
-    } else if (effectiveMood === 'hurt') {
-      this.expressionGfx
-        .roundRect(-16, -6, 12, 11, 4)
-        .fill({ color: 0xfdd5c3 })
-        .roundRect(5, -6, 10, 11, 4)
-        .fill({ color: 0xfdd5c3 });
-      this.expressionGfx
-        .moveTo(-15, -4)
-        .lineTo(-7, 0)
-        .lineTo(-15, 4)
-        .moveTo(14, -4)
-        .lineTo(7, 0)
-        .lineTo(14, 4)
         .stroke({ width: 2.3, color: 0x4c1f0e });
     }
   }

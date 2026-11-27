@@ -94,4 +94,20 @@ describe('rigAnimationMath', () => {
     });
     expect(softPelvis.y - pelvisBone.restY).toBeGreaterThan(flatPelvis.y - pelvisBone.restY);
   });
+
+  it('retreat clip kneels without squashing and fades root alpha to zero', () => {
+    const rootBone = CROISSANT_RIG_DEF.bones.find((b) => b.name === 'root') as BoneNodeDef;
+    const pelvisBone = CROISSANT_RIG_DEF.bones.find((b) => b.name === 'pelvis') as BoneNodeDef;
+    const retreatTracks = resolveClipTracks('retreat', CROISSANT_RIG_DEF.clips);
+    const defaultParams = { tempoMultiplier: 1, bounceAmplitude: 1, swingAmplitude: 1 };
+
+    const midRoot = sampleBoneTransform(rootBone, retreatTracks.root, 0.5, defaultParams);
+    const endRoot = sampleBoneTransform(rootBone, retreatTracks.root, 1.0, defaultParams);
+    const endPelvis = sampleBoneTransform(pelvisBone, retreatTracks.pelvis, 1.0, defaultParams);
+
+    expect(midRoot.alpha).toBe(1);
+    expect(endRoot.alpha).toBe(0);
+    expect(endPelvis.y).toBeGreaterThan(pelvisBone.restY);
+    expect(endPelvis.scaleX).toBeGreaterThan(0.95);
+  });
 });

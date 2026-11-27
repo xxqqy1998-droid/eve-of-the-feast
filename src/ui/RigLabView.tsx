@@ -32,11 +32,11 @@ const CLIP_BUTTONS: { id: string; label: string; badge: string }[] = [
   { id: 'retreat', label: '撤退退场', badge: 'Once' },
 ];
 
-const MOOD_BUTTONS: { id: ExpressionMood; label: string }[] = [
-  { id: 'normal', label: '自动眨眼' },
-  { id: 'happy', label: '开心弯眼' },
-  { id: 'focus', label: '认真出击' },
-  { id: 'hurt', label: '委屈晕眩' },
+const MOOD_BUTTONS: { id: ExpressionMood; label: string; ready: boolean }[] = [
+  { id: 'normal', label: '自然眨眼', ready: true },
+  { id: 'blink', label: '闭眼休息', ready: true },
+  { id: 'happy', label: '开心 (待切图)', ready: false },
+  { id: 'hurt', label: '委屈 (待切图)', ready: false },
 ];
 
 export function RigLabView({ onBack }: RigLabViewProps) {
@@ -217,7 +217,12 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       forceRestart: true,
       onHitFrame: () => setHitPulseCount((n) => n + 1),
       onComplete: () => {
-        if (clipId !== 'retreat') {
+        if (clipId === 'retreat') {
+          window.setTimeout(() => {
+            playerRef.current?.play('idle', { blendDuration: 0.1, forceRestart: true });
+            setActiveClip('idle');
+          }, 450);
+        } else {
           setActiveClip('idle');
         }
       },
@@ -389,17 +394,22 @@ export function RigLabView({ onBack }: RigLabViewProps) {
 
           {/* Expression Mood Selector */}
           <div>
-            <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">面部表情差分叠加层（无需多画整颗头）</div>
+            <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">
+              面部表情插槽（支持直换 GPT 表情差分整头图）
+            </div>
             <div className="grid grid-cols-4 gap-1.5">
               {MOOD_BUTTONS.map((m) => (
                 <button
                   key={m.id}
                   type="button"
+                  disabled={!m.ready}
                   onClick={() => setMood(m.id)}
-                  className={`cursor-pointer rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
-                    mood === m.id
-                      ? 'border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
-                      : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#FDBA74]'
+                  className={`rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
+                    !m.ready
+                      ? 'cursor-not-allowed border-dashed border-[#E2D5C5] bg-[#FAF4EC] text-[#B49A83] opacity-75'
+                      : mood === m.id
+                        ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
+                        : 'cursor-pointer border-[#EEDCC5] bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#FDBA74]'
                   }`}
                 >
                   {m.label}
