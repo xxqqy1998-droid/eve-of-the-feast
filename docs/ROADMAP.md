@@ -22,7 +22,8 @@
 - [x] **模块 B**：职业生态、多技能构筑、养成经济与 Mod/DLC 架构 — 主体已定稿，且已完成 Q 版动骨小样本验证（[module-b-operators-and-progression.md](./modules/module-b-operators-and-progression.md)）
 - [x] **模块 C**：主线战役、突袭挑战、剧场系统与无尽资源关 — 已定稿（[module-c-campaign-and-theater.md](./modules/module-c-campaign-and-theater.md)）
 - [x] **模块 D**：甜品奇境肉鸽（集成战略） — 已封存保留，仅预留架构扩展接口（[module-d-roguelike-reserved.md](./modules/module-d-roguelike-reserved.md)）
-- [ ] **模块 E ~ G**：关卡/Mod 编辑器、正式美术音频管线、打包存档（待讨论）
+- [x] **模块 E**：甜品工坊（双工作台）与高扩展 Mod 生态 — 已定稿（[module-e-workbench-and-mods.md](./modules/module-e-workbench-and-mods.md)）
+- [ ] **模块 F ~ G**：正式美术音频资产管线、单机打包与存档健壮性（待讨论）
 
 ---
 
