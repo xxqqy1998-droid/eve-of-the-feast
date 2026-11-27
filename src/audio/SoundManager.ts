@@ -107,6 +107,8 @@ export class SoundManager {
   private currentBgmScene: BgmScene = 'silent';
   private bgmUrlOverrides = new Map<BgmScene, string>();
   private sfxUrlOverrides = new Map<SfxKey, string>();
+  private sfxBufferCache = new Map<string, AudioBuffer>();
+  private sfxBufferLoading = new Map<string, Promise<AudioBuffer | null>>();
 
   private activeBgmAudio: HTMLAudioElement | null = null;
   private activeVoAudio: HTMLAudioElement | null = null;
@@ -178,6 +180,14 @@ export class SoundManager {
 
   public registerSfxOverride(key: SfxKey, url: string): void {
     this.sfxUrlOverrides.set(key, url);
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.decodeSfxUrl(url);
+    }
+  }
+
+  public async preloadRegisteredSfx(): Promise<void> {
+    const urls = Array.from(new Set(this.sfxUrlOverrides.values()));
+    await Promise.all(urls.map((url) => this.decodeSfxUrl(url)));
   }
 
   public setBgmScene(scene: BgmScene): void {
@@ -271,10 +281,13 @@ export class SoundManager {
       const ctx = this.ensureContext();
       if (ctx && ctx.state === 'suspended') {
         void ctx.resume().then(() => {
+          void this.preloadRegisteredSfx();
           if (!this.muted && !this.bgmMuted && this.currentBgmScene !== 'silent') {
             this.startBgmForScene(this.currentBgmScene);
           }
         });
+      } else if (ctx && ctx.state === 'running') {
+        void this.preloadRegisteredSfx();
       }
     };
 
@@ -415,10 +428,54 @@ export class SoundManager {
     }
   }
 
+  private async decodeSfxUrl(url: string): Promise<AudioBuffer | null> {
+    if (this.sfxBufferCache.has(url)) {
+      return this.sfxBufferCache.get(url) ?? null;
+    }
+    const existing = this.sfxBufferLoading.get(url);
+    if (existing) return existing;
+
+    const ctx = this.ensureContext();
+    if (!ctx || typeof fetch === 'undefined') return null;
+
+    const task = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((buf) => ctx.decodeAudioData(buf))
+      .then((decoded) => {
+        this.sfxBufferCache.set(url, decoded);
+        this.sfxBufferLoading.delete(url);
+        return decoded;
+      })
+      .catch(() => {
+        this.sfxBufferLoading.delete(url);
+        return null;
+      });
+
+    this.sfxBufferLoading.set(url, task);
+    return task;
+  }
+
   private playSfxFileIfRegistered(key: SfxKey): boolean {
     if (this.muted) return true;
     const url = this.sfxUrlOverrides.get(key);
-    if (!url || typeof Audio === 'undefined') return false;
+    if (!url) return false;
+
+    const ctx = this.getActiveContext();
+    if (ctx && this.sfxGain) {
+      const cached = this.sfxBufferCache.get(url);
+      if (cached) {
+        const src = ctx.createBufferSource();
+        src.buffer = cached;
+        src.connect(this.sfxGain);
+        src.start();
+        return true;
+      }
+      // Decode lazily in background while letting procedural fallback play on the very first trigger
+      void this.decodeSfxUrl(url);
+      return false;
+    }
+
+    if (typeof Audio === 'undefined') return false;
     try {
       const audio = new Audio(url);
       audio.volume = this.volumes.master * this.volumes.sfx;

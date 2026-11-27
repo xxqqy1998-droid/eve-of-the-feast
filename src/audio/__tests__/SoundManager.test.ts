@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { registerDefaultSfxPack } from '../defaultSfxPack';
 import { SoundManager } from '../SoundManager';
 
 describe('SoundManager (3-track audio & VO slots)', () => {
@@ -52,7 +53,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     expect(events).toHaveLength(1);
   });
 
-  it('clamps track volumes to [0, 1] and invokes SFX/BGM methods safely in Node', () => {
+  it('clamps track volumes to [0, 1] and invokes SFX/BGM methods safely in Node', async () => {
     const sm = new SoundManager();
     sm.setVolumes({ master: 1.5, bgm: -0.2, sfx: 0.7, vo: 0.9 });
     expect(sm.getAudioState().volumes).toEqual({
@@ -65,6 +66,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     const spy = vi.fn();
     sm.onVoiceTrigger(spy);
     expect(() => {
+      registerDefaultSfxPack(sm);
       sm.setBgmScene('battle');
       sm.playDeploy();
       sm.playHit('physical');
@@ -72,6 +74,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       sm.playRetreat();
       sm.playVictory();
     }).not.toThrow();
+    await expect(sm.preloadRegisteredSfx()).resolves.toBeUndefined();
     expect(spy).not.toHaveBeenCalled();
   });
 });

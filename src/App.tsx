@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { registerDefaultSfxPack } from './audio/defaultSfxPack';
 import { soundManager } from './audio/SoundManager';
+
+registerDefaultSfxPack(soundManager);
 import {
   clearSaveData,
   loadSaveData,

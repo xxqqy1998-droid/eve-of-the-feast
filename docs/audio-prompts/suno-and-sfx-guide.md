@@ -72,7 +72,7 @@ Suno 适合整首旋律，不适合 0.1~0.4 秒的脆响点击或挥砍音效。
      - `victory.ogg` / `defeat.ogg`（结算短号角）
 2. **备选（AI 定向生成）：ElevenLabs Sound Effects / Stable Audio**
    - 直接输入短句生成（如 `cute crisp wooden sword slash impact, dry game sound effect, no reverb`），再切掉尾音空白即可。
-3. **落盘路径**：`src/assets/audio/sfx/`，放进去后在 `SoundManager.registerSfxOverride()` 注册即可覆盖程序合成音。
+3. **已实装落盘路径（Kenney CC0 11 条基础包已就位）**：`src/assets/audio/sfx/`（含 [LICENSE-KENNEY-CC0.txt](../../src/assets/audio/sfx/LICENSE-KENNEY-CC0.txt)），并通过 [defaultSfxPack.ts](../../src/audio/defaultSfxPack.ts) 自动注册至 `SoundManager` 内存 `AudioBuffer` 解码池；后续如需替换任意一条，只需覆盖对应文件或再次调用 `SoundManager.registerSfxOverride()`。
 
 ---
 
