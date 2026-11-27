@@ -1,5 +1,18 @@
-import { useMemo, useState } from 'react';
-import { ArrowLeft, Crosshair, Mic, Shield, Sparkles, Swords, Volume2 } from 'lucide-react';
+import { useMemo, useState, type ComponentType } from 'react';
+import {
+  ArrowLeft,
+  Crosshair,
+  Crown,
+  HeartPulse,
+  Mic,
+  Shield,
+  Snowflake,
+  Sparkles,
+  Sword,
+  Swords,
+  Volume2,
+  Wand2,
+} from 'lucide-react';
 import { UI_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { computeOperatorStats, type StatModifier } from '../core/StatPipeline';
@@ -22,6 +35,50 @@ import { OperatorPortrait } from './OperatorPortrait';
 import { RigModelPreview } from './RigModelPreview';
 import { getToneCardClass, getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
+
+interface RoleBadgeStyle {
+  icon: ComponentType<{ className?: string }>;
+  chipBg: string;
+  activeRing: string;
+}
+
+const ROLE_BADGE_STYLES: Record<OperatorRole, RoleBadgeStyle> = {
+  vanguard: {
+    icon: Swords,
+    chipBg: 'from-[#FEF3C7] to-[#FDE68A] text-[#B45309]',
+    activeRing: 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5]',
+  },
+  medic: {
+    icon: HeartPulse,
+    chipBg: 'from-[#FFE4E6] to-[#FBCFE8] text-[#BE123C]',
+    activeRing: 'border-[#F43F5E] bg-gradient-to-br from-[#FFE4E6] to-[#FBCFE8]',
+  },
+  sniper: {
+    icon: Crosshair,
+    chipBg: 'from-[#FFEDD5] to-[#FED7AA] text-[#C2410C]',
+    activeRing: 'border-[#EA580C] bg-gradient-to-br from-[#FFEDD5] to-[#FED7AA]',
+  },
+  guard: {
+    icon: Sword,
+    chipBg: 'from-[#FCE7F3] to-[#FDE68A] text-[#9D174D]',
+    activeRing: 'border-[#DB2777] bg-gradient-to-br from-[#FCE7F3] to-[#FDE68A]',
+  },
+  defender: {
+    icon: Shield,
+    chipBg: 'from-[#FEF3C7] to-[#FDEBD2] text-[#78350F]',
+    activeRing: 'border-[#B45309] bg-gradient-to-br from-[#FDE68A] to-[#EEDCC5]',
+  },
+  caster: {
+    icon: Wand2,
+    chipBg: 'from-[#EDE9FE] to-[#DDD6FE] text-[#6D28D9]',
+    activeRing: 'border-[#8B5CF6] bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE]',
+  },
+  supporter: {
+    icon: Snowflake,
+    chipBg: 'from-[#E0F2FE] to-[#CCFBF1] text-[#0369A1]',
+    activeRing: 'border-[#0EA5E9] bg-gradient-to-br from-[#E0F2FE] to-[#CCFBF1]',
+  },
+};
 
 interface OperatorRosterViewProps {
   voiceLanguage: VoiceLanguage;
@@ -269,8 +326,8 @@ export function OperatorRosterView({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
-      {/* Header */}
-      <header className="flex items-center justify-between gap-3 border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3 shadow-xs">
+      {/* Sculpted Topbar */}
+      <header className="dessert-topbar flex items-center justify-between gap-3 px-6 py-3 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -278,7 +335,7 @@ export function OperatorRosterView({
               soundManager.playUiClick();
               onBack();
             }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:border-[#E59856]"
           >
             <ArrowLeft className="h-4 w-4" />
             返回大厅
@@ -297,15 +354,15 @@ export function OperatorRosterView({
           </div>
         </div>
 
-        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56]">
+        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
           共收录 {OPERATORS.length} 位甜品师
         </span>
       </header>
 
-      {/* Main Layout: Left Operator Cards | Center-Right Main Board (Translucent Info + Overlapping Portrait) | Far-Right Vertical Role Filter */}
-      <main className="mx-auto flex w-full max-w-[90rem] flex-1 gap-4 overflow-hidden px-5 py-4">
-        {/* Left Operator Cards List */}
-        <section className="dessert-scroll flex w-68 shrink-0 flex-col gap-2.5 overflow-y-auto pr-1">
+      {/* Main Layout: Left Operator Cards | Main Showcase (Right Standing Portrait + Slim Left Gradient Info) | Right Role Icon Filter */}
+      <main className="mx-auto flex w-full max-w-[92rem] flex-1 gap-3.5 overflow-hidden px-4 py-3.5">
+        {/* Left Operator Cards List (Frameless Larger Q-Version Avatars) */}
+        <section className="dessert-scroll-subtle flex w-60 shrink-0 flex-col gap-2.5 overflow-y-auto pr-1">
           {filteredOperators.map((op) => {
             const active = op.id === selected.id;
             return (
@@ -319,26 +376,29 @@ export function OperatorRosterView({
                   setActiveVoSlot(null);
                   setPreviewSkillIndex(null);
                 }}
-                className={`dessert-btn-jelly flex cursor-pointer items-center gap-3 rounded-3xl border-3 p-3 text-left ${
+                className={`dessert-btn-jelly group flex cursor-pointer items-center gap-2.5 rounded-3xl border-3 p-2.5 text-left ${
                   active
                     ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
                     : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
                 }`}
               >
-                <div className="flex h-15 w-15 shrink-0 items-center justify-center rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
-                  <OperatorAvatar visual={op.visual} name={op.name} size={52} />
-                </div>
+                <OperatorAvatar
+                  visual={op.visual}
+                  name={op.name}
+                  size={64}
+                  className="drop-shadow-[0_4px_8px_rgba(92,61,46,0.18)] transition-transform duration-200 group-hover:scale-105"
+                />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-1">
                     <span className="truncate text-sm font-black text-[#4A3728]">{op.name}</span>
-                    <span className="tabular-nums shrink-0 rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+                    <span className="tabular-nums shrink-0 rounded-lg bg-[#FEF08A] px-1.5 py-0.5 text-[10px] font-black text-[#854D0E]">
                       费用 {op.cost}
                     </span>
                   </div>
                   <div className="mt-0.5 truncate text-[11px] font-bold text-[#9A5B25]">
                     {ROLE_FULL_LABELS[op.role]}
                   </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-[#8C6D56]">
+                  <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-[#8C6D56]">
                     <span>{op.deployType === 'ground' ? '地面' : '高台'}</span>
                     <span>·</span>
                     <span>阻挡 {op.blockCount}</span>
@@ -351,13 +411,13 @@ export function OperatorRosterView({
           })}
         </section>
 
-        {/* Main Showcase Panel (Red Zone): Right Standing Portrait (Green Zone) + Left Translucent Gradient Info Overlay (Yellow Zone) */}
+        {/* Main Showcase Panel: Wide Unobstructed Standing Portrait + Slimmer Translucent Info Overlay */}
         <section className="relative flex flex-1 overflow-hidden rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-br from-[#FFFDF9] via-[#FFF6E9] to-[#FDEBD2] shadow-lg">
-          {/* Green Zone: Standing Portrait Stage on Right */}
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[56%] items-end justify-center overflow-hidden pr-4 pb-2">
+          {/* Standing Portrait Stage on Right (Wide Clear Showcase) */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[58%] items-end justify-center overflow-hidden pr-3 pb-1">
             {/* Soft warm pedestal glow */}
-            <div className="absolute right-8 bottom-6 h-80 w-80 rounded-full bg-gradient-to-t from-[#FAD6A5]/45 via-[#FEF08A]/25 to-transparent blur-2xl" />
-            <div className="relative flex h-[94%] w-full items-end justify-center">
+            <div className="absolute right-10 bottom-6 h-88 w-88 rounded-full bg-gradient-to-t from-[#FAD6A5]/50 via-[#FEF08A]/25 to-transparent blur-2xl" />
+            <div className="relative flex h-[96%] w-full items-end justify-center">
               <OperatorPortrait
                 portraitId={resolvedPortrait.portraitId}
                 directUrl={resolvedPortrait.directUrl}
@@ -371,7 +431,7 @@ export function OperatorRosterView({
           </div>
 
           {/* Portrait Promotion / Skin Switcher (Floating Top-Right inside Main Board) */}
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/88 p-1 shadow-sm backdrop-blur-md">
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/90 p-1 shadow-sm backdrop-blur-md">
             {(
               [
                 { key: 'e1', label: '精一 · 初始' },
@@ -403,25 +463,25 @@ export function OperatorRosterView({
             })}
           </div>
 
-          {/* Yellow Zone: Translucent Gradient Info Overlay (Right -> Left opacity increases for crisp readability) */}
+          {/* Slimmer Translucent Gradient Info Overlay + Non-intrusive Scrollbar */}
           <div
-            className="dessert-scroll relative z-10 flex h-full w-[66%] max-w-3xl flex-col gap-4 overflow-y-auto py-5 pr-12 pl-6"
+            className="dessert-scroll-subtle relative z-10 flex h-full w-[49%] max-w-[34rem] flex-col gap-3 overflow-y-auto py-4 pr-8 pl-5"
             style={{
               background:
-                'linear-gradient(90deg, rgba(255, 252, 246, 0.94) 0%, rgba(255, 252, 246, 0.88) 68%, rgba(255, 252, 246, 0.52) 86%, rgba(255, 252, 246, 0) 100%)',
+                'linear-gradient(90deg, rgba(255, 252, 246, 0.94) 0%, rgba(255, 252, 246, 0.85) 58%, rgba(255, 252, 246, 0.38) 84%, rgba(255, 252, 246, 0) 100%)',
             }}
           >
-            {/* Top Identity Banner with Live Chibi Rig Model Preview */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#EEDCC5]/80 pb-4">
-              <div className="flex items-center gap-4">
-                <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-3xl border-3 border-[#E59856]/80 bg-[#FFF4E6]/85 shadow-inner backdrop-blur-xs">
+            {/* Compact Identity Banner with Chibi Rig Preview */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#EEDCC5]/80 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border-2 border-[#E59856]/80 bg-[#FFF4E6]/88 shadow-inner backdrop-blur-xs">
                   <RigModelPreview
                     key={selected.id}
                     visual={selected.visual}
                     name={selected.name}
-                    width={122}
-                    height={122}
-                    rigScale={0.72}
+                    width={92}
+                    height={92}
+                    rigScale={0.6}
                   />
                 </div>
                 <div className="min-w-0">
@@ -770,10 +830,10 @@ export function OperatorRosterView({
           </div>
         </section>
 
-        {/* Far-Right Vertical Role Filter Bar (Blue Zone) */}
-        <aside className="flex w-22 shrink-0 flex-col gap-2 rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFBF5]/90 p-2.5 shadow-md">
-          <div className="pb-1 text-center text-[10px] font-black tracking-wider text-[#9A5B25]">
-            职业筛选
+        {/* Far-Right Icon-First Vertical Role Filter Rail */}
+        <aside className="dessert-banner-card flex w-19 shrink-0 flex-col items-center gap-2.5 rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/92 px-2 py-3 backdrop-blur-md">
+          <div className="pb-0.5 text-center text-[10px] font-black tracking-wider text-[#9A5B25]">
+            职业
           </div>
           <button
             type="button"
@@ -781,35 +841,51 @@ export function OperatorRosterView({
               soundManager.playUiClick();
               setRoleFilter('all');
             }}
-            className={`dessert-chip-pill cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black ${
+            title={`全部职业 (${OPERATORS.length})`}
+            aria-label={`全部职业 (${OPERATORS.length})`}
+            className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 shadow-xs ${
               roleFilter === 'all'
-                ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F] shadow-xs'
-                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
+                ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#92400E] ring-2 ring-[#F59E0B]/30'
+                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#9A5B25] hover:border-[#E59856]'
             }`}
           >
-            <div>全部</div>
-            <div className="tabular-nums text-[10px] font-extrabold opacity-80">
-              ({OPERATORS.length})
-            </div>
+            <Crown className="h-6 w-6 transition-transform duration-200 group-hover:scale-110" />
+            <span className="tabular-nums absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#D97706] px-1 text-[9px] font-black text-white shadow-2xs">
+              {OPERATORS.length}
+            </span>
           </button>
 
-          {availableRoles.map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => {
-                soundManager.playUiClick();
-                setRoleFilter(role);
-              }}
-              className={`dessert-chip-pill cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black ${
-                roleFilter === role
-                  ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F] shadow-xs'
-                  : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
-              }`}
-            >
-              {ROLE_SHORT_LABELS[role]}
-            </button>
-          ))}
+          <div className="h-px w-10 bg-[#E6CDB2]/80" />
+
+          {availableRoles.map((role) => {
+            const style = ROLE_BADGE_STYLES[role];
+            const RoleIcon = style.icon;
+            const active = roleFilter === role;
+            return (
+              <button
+                key={role}
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setRoleFilter(role);
+                }}
+                title={ROLE_FULL_LABELS[role]}
+                aria-label={ROLE_FULL_LABELS[role]}
+                className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 shadow-xs ${
+                  active
+                    ? `${style.activeRing} ring-2 ring-[#E59856]/35`
+                    : 'border-[#E6CDB2] bg-[#FFFDF9] hover:border-[#E59856]'
+                }`}
+              >
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${style.chipBg} shadow-inner transition-transform duration-200 group-hover:scale-110`}
+                >
+                  <RoleIcon className="h-5 w-5" />
+                </span>
+                <span className="sr-only">{ROLE_SHORT_LABELS[role]}</span>
+              </button>
+            );
+          })}
         </aside>
       </main>
     </div>

@@ -16,6 +16,7 @@ import {
   Swords,
   Trophy,
   Undo2,
+  Users,
   Wrench,
   X,
   Zap,
@@ -37,6 +38,7 @@ import {
   type DeployPreviewState,
 } from '../render/DessertBoardRenderer';
 import { OperatorAvatar } from './OperatorAvatar';
+import { OperatorPortrait } from './OperatorPortrait';
 import { getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
 
@@ -98,8 +100,31 @@ export function BattleView({
   const [voiceSubtitle, setVoiceSubtitle] = useState<VoiceTriggerEvent | null>(null);
   const voiceTimeoutRef = useRef<number | null>(null);
 
+  const boardMainRef = useRef<HTMLElement | null>(null);
   const boardContainerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<DessertBoardRenderer | null>(null);
+  const [boardBoxSize, setBoardBoxSize] = useState<{ w: number; h: number } | null>(null);
+  const logicalW = stage.cols * TILE_SIZE + BOARD_PAD_X * 2;
+  const logicalH = stage.rows * TILE_SIZE + BOARD_PAD_Y * 2;
+
+  useEffect(() => {
+    const el = boardMainRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const availW = Math.max(360, el.clientWidth - 20);
+      const availH = Math.max(240, el.clientHeight - 16);
+      const scale = Math.min(availW / logicalW, availH / logicalH);
+      setBoardBoxSize({
+        w: Math.round(logicalW * scale),
+        h: Math.round(logicalH * scale),
+      });
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [logicalW, logicalH]);
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
@@ -569,8 +594,8 @@ export function BattleView({
         else setSelectedOpId(null);
       }}
     >
-      {/* Top Dessert HUD */}
-      <header className="z-20 flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-5 py-2.5 shadow-sm backdrop-blur-sm">
+      {/* Sculpted Top Dessert HUD */}
+      <header className="dessert-topbar z-20 flex items-center justify-between px-5 py-2 backdrop-blur-md">
         <div className="flex items-center gap-3">
           {onExit && (
             <button
@@ -579,14 +604,14 @@ export function BattleView({
                 e.currentTarget.blur();
                 onExit();
               }}
-              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
+              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-2.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:border-[#E59856]"
               title="撤出并回到关卡选择"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               撤退返回
             </button>
           )}
-          <span className="rounded-xl border-2 border-[#E59856] bg-[#FAD6A5] px-3 py-1 text-xs font-extrabold tracking-wide text-[#5C3D2E] shadow-xs">
+          <span className="rounded-xl border-2 border-[#E59856] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] px-3 py-1 text-xs font-black tracking-wide text-[#5C3D2E] shadow-2xs">
             {stage.code}
           </span>
           <div>
@@ -595,39 +620,50 @@ export function BattleView({
           </div>
         </div>
 
-        {/* Center Status Pills */}
-        <div className="flex items-center gap-4">
+        {/* Unified Carved Cream Status Plaque (replaces traffic-light pills) */}
+        <div className="flex items-center divide-x divide-[#E6CDB2]/90 rounded-2xl border-2 border-[#D4A373]/80 bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/88 shadow-[0_4px_12px_rgba(92,61,46,0.10),inset_0_1px_0_rgba(255,255,255,0.95)]">
           <div
-            className={`flex items-center gap-2 rounded-2xl border-2 px-3.5 py-1.5 shadow-xs transition ${
-              leakFlash
-                ? 'scale-105 border-[#E11D48] bg-[#FFE4E6] ring-4 ring-[#FB7185]/40'
-                : 'border-[#FECDD3] bg-[#FFF1F2]'
+            className={`flex items-center gap-2 rounded-l-xl px-3.5 py-1.5 transition ${
+              leakFlash ? 'bg-[#FFE4E6] ring-2 ring-[#FB7185]/60' : ''
             }`}
           >
-            <Heart className="h-4 w-4 fill-[#FB7185] text-[#E11D48]" />
-            <span className="text-xs font-bold text-[#9F1239]">防线</span>
-            <span className="text-sm font-black text-[#BE123C]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FFE4E6] text-[#E11D48] shadow-2xs">
+              <Heart className="h-3.5 w-3.5 fill-[#FB7185]" />
+            </span>
+            <span className="text-xs font-bold text-[#785A43]">防线</span>
+            <span className="tabular-nums text-sm font-black text-[#9F1239]">
               {snapshot.life} / {snapshot.maxLife}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 rounded-2xl border-2 border-[#FDE68A] bg-[#FEFCE8] px-3.5 py-1.5 shadow-xs">
-            <Swords className="h-4 w-4 text-[#D97706]" />
-            <span className="text-xs font-bold text-[#92400E]">敌方波次</span>
-            <span className="text-sm font-black text-[#B45309]">
+          <div className="flex items-center gap-2 px-3.5 py-1.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309] shadow-2xs">
+              <Swords className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-xs font-bold text-[#785A43]">敌方波次</span>
+            <span className="tabular-nums text-sm font-black text-[#78350F]">
               {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
             </span>
           </div>
 
-          <div
-            className={`flex items-center gap-2 rounded-2xl border-2 px-3 py-1.5 shadow-xs ${
-              snapshot.deploymentCount >= snapshot.deploymentLimit
-                ? 'border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
-                : 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1]'
-            }`}
-          >
-            <span className="text-xs font-bold">可部署</span>
-            <span className="tabular-nums text-sm font-black">
+          <div className="flex items-center gap-2 rounded-r-xl px-3.5 py-1.5">
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-lg shadow-2xs ${
+                snapshot.deploymentCount >= snapshot.deploymentLimit
+                  ? 'bg-[#FFE4E6] text-[#BE123C]'
+                  : 'bg-[#E0F2FE] text-[#0369A1]'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-xs font-bold text-[#785A43]">可部署</span>
+            <span
+              className={`tabular-nums text-sm font-black ${
+                snapshot.deploymentCount >= snapshot.deploymentLimit
+                  ? 'text-[#BE123C]'
+                  : 'text-[#4A3728]'
+              }`}
+            >
               {snapshot.deploymentLimit - snapshot.deploymentCount} / {snapshot.deploymentLimit}
             </span>
           </div>
@@ -731,14 +767,25 @@ export function BattleView({
         </div>
       </header>
 
-      {/* Main Board Stage */}
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden p-3">
+      {/* Main Board Stage (Maximized to fill viewport cleanly) */}
+      <main
+        ref={boardMainRef}
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2"
+      >
         {leakFlash && (
           <div className="pointer-events-none absolute inset-0 z-10 border-8 border-[#F43F5E]/55 bg-[#F43F5E]/10 transition-opacity" />
         )}
         <div
-          className="relative aspect-[836/520] max-h-full max-w-full"
-          style={{ width: 'min(92vw, 940px)' }}
+          className="relative"
+          style={
+            boardBoxSize
+              ? { width: boardBoxSize.w, height: boardBoxSize.h }
+              : {
+                  aspectRatio: `${logicalW} / ${logicalH}`,
+                  width: 'min(96vw, 1260px)',
+                  maxHeight: '100%',
+                }
+          }
         >
           <div
             ref={boardContainerRef}
@@ -1369,28 +1416,39 @@ export function BattleView({
         )}
       </main>
 
-      {/* Bottom Squad Dock + DP Counter */}
-      <footer className="z-20 flex items-center justify-between border-t-2 border-[#E6CDB2] bg-[#FFFBF5]/95 px-5 py-2.5 shadow-inner">
-        {/* DP / Cost Badge */}
-        <div className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-[#F59E0B] bg-[#FEFCE8] px-4 py-2 shadow-xs">
-          <div>
-            <div className="text-[10px] font-extrabold tracking-wider text-[#B45309]">
-              甜点费用 · DP
-            </div>
-            <div className="tabular-nums text-2xl font-black leading-none text-[#78350F]">
-              {Math.floor(snapshot.cost)}
-            </div>
+      {/* Enlarged Bottom Squad Dock with Half-Body Portraits & Hero DP Gauge */}
+      <footer className="z-20 flex items-center justify-between gap-3 border-t-3 border-[#D99B66]/65 bg-gradient-to-b from-[#FFF9F0]/96 to-[#F9E8D2]/96 px-5 py-2.5 shadow-[0_-6px_22px_rgba(92,61,46,0.10)]">
+        {/* Bold Hero DP / Cost Card */}
+        <div className="flex h-28 w-44 shrink-0 flex-col justify-between rounded-3xl border-3 border-[#D97706]/85 bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] px-4 py-2.5 shadow-[0_6px_16px_rgba(217,119,6,0.18),inset_0_1px_0_rgba(255,255,255,0.92)]">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1 text-[11px] font-black tracking-wide text-[#92400E]">
+              <Coins className="h-3.5 w-3.5 text-[#D97706]" />
+              甜点费用
+            </span>
+            <span className="rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#B45309]">
+              DP
+            </span>
           </div>
-          <div className="h-9 w-2 overflow-hidden rounded-full bg-[#FDE68A]">
-            <div
-              className="w-full rounded-full bg-[#F59E0B] transition-all"
-              style={{ height: `${costProgress}%`, marginTop: `${100 - costProgress}%` }}
-            />
+
+          <div className="flex items-baseline gap-1.5">
+            <span className="tabular-nums text-4xl font-black leading-none tracking-tight text-[#78350F] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
+              {Math.floor(snapshot.cost)}
+            </span>
+            <span className="text-[10px] font-extrabold text-[#B45309]">/ 99</span>
+          </div>
+
+          <div className="space-y-1">
+            <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#D97706]/40 bg-[#FFFDF9]/90 shadow-inner">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] transition-all duration-100"
+                style={{ width: `${costProgress}%` }}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Operator Cards */}
-        <div className="flex flex-1 items-center justify-center gap-2.5 overflow-x-auto px-3 py-1">
+        {/* Half-Body Closeup Operator Cards */}
+        <div className="dessert-scroll-subtle flex flex-1 items-center justify-center gap-2.5 overflow-x-auto px-2 py-0.5">
           {snapshot.cards.map((card) => {
             const limitReached =
               card.countsTowardDeployLimit &&
@@ -1408,43 +1466,54 @@ export function BattleView({
               <div
                 key={card.operatorId}
                 onPointerDown={(e) => handleStartCardDrag(card.operatorId, e)}
-                className={`relative flex w-32 shrink-0 items-center gap-2 rounded-2xl border-2 p-2 transition select-none lg:w-36 ${
+                className={`group relative h-28 w-25 shrink-0 overflow-hidden rounded-2xl border-3 transition select-none sm:w-28 ${
                   disabled
-                    ? 'cursor-not-allowed border-[#E2D5C5] bg-[#F5EFE6] opacity-65'
+                    ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60 grayscale-[35%]'
                     : isArmed
-                      ? '-translate-y-1 cursor-pointer border-[#10B981] bg-[#ECFDF5] shadow-md'
-                      : 'cursor-grab border-[#D49661] bg-[#FFFDF9] shadow-sm hover:-translate-y-0.5 hover:border-[#F59E0B] active:cursor-grabbing'
+                      ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
+                      : 'cursor-grab border-[#D49661] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-md hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-lg active:cursor-grabbing'
                 }`}
               >
-                <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6] p-0.5">
-                  <OperatorAvatar visual={card.def.visual} name={card.def.name} size={42} />
+                {/* Upper Half-Body Standing Portrait Closeup */}
+                <div className="absolute inset-0 flex items-start justify-center overflow-hidden">
+                  <OperatorPortrait
+                    visual={card.def.visual}
+                    name={card.def.name}
+                    className="h-full w-full origin-[50%_6%] scale-[1.28] object-cover object-top transition-transform duration-300 group-hover:scale-[1.35]"
+                    fallbackSize={58}
+                  />
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-extrabold text-[#4A3728]">
+                {/* Top-Left Role & Ground/High Tag */}
+                <div className="pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
+                  <span className="rounded-md border border-[#E6CDB2]/90 bg-[#FFFDF9]/92 px-1 py-0.2 text-[9px] font-black text-[#785A43] shadow-2xs backdrop-blur-[2px]">
+                    {ROLE_SHORT_LABELS[card.def.role]} · {deployLabel}
+                  </span>
+                </div>
+
+                {/* Top-Right Prominent DP Cost Badge */}
+                <div
+                  className={`pointer-events-none absolute top-1 right-1 z-10 rounded-lg border px-1.5 py-0.2 text-[11px] font-black shadow-xs ${
+                    card.costDetail.tone === 'buff'
+                      ? 'border-white/90 bg-[#10B981] text-white'
+                      : card.costDetail.tone === 'debuff'
+                        ? 'border-white/90 bg-[#F43F5E] text-white'
+                        : 'border-white/85 bg-[#4A3728]/90 text-[#FEF08A]'
+                  }`}
+                >
+                  {card.effectiveCost}
+                </div>
+
+                {/* Bottom Name Overlay Strip */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#3B261A]/90 via-[#3B261A]/65 to-transparent px-1.5 pt-4 pb-1 text-center">
+                  <div className="truncate text-[11px] font-black text-white drop-shadow-2xs">
                     {card.def.name}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[#8C6D56]">
-                    <span>{ROLE_SHORT_LABELS[card.def.role]}</span>
-                    <span>·</span>
-                    <span>{deployLabel}</span>
-                  </div>
-                  <div
-                    className={`mt-1 inline-flex items-center rounded-lg px-1.5 py-0.5 text-[10px] font-black ${
-                      card.costDetail.tone === 'buff'
-                        ? 'bg-[#D1FAE5] text-[#059669]'
-                        : card.costDetail.tone === 'debuff'
-                          ? 'bg-[#FFE4E6] text-[#E11D48]'
-                          : 'bg-[#FEF08A] text-[#854D0E]'
-                    }`}
-                  >
-                    费用 {card.effectiveCost}
                   </div>
                 </div>
 
                 {(card.isDeployed || onCooldown) && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-[#4A3728]/55 text-xs font-extrabold text-white backdrop-blur-[1px]">
-                    {card.isDeployed ? '已部署' : `${card.redeployRemaining.toFixed(1)}s`}
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#3B261A]/65 text-xs font-black text-white backdrop-blur-[1.5px]">
+                    <span>{card.isDeployed ? '部署中' : `${card.redeployRemaining.toFixed(1)}s`}</span>
                   </div>
                 )}
               </div>
@@ -1452,10 +1521,10 @@ export function BattleView({
           })}
         </div>
 
-        {/* Quick Hint */}
-        <div className="hidden text-right text-[11px] font-medium text-[#8C6D56] lg:block">
-          <div>拖拽或点击卡片，再选择高亮格子</div>
-          <div>拖动选朝向，右键可随时取消</div>
+        {/* Compact Quick Control Hint */}
+        <div className="hidden max-w-36 shrink-0 text-right text-[10px] font-semibold leading-relaxed text-[#8C6D56] xl:block">
+          <div>点击或拖拽出战</div>
+          <div>拖动定朝向 · 右键取消</div>
         </div>
       </footer>
     </div>

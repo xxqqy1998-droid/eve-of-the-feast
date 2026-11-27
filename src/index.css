@@ -121,6 +121,50 @@ body,
 }
 
 /* Squishy pastry tactile button micro-interactions */
+.dessert-topbar {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 249, 0.97) 0%,
+    rgba(254, 244, 228, 0.94) 68%,
+    rgba(249, 227, 198, 0.92) 100%
+  );
+  border-bottom: 2px solid rgba(212, 150, 97, 0.58);
+  box-shadow:
+    0 6px 24px rgba(92, 61, 46, 0.12),
+    0 2px 0 rgba(217, 155, 102, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.dessert-banner-card {
+  box-shadow:
+    0 10px 26px rgba(92, 61, 46, 0.11),
+    0 3px 0 rgba(212, 150, 97, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.dessert-scroll-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 124, 94, 0.16) transparent;
+}
+
+.dessert-scroll-subtle::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.dessert-scroll-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dessert-scroll-subtle::-webkit-scrollbar-thumb {
+  background: rgba(161, 124, 94, 0.14);
+  border-radius: 999px;
+}
+
+.dessert-scroll-subtle:hover::-webkit-scrollbar-thumb {
+  background: rgba(161, 124, 94, 0.34);
+}
+
 .dessert-btn-jelly {
   transition:
     transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),

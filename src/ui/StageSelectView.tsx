@@ -86,7 +86,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
       {/* Header */}
-      <header className="flex items-center justify-between border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3.5 shadow-xs">
+      <header className="dessert-topbar flex items-center justify-between px-6 py-3.5 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <button
             type="button"
