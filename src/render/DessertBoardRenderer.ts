@@ -1,8 +1,16 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Text, type Texture } from 'pixi.js';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
 import type { BattleEvent, BattleSnapshot, EnemyInstance, OperatorInstance } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
 import type { Direction, GridPos, StageDef } from '../data/types';
+import {
+  loadCroissantCutoutAssets,
+  loadCroissantExpressionHeads,
+} from './rig/croissantCutoutAssets';
+import type { RigPartAssetEntry } from './rig/croissantPlaceholderTextures';
+import { CROISSANT_RIG_DEF } from './rig/croissantRigData';
+import { DessertRigPlayer } from './rig/DessertRigPlayer';
+import type { ExpressionMood } from './rig/types';
 
 export const TILE_SIZE = 74;
 export const BOARD_PAD_X = 48;
@@ -64,6 +72,12 @@ export class DessertBoardRenderer {
   private previewGraphics = new Graphics();
 
   private operatorViews = new Map<string, Container>();
+  private operatorRigs = new Map<string, DessertRigPlayer>();
+  private prevOpTimers = new Map<string, { attack: number; hit: number }>();
+  private retreatingRigs: { rig: DessertRigPlayer; done: boolean }[] = [];
+  private croissantRigAssets: Record<string, RigPartAssetEntry> | null = null;
+  private croissantExprHeads: Partial<Record<ExpressionMood, Texture>> = {};
+  private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
   private projectiles: ActiveProjectile[] = [];
   private popups: FloatingPopup[] = [];
@@ -85,19 +99,26 @@ export class DessertBoardRenderer {
 
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
-    await this.app.init({
-      width,
-      height,
-      backgroundAlpha: 0,
-      antialias: true,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true,
-    });
+    const [, rigAssets, exprHeads] = await Promise.all([
+      this.app.init({
+        width,
+        height,
+        backgroundAlpha: 0,
+        antialias: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        autoDensity: true,
+      }),
+      loadCroissantCutoutAssets(),
+      loadCroissantExpressionHeads(),
+    ]);
 
     if (this.destroyed) {
       this.app.destroy(true);
       return;
     }
+
+    this.croissantRigAssets = rigAssets;
+    this.croissantExprHeads = exprHeads;
 
     const canvas = this.app.canvas;
     canvas.style.width = '100%';
@@ -125,6 +146,16 @@ export class DessertBoardRenderer {
 
   public destroy(): void {
     this.destroyed = true;
+    for (const rig of this.operatorRigs.values()) {
+      rig.destroy();
+    }
+    for (const item of this.retreatingRigs) {
+      item.rig.destroy();
+    }
+    this.operatorRigs.clear();
+    this.prevOpTimers.clear();
+    this.retreatingRigs = [];
+
     if (this.initialized) {
       this.app.destroy(true, { children: true });
     }
@@ -269,7 +300,19 @@ export class DessertBoardRenderer {
     options?: { showEnemyRanges?: boolean },
   ): void {
     if (!this.initialized || this.destroyed) return;
+    const simDt = snapshot.isPaused
+      ? 0
+      : dt * (snapshot.isPreviewSlowMo ? 0.2 : snapshot.timeScale);
     this.pulseTime += dt;
+
+    this.skillTriggeredThisFrame.clear();
+    for (const ev of events) {
+      if (ev.type === 'skill_activate') {
+        this.skillTriggeredThisFrame.add(ev.operatorInstanceId);
+        const rig = this.operatorRigs.get(ev.operatorInstanceId);
+        rig?.play('skill', { forceRestart: true });
+      }
+    }
 
     this.drawRoutes();
     this.drawHighlights(snapshot, selectedOperatorId, deployPreview, Boolean(options?.showEnemyRanges));
@@ -278,6 +321,19 @@ export class DessertBoardRenderer {
     this.drawDeployPreview(deployPreview);
     this.consumeBattleEvents(events);
     this.updateFx(dt);
+
+    for (const rig of this.operatorRigs.values()) {
+      rig.update(simDt);
+    }
+    for (let i = this.retreatingRigs.length - 1; i >= 0; i--) {
+      const item = this.retreatingRigs[i];
+      item.rig.update(dt);
+      if (item.done) {
+        this.entityLayer.removeChild(item.rig.view);
+        item.rig.destroy();
+        this.retreatingRigs.splice(i, 1);
+      }
+    }
   }
 
   private drawRoutes(): void {
@@ -458,6 +514,22 @@ export class DessertBoardRenderer {
 
     for (const [id, view] of this.operatorViews.entries()) {
       if (!aliveIds.has(id)) {
+        const rig = this.operatorRigs.get(id);
+        if (rig) {
+          this.operatorRigs.delete(id);
+          // Reparent rig view to entityLayer at world position so retreat animation finishes smoothly
+          rig.view.position.set(view.x + rig.view.x, view.y + rig.view.y);
+          this.entityLayer.addChild(rig.view);
+          const item = { rig, done: false };
+          this.retreatingRigs.push(item);
+          rig.play('retreat', {
+            forceRestart: true,
+            onComplete: () => {
+              item.done = true;
+            },
+          });
+        }
+        this.prevOpTimers.delete(id);
         this.entityLayer.removeChild(view);
         view.destroy({ children: true });
         this.operatorViews.delete(id);
@@ -480,64 +552,78 @@ export class DessertBoardRenderer {
     const body = new Container();
     body.label = 'body';
 
-    const g = new Graphics();
-    const outline = hexToNum(op.def.visual.outlineColor);
-    const primary = hexToNum(op.def.visual.primaryColor);
-    const secondary = hexToNum(op.def.visual.secondaryColor);
-    const cheek = hexToNum(op.def.visual.cheekColor);
+    if (op.def.id === 'op-croissant' && this.croissantRigAssets) {
+      const rig = new DessertRigPlayer(CROISSANT_RIG_DEF, this.croissantRigAssets);
+      rig.setExpressionHeadTextures(this.croissantExprHeads);
+      rig.setScale(0.5);
+      rig.view.position.set(0, 21);
+      rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');
+      body.addChild(rig.view);
+      this.operatorRigs.set(op.instanceId, rig);
+      this.prevOpTimers.set(op.instanceId, {
+        attack: op.attackAnimTimer,
+        hit: op.hitFlashTimer,
+      });
+    } else {
+      const g = new Graphics();
+      const outline = hexToNum(op.def.visual.outlineColor);
+      const primary = hexToNum(op.def.visual.primaryColor);
+      const secondary = hexToNum(op.def.visual.secondaryColor);
+      const cheek = hexToNum(op.def.visual.cheekColor);
 
-    // Shadow
-    g.ellipse(0, 19, 20, 7).fill({ color: 0x5c3d2e, alpha: 0.18 });
+      // Shadow
+      g.ellipse(0, 19, 20, 7).fill({ color: 0x5c3d2e, alpha: 0.18 });
 
-    // Chibi squishy body
-    g.roundRect(-20, -18, 40, 38, 18)
-      .fill({ color: primary })
-      .stroke({ width: 3, color: outline });
+      // Chibi squishy body
+      g.roundRect(-20, -18, 40, 38, 18)
+        .fill({ color: primary })
+        .stroke({ width: 3, color: outline });
 
-    // Motif hat / accessory
-    if (op.def.visual.motif === 'croissant') {
-      g.ellipse(-10, -18, 9, 6).fill({ color: secondary }).stroke({ width: 2.5, color: outline });
-      g.ellipse(10, -18, 9, 6).fill({ color: secondary }).stroke({ width: 2.5, color: outline });
-    } else if (op.def.visual.motif === 'strawberry') {
-      g.roundRect(-13, -24, 26, 11, 5)
-        .fill({ color: 0xffffff })
-        .stroke({ width: 2.5, color: outline });
-      g.circle(0, -19, 3.5).fill({ color: secondary });
-    } else if (op.def.visual.motif === 'macaron') {
-      g.roundRect(-16, -23, 32, 9, 5)
-        .fill({ color: secondary })
-        .stroke({ width: 2.5, color: outline });
-    } else if (op.def.visual.motif === 'pudding') {
-      // Caramel pudding cap + mini shield crest
-      g.roundRect(-17, -23, 34, 9, 4)
-        .fill({ color: secondary })
-        .stroke({ width: 2.5, color: outline });
-      g.circle(0, -14, 4).fill({ color: 0xfff8ec }).stroke({ width: 1.5, color: outline });
-    } else if (op.def.visual.motif === 'blueberry') {
-      // Blueberry wizard beret
-      g.poly([
-        { x: -18, y: -15 },
-        { x: 0, y: -27 },
-        { x: 18, y: -15 },
-      ])
-        .fill({ color: secondary })
-        .stroke({ width: 2.5, color: outline });
-      g.circle(0, -27, 3.5).fill({ color: 0xfef08a }).stroke({ width: 1.5, color: outline });
-    } else if (op.def.visual.motif === 'mint') {
-      // Mint leaves hair clip
-      g.ellipse(-8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
-      g.ellipse(8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
+      // Motif hat / accessory
+      if (op.def.visual.motif === 'croissant') {
+        g.ellipse(-10, -18, 9, 6).fill({ color: secondary }).stroke({ width: 2.5, color: outline });
+        g.ellipse(10, -18, 9, 6).fill({ color: secondary }).stroke({ width: 2.5, color: outline });
+      } else if (op.def.visual.motif === 'strawberry') {
+        g.roundRect(-13, -24, 26, 11, 5)
+          .fill({ color: 0xffffff })
+          .stroke({ width: 2.5, color: outline });
+        g.circle(0, -19, 3.5).fill({ color: secondary });
+      } else if (op.def.visual.motif === 'macaron') {
+        g.roundRect(-16, -23, 32, 9, 5)
+          .fill({ color: secondary })
+          .stroke({ width: 2.5, color: outline });
+      } else if (op.def.visual.motif === 'pudding') {
+        // Caramel pudding cap + mini shield crest
+        g.roundRect(-17, -23, 34, 9, 4)
+          .fill({ color: secondary })
+          .stroke({ width: 2.5, color: outline });
+        g.circle(0, -14, 4).fill({ color: 0xfff8ec }).stroke({ width: 1.5, color: outline });
+      } else if (op.def.visual.motif === 'blueberry') {
+        // Blueberry wizard beret
+        g.poly([
+          { x: -18, y: -15 },
+          { x: 0, y: -27 },
+          { x: 18, y: -15 },
+        ])
+          .fill({ color: secondary })
+          .stroke({ width: 2.5, color: outline });
+        g.circle(0, -27, 3.5).fill({ color: 0xfef08a }).stroke({ width: 1.5, color: outline });
+      } else if (op.def.visual.motif === 'mint') {
+        // Mint leaves hair clip
+        g.ellipse(-8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
+        g.ellipse(8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
+      }
+
+      // Squishy Trickcal-style cheeks & eyes
+      g.circle(-11, 3, 4).fill({ color: cheek, alpha: 0.7 });
+      g.circle(11, 3, 4).fill({ color: cheek, alpha: 0.7 });
+      g.circle(-7, -2, 2.8).fill({ color: outline });
+      g.circle(7, -2, 2.8).fill({ color: outline });
+      // Tiny cute smile
+      g.moveTo(-3, 3).lineTo(0, 5.5).lineTo(3, 3).stroke({ width: 2, color: outline });
+
+      body.addChild(g);
     }
-
-    // Squishy Trickcal-style cheeks & eyes
-    g.circle(-11, 3, 4).fill({ color: cheek, alpha: 0.7 });
-    g.circle(11, 3, 4).fill({ color: cheek, alpha: 0.7 });
-    g.circle(-7, -2, 2.8).fill({ color: outline });
-    g.circle(7, -2, 2.8).fill({ color: outline });
-    // Tiny cute smile
-    g.moveTo(-3, 3).lineTo(0, 5.5).lineTo(3, 3).stroke({ width: 2, color: outline });
-
-    body.addChild(g);
 
     // Facing indicator arrow
     const dirGfx = new Graphics();
@@ -568,6 +654,7 @@ export class DessertBoardRenderer {
     const body = view.getChildByLabel('body') as Container;
     const dirArrow = body.getChildByLabel('dirArrow') as Graphics;
     const hud = view.getChildByLabel('hud') as Graphics;
+    const rig = this.operatorRigs.get(op.instanceId);
 
     const dirAngles: Record<Direction, number> = {
       RIGHT: 0,
@@ -577,23 +664,59 @@ export class DessertBoardRenderer {
     };
     dirArrow.rotation = dirAngles[op.direction];
 
-    // Jelly squash & stretch animation
-    let scaleX = 1;
-    let scaleY = 1;
-    if (op.spawnAnimTimer > 0) {
-      const t = op.spawnAnimTimer / 0.25;
-      scaleX = 1 + Math.sin(t * Math.PI) * 0.25;
-      scaleY = 1 - Math.sin(t * Math.PI) * 0.22;
-    } else if (op.attackAnimTimer > 0) {
-      const t = op.attackAnimTimer / 0.18;
-      scaleX = 1 + t * 0.18;
-      scaleY = 1 - t * 0.14;
+    if (rig) {
+      rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');
+      const prev = this.prevOpTimers.get(op.instanceId) ?? { attack: 0, hit: 0 };
+
+      if (
+        !this.skillTriggeredThisFrame.has(op.instanceId) &&
+        op.attackAnimTimer > prev.attack &&
+        rig.getCurrentClipId() !== 'skill'
+      ) {
+        rig.play('attack', { forceRestart: true });
+      }
+      if (op.hitFlashTimer > prev.hit) {
+        rig.triggerHitFlash();
+        if (rig.getCurrentClipId() === 'idle') {
+          rig.play('hit', { forceRestart: true });
+        }
+      }
+      this.prevOpTimers.set(op.instanceId, {
+        attack: op.attackAnimTimer,
+        hit: op.hitFlashTimer,
+      });
+
+      // Spawn jelly bounce on root body only briefly on deploy
+      let scaleX = 1;
+      let scaleY = 1;
+      if (op.spawnAnimTimer > 0) {
+        const t = op.spawnAnimTimer / 0.25;
+        scaleX = 1 + Math.sin(t * Math.PI) * 0.2;
+        scaleY = 1 - Math.sin(t * Math.PI) * 0.16;
+      }
+      body.scale.set(scaleX, scaleY);
+      body.tint = 0xffffff;
+      body.alpha = 1;
+    } else {
+      // Jelly squash & stretch animation for placeholder operators
+      let scaleX = 1;
+      let scaleY = 1;
+      if (op.spawnAnimTimer > 0) {
+        const t = op.spawnAnimTimer / 0.25;
+        scaleX = 1 + Math.sin(t * Math.PI) * 0.25;
+        scaleY = 1 - Math.sin(t * Math.PI) * 0.22;
+      } else if (op.attackAnimTimer > 0) {
+        const t = op.attackAnimTimer / 0.18;
+        scaleX = 1 + t * 0.18;
+        scaleY = 1 - t * 0.14;
+      }
+      body.scale.set(scaleX, scaleY);
+      body.tint = op.hitFlashTimer > 0 ? 0xff8fa3 : 0xffffff;
+      body.alpha = 1;
     }
-    body.scale.set(scaleX, scaleY);
-    body.tint = op.hitFlashTimer > 0 ? 0xff8fa3 : 0xffffff;
-    body.alpha = 1;
 
     // Draw HP bar, primary SP bar, buff rings, block dots, selection highlight
+    const barYOffset = rig ? -13 : 0;
     hud.clear();
     if (isSelected) {
       hud.circle(0, 2, 28).stroke({ width: 3, color: 0xf59e0b, alpha: 0.9 });
@@ -619,8 +742,8 @@ export class DessertBoardRenderer {
 
     // HP Bar
     const hpRatio = Math.max(0, op.hp / op.maxHp);
-    hud.roundRect(-21, -39, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.88 });
-    hud.roundRect(-20, -38, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
+    hud.roundRect(-21, -39 + barYOffset, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.88 });
+    hud.roundRect(-20, -38 + barYOffset, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
 
     // Primary SP Bar (first skill slot preview) + Ready Sparkle indicator if any skill is ready
     if (op.skills.length > 0) {
@@ -633,13 +756,13 @@ export class DessertBoardRenderer {
         : sk.sp >= sk.def.maxSp
           ? 0xfacc15
           : 0x60a5fa;
-      hud.roundRect(-21, -32, 42, 4.5, 2).fill({ color: 0x4a3728, alpha: 0.8 });
-      hud.roundRect(-20, -31.2, 40 * spRatio, 3, 1.5).fill({ color: spColor });
+      hud.roundRect(-21, -32 + barYOffset, 42, 4.5, 2).fill({ color: 0x4a3728, alpha: 0.8 });
+      hud.roundRect(-20, -31.2 + barYOffset, 40 * spRatio, 3, 1.5).fill({ color: spColor });
     }
 
     const hasReadySkill = op.skills.some((s) => !s.isActive && s.sp >= s.def.maxSp);
     if (hasReadySkill) {
-      const bobY = -48 + Math.sin(this.pulseTime * 7) * 2.5;
+      const bobY = -48 + barYOffset + Math.sin(this.pulseTime * 7) * 2.5;
       hud.poly([
         { x: 0, y: bobY - 6 },
         { x: 5, y: bobY },
@@ -655,7 +778,7 @@ export class DessertBoardRenderer {
       for (let i = 0; i < op.def.blockCount; i++) {
         const occupied = i < op.blockedEnemyIds.length;
         const bx = (i - (op.def.blockCount - 1) / 2) * 10;
-        hud.circle(bx, 25, 3.5)
+        hud.circle(bx, 26, 3.5)
           .fill({ color: occupied ? 0xfb7185 : 0xfff8ec })
           .stroke({ width: 1.5, color: 0x5c3d2e });
       }
