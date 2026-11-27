@@ -8,10 +8,11 @@
 
 Suno 非常适合零乐理基础产出高质量游戏配乐，按下面 5 步操作即可稳稳出好听又耐听的 BGM：
 
-### 第 1 步：界面设置（非常关键）
-1. 进入 Suno **Create（创作）** 页面，开启右上角 **`Custom`（自定义模式）**。
-2. **务必打开 `Instrumental`（纯音乐开关）**——开启后不会出现乱入的歌词或人声吟唱。
-3. 模型尽量选最新正式版（如 `v4` / `v4.5`，音色干净、乐器分离度高）。
+### 第 1 步：界面设置（对应新版 Suno 界面）
+1. 进入 Suno **Create（创作）** 页面，顶部标签选 **`Songs`**，下面开关选 **`Advanced`**（你当前截图里已经选中了，这就是新版里的自定义模式）。
+2. **`Lyrics`（歌词框）保持完全空白**：不要输入任何文字——新版界面提示了 `Leave this empty for an instrumental`，**留空就会自动生成纯音乐（无歌词/无人声）**。
+3. 在下方的 **`Styles`（曲风框）** 中填入我们的英文曲风提示词（并且顺手带上 `instrumental, no vocals` 双重保险）。
+4. 底部可选展开 `More Options`（如有 `Exclude styles` 排除框，可填 `vocals, singing, lyrics`；`Title` 填曲名），最后点底部 **`Create`** 即可！
 
 ### 第 2 步：写好 `Style of Music`（曲风框）的 4 个黄金要素
 Suno 的 `Style of Music` 框建议用英文短语，按 **「游戏场景 + 乐器组合 + 情绪节奏 + 循环约束」** 拼接：
@@ -22,27 +23,27 @@ Suno 的 `Style of Music` 框建议用英文短语，按 **「游戏场景 + 乐
 
 1. **主大厅日常曲（`bgm_home.mp3`）—— 暖阳甜品屋下午茶**
    - `Title`：`Pastry Shop Morning Waltz`
-   - `Style of Music`：
+   - `Styles`：
      ```text
-     cozy anime cafe game lobby BGM, warm acoustic guitar, gentle music box, soft marimba, light pizzicato strings, gentle waltz 3/4 rhythm, sweet peaceful relaxing pastry shop atmosphere, steady calm tempo, seamless loopable background music, clean studio mix
+     instrumental, no vocals, cozy anime cafe game lobby BGM, warm acoustic guitar, gentle music box, soft marimba, light pizzicato strings, gentle waltz 3/4 rhythm, sweet peaceful relaxing pastry shop atmosphere, steady calm tempo, seamless loopable background music, clean studio mix
      ```
 2. **选关与图鉴整备曲（`bgm_stages.mp3`）—— 轻快微策略准备**
    - `Title`：`Cream Knight Preparation`
-   - `Style of Music`：
+   - `Styles`：
      ```text
-     lighthearted anime strategy RPG menu BGM, bright piano, playful woodwinds, glockenspiel chimes, soft brushed percussion, upbeat curious mood, clean steady rhythm, loopable video game background music
+     instrumental, no vocals, lighthearted anime strategy RPG menu BGM, bright piano, playful woodwinds, glockenspiel chimes, soft brushed percussion, upbeat curious mood, clean steady rhythm, loopable video game background music
      ```
 3. **普通关卡战斗曲（`bgm_battle.mp3`）—— 元气甜品防线进行曲**
    - `Title`：`Butter Waffle March`
-   - `Style of Music`：
+   - `Styles`：
      ```text
-     upbeat cute fantasy tower defense battle BGM, bouncy pizzicato strings, crisp snare march, cheerful flute, bright marimba, energetic yet cute and non-fatiguing, steady 128 BPM, seamless loopable game combat music
+     instrumental, no vocals, upbeat cute fantasy tower defense battle BGM, bouncy pizzicato strings, crisp snare march, cheerful flute, bright marimba, energetic yet cute and non-fatiguing, steady 128 BPM, seamless loopable game combat music
      ```
 4. **Boss 战 / 高难曲（`bgm_boss.mp3`）—— 焦糖风暴头目战**
    - `Title`：`Caramel Fortress Showdown`
-   - `Style of Music`：
+   - `Styles`：
      ```text
-     anime fantasy boss battle BGM, dramatic strings, harpsichord, energetic orchestral percussion, bright brass accents, urgent thrilling yet colorful fairytale tone, steady 145 BPM, loopable video game boss music
+     instrumental, no vocals, anime fantasy boss battle BGM, dramatic strings, harpsichord, energetic orchestral percussion, bright brass accents, urgent thrilling yet colorful fairytale tone, steady 145 BPM, loopable video game boss music
      ```
 
 ### 第 4 步：挑歌与无缝循环处理
