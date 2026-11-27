@@ -1,4 +1,9 @@
 import type { VoiceLanguage } from './types';
+import {
+  DEFAULT_HOME_WALLPAPER_ID,
+  normalizeHomeWallpaperId,
+  type HomeWallpaperId,
+} from './wallpapers';
 
 export interface StageProgress {
   stars: number; // 1..3
@@ -10,6 +15,7 @@ export interface GameSaveData {
   stageProgress: Record<string, StageProgress>;
   lastSquadIds: string[];
   assistantOperatorId: string;
+  homeWallpaperId: HomeWallpaperId;
   soundMuted: boolean;
   bgmMuted: boolean;
   voiceLanguage: VoiceLanguage;
@@ -30,6 +36,7 @@ const DEFAULT_SAVE: GameSaveData = {
     'op-mint',
   ],
   assistantOperatorId: 'op-croissant',
+  homeWallpaperId: DEFAULT_HOME_WALLPAPER_ID,
   soundMuted: false,
   bgmMuted: false,
   voiceLanguage: 'zh',
@@ -48,6 +55,7 @@ export function loadSaveData(): GameSaveData {
           ? parsed.lastSquadIds
           : [...DEFAULT_SAVE.lastSquadIds],
       assistantOperatorId: parsed.assistantOperatorId ?? DEFAULT_SAVE.assistantOperatorId,
+      homeWallpaperId: normalizeHomeWallpaperId(parsed.homeWallpaperId),
       soundMuted: Boolean(parsed.soundMuted),
       bgmMuted: Boolean(parsed.bgmMuted),
       voiceLanguage: parsed.voiceLanguage === 'ja' ? 'ja' : 'zh',
@@ -95,6 +103,7 @@ export function clearSaveData(): GameSaveData {
     stageProgress: {},
     lastSquadIds: [...DEFAULT_SAVE.lastSquadIds],
     assistantOperatorId: DEFAULT_SAVE.assistantOperatorId,
+    homeWallpaperId: prev.homeWallpaperId,
     soundMuted: prev.soundMuted,
     bgmMuted: prev.bgmMuted,
     voiceLanguage: prev.voiceLanguage,

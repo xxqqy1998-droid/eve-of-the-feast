@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Check, MapPin, Play, Star, Users } from 'lucide-react';
+import { ArrowLeft, Check, MapPin, Star, Users } from 'lucide-react';
+import { UI_DECORS, UI_ICONS } from '../assets/uiAssets';
+import { soundManager } from '../audio/SoundManager';
 import { ENEMY_MAP } from '../data/enemies';
 import { ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATORS } from '../data/operators';
@@ -88,8 +90,11 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
-            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+            onClick={() => {
+              soundManager.playUiClick();
+              onBack();
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
           >
             <ArrowLeft className="h-4 w-4" />
             返回大厅
@@ -101,7 +106,8 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56]">
+        <span className="flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
+          <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
           共 {STAGES.length} 个战区
         </span>
       </header>
@@ -109,7 +115,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
       {/* Content */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
         {/* Left Stage Cards */}
-        <section className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1">
+        <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1.5">
           {STAGES.map((stage) => {
             const active = stage.id === selectedStage.id;
             const stProg = saveData.stageProgress[stage.id];
@@ -119,15 +125,26 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
               <button
                 key={stage.id}
                 type="button"
-                onClick={() => setSelectedStageId(stage.id)}
-                className={`flex cursor-pointer flex-col gap-2 rounded-3xl border-3 p-4 text-left transition ${
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setSelectedStageId(stage.id);
+                }}
+                className={`dessert-btn-jelly flex cursor-pointer flex-col gap-2 rounded-3xl border-3 p-4 text-left ${
                   active
                     ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
-                    : 'border-[#E6CDB2] bg-[#FFFBF5]/80 hover:border-[#E59856] hover:bg-[#FFFDF9]'
+                    : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-xl border border-[#E59856] bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#5C3D2E]">
+                  <span className="flex items-center gap-1.5 rounded-xl border border-[#E59856] bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#5C3D2E]">
+                    {earnedStars >= 3 && (
+                      <img
+                        src={UI_ICONS.victoryCrest}
+                        alt="三星徽章"
+                        className="h-4 w-4 object-contain"
+                        draggable={false}
+                      />
+                    )}
                     {stage.code}
                   </span>
                   <div className="flex items-center gap-0.5">
@@ -254,8 +271,11 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                 {squadIds.length < OPERATORS.length && (
                   <button
                     type="button"
-                    onClick={() => setSquadIds(OPERATORS.map((o) => o.id))}
-                    className="cursor-pointer rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25] transition hover:bg-[#FAD6A5]"
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      setSquadIds(OPERATORS.map((o) => o.id));
+                    }}
+                    className="dessert-chip-pill cursor-pointer rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25] hover:bg-[#FAD6A5]"
                   >
                     全员上阵
                   </button>
@@ -268,8 +288,11 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                     <button
                       key={op.id}
                       type="button"
-                      onClick={() => toggleSquadMember(op.id)}
-                      className={`flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-3 py-2 text-left transition ${
+                      onClick={() => {
+                        soundManager.playUiClick();
+                        toggleSquadMember(op.id);
+                      }}
+                      className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-3 py-2 text-left ${
                         selected
                           ? 'border-[#10B981] bg-[#ECFDF5] shadow-xs'
                           : 'border-[#E6CDB2] bg-[#FFF8EE] opacity-65 hover:opacity-100'
@@ -304,14 +327,28 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
           </div>
 
           {/* Launch Battle Button */}
-          <div className="flex items-center justify-end border-t-2 border-[#F3E1CC] pt-4">
+          <div className="flex items-center justify-between border-t-2 border-[#F3E1CC] pt-4">
+            <img
+              src={UI_DECORS.creamDivider}
+              alt=""
+              className="hidden h-5 w-auto object-contain opacity-80 sm:block"
+              draggable={false}
+            />
             <button
               type="button"
-              onClick={() => onStartBattle(selectedStage, squadIds)}
-              className="flex cursor-pointer items-center gap-2 rounded-2xl border-3 border-[#D97706] bg-[#FDE047] px-8 py-3 text-base font-black text-[#5C3D2E] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FACC15] active:scale-95"
+              onClick={() => {
+                soundManager.playUiClick();
+                onStartBattle(selectedStage, squadIds);
+              }}
+              className="dessert-btn-jelly dessert-btn-shine dessert-btn-shine-auto group flex cursor-pointer items-center gap-2.5 rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] px-7 py-2.5 text-base font-black text-[#5C3D2E] shadow-md hover:shadow-lg"
             >
-              <Play className="h-5 w-5 fill-[#5C3D2E]" />
-              开始作战 · {selectedStage.code}
+              <img
+                src={UI_ICONS.battleEmblem}
+                alt=""
+                className="h-7 w-7 object-contain drop-shadow-2xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+                draggable={false}
+              />
+              <span>开始作战 · {selectedStage.code}</span>
             </button>
           </div>
         </section>

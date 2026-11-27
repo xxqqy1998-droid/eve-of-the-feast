@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Clock,
   Coins,
-  FastForward,
   Heart,
   Pause,
   Play,
@@ -17,12 +16,11 @@ import {
   Swords,
   Trophy,
   Undo2,
-  Volume2,
-  VolumeX,
   Wrench,
   X,
   Zap,
 } from 'lucide-react';
+import { UI_DECORS, UI_ICONS } from '../assets/uiAssets';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
@@ -581,7 +579,7 @@ export function BattleView({
                 e.currentTarget.blur();
                 onExit();
               }}
-              className="flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
               title="撤出并回到关卡选择"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -644,14 +642,21 @@ export function BattleView({
                 e.currentTarget.blur();
                 onToggleMute();
               }}
-              className={`flex cursor-pointer items-center justify-center rounded-2xl border-2 p-1.5 transition active:scale-95 ${
+              className={`dessert-chip-pill flex cursor-pointer items-center justify-center rounded-2xl border-2 p-1.5 ${
                 soundMuted
                   ? 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
                   : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
               }`}
               title={soundMuted ? '开启音效' : '静音音效'}
             >
-              {soundMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              <img
+                src={UI_ICONS.sfx}
+                alt={soundMuted ? '已静音' : '音效开启'}
+                className={`h-4.5 w-4.5 object-contain transition ${
+                  soundMuted ? 'opacity-45 grayscale' : ''
+                }`}
+                draggable={false}
+              />
             </button>
           )}
           <button
@@ -660,7 +665,7 @@ export function BattleView({
               e.currentTarget.blur();
               setShowDebugPanel((prev) => !prev);
             }}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold ${
               showDebugPanel
                 ? 'border-[#8B5CF6] bg-[#EDE9FE] text-[#5B21B6]'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
@@ -677,13 +682,20 @@ export function BattleView({
               e.currentTarget.blur();
               handleToggleSpeed();
             }}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3 py-1 text-xs font-extrabold ${
               snapshot.timeScale === 2
-                ? 'border-[#F59E0B] bg-[#FEF08A] text-[#78350F]'
+                ? 'border-[#F59E0B] bg-[#FEF08A] text-[#78350F] shadow-xs'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
             }`}
           >
-            <FastForward className="h-3.5 w-3.5" />
+            <img
+              src={UI_ICONS.speed2x}
+              alt="倍速"
+              className={`h-4.5 w-4.5 object-contain transition ${
+                snapshot.timeScale === 2 ? 'scale-110' : 'opacity-80'
+              }`}
+              draggable={false}
+            />
             {snapshot.timeScale}x
           </button>
 
@@ -693,7 +705,7 @@ export function BattleView({
               e.currentTarget.blur();
               handleTogglePause();
             }}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold transition active:scale-95 ${
+            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold ${
               snapshot.isPaused
                 ? 'border-[#FB7185] bg-[#FFE4E6] text-[#9F1239]'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
@@ -710,7 +722,7 @@ export function BattleView({
               e.currentTarget.blur();
               handleRestart();
             }}
-            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
             title="重置本关"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -999,7 +1011,7 @@ export function BattleView({
                         }}
                         className={`w-full rounded-2xl border-2 p-2 text-left transition ${
                           ready
-                            ? 'cursor-pointer border-[#D97706] bg-[#FEF08A]/95 shadow-sm hover:bg-[#FDE047] active:scale-[0.98]'
+                            ? 'dessert-btn-jelly dessert-btn-shine dessert-skill-ready cursor-pointer border-[#D97706] bg-[#FEF08A]/95 hover:bg-[#FDE047]'
                             : skill.isActive
                               ? 'cursor-default border-[#FB7185]/80 bg-[#FFF1F2]/90'
                               : 'cursor-not-allowed border-[#EEDCC5]/85 bg-[#FFF8EE]/85'
@@ -1278,7 +1290,23 @@ export function BattleView({
         {/* Victory / Defeat Modal */}
         {snapshot.phase !== 'playing' && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#4A3728]/40 backdrop-blur-xs">
-            <div className="w-92 rounded-3xl border-4 border-[#E59856] bg-[#FFFBF5] p-6 text-center shadow-2xl">
+            <div className="animate-dessert-pop w-92 rounded-3xl border-4 border-[#E59856] bg-[#FFFBF5] p-6 text-center shadow-2xl">
+              {snapshot.phase === 'victory' && (
+                <div className="relative mx-auto mb-1 flex h-16 w-16 items-center justify-center">
+                  <img
+                    src={UI_DECORS.sparkles}
+                    alt=""
+                    className="animate-dessert-twinkle pointer-events-none absolute -top-2 -right-3 h-8 w-8 object-contain"
+                    draggable={false}
+                  />
+                  <img
+                    src={UI_ICONS.victoryCrest}
+                    alt="胜利徽章"
+                    className="animate-dessert-float h-16 w-16 object-contain drop-shadow-md"
+                    draggable={false}
+                  />
+                </div>
+              )}
               <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] px-3 py-1 text-xs font-extrabold text-[#92400E]">
                 <Shield className="h-3.5 w-3.5" />
                 {snapshot.phase === 'victory' ? '演习大成功' : '甜点防线失守'}
@@ -1303,17 +1331,25 @@ export function BattleView({
               <h2 className="mb-1 text-2xl font-black text-[#4A3728]">
                 {snapshot.phase === 'victory' ? '甜品屋守住啦！' : '差一点点喵...'}
               </h2>
-              <p className="mb-5 text-xs font-medium text-[#8C6D56]">
+              <p className="mb-3 text-xs font-medium text-[#8C6D56]">
                 {snapshot.phase === 'victory'
                   ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
                   : '重新调整一下高台与先锋站位试试看吧~'}
               </p>
+              <div className="mb-4 flex justify-center">
+                <img
+                  src={UI_DECORS.creamDivider}
+                  alt=""
+                  className="h-4 w-auto object-contain opacity-85"
+                  draggable={false}
+                />
+              </div>
               <div className="flex gap-2.5">
                 {onExit && (
                   <button
                     type="button"
                     onClick={onExit}
-                    className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs transition hover:bg-[#FDEBD2] active:scale-95"
+                    className="dessert-chip-pill flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs hover:bg-[#FDEBD2]"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     返回选关
@@ -1322,7 +1358,7 @@ export function BattleView({
                 <button
                   type="button"
                   onClick={handleRestart}
-                  className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-[#FAD6A5] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-sm transition hover:bg-[#F5C586] active:scale-95"
+                  className="dessert-btn-jelly dessert-btn-shine flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FAD6A5] to-[#FEF08A] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-sm"
                 >
                   <RotateCcw className="h-4 w-4" />
                   再玩一局

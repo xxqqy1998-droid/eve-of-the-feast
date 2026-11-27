@@ -36,6 +36,177 @@ body,
   animation: dessert-float 3.6s ease-in-out infinite;
 }
 
+@keyframes dessert-twinkle {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.94) rotate(-4deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06) rotate(5deg);
+  }
+}
+
+.animate-dessert-twinkle {
+  animation: dessert-twinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes dessert-seal-float {
+  0%,
+  100% {
+    transform: scale(1) rotate(-3deg);
+  }
+  50% {
+    transform: scale(1.04) rotate(3deg);
+  }
+}
+
+.animate-dessert-seal {
+  animation: dessert-seal-float 3.2s ease-in-out infinite;
+}
+
+@keyframes dessert-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-dessert-pop {
+  animation: dessert-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dessert-wallpaper-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-dessert-wallpaper {
+  animation: dessert-wallpaper-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dessert-shine-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%,
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes dessert-skill-pulse {
+  0%,
+  100% {
+    box-shadow: 0 2px 10px rgba(217, 119, 6, 0.22);
+  }
+  50% {
+    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.48);
+  }
+}
+
+.dessert-skill-ready {
+  animation: dessert-skill-pulse 1.8s ease-in-out infinite;
+}
+
+/* Squishy pastry tactile button micro-interactions */
+.dessert-btn-jelly {
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.22s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.dessert-btn-jelly:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.012);
+}
+
+.dessert-btn-jelly:active:not(:disabled) {
+  transform: translateY(0) scale(0.968);
+}
+
+.dessert-chip-pill {
+  transition:
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.dessert-chip-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(139, 92, 56, 0.14);
+}
+
+.dessert-chip-pill:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Diagonal caramel/cream shine sweep across primary CTA buttons */
+.dessert-btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.dessert-btn-shine::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0 auto 0 -30%;
+  width: 36%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 253, 249, 0.52) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-140%) skewX(-22deg);
+  opacity: 0;
+}
+
+.dessert-btn-shine:hover::after {
+  opacity: 1;
+  transition:
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+  transform: translateX(420%) skewX(-22deg);
+}
+
+.dessert-btn-shine-auto::after {
+  opacity: 0.9;
+  animation: dessert-shine-sweep 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dessert-float,
+  .animate-dessert-twinkle,
+  .animate-dessert-seal,
+  .animate-dessert-pop,
+  .animate-dessert-wallpaper,
+  .dessert-skill-ready,
+  .dessert-btn-shine-auto::after {
+    animation: none !important;
+  }
+
+  .dessert-btn-jelly,
+  .dessert-chip-pill {
+    transition: background-color 0.15s ease, border-color 0.15s ease !important;
+    transform: none !important;
+  }
+}
+
 /* Soft cream scrollbars */
 ::-webkit-scrollbar {
   width: 7px;

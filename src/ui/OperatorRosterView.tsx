@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Crosshair, Mic, Shield, Sparkles, Swords, Volume2 } from 'lucide-react';
+import { UI_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { computeOperatorStats, type StatModifier } from '../core/StatPipeline';
 import {
@@ -273,12 +274,21 @@ export function OperatorRosterView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
-            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:bg-[#FDEBD2] active:scale-95"
+            onClick={() => {
+              soundManager.playUiClick();
+              onBack();
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
           >
             <ArrowLeft className="h-4 w-4" />
             返回大厅
           </button>
+          <img
+            src={UI_ICONS.operatorsBook}
+            alt=""
+            className="h-9 w-9 shrink-0 object-contain drop-shadow-2xs"
+            draggable={false}
+          />
           <div>
             <h1 className="text-lg font-black text-[#4A3728]">干员档案列表</h1>
             <p className="text-[11px] font-medium text-[#8C6D56]">
@@ -303,15 +313,16 @@ export function OperatorRosterView({
                 key={op.id}
                 type="button"
                 onClick={() => {
+                  soundManager.playUiClick();
                   setSelectedId(op.id);
                   setPortraitMode('e1');
                   setActiveVoSlot(null);
                   setPreviewSkillIndex(null);
                 }}
-                className={`flex cursor-pointer items-center gap-3 rounded-3xl border-3 p-3 text-left transition ${
+                className={`dessert-btn-jelly flex cursor-pointer items-center gap-3 rounded-3xl border-3 p-3 text-left ${
                   active
                     ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
-                    : 'border-[#E6CDB2] bg-[#FFFBF5]/80 hover:border-[#E59856] hover:bg-[#FFFDF9]'
+                    : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
                 }`}
               >
                 <div className="flex h-15 w-15 shrink-0 items-center justify-center rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
@@ -376,8 +387,11 @@ export function OperatorRosterView({
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => setPortraitMode(item.key)}
-                  className={`cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setPortraitMode(item.key);
+                  }}
+                  className={`dessert-chip-pill cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-extrabold ${
                     isSelected
                       ? 'bg-[#F59E0B] text-white shadow-xs'
                       : 'text-[#785A43] hover:bg-[#FDEBD2]'
@@ -681,10 +695,19 @@ export function OperatorRosterView({
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={onToggleVoiceLanguage}
-                    className="cursor-pointer rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/90 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] transition hover:border-[#F59E0B]"
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      onToggleVoiceLanguage();
+                    }}
+                    className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/95 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] hover:border-[#F59E0B]"
                   >
-                    语种：{voiceLanguage === 'ja' ? '日本語' : '中文'}
+                    <img
+                      src={UI_ICONS.voiceLang}
+                      alt=""
+                      className="h-3.5 w-3.5 object-contain"
+                      draggable={false}
+                    />
+                    <span>语种：{voiceLanguage === 'ja' ? '日本語' : '中文'}</span>
                   </button>
                   <span className="rounded-full bg-[#FFFDF9]/80 px-2 py-0.5 text-[10px] font-bold text-[#8C6D56]">
                     {selected.voiceLines ? '点击试听配音' : '待实装台词'}
@@ -707,7 +730,7 @@ export function OperatorRosterView({
                         soundManager.playUiClick();
                         soundManager.playVoice(selected.id, slot, entry);
                       }}
-                      className={`flex items-start justify-between gap-2 rounded-2xl border-2 p-2.5 text-left backdrop-blur-[2px] transition ${
+                      className={`dessert-chip-pill flex items-start justify-between gap-2 rounded-2xl border-2 p-2.5 text-left backdrop-blur-[2px] ${
                         !entry
                           ? 'cursor-not-allowed border-[#EDE0D0]/80 bg-[#FAF4EC]/55 opacity-55'
                           : isActive
@@ -754,8 +777,11 @@ export function OperatorRosterView({
           </div>
           <button
             type="button"
-            onClick={() => setRoleFilter('all')}
-            className={`cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black transition ${
+            onClick={() => {
+              soundManager.playUiClick();
+              setRoleFilter('all');
+            }}
+            className={`dessert-chip-pill cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black ${
               roleFilter === 'all'
                 ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F] shadow-xs'
                 : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
@@ -771,8 +797,11 @@ export function OperatorRosterView({
             <button
               key={role}
               type="button"
-              onClick={() => setRoleFilter(role)}
-              className={`cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black transition ${
+              onClick={() => {
+                soundManager.playUiClick();
+                setRoleFilter(role);
+              }}
+              className={`dessert-chip-pill cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black ${
                 roleFilter === role
                   ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F] shadow-xs'
                   : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'

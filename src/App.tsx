@@ -14,6 +14,7 @@ import {
 } from './data/saveStore';
 import { SANDBOX_STAGE } from './data/stages';
 import type { StageDef } from './data/types';
+import type { HomeWallpaperId } from './data/wallpapers';
 import { BattleView } from './ui/BattleView';
 import { HomeView } from './ui/HomeView';
 import { OperatorRosterView } from './ui/OperatorRosterView';
@@ -101,6 +102,14 @@ export function App() {
     });
   }, []);
 
+  const handleChangeWallpaper = useCallback((homeWallpaperId: HomeWallpaperId) => {
+    setSaveData((prev) => {
+      const updated = { ...prev, homeWallpaperId };
+      writeSaveData(updated);
+      return updated;
+    });
+  }, []);
+
   const handleResetSave = useCallback(() => {
     const fresh = clearSaveData();
     setSaveData(fresh);
@@ -152,6 +161,7 @@ export function App() {
       onGoOperators={() => setScreen('operators')}
       onGoRigLab={() => setScreen('riglab')}
       onChangeAssistant={handleChangeAssistant}
+      onChangeWallpaper={handleChangeWallpaper}
       onToggleMute={handleToggleMute}
       onToggleBgmMute={handleToggleBgmMute}
       onToggleVoiceLanguage={handleToggleVoiceLanguage}

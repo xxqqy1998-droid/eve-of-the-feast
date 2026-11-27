@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_HOME_WALLPAPER_ID,
+  HOME_WALLPAPERS,
+  getHomeWallpaperDef,
+  isHomeWallpaperId,
+  normalizeHomeWallpaperId,
+} from '../../data/wallpapers';
+import { loadSaveData, writeSaveData } from '../../data/saveStore';
+import { AssetLifecycleManager } from '../AssetLifecycleManager';
+import { UI_DECORS, UI_ICONS, acquireHomeWallpaper, hasWallpaperLoader } from '../uiAssets';
+
+describe('UI assets & home wallpapers', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, val: string) => {
+        store.set(key, val);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+      clear: () => {
+        store.clear();
+      },
+    });
+  });
+
+  it('registers all 4 home wallpaper presets, lazy loaders, and UI sprite bundles', () => {
+    expect(HOME_WALLPAPERS).toHaveLength(4);
+    for (const wp of HOME_WALLPAPERS) {
+      expect(isHomeWallpaperId(wp.id)).toBe(true);
+      expect(hasWallpaperLoader(wp.id)).toBe(true);
+      expect(getHomeWallpaperDef(wp.id).name).toBe(wp.name);
+    }
+    expect(normalizeHomeWallpaperId('unknown-bg')).toBe(DEFAULT_HOME_WALLPAPER_ID);
+    expect(Object.keys(UI_ICONS)).toHaveLength(10);
+    expect(Object.keys(UI_DECORS)).toHaveLength(4);
+  });
+
+  it('lazy-loads wallpapers on demand via AssetScope LRU cache without loading unused presets', async () => {
+    const mgr = new AssetLifecycleManager({ maxIdleLruEntries: 2 });
+    const dayLoader = vi.fn(async () => 'url:day');
+    const nightLoader = vi.fn(async () => 'url:night');
+    const gardenLoader = vi.fn(async () => 'url:garden');
+    const loungeLoader = vi.fn(async () => 'url:lounge');
+
+    const overrides = {
+      'patisserie-day': dayLoader,
+      'patisserie-evening': nightLoader,
+      'garden-terrace': gardenLoader,
+      'command-lounge': loungeLoader,
+    };
+
+    const scope = mgr.createScope('home-view');
+    const urlDay = await acquireHomeWallpaper(scope, 'patisserie-day', overrides);
+    expect(urlDay).toBe('url:day');
+    expect(dayLoader).toHaveBeenCalledTimes(1);
+    expect(nightLoader).not.toHaveBeenCalled();
+    expect(gardenLoader).not.toHaveBeenCalled();
+    expect(loungeLoader).not.toHaveBeenCalled();
+
+    const urlNight = await acquireHomeWallpaper(scope, 'patisserie-evening', overrides);
+    expect(urlNight).toBe('url:night');
+    expect(nightLoader).toHaveBeenCalledTimes(1);
+
+    // Re-acquiring cached wallpaper hits cache without extra load
+    const urlDayAgain = await acquireHomeWallpaper(scope, 'patisserie-day', overrides);
+    expect(urlDayAgain).toBe('url:day');
+    expect(dayLoader).toHaveBeenCalledTimes(1);
+
+    scope.dispose();
+    expect(mgr.getRefCount('wallpaper:patisserie-day')).toBe(0);
+    expect(mgr.getRefCount('wallpaper:patisserie-evening')).toBe(0);
+  });
+
+  it('persists selected homeWallpaperId in localStorage and falls back safely on invalid values', () => {
+    const initial = loadSaveData();
+    expect(initial.homeWallpaperId).toBe(DEFAULT_HOME_WALLPAPER_ID);
+
+    writeSaveData({
+      ...initial,
+      homeWallpaperId: 'patisserie-evening',
+    });
+    expect(loadSaveData().homeWallpaperId).toBe('patisserie-evening');
+
+    localStorage.setItem(
+      'dessert_defense_save_v1',
+      JSON.stringify({ homeWallpaperId: 'corrupted-id', soundMuted: true }),
+    );
+    const recovered = loadSaveData();
+    expect(recovered.homeWallpaperId).toBe(DEFAULT_HOME_WALLPAPER_ID);
+    expect(recovered.soundMuted).toBe(true);
+  });
+});
