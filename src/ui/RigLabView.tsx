@@ -12,9 +12,10 @@ import {
 } from 'lucide-react';
 import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
 import {
-  createCroissantPartAssets,
-  type RigPartAssetEntry,
-} from '../render/rig/croissantPlaceholderTextures';
+  CROISSANT_STATIC_THUMBNAILS,
+  loadCroissantCutoutAssets,
+} from '../render/rig/croissantCutoutAssets';
+import type { RigPartAssetEntry } from '../render/rig/croissantPlaceholderTextures';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
 import type { ExpressionMood, RigModParameters } from '../render/rig/types';
 
@@ -42,10 +43,6 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   const stageHostRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<DessertRigPlayer | null>(null);
 
-  const [partAssets] = useState<Record<string, RigPartAssetEntry>>(() =>
-    createCroissantPartAssets(),
-  );
-
   const [activeClip, setActiveClip] = useState<string>('idle');
   const [selectedVariantId, setSelectedVariantId] = useState<string>(
     CROISSANT_RIG_DEF.variants[0].id,
@@ -56,7 +53,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   const [aspd, setAspd] = useState<number>(100);
   const [mood, setMood] = useState<ExpressionMood>('normal');
   const [facing, setFacing] = useState<'right' | 'left'>('right');
-  const [zoomScale, setZoomScale] = useState<number>(2.2);
+  const [zoomScale, setZoomScale] = useState<number>(1.85);
   const [showBones, setShowBones] = useState<boolean>(false);
   const [autoCombatDemo, setAutoCombatDemo] = useState<boolean>(false);
   const [hitPulseCount, setHitPulseCount] = useState<number>(0);
@@ -78,14 +75,17 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     let player: DessertRigPlayer | null = null;
 
     const init = async () => {
-      await app.init({
-        width: 520,
-        height: 420,
-        backgroundAlpha: 0,
-        antialias: true,
-        resolution: window.devicePixelRatio || 1,
-        autoDensity: true,
-      });
+      const [assets] = await Promise.all([
+        loadCroissantCutoutAssets(),
+        app.init({
+          width: 520,
+          height: 420,
+          backgroundAlpha: 0,
+          antialias: true,
+          resolution: window.devicePixelRatio || 1,
+          autoDensity: true,
+        }),
+      ]);
 
       if (disposed) {
         app.destroy(true);
@@ -101,7 +101,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       // Draw a cozy dessert pedestal grid under the character
       const stageBg = new Graphics();
       const cx = 260;
-      const cy = 285;
+      const cy = 322;
       // 3-tile dessert floor strip
       for (let i = -1; i <= 1; i++) {
         const tx = cx + i * 96 - 44;
@@ -115,7 +115,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       stageBg.ellipse(cx, cy + 2, 42, 14).stroke({ width: 2, color: 0xf59e0b, alpha: 0.45 });
       app.stage.addChild(stageBg);
 
-      player = new DessertRigPlayer(CROISSANT_RIG_DEF, partAssets);
+      player = new DessertRigPlayer(CROISSANT_RIG_DEF, assets as Record<string, RigPartAssetEntry>);
       player.view.position.set(cx, cy);
       player.setScale(zoomScale);
       player.setShowBones(showBones);
@@ -142,7 +142,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     };
     // Run once on mount; live state sync handled in dedicated effects below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [partAssets]);
+  }, []);
 
   useEffect(() => {
     playerRef.current?.setVariantConfig(params, selectedVariant.clipOverrides ?? {});
@@ -232,14 +232,15 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   }, [params, selectedVariant]);
 
   const partList = useMemo(() => {
+    const thumbMap = Object.fromEntries(CROISSANT_STATIC_THUMBNAILS.map((t) => [t.partId, t]));
     return CROISSANT_RIG_DEF.bones
       .filter((b) => Boolean(b.partId))
       .map((b) => ({
         bone: b,
-        asset: partAssets[b.partId!],
+        asset: thumbMap[b.partId!],
       }))
       .sort((a, b) => b.bone.zIndex - a.bone.zIndex);
-  }, [partAssets]);
+  }, []);
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-[#FFF9F0] via-[#FCEFD9] to-[#F7E0C4] text-[#4A3728]">
@@ -262,7 +263,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
               </span>
             </div>
             <p className="text-[11px] font-semibold text-[#8C6D56]">
-              验证 10 部件分层骨骼、模板复用 + 关键帧差分补丁，当前加载占位图集（待接入 GPT 精绘拆件）
+              已接入 GPT 精绘 10 部件透明切片 · 实机验证 Trickcal 甜品动骨基调与关键帧差分
             </p>
           </div>
         </div>
@@ -299,11 +300,11 @@ export function RigLabView({ onBack }: RigLabViewProps) {
               </button>
               <button
                 type="button"
-                onClick={() => setZoomScale((z) => (z > 1.5 ? 1.0 : 2.2))}
+                onClick={() => setZoomScale((z) => (z > 1.4 ? 1.0 : 1.85))}
                 className="flex cursor-pointer items-center gap-1 rounded-xl border border-[#E2C7A8] bg-[#FFF9F0] px-2.5 py-1 text-[11px] font-bold text-[#5C3D2E] hover:bg-[#FDEBD2]"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
-                {zoomScale > 1.5 ? '2.2x 检视' : '1.0x 实战'}
+                {zoomScale > 1.4 ? '1.85x 检视' : '1.0x 实战'}
               </button>
               <button
                 type="button"
@@ -540,7 +541,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
               >
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E5C199] bg-white p-1">
                   <img
-                    src={asset.imageUrl}
+                    src={asset.url}
                     alt={asset.label}
                     className="max-h-full max-w-full object-contain"
                   />

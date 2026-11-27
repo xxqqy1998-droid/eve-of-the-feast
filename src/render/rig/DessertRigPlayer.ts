@@ -337,9 +337,11 @@ export class DessertRigPlayer {
         const rot = Math.atan2(worldMat.b, worldMat.a);
         const worldScaleX = Math.hypot(worldMat.a, worldMat.b);
         const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
-        // Offset (0, -30) in head local space
-        const ox = worldMat.tx + (-30) * worldMat.c;
-        const oy = worldMat.ty + (-30) * worldMat.d;
+        // Eye region center in 3/4 head local space (pivot is at chin/neck bottom)
+        const lx = 8;
+        const ly = -14;
+        const ox = worldMat.tx + lx * worldMat.a + ly * worldMat.c;
+        const oy = worldMat.ty + lx * worldMat.b + ly * worldMat.d;
         this.expressionLayer.position.set(ox, oy);
         this.expressionLayer.rotation = rot;
         this.expressionLayer.scale.set(worldScaleX, worldScaleY);
@@ -363,49 +365,49 @@ export class DessertRigPlayer {
 
     if (effectiveMood === 'blink') {
       this.expressionGfx
-        .roundRect(-18, -9, 14, 9, 4)
-        .fill({ color: 0xffefe0 })
-        .roundRect(4, -9, 14, 9, 4)
-        .fill({ color: 0xffefe0 });
+        .roundRect(-16, -6, 12, 11, 4)
+        .fill({ color: 0xfdd5c3 })
+        .roundRect(5, -6, 10, 11, 4)
+        .fill({ color: 0xfdd5c3 });
       this.expressionGfx
-        .moveTo(-16, -4)
-        .quadraticCurveTo(-11, -1, -6, -4)
-        .moveTo(6, -4)
-        .quadraticCurveTo(11, -1, 16, -4)
-        .stroke({ width: 2.2, color: 0x5c3d2e });
+        .moveTo(-15, 0)
+        .quadraticCurveTo(-10, 3, -5, 0)
+        .moveTo(6, 0)
+        .quadraticCurveTo(10, 3, 14, 0)
+        .stroke({ width: 2.3, color: 0x4c1f0e });
     } else if (effectiveMood === 'happy') {
       this.expressionGfx
-        .roundRect(-18, -10, 14, 11, 4)
-        .fill({ color: 0xffefe0 })
-        .roundRect(4, -10, 14, 11, 4)
-        .fill({ color: 0xffefe0 });
+        .roundRect(-16, -6, 12, 11, 4)
+        .fill({ color: 0xfdd5c3 })
+        .roundRect(5, -6, 10, 11, 4)
+        .fill({ color: 0xfdd5c3 });
       this.expressionGfx
-        .moveTo(-16, -3)
-        .quadraticCurveTo(-11, -9, -6, -3)
-        .moveTo(6, -3)
-        .quadraticCurveTo(11, -9, 16, -3)
-        .stroke({ width: 2.4, color: 0x5c3d2e });
+        .moveTo(-15, 1)
+        .quadraticCurveTo(-10, -5, -5, 1)
+        .moveTo(6, 1)
+        .quadraticCurveTo(10, -5, 14, 1)
+        .stroke({ width: 2.4, color: 0x4c1f0e });
     } else if (effectiveMood === 'focus') {
       this.expressionGfx
-        .moveTo(-16, -11)
-        .lineTo(-5, -8)
-        .moveTo(16, -11)
-        .lineTo(5, -8)
-        .stroke({ width: 2.4, color: 0x5c3d2e });
+        .moveTo(-16, -9)
+        .lineTo(-5, -6)
+        .moveTo(15, -9)
+        .lineTo(6, -6)
+        .stroke({ width: 2.4, color: 0x4c1f0e });
     } else if (effectiveMood === 'hurt') {
       this.expressionGfx
-        .roundRect(-18, -10, 14, 11, 4)
-        .fill({ color: 0xffefe0 })
-        .roundRect(4, -10, 14, 11, 4)
-        .fill({ color: 0xffefe0 });
+        .roundRect(-16, -6, 12, 11, 4)
+        .fill({ color: 0xfdd5c3 })
+        .roundRect(5, -6, 10, 11, 4)
+        .fill({ color: 0xfdd5c3 });
       this.expressionGfx
-        .moveTo(-16, -8)
-        .lineTo(-8, -4)
-        .lineTo(-16, 0)
-        .moveTo(16, -8)
-        .lineTo(8, -4)
-        .lineTo(16, 0)
-        .stroke({ width: 2.3, color: 0x5c3d2e });
+        .moveTo(-15, -4)
+        .lineTo(-7, 0)
+        .lineTo(-15, 4)
+        .moveTo(14, -4)
+        .lineTo(7, 0)
+        .lineTo(14, 4)
+        .stroke({ width: 2.3, color: 0x4c1f0e });
     }
   }
 
