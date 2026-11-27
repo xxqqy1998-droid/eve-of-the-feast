@@ -119,6 +119,8 @@ export interface OperatorInstance {
   skills: SkillInstance[];
   buffs: BuffInstance[];
   blockedEnemyIds: string[];
+  /** Whether enemy ranged attacks are currently blocked from locking onto this operator */
+  isCamouflaged: boolean;
   lastTargetX?: number | null;
   hitFlashTimer: number;
   attackAnimTimer: number;
@@ -144,6 +146,8 @@ export interface EnemyInstance {
   windupIsRanged: boolean;
   computedStats: EnemyComputedStats;
   blockedByOperatorId: string | null;
+  /** True when enemy is not stealth, is blocked, or is uncovered by a stealth-reveal aura */
+  isRevealed: boolean;
   isAttackingRanged: boolean;
   attackPauseTimer: number;
   facingLeft: boolean;

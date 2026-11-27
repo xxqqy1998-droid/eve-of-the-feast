@@ -227,7 +227,7 @@ export function computeOperatorStats(
     attackInterval: def.attackInterval * (100 / Math.max(20, aspd.final)),
     blockCount: computeStatDetail('blockCount', def.blockCount, applicable),
     weight: computeStatDetail('weight', 1, applicable),
-    tauntLevel: computeStatDetail('tauntLevel', 0, applicable),
+    tauntLevel: computeStatDetail('tauntLevel', def.tauntLevel ?? 0, applicable),
     cost: computeStatDetail('cost', def.cost, applicable),
     redeployTime: computeStatDetail('redeployTime', def.redeployTime, applicable),
     retreatRefundRate: computeStatDetail('retreatRefundRate', 0.5, applicable),

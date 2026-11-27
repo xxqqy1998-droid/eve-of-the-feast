@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
-import { DUAL_LANE_STAGE, FORTRESS_STAGE, SANDBOX_STAGE } from '../../data/stages';
+import { DUAL_LANE_STAGE, FORTRESS_STAGE, SANDBOX_STAGE, SHADOW_MAZE_STAGE } from '../../data/stages';
 import type { StageDef } from '../../data/types';
 import { BattleEngine } from '../BattleEngine';
 
@@ -602,5 +602,116 @@ describe('BattleEngine core rules & regression simulations', () => {
     // Within just 0.35s (far earlier than the remaining >0.6s cooldown), empowered AA #2 lands!
     advanceEngine(engine, 0.35);
     expect(engine.getSnapshot().enemies[0].hp).toBeLessThan(afterFirstHitHp);
+  });
+
+  it('integrates stealth/reveal, camouflage windup cancellation, and dual-end taunt matrix in live combat', () => {
+    // 1. Stealth enemy stays untargetable until revealed by Mint, and loses targetability again if Mint retreats mid-windup
+    const stealthStage = createCustomStage({
+      initialCost: 60,
+      spawns: [
+        { id: 's-stealth', enemyId: 'enemy-truffle-assassin', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const stealthEngine = new BattleEngine(stealthStage, ['op-macaron', 'op-mint']);
+    stealthEngine.deployOperator('op-macaron', 2, 0, 'LEFT');
+    advanceEngine(stealthEngine, 0.6);
+    expect(stealthEngine.getSnapshot().enemies[0].isRevealed).toBe(false);
+    expect(stealthEngine.getSnapshot().operators[0].attackState).toBe('idle');
+
+    // Deploy Mint at (1,0) facing DOWN/LEFT -> covers (1,1), revealing stealth assassin!
+    const mint = stealthEngine.deployOperator('op-mint', 1, 0, 'DOWN')!;
+    advanceEngine(stealthEngine, 0.15);
+    let sSnap = stealthEngine.getSnapshot();
+    expect(sSnap.enemies[0].isRevealed).toBe(true);
+    const macaronInstance = sSnap.operators.find((o) => o.def.id === 'op-macaron')!;
+    expect(macaronInstance.attackState).toBe('windup');
+
+    // Retreat Mint mid-macaron windup -> assassin drops back into stealth & macaron's windup cancels cleanly!
+    expect(stealthEngine.retreatOperator(mint.instanceId)).toBe(true);
+    stealthEngine.step(0.05);
+    sSnap = stealthEngine.getSnapshot();
+    expect(sSnap.enemies[0].isRevealed).toBe(false);
+    expect(sSnap.operators[0].attackState).toBe('idle');
+
+    // 2. Dual-end taunt: Defender (+1 taunt) overrides later-deployed Medic inside caster range
+    const camoStage = createCustomStage({
+      initialCost: 60,
+      spawns: [
+        { id: 's-caster', enemyId: 'enemy-caster', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const camoEngine = new BattleEngine(camoStage, ['op-pudding', 'op-strawberry']);
+    const defender = camoEngine.deployOperator('op-pudding', 2, 1, 'LEFT')!;
+    const medic = camoEngine.deployOperator('op-strawberry', 2, 0, 'DOWN')!;
+    // Both (2,1) and (2,0) are inside enemy-caster range -> caster locks onto defender (+1 taunt beats deployOrder 2)
+    advanceEngine(camoEngine, 0.55);
+    expect(camoEngine.getSnapshot().enemies[0].windupTargetId).toBe(defender.instanceId);
+
+    // 3. Medic Camouflage skill cancels an incoming enemy-caster ranged windup immediately
+    const soloCamoEngine = new BattleEngine(camoStage, ['op-strawberry']);
+    const soloMedic = soloCamoEngine.deployOperator('op-strawberry', 2, 0, 'DOWN')!;
+    advanceEngine(soloCamoEngine, 0.55);
+    expect(soloCamoEngine.getSnapshot().enemies[0].attackState).toBe('windup');
+    expect(soloCamoEngine.getSnapshot().enemies[0].windupTargetId).toBe(soloMedic.instanceId);
+
+    soloCamoEngine.healAndChargeAllOperators();
+    expect(soloCamoEngine.activateSkill(soloMedic.instanceId, 0)).toBe(true);
+    expect(soloCamoEngine.getSnapshot().operators[0].isCamouflaged).toBe(true);
+    soloCamoEngine.step(0.05);
+    expect(soloCamoEngine.getSnapshot().enemies[0].attackState).toBe('idle');
+    expect(soloCamoEngine.getSnapshot().projectiles.length).toBe(0);
+    // Keeping earlier medic ref used cleanly
+    expect(medic.def.id).toBe('op-strawberry');
+  });
+
+  it('clears SB-04 (暗影糖霜迷阵) to victory with stealth reveal & taunt line', () => {
+    const squad = [
+      'op-croissant',
+      'op-pudding',
+      'op-mint',
+      'op-macaron',
+      'op-blueberry',
+      'op-strawberry',
+    ];
+    const engine = new BattleEngine(SHADOW_MAZE_STAGE, squad);
+
+    const plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
+      { id: 'op-croissant', x: 5, y: 1, dir: 'LEFT', done: false },
+      { id: 'op-pudding', x: 5, y: 3, dir: 'LEFT', done: false },
+      { id: 'op-mint', x: 4, y: 2, dir: 'DOWN', done: false },
+      { id: 'op-macaron', x: 6, y: 2, dir: 'LEFT', done: false },
+      { id: 'op-blueberry', x: 4, y: 4, dir: 'UP', done: false },
+      { id: 'op-strawberry', x: 6, y: 4, dir: 'UP', done: false },
+    ];
+
+    for (let t = 0; t < 150; t += 0.05) {
+      engine.step(0.05);
+      const snap = engine.getSnapshot();
+
+      for (const step of plan) {
+        if (!step.done && snap.cost >= OPERATOR_MAP[step.id].cost) {
+          if (engine.deployOperator(step.id, step.x, step.y, step.dir)) {
+            step.done = true;
+          }
+        }
+      }
+
+      for (const op of snap.operators) {
+        for (let i = 0; i < op.skills.length; i++) {
+          const sk = op.skills[i];
+          if (!sk.isActive && sk.sp >= sk.def.maxSp) {
+            engine.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+
+      if (snap.phase !== 'playing') {
+        break;
+      }
+    }
+
+    const finalSnap = engine.getSnapshot();
+    expect(finalSnap.phase).toBe('victory');
+    expect(finalSnap.life).toBeGreaterThan(0);
   });
 });

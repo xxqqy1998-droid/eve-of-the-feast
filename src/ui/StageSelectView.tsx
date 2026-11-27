@@ -224,6 +224,16 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                             空中
                           </span>
                         )}
+                        {enemy.isStealth && (
+                          <span className="shrink-0 rounded bg-[#F3E8FF] px-1 text-[9px] font-bold text-[#7E22CE]">
+                            隐匿
+                          </span>
+                        )}
+                        {(enemy.tauntLevel ?? 0) > 0 && (
+                          <span className="shrink-0 rounded bg-[#FEF3C7] px-1 text-[9px] font-bold text-[#B45309]">
+                            嘲讽+{enemy.tauntLevel}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-[10px] leading-snug text-[#785A43]">
                         {enemy.description}

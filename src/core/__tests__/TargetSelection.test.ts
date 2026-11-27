@@ -1,0 +1,355 @@
+import { describe, expect, it } from 'vitest';
+import { ENEMY_MAP } from '../../data/enemies';
+import { OPERATOR_MAP } from '../../data/operators';
+import type { EnemyDef, OperatorDef } from '../../data/types';
+import { computeEnemyStats, computeOperatorStats, type StatModifier } from '../StatPipeline';
+import {
+  computeRevealedEnemyIds,
+  selectEnemyTarget,
+  selectOperatorTargets,
+} from '../TargetSelection';
+import type { BuffInstance, EnemyInstance, OperatorInstance } from '../types';
+
+function makeOp(
+  id: string,
+  overrides: {
+    baseId?: string;
+    gridX?: number;
+    gridY?: number;
+    direction?: OperatorInstance['direction'];
+    deployOrder?: number;
+    blockedEnemyIds?: string[];
+    defOverrides?: Partial<OperatorDef>;
+    buffs?: BuffInstance[];
+    modifiers?: StatModifier[];
+  } = {},
+): OperatorInstance {
+  const baseDef = OPERATOR_MAP[overrides.baseId ?? 'op-croissant'];
+  const def: OperatorDef = { ...baseDef, ...overrides.defOverrides };
+  const computedStats = computeOperatorStats(def, overrides.modifiers ?? []);
+  return {
+    instanceId: id,
+    def,
+    gridX: overrides.gridX ?? 2,
+    gridY: overrides.gridY ?? 1,
+    direction: overrides.direction ?? 'LEFT',
+    deployOrder: overrides.deployOrder ?? 1,
+    countsTowardDeployLimit: true,
+    hp: computedStats.maxHp.final,
+    maxHp: computedStats.maxHp.final,
+    attackCooldown: 0,
+    attackState: 'idle',
+    windupRemaining: 0,
+    windupDuration: 0,
+    windupTargetIds: [],
+    computedStats,
+    skills: [],
+    buffs: overrides.buffs ?? [],
+    blockedEnemyIds: overrides.blockedEnemyIds ?? [],
+    isCamouflaged: (overrides.buffs ?? []).some((b) => b.effects.camouflage),
+    hitFlashTimer: 0,
+    attackAnimTimer: 0,
+    spawnAnimTimer: 0,
+  };
+}
+
+function makeEnemy(
+  id: string,
+  overrides: {
+    baseId?: string;
+    x?: number;
+    y?: number;
+    hp?: number;
+    remainingDistance?: number;
+    blockedByOperatorId?: string | null;
+    defOverrides?: Partial<EnemyDef>;
+    buffs?: BuffInstance[];
+    modifiers?: StatModifier[];
+  } = {},
+): EnemyInstance {
+  const baseDef = ENEMY_MAP[overrides.baseId ?? 'enemy-gingerbread'];
+  const def: EnemyDef = { ...baseDef, ...overrides.defOverrides };
+  const computedStats = computeEnemyStats(def, overrides.modifiers ?? []);
+  return {
+    instanceId: id,
+    def,
+    routeId: 'r1',
+    waypoints: [
+      { x: 0, y: 1 },
+      { x: 5, y: 1 },
+    ],
+    nextWaypointIndex: 1,
+    x: overrides.x ?? 1,
+    y: overrides.y ?? 1,
+    hp: overrides.hp ?? computedStats.maxHp.final,
+    maxHp: computedStats.maxHp.final,
+    attackCooldown: 0,
+    attackState: 'idle',
+    windupRemaining: 0,
+    windupDuration: 0,
+    windupTargetId: null,
+    windupIsRanged: false,
+    computedStats,
+    blockedByOperatorId: overrides.blockedByOperatorId ?? null,
+    isRevealed: !def.isStealth,
+    isAttackingRanged: false,
+    attackPauseTimer: 0,
+    facingLeft: false,
+    hitFlashTimer: 0,
+    attackAnimTimer: 0,
+    remainingDistance: overrides.remainingDistance ?? 3,
+    buffs: overrides.buffs ?? [],
+  };
+}
+
+describe('TargetSelection dual-end taunt, priority, stealth/camouflage & reveal matrix', () => {
+  it('filters dead, untargetable, out-of-range, flying (!canTargetAir), and unrevealed stealth enemies', () => {
+    const meleeOp = makeOp('op-1', {
+      baseId: 'op-croissant',
+      gridX: 2,
+      gridY: 1,
+      blockedEnemyIds: ['en-blocked-stealth'],
+    });
+    const attackTiles = [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ];
+
+    const enemies = [
+      makeEnemy('en-dead', { x: 1, y: 1, hp: 0 }),
+      makeEnemy('en-untargetable', { x: 1, y: 1, defOverrides: { untargetable: true } }),
+      makeEnemy('en-flying', { baseId: 'enemy-drone', x: 1, y: 1 }),
+      makeEnemy('en-stealth-hidden', { baseId: 'enemy-truffle-assassin', x: 1, y: 1 }),
+      makeEnemy('en-out-of-range', { x: 4, y: 1 }),
+      makeEnemy('en-blocked-stealth', {
+        baseId: 'enemy-truffle-assassin',
+        x: 2,
+        y: 1,
+        blockedByOperatorId: 'op-1',
+        remainingDistance: 2,
+      }),
+      makeEnemy('en-normal', { x: 1, y: 1, remainingDistance: 3 }),
+    ];
+
+    const revealed = computeRevealedEnemyIds([meleeOp], enemies, 6, 3);
+    expect(revealed.has('en-stealth-hidden')).toBe(false);
+    expect(revealed.has('en-blocked-stealth')).toBe(true);
+
+    const picked = selectOperatorTargets(meleeOp, enemies, attackTiles, revealed, 4);
+    expect(picked.map((e) => e.instanceId)).toEqual(['en-blocked-stealth', 'en-normal']);
+  });
+
+  it('uncovers stealth enemies inside a revealer operator range even when unblocked', () => {
+    const sniper = makeOp('op-sniper', { baseId: 'op-macaron', gridX: 3, gridY: 0 });
+    const mintRevealer = makeOp('op-mint', {
+      baseId: 'op-mint',
+      gridX: 1,
+      gridY: 0,
+      direction: 'RIGHT',
+      defOverrides: {
+        revealsStealth: true,
+        range: [{ dx: 0, dy: 1 }], // facing RIGHT -> (1, 0) + (0, 1) = (1, 1)
+      },
+    });
+
+    const assassin = makeEnemy('en-stealth', {
+      baseId: 'enemy-truffle-assassin',
+      x: 1,
+      y: 1,
+    });
+
+    // Without Mint's reveal zone: sniper cannot target stealth assassin
+    const beforeReveal = computeRevealedEnemyIds([sniper], [assassin], 6, 3);
+    expect(selectOperatorTargets(sniper, [assassin], [{ x: 1, y: 1 }], beforeReveal, 1)).toEqual([]);
+
+    // With Mint active: stealth enemy inside Mint's range is revealed for the whole team
+    const withMint = computeRevealedEnemyIds([sniper, mintRevealer], [assassin], 6, 3);
+    expect(withMint.has('en-stealth')).toBe(true);
+    expect(selectOperatorTargets(sniper, [assassin], [{ x: 1, y: 1 }], withMint, 1).map((e) => e.instanceId)).toEqual([
+      'en-stealth',
+    ]);
+
+    // If Mint gets stunned, her reveal aura suspends immediately
+    const stunnedMint = makeOp('op-mint', {
+      baseId: 'op-mint',
+      gridX: 1,
+      gridY: 0,
+      direction: 'RIGHT',
+      defOverrides: { revealsStealth: true, range: [{ dx: 0, dy: 1 }] },
+      buffs: [
+        {
+          id: 'stun',
+          label: 'Stun',
+          color: '#FACC15',
+          duration: 1,
+          remaining: 1,
+          tickTimer: 0.5,
+          effects: { stun: true },
+        },
+      ],
+    });
+    const whileStunned = computeRevealedEnemyIds([sniper, stunnedMint], [assassin], 6, 3);
+    expect(whileStunned.has('en-stealth')).toBe(false);
+  });
+
+  it('orders operator targets strictly by tauntLevel > targetPriority > blockedBySelf > remainingDistance', () => {
+    const tiles = [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ];
+    const baseOp = (priority: OperatorDef['targetPriority'], blockedIds: string[] = []) =>
+      makeOp('op-dps', {
+        baseId: 'op-macaron',
+        gridX: 3,
+        gridY: 1,
+        blockedEnemyIds: blockedIds,
+        defOverrides: { targetPriority: priority, prioritizeAir: false },
+      });
+
+    const nearNormal = makeEnemy('en-near', { x: 2, y: 1, remainingDistance: 1.0, defOverrides: { def: 300, weight: 1 } });
+    const farTaunt = makeEnemy('en-taunt', { baseId: 'enemy-wafer-taunt', x: 1, y: 1, remainingDistance: 4.0 });
+    const lowDefUnit = makeEnemy('en-squishy', { x: 1, y: 1, remainingDistance: 3.0, defOverrides: { def: 30, weight: 1 } });
+    const heavyUnit = makeEnemy('en-heavy', { x: 1, y: 1, remainingDistance: 3.5, defOverrides: { def: 400, weight: 5 } });
+    const drone = makeEnemy('en-air', { baseId: 'enemy-drone', x: 1, y: 1, remainingDistance: 3.8 });
+    const blockedUnit = makeEnemy('en-blocked', { x: 2, y: 1, remainingDistance: 2.5, blockedByOperatorId: 'op-dps', defOverrides: { def: 200, weight: 1 } });
+
+    const allRevealed = new Set(['en-near', 'en-taunt', 'en-squishy', 'en-heavy', 'en-air', 'en-blocked']);
+
+    // 1. Taunt +1 always beats every other non-taunt target regardless of priority tag
+    expect(
+      selectOperatorTargets(
+        baseOp('air'),
+        [nearNormal, drone, farTaunt],
+        tiles,
+        allRevealed,
+        1,
+      )[0].instanceId,
+    ).toBe('en-taunt');
+
+    // 2. Without taunt override: targetPriority preferences govern order
+    expect(
+      selectOperatorTargets(baseOp('air'), [nearNormal, drone], tiles, allRevealed, 1)[0].instanceId,
+    ).toBe('en-air');
+
+    expect(
+      selectOperatorTargets(baseOp('lowestDef'), [nearNormal, lowDefUnit, heavyUnit], tiles, allRevealed, 1)[0]
+        .instanceId,
+    ).toBe('en-squishy');
+
+    expect(
+      selectOperatorTargets(baseOp('highestWeight'), [nearNormal, lowDefUnit, heavyUnit], tiles, allRevealed, 1)[0]
+        .instanceId,
+    ).toBe('en-heavy');
+
+    expect(
+      selectOperatorTargets(baseOp('unblocked', ['op-dps']), [blockedUnit, nearNormal], tiles, allRevealed, 1)[0]
+        .instanceId,
+    ).toBe('en-near');
+
+    // 3. With default priority: blocked by self > closest remainingDistance to blue gate
+    expect(
+      selectOperatorTargets(baseOp('default', ['en-blocked']), [nearNormal, blockedUnit], tiles, allRevealed, 1)[0]
+        .instanceId,
+    ).toBe('en-blocked');
+  });
+
+  it('orders enemy targets by blocked melee > tauntLevel > deployOrder while respecting camouflage, invulnerable & ignoreBlock', () => {
+    const earlyVanguard = makeOp('op-vanguard', {
+      baseId: 'op-croissant',
+      gridX: 2,
+      gridY: 1,
+      deployOrder: 1,
+    });
+    const midDefender = makeOp('op-defender', {
+      baseId: 'op-pudding',
+      gridX: 2,
+      gridY: 1,
+      deployOrder: 2, // tauntLevel +1
+    });
+    const lateSniper = makeOp('op-sniper', {
+      baseId: 'op-macaron',
+      gridX: 2,
+      gridY: 0,
+      deployOrder: 3, // tauntLevel 0, higher deployOrder than defender
+    });
+    const lateCamoMedic = makeOp('op-medic', {
+      baseId: 'op-strawberry',
+      gridX: 1,
+      gridY: 0,
+      deployOrder: 4,
+      buffs: [
+        {
+          id: 'camo',
+          label: 'Camouflage',
+          color: '#F472B6',
+          duration: 10,
+          remaining: 10,
+          tickTimer: 0.5,
+          effects: { camouflage: true },
+        },
+      ],
+    });
+    const lateInvuln = makeOp('op-invuln', {
+      baseId: 'op-mint',
+      gridX: 2,
+      gridY: 0,
+      deployOrder: 5,
+      buffs: [
+        {
+          id: 'invuln',
+          label: 'Invulnerable',
+          color: '#FFFFFF',
+          duration: 5,
+          remaining: 5,
+          tickTimer: 0.5,
+          effects: { invulnerable: true },
+        },
+      ],
+    });
+
+    const casterEnemy = makeEnemy('en-caster', {
+      baseId: 'enemy-caster',
+      x: 1,
+      y: 1,
+    });
+
+    // 1. Defender (taunt +1, deployOrder 2) beats later sniper (taunt 0, deployOrder 3), camo medic (4), & invuln (5)
+    expect(
+      selectEnemyTarget(casterEnemy, [earlyVanguard, midDefender, lateSniper, lateCamoMedic, lateInvuln])
+        ?.instanceId,
+    ).toBe('op-defender');
+
+    // 2. Equal taunt: later deployOrder wins; camouflaged medic (deployOrder 4) is skipped in favor of sniper (deployOrder 3)
+    expect(
+      selectEnemyTarget(casterEnemy, [earlyVanguard, lateSniper, lateCamoMedic])?.instanceId,
+    ).toBe('op-sniper');
+
+    // 3. Blocked melee always targets blocker unless ignoreBlockRangedTarget is true
+    const blockedCaster = makeEnemy('en-caster-blocked', {
+      baseId: 'enemy-caster',
+      x: 2,
+      y: 1,
+      blockedByOperatorId: 'op-vanguard',
+    });
+    expect(selectEnemyTarget(blockedCaster, [earlyVanguard, lateSniper])?.instanceId).toBe('op-vanguard');
+
+    // 4. With ignoreBlockRangedTarget: blocked enemy still shoots high-ground sniper first!
+    const ignoringCaster = makeEnemy('en-ignore', {
+      baseId: 'enemy-caster',
+      x: 2,
+      y: 1,
+      blockedByOperatorId: 'op-vanguard',
+      defOverrides: { ignoreBlockRangedTarget: true },
+    });
+    expect(selectEnemyTarget(ignoringCaster, [earlyVanguard, lateSniper])?.instanceId).toBe('op-sniper');
+
+    // 5. No high-ground permitted (canAttackHighGround: false) skips high-ground ops
+    const lowRanged = makeEnemy('en-low', {
+      baseId: 'enemy-caster',
+      x: 1,
+      y: 1,
+      defOverrides: { canAttackHighGround: false },
+    });
+    expect(selectEnemyTarget(lowRanged, [earlyVanguard, lateSniper])?.instanceId).toBe('op-vanguard');
+  });
+});

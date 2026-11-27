@@ -33,7 +33,7 @@ export function getOperatorAttackTiles(
   return result;
 }
 
-export function isPointInTileSet(x: number, y: number, tiles: GridPos[]): boolean {
+export function isPointInTileSet(x: number, y: number, tiles: readonly GridPos[]): boolean {
   for (const t of tiles) {
     if (Math.abs(x - t.x) <= 0.52 && Math.abs(y - t.y) <= 0.52) {
       return true;

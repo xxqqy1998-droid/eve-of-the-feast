@@ -13,6 +13,14 @@ import {
   computeOperatorStats,
   type StatModifier,
 } from './StatPipeline';
+import {
+  computeRevealedEnemyIds,
+  isEnemyTargetableByOperator,
+  isOperatorCamouflaged,
+  isOperatorTargetableByEnemy,
+  selectEnemyTarget,
+  selectOperatorTargets,
+} from './TargetSelection';
 import type {
   BattleEngineOptions,
   BattleEvent,
@@ -58,6 +66,7 @@ export class BattleEngine {
   private operators: OperatorInstance[] = [];
   private enemies: EnemyInstance[] = [];
   private projectiles: ProjectileEntity[] = [];
+  private revealedEnemyIds = new Set<string>();
   private scheduledSpawns: ScheduledSpawn[] = [];
   private defeatedOrLeakedEnemies = 0;
   private pendingEvents: BattleEvent[] = [];
@@ -226,6 +235,15 @@ export class BattleEngine {
           flat: buff.effects.blockCountBonus,
         });
       }
+      if (buff.effects.tauntLevelFlat) {
+        mods.push({
+          id: `buff:${buff.id}:tauntLevel`,
+          stat: 'tauntLevel',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.tauntLevelFlat,
+        });
+      }
     }
 
     return mods;
@@ -235,6 +253,7 @@ export class BattleEngine {
     op.computedStats = computeOperatorStats(op.def, this.collectOperatorModifiers(op));
     op.maxHp = op.computedStats.maxHp.final;
     op.hp = Math.min(op.hp, op.maxHp);
+    op.isCamouflaged = isOperatorCamouflaged(op);
   }
 
   private collectEnemyModifiers(enemy: EnemyInstance): StatModifier[] {
@@ -281,6 +300,16 @@ export class BattleEngine {
           flat: buff.effects.aspdBonus,
         });
       }
+      if (buff.effects.tauntLevelFlat) {
+        mods.push({
+          id: `buff:${buff.id}:tauntLevel`,
+          stat: 'tauntLevel',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          targetSide: 'enemy',
+          flat: buff.effects.tauntLevelFlat,
+        });
+      }
     }
 
     if (strongestSlowBuff && strongestSlowBuff.effects.moveSpeedMultiplier !== undefined) {
@@ -321,6 +350,7 @@ export class BattleEngine {
     this.operators = [];
     this.enemies = [];
     this.projectiles = [];
+    this.revealedEnemyIds.clear();
     this.defeatedOrLeakedEnemies = 0;
     this.pendingEvents = [];
     this.memberMap.clear();
@@ -505,6 +535,7 @@ export class BattleEngine {
       skills,
       buffs: [],
       blockedEnemyIds: [],
+      isCamouflaged: false,
       lastTargetX: null,
       hitFlashTimer: 0,
       attackAnimTimer: 0,
@@ -512,6 +543,7 @@ export class BattleEngine {
     };
 
     this.operators.push(instance);
+    this.updateStealthAndCamouflageState();
     this.pendingEvents.push({
       type: 'deploy',
       x: gridX,
@@ -546,6 +578,7 @@ export class BattleEngine {
       card.effectiveRedeployTime = op.computedStats.redeployTime.final;
     }
 
+    this.updateStealthAndCamouflageState();
     return true;
   }
 
@@ -587,6 +620,7 @@ export class BattleEngine {
     }
 
     this.refreshOperatorStats(op);
+    this.updateStealthAndCamouflageState();
 
     this.pendingEvents.push({
       type: 'skill_activate',
@@ -636,9 +670,10 @@ export class BattleEngine {
       }
     }
 
-    // 3. Update operator timers, skills, and blocking
+    // 3. Update operator timers, skills, blocking, and stealth/reveal zones
     this.updateOperatorsTimersAndSkills(dt);
     this.resolveBlocking();
+    this.updateStealthAndCamouflageState();
 
     // 4. Update enemy movement & enemy attacks
     this.updateEnemies(dt);
@@ -680,6 +715,7 @@ export class BattleEngine {
       windupIsRanged: false,
       computedStats: initialStats,
       blockedByOperatorId: null,
+      isRevealed: !def.isStealth,
       isAttackingRanged: false,
       attackPauseTimer: 0,
       facingLeft: false,
@@ -899,6 +935,21 @@ export class BattleEngine {
     });
   }
 
+  private updateStealthAndCamouflageState(): void {
+    this.revealedEnemyIds = computeRevealedEnemyIds(
+      this.operators,
+      this.enemies,
+      this.stage.cols,
+      this.stage.rows,
+    );
+    for (const enemy of this.enemies) {
+      enemy.isRevealed = !enemy.def.isStealth || this.revealedEnemyIds.has(enemy.instanceId);
+    }
+    for (const op of this.operators) {
+      op.isCamouflaged = isOperatorCamouflaged(op);
+    }
+  }
+
   private updateEnemies(dt: number): void {
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue;
@@ -915,17 +966,16 @@ export class BattleEngine {
         continue;
       }
 
-      // Active windup stage (can be canceled if target retreats/dies or blocker breaks)
+      // Active windup stage (can be canceled if target retreats/dies/gains camouflage or blocker breaks)
       if (enemy.attackState === 'windup') {
         const target = this.operators.find((o) => o.instanceId === enemy.windupTargetId);
         const stillValid =
           target &&
           target.hp > 0 &&
           (!enemy.windupIsRanged
-            ? enemy.blockedByOperatorId === target.instanceId
-            : distanceBetween(enemy.x, enemy.y, target.gridX, target.gridY) <=
-                enemy.def.attackRange + 0.2 &&
-              (enemy.def.canAttackHighGround || target.def.deployType !== 'high'));
+            ? enemy.blockedByOperatorId === target.instanceId &&
+              !target.buffs.some((b) => b.effects.invulnerable || b.effects.untargetable)
+            : isOperatorTargetableByEnemy(enemy, target, 0.2));
 
         if (!stillValid || !target) {
           this.clearEnemyWindup(enemy);
@@ -982,12 +1032,15 @@ export class BattleEngine {
         continue;
       }
 
-      // Case 1: Blocked by a ground operator -> stop and enter melee windup
+      // Case 1: Blocked by a ground operator -> use TargetSelection matrix (supports ignoreBlockRangedTarget)
       if (enemy.blockedByOperatorId) {
         const blocker = this.operators.find((o) => o.instanceId === enemy.blockedByOperatorId);
         if (blocker && blocker.hp > 0) {
-          enemy.facingLeft = blocker.gridX < enemy.x;
-          if (enemy.attackCooldown <= 0) {
+          const chosen = selectEnemyTarget(enemy, this.operators);
+          enemy.facingLeft = (chosen ?? blocker).gridX < enemy.x;
+          if (chosen && enemy.attackCooldown <= 0) {
+            const isRangedShot =
+              enemy.def.attackRange > 0 && chosen.instanceId !== enemy.blockedByOperatorId;
             const windup = this.computeScaledWindup(
               this.getDefaultEnemyWindup(enemy.def),
               enemy.computedStats.aspd.final,
@@ -995,8 +1048,9 @@ export class BattleEngine {
             enemy.attackState = 'windup';
             enemy.windupDuration = windup;
             enemy.windupRemaining = windup;
-            enemy.windupTargetId = blocker.instanceId;
-            enemy.windupIsRanged = false;
+            enemy.windupTargetId = chosen.instanceId;
+            enemy.windupIsRanged = isRangedShot;
+            enemy.isAttackingRanged = isRangedShot;
             enemy.attackAnimTimer = Math.max(0.18, windup);
           }
           continue;
@@ -1010,7 +1064,7 @@ export class BattleEngine {
       }
 
       if (enemy.def.attackRange > 0 && enemy.attackCooldown <= 0) {
-        const target = this.findEnemyRangedTarget(enemy);
+        const target = selectEnemyTarget(enemy, this.operators);
         if (target) {
           const windup = this.computeScaledWindup(
             this.getDefaultEnemyWindup(enemy.def),
@@ -1057,23 +1111,6 @@ export class BattleEngine {
         );
       }
     }
-  }
-
-  private findEnemyRangedTarget(enemy: EnemyInstance): OperatorInstance | null {
-    let best: OperatorInstance | null = null;
-    for (const op of this.operators) {
-      if (op.hp <= 0) continue;
-      if (!enemy.def.canAttackHighGround && op.def.deployType === 'high') continue;
-
-      const dist = distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY);
-      if (dist <= enemy.def.attackRange) {
-        // Arknights core rule: enemies prioritize the MOST RECENTLY deployed operator
-        if (!best || op.deployOrder > best.deployOrder) {
-          best = op;
-        }
-      }
-    }
-    return best;
   }
 
   private resolveEnemyHit(
@@ -1277,17 +1314,14 @@ export class BattleEngine {
           continue;
         }
 
-        // Offensive windup validation
-        const blockedSet = new Set(op.blockedEnemyIds);
+        // Offensive windup validation (re-checks stealth/range so windup cancels if enemy re-enters stealth)
         const validEnemies = op.windupTargetIds
           .map((id) => this.enemies.find((e) => e.instanceId === id))
           .filter(
             (e): e is EnemyInstance =>
               Boolean(
                 e &&
-                  e.hp > 0 &&
-                  (!e.def.isFlying || op.def.canTargetAir) &&
-                  (blockedSet.has(e.instanceId) || isPointInTileSet(e.x, e.y, attackTiles)),
+                  isEnemyTargetableByOperator(op, e, attackTiles, this.revealedEnemyIds),
               ),
           );
 
@@ -1397,7 +1431,13 @@ export class BattleEngine {
           op.attackAnimTimer = Math.max(0.18, windup);
         }
       } else {
-        const targets = this.findOperatorAttackTargets(op, attackTiles, stats.maxTargets);
+        const targets = selectOperatorTargets(
+          op,
+          this.enemies,
+          attackTiles,
+          this.revealedEnemyIds,
+          stats.maxTargets,
+        );
         if (targets.length > 0) {
           const windup = this.computeScaledWindup(
             this.getDefaultOperatorWindup(op.def),
@@ -1535,38 +1575,6 @@ export class BattleEngine {
         }
       }
     }
-  }
-
-  private findOperatorAttackTargets(
-    op: OperatorInstance,
-    attackTiles: { x: number; y: number }[],
-    maxTargets: number,
-  ): EnemyInstance[] {
-    const blockedSet = new Set(op.blockedEnemyIds);
-
-    const candidates = this.enemies.filter((enemy) => {
-      if (enemy.hp <= 0) return false;
-      if (enemy.def.isFlying && !op.def.canTargetAir) return false;
-      // Blocked enemies by this operator are always attackable even if slightly offset
-      if (blockedSet.has(enemy.instanceId)) return true;
-      return isPointInTileSet(enemy.x, enemy.y, attackTiles);
-    });
-
-    candidates.sort((a, b) => {
-      const aBlocked = blockedSet.has(a.instanceId) ? 1 : 0;
-      const bBlocked = blockedSet.has(b.instanceId) ? 1 : 0;
-      if (aBlocked !== bBlocked) return bBlocked - aBlocked;
-
-      if (op.def.prioritizeAir) {
-        const aAir = a.def.isFlying ? 1 : 0;
-        const bAir = b.def.isFlying ? 1 : 0;
-        if (aAir !== bAir) return bAir - aAir;
-      }
-
-      return a.remainingDistance - b.remainingDistance;
-    });
-
-    return candidates.slice(0, maxTargets);
   }
 
   private calculateDamage(

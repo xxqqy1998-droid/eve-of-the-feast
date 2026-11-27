@@ -28,11 +28,28 @@ export type SpRecoveryType = 'auto' | 'attack' | 'hit';
 
 export type SkillTriggerType = 'manual' | 'auto' | 'passive';
 
+export type OperatorTargetPriority =
+  | 'default'
+  | 'air'
+  | 'lowestDef'
+  | 'highestWeight'
+  | 'unblocked';
+
 export interface BuffEffect {
   /** Multiplier on movement speed (e.g. 0.55 = 45% slow) */
   moveSpeedMultiplier?: number;
   /** Stun disables movement, attacks, and blocking */
   stun?: boolean;
+  /** Camouflage makes deployed operator immune to enemy ranged lock-on (splash still hits) */
+  camouflage?: boolean;
+  /** Untargetable units cannot be acquired as primary target */
+  untargetable?: boolean;
+  /** Invulnerable operators cannot be targeted or damaged by enemy attacks */
+  invulnerable?: boolean;
+  /** Grants stealth reveal across attack range while active */
+  reveal?: boolean;
+  /** Additive taunt level shift fed into StatPipeline */
+  tauntLevelFlat?: number;
   atkMultiplier?: number;
   defMultiplier?: number;
   aspdBonus?: number;
@@ -181,6 +198,12 @@ export interface OperatorDef {
   damageType: DamageType;
   canTargetAir: boolean;
   prioritizeAir?: boolean;
+  /** Configurable operator target selection preference (Module A §3) */
+  targetPriority?: OperatorTargetPriority;
+  /** Base taunt level (0 default, +1 defenders, -1 low-aggro units) */
+  tauntLevel?: number;
+  /** Passively reveals isStealth enemies within this operator's attack tiles */
+  revealsStealth?: boolean;
   /** Optional base splash radius for AOE casters/snipers */
   splashRadius?: number;
   /** Optional base buff applied on every hit */
@@ -215,6 +238,11 @@ export interface EnemyDef {
   /** Optional physical weight (0..7) & taunt level (Module A) */
   weight?: number;
   tauntLevel?: number;
+  /** Stealth enemies cannot be locked onto unless blocked or inside a reveal zone */
+  isStealth?: boolean;
+  /** Enemies with this flag ignore blockers and prioritize high-ground targets when ranged */
+  ignoreBlockRangedTarget?: boolean;
+  untargetable?: boolean;
   /** Optional buff applied to attacked operators (e.g. stun) */
   onHitBuff?: BuffDef;
   visual: CharacterVisualDef;

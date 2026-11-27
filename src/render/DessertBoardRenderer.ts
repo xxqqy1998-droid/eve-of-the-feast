@@ -480,6 +480,8 @@ export class DessertBoardRenderer {
     if (selectedOperatorId) {
       const selectedOp = snapshot.operators.find((o) => o.instanceId === selectedOperatorId);
       if (selectedOp) {
+        const isRevealer =
+          selectedOp.def.revealsStealth || selectedOp.buffs.some((b) => b.effects.reveal);
         const rangeTiles = getOperatorAttackTiles(
           selectedOp.gridX,
           selectedOp.gridY,
@@ -493,8 +495,8 @@ export class DessertBoardRenderer {
           const px = BOARD_PAD_X + rt.x * TILE_SIZE + 6;
           const py = BOARD_PAD_Y + rt.y * TILE_SIZE + (tType === 'high' ? -2 : 3);
           g.roundRect(px, py, TILE_SIZE - 12, TILE_SIZE - 12, 10)
-            .fill({ color: 0xfef08a, alpha: 0.32 })
-            .stroke({ width: 2, color: 0xf59e0b, alpha: 0.65 });
+            .fill({ color: isRevealer ? 0x67e8f9 : 0xfef08a, alpha: 0.3 })
+            .stroke({ width: 2, color: isRevealer ? 0x06b6d4 : 0xf59e0b, alpha: 0.7 });
         }
       }
     }
@@ -804,7 +806,7 @@ export class DessertBoardRenderer {
       }
       body.scale.set(scaleX, scaleY);
       body.tint = 0xffffff;
-      body.alpha = 1;
+      body.alpha = op.isCamouflaged ? 0.62 : 1;
     } else {
       // Jelly squash & stretch animation for placeholder operators
       let scaleX = 1;
@@ -820,14 +822,45 @@ export class DessertBoardRenderer {
       }
       body.scale.set(scaleX, scaleY);
       body.tint = op.hitFlashTimer > 0 ? 0xff8fa3 : 0xffffff;
-      body.alpha = 1;
+      body.alpha = op.isCamouflaged ? 0.62 : 1;
     }
 
-    // Draw HP bar, primary SP bar, buff rings, block dots, selection highlight
+    // Draw HP bar, primary SP bar, buff rings, camouflage/reveal/taunt badges, block dots, selection highlight
     const barYOffset = rig ? -13 : 0;
     hud.clear();
     if (isSelected) {
       hud.circle(0, 2, 28).stroke({ width: 3, color: 0xf59e0b, alpha: 0.9 });
+    }
+
+    if (op.isCamouflaged) {
+      hud.ellipse(0, 18, 22, 8).stroke({
+        width: 2.5,
+        color: 0xf472b6,
+        alpha: 0.75 + Math.sin(this.pulseTime * 6) * 0.2,
+      });
+    }
+
+    const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
+    if (hasRevealAura) {
+      // Cyan reveal pip to the left of the HP bar
+      hud.circle(-26, -36 + barYOffset, 3.6)
+        .fill({ color: 0x06b6d4 })
+        .stroke({ width: 1.4, color: 0xffffff });
+    }
+
+    const opTaunt = op.computedStats.tauntLevel.final;
+    if (opTaunt > 0) {
+      // Gold taunt diamond to the right of the HP bar
+      const tx = 27;
+      const ty = -36 + barYOffset;
+      hud.poly([
+        { x: tx, y: ty - 4.5 },
+        { x: tx + 4.5, y: ty },
+        { x: tx, y: ty + 4.5 },
+        { x: tx - 4.5, y: ty },
+      ])
+        .fill({ color: 0xf59e0b })
+        .stroke({ width: 1.3, color: 0xffffff });
     }
 
     if (op.buffs.length > 0) {
@@ -1025,10 +1058,16 @@ export class DessertBoardRenderer {
     const impactFlash = (this.impactFlashTimers.get(enemy.instanceId) ?? 0) > 0;
     body.scale.set(scaleX, scaleY);
     body.tint = impactFlash || enemy.hitFlashTimer > 0 ? 0xffc2d1 : 0xffffff;
-    body.alpha = 1;
+    body.alpha = enemy.def.isStealth ? (enemy.isRevealed ? 0.94 : 0.42) : 1;
 
     hud.clear();
-    if (enemy.buffs.length > 0) {
+    if (enemy.def.isStealth) {
+      hud.ellipse(0, enemy.def.isFlying ? 18 : 17, 21, 8).stroke({
+        width: 2.4,
+        color: enemy.isRevealed ? 0x06b6d4 : 0xa855f7,
+        alpha: enemy.isRevealed ? 0.9 : 0.72,
+      });
+    } else if (enemy.buffs.length > 0) {
       const topBuff = enemy.buffs[0];
       hud.ellipse(0, enemy.def.isFlying ? 18 : 17, 20, 7.5).stroke({
         width: 2.2,
@@ -1040,6 +1079,21 @@ export class DessertBoardRenderer {
     const barY = hoverY - 33;
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
     hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
+
+    if (enemy.computedStats.tauntLevel.final > 0) {
+      // Amber taunt marker above enemy HP bar
+      hud.poly([
+        { x: 0, y: barY - 8 },
+        { x: 4.5, y: barY - 3.5 },
+        { x: 0, y: barY - 1 },
+        { x: -4.5, y: barY - 3.5 },
+      ])
+        .fill({ color: 0xf59e0b })
+        .stroke({ width: 1.2, color: 0xffffff });
+    }
+    if (enemy.def.isStealth && !enemy.isRevealed) {
+      hud.circle(21, barY + 2.5, 3).fill({ color: 0xa855f7 }).stroke({ width: 1.2, color: 0xffffff });
+    }
   }
 
   private syncProjectiles(projectiles: ProjectileEntity[]): void {

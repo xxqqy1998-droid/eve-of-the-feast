@@ -342,4 +342,124 @@ export const FORTRESS_STAGE: StageDef = {
   ],
 };
 
-export const STAGES: StageDef[] = [SANDBOX_STAGE, DUAL_LANE_STAGE, FORTRESS_STAGE];
+export const SHADOW_MAZE_STAGE: StageDef = {
+  id: 'stage-sandbox-04',
+  code: 'SB-04',
+  name: '暗影糖霜迷阵',
+  subtitle: '嘲讽矩阵与隐匿反隐测试关',
+  description:
+    'Module A-3 机制验证专关！金箔威化巨盾（嘲讽+1）掩护暗影松露刺客（隐匿），远程法师索敌高嘲讽布丁与迷彩舒芙蕾，配合薄荷·圣代反隐显形验证完整索敌矩阵。',
+  cols: 10,
+  rows: 6,
+  initialCost: 24,
+  maxCost: 99,
+  costRegenPerSec: 1.4,
+  initialLife: 5,
+  tiles: [
+    ['wall', 'high', 'high', 'high', 'high', 'high', 'high', 'high', 'wall', 'wall'],
+    ['spawn', 'ground', 'ground', 'ground', 'high', 'ground', 'ground', 'ground', 'ground', 'goal'],
+    ['wall', 'high', 'high', 'ground', 'high', 'ground', 'high', 'high', 'ground', 'wall'],
+    ['spawn', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'ground', 'goal'],
+    ['wall', 'high', 'high', 'ground', 'high', 'ground', 'high', 'high', 'wall', 'wall'],
+    ['wall', 'wall', 'high', 'high', 'high', 'high', 'high', 'wall', 'wall', 'wall'],
+  ],
+  routes: [
+    {
+      id: 'sb4-north',
+      label: '北路大道（嘲讽掩护）',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 3, y: 1 },
+        { x: 3, y: 3 },
+        { x: 5, y: 3 },
+        { x: 5, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+    {
+      id: 'sb4-south',
+      label: '南路影道（刺客隐匿）',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 3 },
+        { x: 9, y: 3 },
+      ],
+    },
+    {
+      id: 'sb4-air',
+      label: '高空切入线',
+      isAirRoute: true,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 5, y: 2 },
+        { x: 9, y: 1 },
+      ],
+    },
+  ],
+  spawns: [
+    {
+      id: 'sb4-w1-front',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'sb4-north',
+      startTime: 2.0,
+      count: 2,
+      interval: 3.5,
+    },
+    {
+      id: 'sb4-w1-taunt',
+      enemyId: 'enemy-wafer-taunt',
+      routeId: 'sb4-north',
+      startTime: 3.2,
+      count: 2,
+      interval: 5.5,
+    },
+    {
+      id: 'sb4-w2-stealth',
+      enemyId: 'enemy-truffle-assassin',
+      routeId: 'sb4-south',
+      startTime: 10.5,
+      count: 3,
+      interval: 4.5,
+    },
+    {
+      id: 'sb4-w3-caster',
+      enemyId: 'enemy-caster',
+      routeId: 'sb4-north',
+      startTime: 18.0,
+      count: 2,
+      interval: 5.0,
+    },
+    {
+      id: 'sb4-w3-drone',
+      enemyId: 'enemy-drone',
+      routeId: 'sb4-air',
+      startTime: 22.0,
+      count: 2,
+      interval: 5.0,
+    },
+    {
+      id: 'sb4-w4-combo-taunt',
+      enemyId: 'enemy-wafer-taunt',
+      routeId: 'sb4-north',
+      startTime: 30.0,
+      count: 1,
+      interval: 1.0,
+    },
+    {
+      id: 'sb4-w4-combo-stealth',
+      enemyId: 'enemy-truffle-assassin',
+      routeId: 'sb4-south',
+      startTime: 31.5,
+      count: 2,
+      interval: 4.5,
+    },
+  ],
+};
+
+export const STAGES: StageDef[] = [
+  SANDBOX_STAGE,
+  DUAL_LANE_STAGE,
+  FORTRESS_STAGE,
+  SHADOW_MAZE_STAGE,
+];

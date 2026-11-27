@@ -204,7 +204,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-double-cream',
         name: '双倍鲜奶油',
-        description: '攻击力 +60%，且治疗目标数提升至 2 名，持续 15 秒。',
+        description: '攻击力 +60%、治疗目标数提升至 2 名并进入迷彩状态（免疫远程锁定），持续 15 秒。',
         accentColor: '#FB7185',
         spType: 'auto',
         triggerType: 'manual',
@@ -214,6 +214,15 @@ export const OPERATORS: OperatorDef[] = [
         effects: {
           atkMultiplier: 1.6,
           maxTargets: 2,
+          selfBuff: {
+            id: 'buff-cream-camouflage',
+            label: '鲜奶油迷彩',
+            duration: 15,
+            color: '#F472B6',
+            effects: {
+              camouflage: true,
+            },
+          },
         },
       },
     ],
@@ -245,6 +254,7 @@ export const OPERATORS: OperatorDef[] = [
     damageType: 'physical',
     canTargetAir: true,
     prioritizeAir: true,
+    targetPriority: 'air',
     range: [
       { dx: 0, dy: -1 },
       { dx: 0, dy: 0 },
@@ -304,6 +314,7 @@ export const OPERATORS: OperatorDef[] = [
     attackWindup: 0.26,
     damageType: 'physical',
     canTargetAir: false,
+    tauntLevel: 1,
     range: [{ dx: 0, dy: 0 }],
     skills: [
       {
@@ -415,6 +426,7 @@ export const OPERATORS: OperatorDef[] = [
     projectileSpeed: 7.5,
     damageType: 'arts',
     canTargetAir: true,
+    revealsStealth: true,
     onHitBuff: {
       id: 'buff-syrup-slow',
       label: '糖浆减速',

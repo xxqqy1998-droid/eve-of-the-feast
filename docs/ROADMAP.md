@@ -37,7 +37,7 @@
 - [x] **Stage 8（单角色全资产闭环小步）**：接入 `AssetLifecycleManager` 懒加载与引用计数释放雏形；为 **泡芙·可颂** 补齐正式立绘/看板展示、三轨音频接口（BGM + SFX + 语音槽位预留），跑通单名干员全路径体验。
 - [x] **Stage 9（模块 A-1）**：三段式实时属性计算管线（`StatPipeline`）+ 再部署动态修饰器 + 浮窗/图鉴属性实时绿/红变色与加成来源明细；预留 `BattleSquadMember` 快照与 `externalModifiers` 肉鸽扩展口。
 - [x] **Stage 10（模块 A-2）**：逻辑攻击前后摇（Windup / Cooldown，受攻速缩放，目标丢失/撤退取消前摇实现“撤退躲刀”）+ 独立物理飞行实体 `ProjectileEntity` + 技能重置普攻（`resetAttackCooldown`）+ 渲染器实时弹道与骨骼前摇同步。
-- [ ] **Stage 11（模块 A-3）**：敌我双端嘲讽权重矩阵（`tauntLevel` + `targetPriority`）+ 隐匿/迷彩与反隐 + 完整索敌矩阵单元测试。
+- [x] **Stage 11（模块 A-3）**：敌我双端嘲讽权重矩阵（`tauntLevel` + `targetPriority` + `TargetSelection.ts` 纯函数比较器）+ 隐匿/迷彩与反隐（`isStealth` / `camouflage` / `revealsStealth`）+ 完整索敌矩阵单元测试 + `SB-04 暗影糖霜迷阵` 专属机制测试关。
 - [ ] **Stage 12（模块 A-4）**：伤害与防御扩展（真实伤害 `true`、穿透、闪避、独立白色护盾、脆弱）+ 多阻挡消耗（`blockConsume`）+ 状态异常与免疫（束缚/沉睡/浮空）。
 - [ ] **Stage 13（模块 A-5）**：物理重量（`weight`）与推拉位移系统（`force` 演算、撞墙停止、坑洞地形杀）。
 - [ ] **Stage 14（模块 A-6）**：动态网格寻路（A* / 检查点）+ 不可部署地面 + 障碍箱改路与防堵死校验 + 全局部署人数上限。
