@@ -10,12 +10,9 @@ import {
   Sparkles,
   ZoomIn,
 } from 'lucide-react';
+import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
+import { acquireRigBundle } from '../assets/characterAssets';
 import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
-import {
-  CROISSANT_STATIC_THUMBNAILS,
-  loadCroissantCutoutAssets,
-  loadCroissantExpressionHeads,
-} from '../render/rig/croissantCutoutAssets';
 import type { RigPartAssetEntry } from '../render/rig/croissantPlaceholderTextures';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
 import type { ExpressionMood, RigModParameters } from '../render/rig/types';
@@ -61,6 +58,8 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   const [autoCombatDemo, setAutoCombatDemo] = useState<boolean>(false);
   const [hitPulseCount, setHitPulseCount] = useState<number>(0);
   const [stageError, setStageError] = useState<string | null>(null);
+  const [rigParts, setRigParts] = useState<Record<string, RigPartAssetEntry>>({});
+  const [rigRefCount, setRigRefCount] = useState<number>(0);
 
   const selectedVariant = useMemo(
     () =>
@@ -77,13 +76,13 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     let disposed = false;
     let appInitialized = false;
     const app = new Application();
+    const assetScope = assetLifecycleManager.createScope('riglab');
     let player: DessertRigPlayer | null = null;
 
     const init = async () => {
       try {
-        const [assets, exprHeads] = await Promise.all([
-          loadCroissantCutoutAssets(),
-          loadCroissantExpressionHeads(),
+        const [bundle] = await Promise.all([
+          acquireRigBundle(assetScope, 'croissant'),
           app
             .init({
               width: 520,
@@ -99,11 +98,15 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         ]);
 
         if (disposed) {
+          assetScope.dispose();
           if (appInitialized) {
             app.destroy(true, { children: true });
           }
           return;
         }
+
+        setRigParts(bundle.parts);
+        setRigRefCount(assetLifecycleManager.getRefCount('rig:croissant'));
 
         host.innerHTML = '';
         host.appendChild(app.canvas);
@@ -128,8 +131,8 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         stageBg.ellipse(cx, cy + 2, 42, 14).stroke({ width: 2, color: 0xf59e0b, alpha: 0.45 });
         app.stage.addChild(stageBg);
 
-        player = new DessertRigPlayer(CROISSANT_RIG_DEF, assets as Record<string, RigPartAssetEntry>);
-        player.setExpressionHeadTextures(exprHeads);
+        player = new DessertRigPlayer(CROISSANT_RIG_DEF, bundle.parts);
+        player.setExpressionHeadTextures(bundle.expressionHeads);
         player.view.position.set(cx, cy);
         player.setScale(zoomScale);
         player.setShowBones(showBones);
@@ -161,6 +164,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
       if (appInitialized) {
         app.destroy(true, { children: true });
       }
+      assetScope.dispose();
     };
     // Run once on mount; live state sync handled in dedicated effects below
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,15 +263,14 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   }, [params, selectedVariant]);
 
   const partList = useMemo(() => {
-    const thumbMap = Object.fromEntries(CROISSANT_STATIC_THUMBNAILS.map((t) => [t.partId, t]));
     return CROISSANT_RIG_DEF.bones
-      .filter((b) => Boolean(b.partId))
+      .filter((b) => Boolean(b.partId && rigParts[b.partId]))
       .map((b) => ({
         bone: b,
-        asset: thumbMap[b.partId!],
+        asset: rigParts[b.partId!],
       }))
       .sort((a, b) => b.bone.zIndex - a.bone.zIndex);
-  }, []);
+  }, [rigParts]);
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-[#FFF9F0] via-[#FCEFD9] to-[#F7E0C4] text-[#4A3728]">
@@ -296,6 +299,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
         </div>
 
         <div className="flex items-center gap-2">
+          <span className="rounded-xl border border-[#BAE6FD] bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0369A1]">
+            纹理引用计数：<strong className="tabular-nums">{rigRefCount}</strong>
+          </span>
           <span className="rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1 text-xs font-bold text-[#9A5B25]">
             命中帧触发计数：<strong className="tabular-nums text-[#D97706]">{hitPulseCount}</strong>
           </span>
@@ -575,7 +581,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
               >
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E5C199] bg-white p-1">
                   <img
-                    src={asset.url}
+                    src={asset.imageUrl}
                     alt={asset.label}
                     className="max-h-full max-w-full object-contain"
                   />

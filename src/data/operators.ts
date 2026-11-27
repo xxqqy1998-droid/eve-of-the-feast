@@ -1,3 +1,4 @@
+import croissantAvatarUrl from '../assets/characters/croissant/avatar.webp';
 import type { OperatorDef } from './types';
 
 export const OPERATORS: OperatorDef[] = [
@@ -64,12 +65,23 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
     ],
+    voiceLines: {
+      homeTap: { text: '黄油和焦糖今天也香气十足！随时准备去路口守门啦~' },
+      deploy: { text: '黄油骑士团，出发！这条甜点防线就交给我来守住！' },
+      select: { text: '嗯嗯！听候指挥官调遣~' },
+      skill1: { text: '焦糖冲锋号——全员开胃上阵！' },
+      skill2: { text: '黄油旋风护盾！谁也别想咬破我的饼干盾！' },
+      victory: { text: '演习大成功！回去奖励自己两个刚出炉的牛角包吧~' },
+    },
     visual: {
       primaryColor: '#FAD6A5',
       secondaryColor: '#E59856',
       outlineColor: '#5C3D2E',
       cheekColor: '#FF9E9E',
       motif: 'croissant',
+      avatarUrl: croissantAvatarUrl,
+      portraitId: 'croissant',
+      rigId: 'croissant',
     },
   },
   {

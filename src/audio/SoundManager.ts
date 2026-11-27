@@ -1,31 +1,432 @@
-import type { DamageType } from '../data/types';
+import type { DamageType, VoiceLineDef, VoiceLineSlot } from '../data/types';
 
-class SoundManager {
+export type BgmScene = 'home' | 'stages' | 'battle' | 'boss' | 'theater' | 'silent';
+
+export type SfxKey =
+  | 'deploy'
+  | 'retreat'
+  | 'hit_physical'
+  | 'hit_arts'
+  | 'hit_heal'
+  | 'skill'
+  | 'cost_gain'
+  | 'leak'
+  | 'victory'
+  | 'defeat'
+  | 'ui_click';
+
+export interface VoiceTriggerEvent {
+  operatorId: string;
+  slot: VoiceLineSlot;
+  text: string;
+  hasAudio: boolean;
+  timestamp: number;
+}
+
+export interface AudioTrackVolumes {
+  master: number;
+  bgm: number;
+  sfx: number;
+  vo: number;
+}
+
+interface BgmPattern {
+  stepMs: number;
+  notes: (number | null)[];
+  bassNotes: (number | null)[];
+  wave: OscillatorType;
+  peak: number;
+}
+
+const PROCEDURAL_BGM_PATTERNS: Record<Exclude<BgmScene, 'silent'>, BgmPattern> = {
+  // Cozy warm cream-waltz music box
+  home: {
+    stepMs: 460,
+    notes: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 659.25],
+    bassNotes: [261.63, null, 392.0, null, 293.66, null, 349.23, null],
+    wave: 'sine',
+    peak: 0.032,
+  },
+  // Light curious preparation chime
+  stages: {
+    stepMs: 400,
+    notes: [587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25],
+    bassNotes: [293.66, null, 220.0, null, 246.94, null, 261.63, null],
+    wave: 'triangle',
+    peak: 0.028,
+  },
+  // Upbeat playful pastry defense march
+  battle: {
+    stepMs: 300,
+    notes: [523.25, 659.25, 783.99, 783.99, 880.0, 783.99, 659.25, 587.33],
+    bassNotes: [261.63, 392.0, 261.63, 392.0, 349.23, 261.63, 293.66, 392.0],
+    wave: 'triangle',
+    peak: 0.026,
+  },
+  // Energetic sweet-caramel boss encounter
+  boss: {
+    stepMs: 250,
+    notes: [440.0, 523.25, 659.25, 587.33, 523.25, 659.25, 783.99, 659.25],
+    bassNotes: [220.0, 220.0, 261.63, 246.94, 220.0, 196.0, 220.0, 246.94],
+    wave: 'triangle',
+    peak: 0.03,
+  },
+  // Gentle storytelling lullaby
+  theater: {
+    stepMs: 540,
+    notes: [659.25, null, 587.33, 523.25, 587.33, null, 783.99, 659.25],
+    bassNotes: [261.63, null, null, null, 220.0, null, null, null],
+    wave: 'sine',
+    peak: 0.024,
+  },
+};
+
+/**
+ * Three-track audio engine (Module F §3):
+ * 1. BGM Track: scene-aware with real audio URL overrides + soft procedural WebAudio fallback.
+ * 2. SFX Track: procedural WebAudio synthesizer fallback + real audio file overrides.
+ * 3. Voice Track (VO Slots): single-channel playback + silent slot reservation + subtitle events.
+ */
+export class SoundManager {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private bgmGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private voGain: GainNode | null = null;
+
   private muted = false;
+  private bgmMuted = false;
+  private volumes: AudioTrackVolumes = {
+    master: 1.0,
+    bgm: 0.55,
+    sfx: 0.85,
+    vo: 0.9,
+  };
+
   private lastHitTime = 0;
+  private currentBgmScene: BgmScene = 'silent';
+  private bgmUrlOverrides = new Map<BgmScene, string>();
+  private sfxUrlOverrides = new Map<SfxKey, string>();
+
+  private activeBgmAudio: HTMLAudioElement | null = null;
+  private activeVoAudio: HTMLAudioElement | null = null;
+  private bgmSchedulerTimer: number | null = null;
+  private bgmStepIndex = 0;
+  private gestureHookAttached = false;
+
+  private voiceListeners = new Set<(ev: VoiceTriggerEvent) => void>();
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    this.syncGainValues();
+    if (muted) {
+      this.stopBgmPlayback();
+      this.stopActiveVoice();
+    } else if (this.currentBgmScene !== 'silent') {
+      this.startBgmForScene(this.currentBgmScene);
+    }
   }
 
   public isMuted(): boolean {
     return this.muted;
   }
 
-  private getContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+  public setBgmMuted(bgmMuted: boolean): void {
+    this.bgmMuted = bgmMuted;
+    this.syncGainValues();
+    if (bgmMuted) {
+      this.stopBgmPlayback();
+    } else if (!this.muted && this.currentBgmScene !== 'silent') {
+      this.startBgmForScene(this.currentBgmScene);
+    }
+  }
+
+  public isBgmMuted(): boolean {
+    return this.bgmMuted;
+  }
+
+  public setVolumes(partial: Partial<AudioTrackVolumes>): void {
+    this.volumes = {
+      master: clamp01(partial.master ?? this.volumes.master),
+      bgm: clamp01(partial.bgm ?? this.volumes.bgm),
+      sfx: clamp01(partial.sfx ?? this.volumes.sfx),
+      vo: clamp01(partial.vo ?? this.volumes.vo),
+    };
+    this.syncGainValues();
+  }
+
+  public getAudioState(): {
+    muted: boolean;
+    bgmMuted: boolean;
+    currentBgmScene: BgmScene;
+    volumes: AudioTrackVolumes;
+  } {
+    return {
+      muted: this.muted,
+      bgmMuted: this.bgmMuted,
+      currentBgmScene: this.currentBgmScene,
+      volumes: { ...this.volumes },
+    };
+  }
+
+  public registerBgmTrack(scene: Exclude<BgmScene, 'silent'>, url: string): void {
+    this.bgmUrlOverrides.set(scene, url);
+    if (this.currentBgmScene === scene && !this.muted && !this.bgmMuted) {
+      this.startBgmForScene(scene);
+    }
+  }
+
+  public registerSfxOverride(key: SfxKey, url: string): void {
+    this.sfxUrlOverrides.set(key, url);
+  }
+
+  public setBgmScene(scene: BgmScene): void {
+    if (this.currentBgmScene === scene) return;
+    this.currentBgmScene = scene;
+    this.bgmStepIndex = 0;
+    this.stopBgmPlayback();
+
+    if (scene === 'silent' || this.muted || this.bgmMuted) {
+      return;
+    }
+
+    this.ensureGestureUnlockHook();
+    this.startBgmForScene(scene);
+  }
+
+  public onVoiceTrigger(listener: (ev: VoiceTriggerEvent) => void): () => void {
+    this.voiceListeners.add(listener);
+    return () => {
+      this.voiceListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Triggers a character voice line slot (Module F §3.3).
+   * If audioUrl is omitted, remains silently reserved without errors and still emits
+   * the VoiceTriggerEvent so UI speech bubbles/subtitles can display smoothly.
+   */
+  public playVoice(
+    operatorId: string,
+    slot: VoiceLineSlot,
+    line?: VoiceLineDef,
+  ): VoiceTriggerEvent | null {
+    if (!line) return null;
+
+    const event: VoiceTriggerEvent = {
+      operatorId,
+      slot,
+      text: line.text,
+      hasAudio: Boolean(line.audioUrl),
+      timestamp: Date.now(),
+    };
+
+    for (const listener of this.voiceListeners) {
+      listener(event);
+    }
+
+    if (this.muted || !line.audioUrl || typeof Audio === 'undefined') {
+      return event;
+    }
+
+    this.stopActiveVoice();
+    try {
+      const audio = new Audio(line.audioUrl);
+      audio.volume = this.volumes.master * this.volumes.vo;
+      this.activeVoAudio = audio;
+      audio.addEventListener(
+        'ended',
+        () => {
+          if (this.activeVoAudio === audio) this.activeVoAudio = null;
+        },
+        { once: true },
+      );
+      void audio.play().catch(() => {
+        // Ignore browser autoplay rejection before user gesture
+      });
+    } catch {
+      // Ignore audio element decode errors in restricted environments
+    }
+
+    return event;
+  }
+
+  public stopActiveVoice(): void {
+    if (this.activeVoAudio) {
+      try {
+        this.activeVoAudio.pause();
+        this.activeVoAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      this.activeVoAudio = null;
+    }
+  }
+
+  private ensureGestureUnlockHook(): void {
+    if (this.gestureHookAttached || typeof window === 'undefined') return;
+    this.gestureHookAttached = true;
+
+    const handleUnlock = () => {
+      const ctx = this.ensureContext();
+      if (ctx && ctx.state === 'suspended') {
+        void ctx.resume().then(() => {
+          if (!this.muted && !this.bgmMuted && this.currentBgmScene !== 'silent') {
+            this.startBgmForScene(this.currentBgmScene);
+          }
+        });
+      }
+    };
+
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true });
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
+
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.bgmGain = this.ctx.createGain();
+      this.sfxGain = this.ctx.createGain();
+      this.voGain = this.ctx.createGain();
+
+      this.bgmGain.connect(this.masterGain);
+      this.sfxGain.connect(this.masterGain);
+      this.voGain.connect(this.masterGain);
+      this.masterGain.connect(this.ctx.destination);
+      this.syncGainValues();
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
+
     return this.ctx;
+  }
+
+  private getActiveContext(): AudioContext | null {
+    if (this.muted) return null;
+    const ctx = this.ensureContext();
+    if (!ctx) return null;
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    return ctx;
+  }
+
+  private syncGainValues(): void {
+    const master = this.muted ? 0 : this.volumes.master;
+    if (this.ctx && this.masterGain && this.bgmGain && this.sfxGain && this.voGain) {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.setTargetAtTime(master, now, 0.03);
+      this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : this.volumes.bgm, now, 0.06);
+      this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
+      this.voGain.gain.setTargetAtTime(this.volumes.vo, now, 0.02);
+    }
+
+    if (this.activeBgmAudio) {
+      this.activeBgmAudio.volume = this.muted || this.bgmMuted ? 0 : master * this.volumes.bgm;
+    }
+    if (this.activeVoAudio) {
+      this.activeVoAudio.volume = this.muted ? 0 : master * this.volumes.vo;
+    }
+  }
+
+  private startBgmForScene(scene: BgmScene): void {
+    if (scene === 'silent' || this.muted || this.bgmMuted || typeof window === 'undefined') {
+      return;
+    }
+    this.stopBgmPlayback();
+
+    const customUrl = this.bgmUrlOverrides.get(scene);
+    if (customUrl && typeof Audio !== 'undefined') {
+      try {
+        const audio = new Audio(customUrl);
+        audio.loop = true;
+        audio.volume = this.volumes.master * this.volumes.bgm;
+        this.activeBgmAudio = audio;
+        void audio.play().catch(() => {
+          // Will start after user gesture
+        });
+        return;
+      } catch {
+        // Fallback to procedural BGM below
+      }
+    }
+
+    const pattern = PROCEDURAL_BGM_PATTERNS[scene];
+    if (!pattern) return;
+
+    const tick = () => {
+      if (this.muted || this.bgmMuted || this.currentBgmScene !== scene) return;
+      const ctx = this.ensureContext();
+      if (!ctx || ctx.state !== 'running' || !this.bgmGain) return;
+
+      const idx = this.bgmStepIndex % pattern.notes.length;
+      const melodyFreq = pattern.notes[idx];
+      const bassFreq = pattern.bassNotes[idx];
+      this.bgmStepIndex += 1;
+
+      if (melodyFreq) {
+        this.playNodeTone(
+          ctx,
+          this.bgmGain,
+          melodyFreq,
+          melodyFreq,
+          (pattern.stepMs / 1000) * 0.9,
+          pattern.wave,
+          pattern.peak,
+          0,
+        );
+      }
+      if (bassFreq) {
+        this.playNodeTone(
+          ctx,
+          this.bgmGain,
+          bassFreq,
+          bassFreq,
+          (pattern.stepMs / 1000) * 1.35,
+          'sine',
+          pattern.peak * 0.65,
+          0,
+        );
+      }
+    };
+
+    tick();
+    this.bgmSchedulerTimer = window.setInterval(tick, pattern.stepMs);
+  }
+
+  private stopBgmPlayback(): void {
+    if (this.bgmSchedulerTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmSchedulerTimer);
+      this.bgmSchedulerTimer = null;
+    }
+    if (this.activeBgmAudio) {
+      try {
+        this.activeBgmAudio.pause();
+        this.activeBgmAudio.currentTime = 0;
+      } catch {
+        // Ignore
+      }
+      this.activeBgmAudio = null;
+    }
+  }
+
+  private playSfxFileIfRegistered(key: SfxKey): boolean {
+    if (this.muted) return true;
+    const url = this.sfxUrlOverrides.get(key);
+    if (!url || typeof Audio === 'undefined') return false;
+    try {
+      const audio = new Audio(url);
+      audio.volume = this.volumes.master * this.volumes.sfx;
+      void audio.play().catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private playTone(
@@ -36,9 +437,21 @@ class SoundManager {
     gainPeak = 0.08,
     delaySec = 0,
   ): void {
-    const ctx = this.getContext();
-    if (!ctx) return;
+    const ctx = this.getActiveContext();
+    if (!ctx || !this.sfxGain) return;
+    this.playNodeTone(ctx, this.sfxGain, freqStart, freqEnd, durationSec, type, gainPeak, delaySec);
+  }
 
+  private playNodeTone(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freqStart: number,
+    freqEnd: number,
+    durationSec: number,
+    type: OscillatorType,
+    gainPeak: number,
+    delaySec: number,
+  ): void {
     const now = ctx.currentTime + delaySec;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -50,25 +463,40 @@ class SoundManager {
     }
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.014);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(dest);
 
     osc.start(now);
-    osc.stop(now + durationSec + 0.02);
+    osc.stop(now + durationSec + 0.025);
+  }
+
+  public playUiClick(): void {
+    if (this.playSfxFileIfRegistered('ui_click')) return;
+    this.playTone(720, 960, 0.05, 'sine', 0.04, 0);
   }
 
   public playDeploy(): void {
+    if (this.playSfxFileIfRegistered('deploy')) return;
     this.playTone(440, 660, 0.12, 'triangle', 0.09, 0);
     this.playTone(660, 880, 0.09, 'sine', 0.06, 0.05);
   }
 
+  public playRetreat(): void {
+    if (this.playSfxFileIfRegistered('retreat')) return;
+    this.playTone(620, 380, 0.14, 'sine', 0.06, 0);
+  }
+
   public playHit(damageType: DamageType): void {
-    const nowMs = performance.now();
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (nowMs - this.lastHitTime < 55) return; // Prevent audio clutter during rapid hits
     this.lastHitTime = nowMs;
+
+    const sfxKey: SfxKey =
+      damageType === 'heal' ? 'hit_heal' : damageType === 'arts' ? 'hit_arts' : 'hit_physical';
+    if (this.playSfxFileIfRegistered(sfxKey)) return;
 
     if (damageType === 'heal') {
       this.playTone(680, 920, 0.11, 'sine', 0.045);
@@ -80,20 +508,24 @@ class SoundManager {
   }
 
   public playSkill(): void {
+    if (this.playSfxFileIfRegistered('skill')) return;
     this.playTone(587.33, 587.33, 0.12, 'sine', 0.08, 0);
     this.playTone(739.99, 739.99, 0.12, 'sine', 0.08, 0.06);
     this.playTone(880, 987.77, 0.18, 'triangle', 0.09, 0.12);
   }
 
   public playCostGain(): void {
+    if (this.playSfxFileIfRegistered('cost_gain')) return;
     this.playTone(880, 1046.5, 0.09, 'sine', 0.05, 0);
   }
 
   public playLeak(): void {
+    if (this.playSfxFileIfRegistered('leak')) return;
     this.playTone(220, 140, 0.24, 'sawtooth', 0.07, 0);
   }
 
   public playVictory(): void {
+    if (this.playSfxFileIfRegistered('victory')) return;
     this.playTone(523.25, 523.25, 0.14, 'triangle', 0.09, 0);
     this.playTone(659.25, 659.25, 0.14, 'triangle', 0.09, 0.11);
     this.playTone(783.99, 783.99, 0.16, 'triangle', 0.09, 0.22);
@@ -101,10 +533,15 @@ class SoundManager {
   }
 
   public playDefeat(): void {
+    if (this.playSfxFileIfRegistered('defeat')) return;
     this.playTone(392, 349.23, 0.18, 'triangle', 0.08, 0);
     this.playTone(349.23, 293.66, 0.24, 'triangle', 0.08, 0.18);
     this.playTone(261.63, 220, 0.35, 'sine', 0.08, 0.38);
   }
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
 }
 
 export const soundManager = new SoundManager();

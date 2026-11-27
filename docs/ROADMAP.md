@@ -34,7 +34,7 @@
 > 遵循：**先补齐单角色全套视听闭环 & 底层战斗内核（模块 A） -> 再搭职业养成与卡池注册（模块 B） -> 同步做地图工坊加速造图（模块 E-1） -> 落主线/无尽/剧场（模块 C） -> 补干员工坊与打包（模块 E-2 & G）**。
 
 ### Phase 1：单角色视听闭环 + 战斗底层内核（模块 A & F-1）
-- [ ] **Stage 8（单角色全资产闭环小步）**：接入 `AssetLifecycleManager` 懒加载与引用计数释放雏形；为 **泡芙·可颂** 补齐正式立绘/看板展示、三轨音频接口（BGM + SFX + 语音槽位预留），跑通单名干员全路径体验。
+- [x] **Stage 8（单角色全资产闭环小步）**：接入 `AssetLifecycleManager` 懒加载与引用计数释放雏形；为 **泡芙·可颂** 补齐正式立绘/看板展示、三轨音频接口（BGM + SFX + 语音槽位预留），跑通单名干员全路径体验。
 - [ ] **Stage 9（模块 A-1）**：三段式实时属性计算管线（`StatPipeline`）+ 再部署动态修饰器 + 浮窗/图鉴属性实时绿/红变色与加成来源明细；预留 `BattleSquadMember` 快照与 `externalModifiers` 肉鸽扩展口。
 - [ ] **Stage 10（模块 A-2）**：逻辑攻击前后摇（Windup / Cooldown）+ 独立物理飞行实体 `ProjectileEntity` + 技能重置普攻（`resetAttackCooldown`）。
 - [ ] **Stage 11（模块 A-3）**：敌我双端嘲讽权重矩阵（`tauntLevel` + `targetPriority`）+ 隐匿/迷彩与反隐 + 完整索敌矩阵单元测试。

@@ -1,43 +1,40 @@
 import { Texture } from 'pixi.js';
-import armBackUrl from '../../assets/characters/croissant_rig/armBack.png';
-import armFrontUrl from '../../assets/characters/croissant_rig/armFront.png';
-import hairBackUrl from '../../assets/characters/croissant_rig/hairBack.png';
-import hatUrl from '../../assets/characters/croissant_rig/hat.png';
-import headUrl from '../../assets/characters/croissant_rig/head.png';
-import headBlinkUrl from '../../assets/characters/croissant_rig/head_blink.png';
-import headFocusUrl from '../../assets/characters/croissant_rig/head_focus.png';
-import headHappyUrl from '../../assets/characters/croissant_rig/head_happy.png';
-import headHurtUrl from '../../assets/characters/croissant_rig/head_hurt.png';
-import legBackUrl from '../../assets/characters/croissant_rig/legBack.png';
-import legFrontUrl from '../../assets/characters/croissant_rig/legFront.png';
-import shieldUrl from '../../assets/characters/croissant_rig/shield.png';
-import torsoUrl from '../../assets/characters/croissant_rig/torso.png';
-import weaponUrl from '../../assets/characters/croissant_rig/weapon.png';
 import type { RigPartAssetEntry } from './croissantPlaceholderTextures';
 import type { ExpressionMood } from './types';
 
-const CUTOUT_PART_SPECS: { partId: string; label: string; url: string }[] = [
-  { partId: 'head', label: '头部五官 (head)', url: headUrl },
-  { partId: 'hairBack', label: '后发卷尾 (hairBack)', url: hairBackUrl },
-  { partId: 'hat', label: '可颂发饰 (hat)', url: hatUrl },
-  { partId: 'torso', label: '裙装躯干 (torso)', url: torsoUrl },
-  { partId: 'armBack', label: '副手左臂 (armBack)', url: armBackUrl },
-  { partId: 'shield', label: '草莓饼干盾 (shield)', url: shieldUrl },
-  { partId: 'armFront', label: '主手右臂 (armFront)', url: armFrontUrl },
-  { partId: 'weapon', label: '黄油华夫剑 (weapon)', url: weaponUrl },
-  { partId: 'legBack', label: '后腿小靴 (legBack)', url: legBackUrl },
-  { partId: 'legFront', label: '前腿小靴 (legFront)', url: legFrontUrl },
+export interface LoadedRigBundle {
+  rigId: string;
+  parts: Record<string, RigPartAssetEntry>;
+  expressionHeads: Partial<Record<ExpressionMood, Texture>>;
+  dispose: () => void;
+}
+
+const CUTOUT_PART_META: {
+  partId: string;
+  label: string;
+  importUrl: () => Promise<{ default: string }>;
+}[] = [
+  { partId: 'head', label: '头部五官 (head)', importUrl: () => import('../../assets/characters/croissant_rig/head.png') },
+  { partId: 'hairBack', label: '后发卷尾 (hairBack)', importUrl: () => import('../../assets/characters/croissant_rig/hairBack.png') },
+  { partId: 'hat', label: '可颂发饰 (hat)', importUrl: () => import('../../assets/characters/croissant_rig/hat.png') },
+  { partId: 'torso', label: '裙装躯干 (torso)', importUrl: () => import('../../assets/characters/croissant_rig/torso.png') },
+  { partId: 'armBack', label: '副手左臂 (armBack)', importUrl: () => import('../../assets/characters/croissant_rig/armBack.png') },
+  { partId: 'shield', label: '草莓饼干盾 (shield)', importUrl: () => import('../../assets/characters/croissant_rig/shield.png') },
+  { partId: 'armFront', label: '主手右臂 (armFront)', importUrl: () => import('../../assets/characters/croissant_rig/armFront.png') },
+  { partId: 'weapon', label: '黄油华夫剑 (weapon)', importUrl: () => import('../../assets/characters/croissant_rig/weapon.png') },
+  { partId: 'legBack', label: '后腿小靴 (legBack)', importUrl: () => import('../../assets/characters/croissant_rig/legBack.png') },
+  { partId: 'legFront', label: '前腿小靴 (legFront)', importUrl: () => import('../../assets/characters/croissant_rig/legFront.png') },
 ];
 
-const EXPRESSION_HEAD_SPECS: { mood: ExpressionMood; url: string }[] = [
-  { mood: 'happy', url: headHappyUrl },
-  { mood: 'focus', url: headFocusUrl },
-  { mood: 'hurt', url: headHurtUrl },
-  { mood: 'blink', url: headBlinkUrl },
+const EXPRESSION_HEAD_META: {
+  mood: ExpressionMood;
+  importUrl: () => Promise<{ default: string }>;
+}[] = [
+  { mood: 'happy', importUrl: () => import('../../assets/characters/croissant_rig/head_happy.png') },
+  { mood: 'focus', importUrl: () => import('../../assets/characters/croissant_rig/head_focus.png') },
+  { mood: 'hurt', importUrl: () => import('../../assets/characters/croissant_rig/head_hurt.png') },
+  { mood: 'blink', importUrl: () => import('../../assets/characters/croissant_rig/head_blink.png') },
 ];
-
-export const CROISSANT_STATIC_THUMBNAILS: { partId: string; label: string; url: string }[] =
-  CUTOUT_PART_SPECS;
 
 function loadImageElement(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -48,35 +45,53 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function loadCroissantCutoutAssets(): Promise<Record<string, RigPartAssetEntry>> {
-  const entries = await Promise.all(
-    CUTOUT_PART_SPECS.map(async (spec) => {
-      const img = await loadImageElement(spec.url);
-      const texture = Texture.from(img);
-      return [
-        spec.partId,
-        {
-          partId: spec.partId,
-          label: spec.label,
-          imageUrl: spec.url,
-          texture,
-        } satisfies RigPartAssetEntry,
-      ] as const;
-    }),
-  );
+/**
+ * Dynamically imports and decodes the 10 cutout parts + 4 expression heads for Croissant,
+ * returning a disposable bundle for AssetLifecycleManager ref-counted GPU cleanup.
+ */
+export async function loadCroissantRigBundle(): Promise<LoadedRigBundle> {
+  const [partEntries, exprEntries] = await Promise.all([
+    Promise.all(
+      CUTOUT_PART_META.map(async (spec) => {
+        const mod = await spec.importUrl();
+        const img = await loadImageElement(mod.default);
+        const texture = Texture.from(img);
+        return [
+          spec.partId,
+          {
+            partId: spec.partId,
+            label: spec.label,
+            imageUrl: mod.default,
+            texture,
+          } satisfies RigPartAssetEntry,
+        ] as const;
+      }),
+    ),
+    Promise.all(
+      EXPRESSION_HEAD_META.map(async (spec) => {
+        const mod = await spec.importUrl();
+        const img = await loadImageElement(mod.default);
+        return [spec.mood, Texture.from(img)] as const;
+      }),
+    ),
+  ]);
 
-  return Object.fromEntries(entries);
-}
+  const parts = Object.fromEntries(partEntries);
+  const expressionHeads = Object.fromEntries(exprEntries) as Partial<Record<ExpressionMood, Texture>>;
 
-export async function loadCroissantExpressionHeads(): Promise<
-  Partial<Record<ExpressionMood, Texture>>
-> {
-  const entries = await Promise.all(
-    EXPRESSION_HEAD_SPECS.map(async (spec) => {
-      const img = await loadImageElement(spec.url);
-      return [spec.mood, Texture.from(img)] as const;
-    }),
-  );
+  const dispose = () => {
+    for (const entry of Object.values(parts)) {
+      entry.texture.destroy(true);
+    }
+    for (const tex of Object.values(expressionHeads)) {
+      tex?.destroy(true);
+    }
+  };
 
-  return Object.fromEntries(entries);
+  return {
+    rigId: 'croissant',
+    parts,
+    expressionHeads,
+    dispose,
+  };
 }

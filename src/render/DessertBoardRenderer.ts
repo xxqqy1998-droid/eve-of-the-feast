@@ -1,16 +1,13 @@
-import { Application, Container, Graphics, Text, type Texture } from 'pixi.js';
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
+import { preloadBattleRigs } from '../assets/characterAssets';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
 import type { BattleEvent, BattleSnapshot, EnemyInstance, OperatorInstance } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
 import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
-import {
-  loadCroissantCutoutAssets,
-  loadCroissantExpressionHeads,
-} from './rig/croissantCutoutAssets';
-import type { RigPartAssetEntry } from './rig/croissantPlaceholderTextures';
+import type { LoadedRigBundle } from './rig/croissantCutoutAssets';
 import { CROISSANT_RIG_DEF } from './rig/croissantRigData';
 import { DessertRigPlayer } from './rig/DessertRigPlayer';
-import type { ExpressionMood } from './rig/types';
 
 export const TILE_SIZE = 74;
 export const BOARD_PAD_X = 48;
@@ -76,8 +73,9 @@ export class DessertBoardRenderer {
   private previewRig: DessertRigPlayer | null = null;
   private prevOpTimers = new Map<string, { attack: number; hit: number }>();
   private retreatingRigs: { rig: DessertRigPlayer; done: boolean }[] = [];
-  private croissantRigAssets: Record<string, RigPartAssetEntry> | null = null;
-  private croissantExprHeads: Partial<Record<ExpressionMood, Texture>> = {};
+  private squadIds: string[];
+  private assetScope: AssetScope;
+  private rigBundles: Record<string, LoadedRigBundle> = {};
   private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
   private dyingEnemyViews = new Map<string, { view: Container; maxLife: number }>();
@@ -93,8 +91,10 @@ export class DessertBoardRenderer {
 
   private pulseTime = 0;
 
-  constructor(stageDef: StageDef) {
+  constructor(stageDef: StageDef, squadIds: string[] = ['op-croissant']) {
     this.stageDef = stageDef;
+    this.squadIds = squadIds;
+    this.assetScope = assetLifecycleManager.createScope(`battle:${stageDef.id}`);
     this.app = new Application();
   }
 
@@ -107,7 +107,7 @@ export class DessertBoardRenderer {
 
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
-    const [, rigAssets, exprHeads] = await Promise.all([
+    const [, rigBundles] = await Promise.all([
       this.app.init({
         width,
         height,
@@ -116,24 +116,25 @@ export class DessertBoardRenderer {
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true,
       }),
-      loadCroissantCutoutAssets(),
-      loadCroissantExpressionHeads(),
+      preloadBattleRigs(this.assetScope, this.squadIds),
     ]);
 
     if (this.destroyed) {
+      this.assetScope.dispose();
       this.app.destroy(true);
       return;
     }
 
-    this.croissantRigAssets = rigAssets;
-    this.croissantExprHeads = exprHeads;
+    this.rigBundles = rigBundles;
 
-    this.previewRig = new DessertRigPlayer(CROISSANT_RIG_DEF, rigAssets);
-    this.previewRig.setExpressionHeadTextures(exprHeads);
-    this.previewRig.setScale(0.5);
-    this.previewRig.view.alpha = 0.78;
-    this.previewRig.view.visible = false;
-    this.overlayLayer.addChild(this.previewRig.view);
+    if (this.rigBundles.croissant) {
+      this.previewRig = new DessertRigPlayer(CROISSANT_RIG_DEF, this.rigBundles.croissant.parts);
+      this.previewRig.setExpressionHeadTextures(this.rigBundles.croissant.expressionHeads);
+      this.previewRig.setScale(0.5);
+      this.previewRig.view.alpha = 0.78;
+      this.previewRig.view.visible = false;
+      this.overlayLayer.addChild(this.previewRig.view);
+    }
 
     const canvas = this.app.canvas;
     canvas.style.width = '100%';
@@ -185,6 +186,8 @@ export class DessertBoardRenderer {
     if (this.initialized) {
       this.app.destroy(true, { children: true });
     }
+    this.rigBundles = {};
+    this.assetScope.dispose();
     this.operatorViews.clear();
     this.enemyViews.clear();
     this.projectiles = [];
@@ -539,7 +542,7 @@ export class DessertBoardRenderer {
     const yOffset = tileType === 'high' ? -7 : 0;
 
     // Show actual skeletal rig ghost preview if available, else fallback ghost circle
-    if (opDef.id === 'op-croissant' && this.previewRig) {
+    if (opDef.visual.rigId && this.rigBundles[opDef.visual.rigId] && this.previewRig) {
       this.previewRig.view.visible = true;
       this.previewRig.view.position.set(center.x, center.y + yOffset + 21);
       this.previewRig.setFacing(deployPreview.direction === 'LEFT' ? 'left' : 'right');
@@ -626,9 +629,10 @@ export class DessertBoardRenderer {
     const body = new Container();
     body.label = 'body';
 
-    if (op.def.id === 'op-croissant' && this.croissantRigAssets) {
-      const rig = new DessertRigPlayer(CROISSANT_RIG_DEF, this.croissantRigAssets);
-      rig.setExpressionHeadTextures(this.croissantExprHeads);
+    const rigBundle = op.def.visual.rigId ? this.rigBundles[op.def.visual.rigId] : undefined;
+    if (rigBundle) {
+      const rig = new DessertRigPlayer(CROISSANT_RIG_DEF, rigBundle.parts);
+      rig.setExpressionHeadTextures(rigBundle.expressionHeads);
       rig.setScale(0.5);
       rig.view.position.set(0, 21);
       rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');

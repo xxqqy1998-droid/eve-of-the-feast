@@ -3,6 +3,7 @@ import {
   Bone,
   BookOpen,
   Croissant,
+  Music,
   Sparkles,
   Star,
   Swords,
@@ -10,11 +11,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { soundManager } from '../audio/SoundManager';
 import { ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
-import { ChibiAvatar } from './ChibiAvatar';
+import { OperatorPortrait } from './OperatorPortrait';
 
 interface HomeViewProps {
   saveData: GameSaveData;
@@ -23,6 +25,7 @@ interface HomeViewProps {
   onGoRigLab: () => void;
   onChangeAssistant: (operatorId: string) => void;
   onToggleMute: () => void;
+  onToggleBgmMute: () => void;
   onResetSave: () => void;
 }
 
@@ -60,6 +63,7 @@ export function HomeView({
   onGoRigLab,
   onChangeAssistant,
   onToggleMute,
+  onToggleBgmMute,
   onResetSave,
 }: HomeViewProps) {
   const [lineIndex, setLineIndex] = useState(0);
@@ -68,6 +72,17 @@ export function HomeView({
   const assistant = OPERATOR_MAP[saveData.assistantOperatorId] ?? OPERATORS[0];
   const lines = ASSISTANT_LINES[assistant.id] ?? ['欢迎回到甜品防线指挥室~'];
   const currentLine = lines[lineIndex % lines.length];
+
+  const handleTapAssistant = () => {
+    const nextIdx = lineIndex + 1;
+    setLineIndex(nextIdx);
+    soundManager.playUiClick();
+    soundManager.playVoice(
+      assistant.id,
+      'homeTap',
+      assistant.voiceLines?.homeTap ?? { text: lines[nextIdx % lines.length] },
+    );
+  };
 
   const totalStarsEarned = STAGES.reduce(
     (sum, st) => sum + (saveData.stageProgress[st.id]?.stars ?? 0),
@@ -117,6 +132,20 @@ export function HomeView({
               {totalStarsEarned} / {totalStarsMax}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleBgmMute}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+              saveData.bgmMuted || saveData.soundMuted
+                ? 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
+                : 'border-[#E6CDB2] bg-[#FFFDF9]/90 text-[#5C3D2E] hover:bg-[#FFF4E6]'
+            }`}
+            title={saveData.bgmMuted ? '点击开启背景音乐' : '点击关闭背景音乐'}
+          >
+            <Music className="h-4 w-4" />
+            {saveData.bgmMuted ? 'BGM 关' : 'BGM 开'}
+          </button>
 
           <button
             type="button"
@@ -194,18 +223,30 @@ export function HomeView({
 
           <button
             type="button"
-            onClick={() => setLineIndex((i) => i + 1)}
-            className="group relative flex h-64 w-64 cursor-pointer flex-col items-center justify-center rounded-[2.75rem] border-4 border-[#E59856] bg-[#FFFBF5]/95 p-3 shadow-xl transition hover:-translate-y-1 hover:shadow-2xl active:scale-98"
+            onClick={handleTapAssistant}
+            className="group relative flex h-76 w-68 cursor-pointer flex-col items-center justify-between rounded-[2.75rem] border-4 border-[#E59856] bg-[#FFFBF5]/95 px-4 pt-4 pb-3 shadow-xl transition hover:-translate-y-1 hover:shadow-2xl active:scale-98"
             title="点一点和她互动"
           >
             <div className="pointer-events-none absolute inset-2 rounded-[2.1rem] border-2 border-dashed border-[#F3D8B8]" />
-            <div className="animate-dessert-float transition-transform duration-300 group-hover:scale-105">
-              <ChibiAvatar visual={assistant.visual} size={148} />
+            <div className="animate-dessert-float flex flex-1 items-center justify-center transition-transform duration-300 group-hover:scale-105">
+              <OperatorPortrait
+                visual={assistant.visual}
+                name={assistant.name}
+                className="h-56 w-auto object-contain"
+                fallbackSize={148}
+              />
             </div>
-            <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/40 bg-[#FEF08A] px-3 py-0.5 text-[11px] font-extrabold text-[#854D0E]">
-              <Sparkles className="h-3 w-3" />
-              {assistant.title}
-            </span>
+            <div className="relative z-10 flex flex-wrap items-center justify-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/40 bg-[#FEF08A] px-3 py-0.5 text-[11px] font-extrabold text-[#854D0E]">
+                <Sparkles className="h-3 w-3" />
+                {assistant.title}
+              </span>
+              {assistant.voiceLines?.homeTap && (
+                <span className="rounded-full border border-[#BAE6FD] bg-[#E0F2FE] px-2 py-0.5 text-[10px] font-extrabold text-[#0369A1]">
+                  VO 槽位
+                </span>
+              )}
+            </div>
           </button>
         </section>
 

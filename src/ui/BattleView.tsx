@@ -23,8 +23,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { soundManager } from '../audio/SoundManager';
-import croissantHeadUrl from '../assets/characters/croissant_rig/head.png';
+import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
 import type { BattleSnapshot } from '../core/types';
@@ -39,7 +38,7 @@ import {
   TILE_SIZE,
   type DeployPreviewState,
 } from '../render/DessertBoardRenderer';
-import { ChibiAvatar } from './ChibiAvatar';
+import { OperatorAvatar } from './OperatorAvatar';
 
 interface BattleViewProps {
   stage: StageDef;
@@ -96,6 +95,8 @@ export function BattleView({
   const defeatSoundPlayedRef = useRef(false);
   const [leakFlash, setLeakFlash] = useState(false);
   const leakTimeoutRef = useRef<number | null>(null);
+  const [voiceSubtitle, setVoiceSubtitle] = useState<VoiceTriggerEvent | null>(null);
+  const voiceTimeoutRef = useRef<number | null>(null);
 
   const boardContainerRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<DessertBoardRenderer | null>(null);
@@ -178,7 +179,7 @@ export function BattleView({
     const container = boardContainerRef.current;
     if (!container) return;
 
-    const renderer = new DessertBoardRenderer(stage);
+    const renderer = new DessertBoardRenderer(stage, squadIds);
     rendererRef.current = renderer;
     let rafId = 0;
     let cancelled = false;
@@ -241,7 +242,19 @@ export function BattleView({
       renderer.destroy();
       rendererRef.current = null;
     };
-  }, [stage]);
+  }, [stage, squadIds]);
+
+  useEffect(() => {
+    const unsub = soundManager.onVoiceTrigger((ev) => {
+      setVoiceSubtitle(ev);
+      if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+      voiceTimeoutRef.current = window.setTimeout(() => setVoiceSubtitle(null), 2600);
+    });
+    return () => {
+      unsub();
+      if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+    };
+  }, []);
 
   // Global pointer tracking for card drag & board direction swipe
   useEffect(() => {
@@ -299,6 +312,10 @@ export function BattleView({
             );
             setDeployPreview(null);
             if (deployed) {
+              const opDef = OPERATOR_MAP[current.operatorId];
+              if (opDef?.voiceLines?.deploy) {
+                soundManager.playVoice(opDef.id, 'deploy', opDef.voiceLines.deploy);
+              }
               setSelectedOpId(null);
               setSnapshot(engine.getSnapshot());
             }
@@ -414,6 +431,9 @@ export function BattleView({
     const clickedOp = snapshot.operators.find(
       (op) => op.gridX === gridPos.x && op.gridY === gridPos.y,
     );
+    if (clickedOp?.def.voiceLines?.select) {
+      soundManager.playVoice(clickedOp.def.id, 'select', clickedOp.def.voiceLines.select);
+    }
     setSelectedOpId(clickedOp ? clickedOp.instanceId : null);
   };
 
@@ -433,6 +453,10 @@ export function BattleView({
     setDraggingCardId(null);
     setPointerPos(null);
     if (deployed) {
+      const opDef = OPERATOR_MAP[deployPreview.operatorId];
+      if (opDef?.voiceLines?.deploy) {
+        soundManager.playVoice(opDef.id, 'deploy', opDef.voiceLines.deploy);
+      }
       setSelectedOpId(null);
       setSnapshot(engineRef.current.getSnapshot());
     }
@@ -468,12 +492,23 @@ export function BattleView({
 
   const handleRetreat = (instanceId: string) => {
     engineRef.current?.retreatOperator(instanceId);
+    soundManager.playRetreat();
     setSelectedOpId(null);
     setSnapshot(engineRef.current!.getSnapshot());
   };
 
   const handleActivateSkill = (instanceId: string, skillIndex: number) => {
-    engineRef.current?.activateSkill(instanceId, skillIndex);
+    const op = engineRef.current
+      ?.getSnapshot()
+      .operators.find((o) => o.instanceId === instanceId);
+    const activated = engineRef.current?.activateSkill(instanceId, skillIndex);
+    if (activated && op) {
+      const slot = skillIndex === 1 ? 'skill2' : 'skill1';
+      const line = op.def.voiceLines?.[slot];
+      if (line) {
+        soundManager.playVoice(op.def.id, slot, line);
+      }
+    }
     setSnapshot(engineRef.current!.getSnapshot());
   };
 
@@ -481,13 +516,23 @@ export function BattleView({
     if (snapshot.phase === 'victory' && !victoryReportedRef.current) {
       victoryReportedRef.current = true;
       soundManager.playVictory();
+      const victorySpeaker = squadIds
+        .map((id) => OPERATOR_MAP[id])
+        .find((op) => Boolean(op?.voiceLines?.victory));
+      if (victorySpeaker?.voiceLines?.victory) {
+        soundManager.playVoice(
+          victorySpeaker.id,
+          'victory',
+          victorySpeaker.voiceLines.victory,
+        );
+      }
       const stars = calculateClearStars(snapshot.life, snapshot.maxLife);
       onVictory?.(stage.id, stars);
     } else if (snapshot.phase === 'defeat' && !defeatSoundPlayedRef.current) {
       defeatSoundPlayedRef.current = true;
       soundManager.playDefeat();
     }
-  }, [snapshot.phase, snapshot.life, snapshot.maxLife, stage.id, onVictory]);
+  }, [snapshot.phase, snapshot.life, snapshot.maxLife, stage.id, squadIds, onVictory]);
 
   const lockedOpDef = deployPreview?.lockedTile
     ? OPERATOR_MAP[deployPreview.operatorId]
@@ -683,7 +728,7 @@ export function BattleView({
               >
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <ChibiAvatar visual={lockedOpDef.visual} size={30} />
+                    <OperatorAvatar visual={lockedOpDef.visual} name={lockedOpDef.name} size={30} />
                     <div>
                       <div className="text-xs font-extrabold text-[#4A3728]">{lockedOpDef.name}</div>
                       <div className="text-[10px] font-bold text-[#B45309]">
@@ -778,7 +823,11 @@ export function BattleView({
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6]/90 p-0.5">
-                      <ChibiAvatar visual={selectedOperator.def.visual} size={34} />
+                      <OperatorAvatar
+                        visual={selectedOperator.def.visual}
+                        name={selectedOperator.def.name}
+                        size={34}
+                      />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1">
@@ -1116,21 +1165,23 @@ export function BattleView({
           </div>
         )}
 
+        {/* VO Subtitle Pill */}
+        {voiceSubtitle && (
+          <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#E59856] bg-[#FFFDF9]/95 px-4 py-1.5 text-xs font-extrabold text-[#5C3D2E] shadow-lg backdrop-blur-xs">
+            <span className="rounded-full bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+              {OPERATOR_MAP[voiceSubtitle.operatorId]?.name ?? voiceSubtitle.operatorId}
+            </span>
+            <span>“{voiceSubtitle.text}”</span>
+          </div>
+        )}
+
         {/* Dragging Ghost Badge following cursor (hidden once board tile rig preview takes over) */}
         {draggingOpDef && pointerPos && !isHoveringDeployableTile && (
           <div
             className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#5C3D2E] bg-[#FFF8EC]/90 p-1.5 shadow-xl"
             style={{ left: pointerPos.x, top: pointerPos.y }}
           >
-            {draggingOpDef.id === 'op-croissant' ? (
-              <img
-                src={croissantHeadUrl}
-                alt={draggingOpDef.name}
-                className="h-12 w-12 object-contain"
-              />
-            ) : (
-              <ChibiAvatar visual={draggingOpDef.visual} size={48} />
-            )}
+            <OperatorAvatar visual={draggingOpDef.visual} name={draggingOpDef.name} size={48} />
           </div>
         )}
 
@@ -1237,15 +1288,7 @@ export function BattleView({
                 }`}
               >
                 <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6] p-0.5">
-                  {card.operatorId === 'op-croissant' ? (
-                    <img
-                      src={croissantHeadUrl}
-                      alt={card.def.name}
-                      className="h-[42px] w-[42px] object-contain"
-                    />
-                  ) : (
-                    <ChibiAvatar visual={card.def.visual} size={42} />
-                  )}
+                  <OperatorAvatar visual={card.def.visual} name={card.def.name} size={42} />
                 </div>
 
                 <div className="min-w-0 flex-1">

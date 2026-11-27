@@ -4,15 +4,19 @@ export interface StageProgress {
 }
 
 export interface GameSaveData {
+  saveVersion: number;
   stageProgress: Record<string, StageProgress>;
   lastSquadIds: string[];
   assistantOperatorId: string;
   soundMuted: boolean;
+  bgmMuted: boolean;
 }
 
 const SAVE_KEY = 'dessert_defense_save_v1';
+export const CURRENT_SAVE_VERSION = 2;
 
 const DEFAULT_SAVE: GameSaveData = {
+  saveVersion: CURRENT_SAVE_VERSION,
   stageProgress: {},
   lastSquadIds: [
     'op-croissant',
@@ -24,6 +28,7 @@ const DEFAULT_SAVE: GameSaveData = {
   ],
   assistantOperatorId: 'op-croissant',
   soundMuted: false,
+  bgmMuted: false,
 };
 
 export function loadSaveData(): GameSaveData {
@@ -32,6 +37,7 @@ export function loadSaveData(): GameSaveData {
     if (!raw) return { ...DEFAULT_SAVE };
     const parsed = JSON.parse(raw) as Partial<GameSaveData>;
     return {
+      saveVersion: CURRENT_SAVE_VERSION,
       stageProgress: parsed.stageProgress ?? {},
       lastSquadIds:
         Array.isArray(parsed.lastSquadIds) && parsed.lastSquadIds.length > 0
@@ -39,6 +45,7 @@ export function loadSaveData(): GameSaveData {
           : [...DEFAULT_SAVE.lastSquadIds],
       assistantOperatorId: parsed.assistantOperatorId ?? DEFAULT_SAVE.assistantOperatorId,
       soundMuted: Boolean(parsed.soundMuted),
+      bgmMuted: Boolean(parsed.bgmMuted),
     };
   } catch {
     return { ...DEFAULT_SAVE };
@@ -77,11 +84,14 @@ export function recordStageClear(stageId: string, stars: number): GameSaveData {
 }
 
 export function clearSaveData(): GameSaveData {
+  const prev = loadSaveData();
   const fresh: GameSaveData = {
+    saveVersion: CURRENT_SAVE_VERSION,
     stageProgress: {},
     lastSquadIds: [...DEFAULT_SAVE.lastSquadIds],
     assistantOperatorId: DEFAULT_SAVE.assistantOperatorId,
-    soundMuted: loadSaveData().soundMuted,
+    soundMuted: prev.soundMuted,
+    bgmMuted: prev.bgmMuted,
   };
   writeSaveData(fresh);
   return fresh;

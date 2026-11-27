@@ -83,6 +83,20 @@ export interface SkillDef {
   effects: SkillEffects;
 }
 
+export type VoiceLineSlot =
+  | 'deploy'
+  | 'select'
+  | 'skill1'
+  | 'skill2'
+  | 'victory'
+  | 'homeTap';
+
+export interface VoiceLineDef {
+  text: string;
+  /** Optional audio file URL; when omitted, slot stays reserved silently */
+  audioUrl?: string;
+}
+
 export interface CharacterVisualDef {
   /** Sweet-style theme colors for placeholder vector chibi & UI */
   primaryColor: string;
@@ -101,7 +115,13 @@ export interface CharacterVisualDef {
     | 'marshmallow'
     | 'knight'
     | 'boss';
-  /** Reserved for future AI-generated portrait & spritesheet replacement */
+  /** Lightweight square avatar thumbnail (<=128x128) safe for metadata-only boot */
+  avatarUrl?: string;
+  /** Lazy-load identifier for standing portrait (resolved via AssetLifecycleManager) */
+  portraitId?: string;
+  /** Lazy-load identifier for 2D skeletal rig bundle (resolved via AssetLifecycleManager) */
+  rigId?: string;
+  /** Reserved for future external URL override */
   portraitUrl?: string;
   spriteUrl?: string;
 }
@@ -131,6 +151,8 @@ export interface OperatorDef {
   range: OffsetPos[];
   /** Multi-skill slot architecture: supports 1..N equipped skills natively */
   skills: SkillDef[];
+  /** Reserved VO slots for deploy / select / skills / victory / homeTap (Module F) */
+  voiceLines?: Partial<Record<VoiceLineSlot, VoiceLineDef>>;
   visual: CharacterVisualDef;
 }
 

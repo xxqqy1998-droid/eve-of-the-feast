@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Crosshair, Shield, Sparkles, Swords } from 'lucide-react';
+import { ArrowLeft, Crosshair, Mic, Shield, Sparkles, Swords, Volume2 } from 'lucide-react';
+import { soundManager } from '../audio/SoundManager';
 import {
   ROLE_FULL_LABELS,
   ROLE_SHORT_LABELS,
@@ -7,8 +8,18 @@ import {
   TRIGGER_LABELS,
 } from '../data/labels';
 import { OPERATORS } from '../data/operators';
-import type { OperatorDef, OperatorRole } from '../data/types';
-import { ChibiAvatar } from './ChibiAvatar';
+import type { OperatorDef, OperatorRole, VoiceLineSlot } from '../data/types';
+import { OperatorAvatar } from './OperatorAvatar';
+import { OperatorPortrait } from './OperatorPortrait';
+
+const VO_SLOT_META: { slot: VoiceLineSlot; label: string }[] = [
+  { slot: 'homeTap', label: '大厅看板问候' },
+  { slot: 'deploy', label: '战场部署登场' },
+  { slot: 'select', label: '选中待命回应' },
+  { slot: 'skill1', label: '一技能发动' },
+  { slot: 'skill2', label: '二技能发动' },
+  { slot: 'victory', label: '作战胜利欢呼' },
+];
 
 interface OperatorRosterViewProps {
   onBack: () => void;
@@ -59,6 +70,7 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
 export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
+  const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
 
   const availableRoles = useMemo(
     () => Array.from(new Set(OPERATORS.map((o) => o.role))),
@@ -142,7 +154,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                 }`}
               >
                 <div className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
-                  <ChibiAvatar visual={op.visual} size={56} />
+                  <OperatorAvatar visual={op.visual} name={op.name} size={56} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
@@ -169,11 +181,21 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
 
         {/* Right Operator Detail Sheet */}
         <section className="flex flex-1 flex-col gap-5 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-6 shadow-lg">
-          {/* Top Identity Banner */}
+          {/* Top Identity Banner with Standing Portrait */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#F3E1CC] pb-5">
             <div className="flex items-center gap-5">
-              <div className="flex h-28 w-28 items-center justify-center rounded-3xl border-3 border-[#E59856] bg-[#FFF4E6] shadow-inner">
-                <ChibiAvatar visual={selected.visual} size={94} />
+              <div className="relative flex h-44 w-36 shrink-0 items-center justify-center rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFF9F0] to-[#FDEBD2] p-2 shadow-inner">
+                <OperatorPortrait
+                  visual={selected.visual}
+                  name={selected.name}
+                  className="h-40 w-auto object-contain"
+                  fallbackSize={106}
+                />
+                {selected.visual.portraitId && (
+                  <span className="absolute -bottom-2 rounded-full border border-[#E59856] bg-[#FFFDF9] px-2 py-0.5 text-[9px] font-black text-[#9A5B25] shadow-xs">
+                    正式立绘
+                  </span>
+                )}
               </div>
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
@@ -297,6 +319,62 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                   </p>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Voice Line Slots Showcase (Module F §3.3) */}
+          <div>
+            <div className="mb-2.5 flex items-center justify-between">
+              <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
+                <Mic className="h-4 w-4 text-[#FB7185]" />
+                角色语音槽位预留（VO Slots · 点击试听/预览台词）
+              </h3>
+              <span className="rounded-full bg-[#F3E1CC]/70 px-2.5 py-0.5 text-[10px] font-bold text-[#8C6D56]">
+                {selected.voiceLines ? '已配置台词槽位' : '待实装语音台词'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {VO_SLOT_META.map(({ slot, label }) => {
+                const entry = selected.voiceLines?.[slot];
+                const isActive = activeVoSlot === slot;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    disabled={!entry}
+                    onClick={() => {
+                      if (!entry) return;
+                      setActiveVoSlot(slot);
+                      soundManager.playUiClick();
+                      soundManager.playVoice(selected.id, slot, entry);
+                    }}
+                    className={`flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-left transition ${
+                      !entry
+                        ? 'cursor-not-allowed border-[#EDE0D0] bg-[#FAF4EC]/60 opacity-55'
+                        : isActive
+                          ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2] shadow-xs'
+                          : 'cursor-pointer border-[#EEDCC5] bg-[#FFF8EE] hover:border-[#F59E0B]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 text-[11px] font-black text-[#5C3D2E]">
+                        <span>{label}</span>
+                        <span className="rounded bg-[#FFFDF9] px-1.5 py-0.2 text-[9px] font-bold text-[#9A5B25]">
+                          {entry?.audioUrl ? '音频就绪' : entry ? '静默预留' : '未配置'}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-[11px] font-medium text-[#785A43]">
+                        {entry ? `“${entry.text}”` : '等待补充角色台词与音频文件'}
+                      </p>
+                    </div>
+                    <Volume2
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        isActive ? 'text-[#E11D48]' : 'text-[#A17C5E]'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

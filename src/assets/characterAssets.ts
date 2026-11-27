@@ -1,0 +1,92 @@
+import { OPERATOR_MAP } from '../data/operators';
+import type { LoadedRigBundle } from '../render/rig/croissantCutoutAssets';
+import type { AssetScope } from './AssetLifecycleManager';
+
+export type PortraitLoader = () => Promise<string>;
+export type RigBundleLoader = () => Promise<LoadedRigBundle>;
+
+const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
+  croissant: async () => {
+    const mod = await import('./characters/croissant/portrait.webp');
+    const url = mod.default;
+    if (typeof Image !== 'undefined') {
+      await new Promise<void>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error(`Failed to decode portrait: ${url}`));
+        img.src = url;
+      });
+    }
+    return url;
+  },
+};
+
+const RIG_LOADERS: Record<string, RigBundleLoader> = {
+  croissant: async () => {
+    const mod = await import('../render/rig/croissantCutoutAssets');
+    return mod.loadCroissantRigBundle();
+  },
+};
+
+export function hasPortraitLoader(portraitId?: string): boolean {
+  return Boolean(portraitId && PORTRAIT_LOADERS[portraitId]);
+}
+
+export function hasRigLoader(rigId?: string): boolean {
+  return Boolean(rigId && RIG_LOADERS[rigId]);
+}
+
+export async function acquireOperatorPortrait(
+  scope: AssetScope,
+  portraitId: string,
+): Promise<string> {
+  const loader = PORTRAIT_LOADERS[portraitId];
+  if (!loader) {
+    throw new Error(`No portrait loader registered for "${portraitId}"`);
+  }
+  return scope.acquire(`portrait:${portraitId}`, loader, {
+    eviction: 'lru',
+  });
+}
+
+export async function acquireRigBundle(
+  scope: AssetScope,
+  rigId: string,
+  customLoader?: RigBundleLoader,
+): Promise<LoadedRigBundle> {
+  const loader = customLoader ?? RIG_LOADERS[rigId];
+  if (!loader) {
+    throw new Error(`No rig loader registered for "${rigId}"`);
+  }
+  return scope.acquire(`rig:${rigId}`, loader, {
+    eviction: 'immediate',
+    dispose: (bundle) => bundle.dispose(),
+  });
+}
+
+/**
+ * Preloads only the 2D skeletal rig bundles required by the active squad,
+ * ensuring unused operators/mods never consume texture memory during battle.
+ */
+export async function preloadBattleRigs(
+  scope: AssetScope,
+  squadIds: string[],
+  loaderOverrides?: Record<string, RigBundleLoader>,
+): Promise<Record<string, LoadedRigBundle>> {
+  const neededRigIds = Array.from(
+    new Set(
+      squadIds
+        .map((opId) => OPERATOR_MAP[opId]?.visual.rigId)
+        .filter((rigId): rigId is string => Boolean(rigId && (loaderOverrides?.[rigId] ?? RIG_LOADERS[rigId]))),
+    ),
+  );
+
+  const entries = await Promise.all(
+    neededRigIds.map(async (rigId) => {
+      const bundle = await acquireRigBundle(scope, rigId, loaderOverrides?.[rigId]);
+      return [rigId, bundle] as const;
+    }),
+  );
+
+  return Object.fromEntries(entries);
+}

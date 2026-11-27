@@ -27,9 +27,32 @@ export function App() {
     soundManager.setMuted(saveData.soundMuted);
   }, [saveData.soundMuted]);
 
+  useEffect(() => {
+    soundManager.setBgmMuted(saveData.bgmMuted);
+  }, [saveData.bgmMuted]);
+
+  useEffect(() => {
+    if (screen === 'home') {
+      soundManager.setBgmScene('home');
+    } else if (screen === 'battle') {
+      const hasBoss = activeStage.spawns.some((s) => s.enemyId.includes('boss'));
+      soundManager.setBgmScene(hasBoss ? 'boss' : 'battle');
+    } else {
+      soundManager.setBgmScene('stages');
+    }
+  }, [screen, activeStage]);
+
   const handleToggleMute = useCallback(() => {
     setSaveData((prev) => {
       const updated = { ...prev, soundMuted: !prev.soundMuted };
+      writeSaveData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleToggleBgmMute = useCallback(() => {
+    setSaveData((prev) => {
+      const updated = { ...prev, bgmMuted: !prev.bgmMuted };
       writeSaveData(updated);
       return updated;
     });
@@ -104,6 +127,7 @@ export function App() {
       onGoRigLab={() => setScreen('riglab')}
       onChangeAssistant={handleChangeAssistant}
       onToggleMute={handleToggleMute}
+      onToggleBgmMute={handleToggleBgmMute}
       onResetSave={handleResetSave}
     />
   );

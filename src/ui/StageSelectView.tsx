@@ -7,6 +7,7 @@ import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
 import type { StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
+import { OperatorAvatar } from './OperatorAvatar';
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
@@ -264,7 +265,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                           : 'border-[#E6CDB2] bg-[#FFF8EE] opacity-65 hover:opacity-100'
                       }`}
                     >
-                      <ChibiAvatar visual={op.visual} size={34} />
+                      <OperatorAvatar visual={op.visual} name={op.name} size={34} />
                       <div>
                         <div className="flex items-center gap-1">
                           <span className="text-xs font-black text-[#4A3728]">{op.name}</span>
