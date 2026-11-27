@@ -694,6 +694,8 @@ export class BattleEngine {
       y: target.gridY,
       amount: damage,
       damageType: enemy.def.damageType,
+      targetId: target.instanceId,
+      viaProjectile: enemy.def.attackRange > 0,
     });
   }
 
@@ -760,6 +762,7 @@ export class BattleEngine {
     atk: number,
     onHitBuffs: BuffDef[],
     isSplash: boolean,
+    viaProjectile = false,
   ): void {
     const dmg = this.calculateDamage(atk, op.def.damageType as 'physical' | 'arts', enemy.def.def, enemy.def.res);
     enemy.hp = Math.max(0, enemy.hp - dmg);
@@ -774,6 +777,9 @@ export class BattleEngine {
       amount: dmg,
       damageType: op.def.damageType,
       isCrit: !isSplash && atk > op.def.atk * 1.15,
+      targetId: enemy.instanceId,
+      sourceOperatorId: op.instanceId,
+      viaProjectile,
     });
   }
 
@@ -828,6 +834,9 @@ export class BattleEngine {
               amount: healAmount,
               damageType: 'heal',
               isCrit: stats.atk > op.def.atk * 1.25,
+              targetId: ally.instanceId,
+              sourceOperatorId: op.instanceId,
+              viaProjectile: true,
             });
           }
         }
@@ -840,16 +849,17 @@ export class BattleEngine {
           op.attackCooldown = stats.attackInterval;
           this.grantAttackSp(op);
 
+          const isRangedProjectile =
+            op.def.role === 'sniper' ||
+            op.def.role === 'caster' ||
+            op.def.role === 'supporter';
+
           const hitEnemyIds = new Set<string>();
           for (const enemy of targets) {
             hitEnemyIds.add(enemy.instanceId);
-            this.applyOperatorHit(op, enemy, stats.atk, stats.onHitBuffs, false);
+            this.applyOperatorHit(op, enemy, stats.atk, stats.onHitBuffs, false, isRangedProjectile);
 
-            if (
-              op.def.role === 'sniper' ||
-              op.def.role === 'caster' ||
-              op.def.role === 'supporter'
-            ) {
+            if (isRangedProjectile) {
               this.pendingEvents.push({
                 type: 'projectile',
                 fromX: op.gridX,
@@ -867,7 +877,7 @@ export class BattleEngine {
                 if (nearby.def.isFlying && !op.def.canTargetAir) continue;
                 if (distanceBetween(enemy.x, enemy.y, nearby.x, nearby.y) <= stats.splashRadius) {
                   hitEnemyIds.add(nearby.instanceId);
-                  this.applyOperatorHit(op, nearby, stats.atk, stats.onHitBuffs, true);
+                  this.applyOperatorHit(op, nearby, stats.atk, stats.onHitBuffs, true, isRangedProjectile);
                 }
               }
             }
@@ -960,6 +970,7 @@ export class BattleEngine {
         this.defeatedOrLeakedEnemies += 1;
         this.pendingEvents.push({
           type: 'enemy_die',
+          enemyId: enemy.instanceId,
           x: enemy.x,
           y: enemy.y,
           color: enemy.def.visual.primaryColor,

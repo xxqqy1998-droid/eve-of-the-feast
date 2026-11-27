@@ -200,7 +200,6 @@ export function BattleView({
 
         for (const ev of events) {
           if (ev.type === 'deploy') soundManager.playDeploy();
-          else if (ev.type === 'hit') soundManager.playHit(ev.damageType);
           else if (ev.type === 'skill_activate') soundManager.playSkill();
           else if (ev.type === 'cost_gain') soundManager.playCostGain();
           else if (ev.type === 'enemy_leak') {
@@ -217,7 +216,10 @@ export function BattleView({
           events,
           selectedOpIdRef.current,
           deployPreviewRef.current,
-          { showEnemyRanges: showEnemyRangesRef.current },
+          {
+            showEnemyRanges: showEnemyRangesRef.current,
+            onHitImpact: (damageType) => soundManager.playHit(damageType),
+          },
         );
 
         uiAcc += dt;

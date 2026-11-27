@@ -75,6 +75,7 @@ export class DessertRigPlayer {
   private aspd = 100;
 
   private activeOptions: RigPlayOptions = {};
+  private queuedHitCallbacks: (() => void)[] = [];
 
   constructor(def: RigCharacterDef, assets: Record<string, RigPartAssetEntry>) {
     this.def = def;
@@ -265,12 +266,32 @@ export class DessertRigPlayer {
     return this.currentClipId;
   }
 
+  /**
+   * Registers a callback for the current clip's hitPoint frame.
+   * Fires immediately if the current clip has no hitPoint or has already passed it.
+   */
+  queueOnHitFrame(cb: () => void): void {
+    const clip = this.def.clips[this.currentClipId];
+    const normTime = this.activeDuration > 0 ? this.elapsed / this.activeDuration : 1;
+    if (!clip || clip.hitPoint === undefined || this.hitFired || normTime >= clip.hitPoint) {
+      cb();
+      return;
+    }
+    this.queuedHitCallbacks.push(cb);
+  }
+
   play(clipId: string, options: RigPlayOptions = {}): void {
     const clip = this.def.clips[clipId];
     if (!clip) return;
 
     if (!options.forceRestart && this.currentClipId === clipId && clip.loop) {
       return;
+    }
+
+    // Flush any pending hit callbacks from an interrupted clip so visual hits are never lost
+    if (this.queuedHitCallbacks.length > 0) {
+      const pending = this.queuedHitCallbacks.splice(0);
+      for (const cb of pending) cb();
     }
 
     const blendDur = options.blendDuration ?? 0.12;
@@ -343,10 +364,18 @@ export class DessertRigPlayer {
       if (clip.hitPoint !== undefined && !this.hitFired && normTime >= clip.hitPoint) {
         this.hitFired = true;
         this.activeOptions.onHitFrame?.();
+        if (this.queuedHitCallbacks.length > 0) {
+          const cbs = this.queuedHitCallbacks.splice(0);
+          for (const cb of cbs) cb();
+        }
       }
       if (normTime >= 1) {
         normTime = 1;
         this.applyPose(1);
+        if (this.queuedHitCallbacks.length > 0) {
+          const cbs = this.queuedHitCallbacks.splice(0);
+          for (const cb of cbs) cb();
+        }
         const onDone = this.activeOptions.onComplete;
         this.activeOptions = {};
         onDone?.();

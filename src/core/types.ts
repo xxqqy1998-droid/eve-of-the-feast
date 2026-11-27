@@ -99,6 +99,9 @@ export type BattleEvent =
       amount: number;
       damageType: DamageType;
       isCrit?: boolean;
+      targetId?: string;
+      sourceOperatorId?: string;
+      viaProjectile?: boolean;
     }
   | {
       type: 'skill_activate';
@@ -117,6 +120,7 @@ export type BattleEvent =
     }
   | {
       type: 'enemy_die';
+      enemyId?: string;
       x: number;
       y: number;
       color: string;

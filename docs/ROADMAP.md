@@ -19,8 +19,9 @@
 ## 模块规格讨论进度（Architecture & Spec）
 
 - [x] **模块 A**：底层战斗与地图机制内核 — 已定稿（[module-a-combat-core.md](./modules/module-a-combat-core.md)）
-- [x] **模块 B**：职业生态、多技能构筑、养成经济与 Mod/DLC 架构 — 主体已定稿，待 Q 版动骨小样本验证美术与骨骼格式（[module-b-operators-and-progression.md](./modules/module-b-operators-and-progression.md)）
-- [ ] **模块 C ~ G**：主线与突袭、肉鸽模式、关卡编辑器、正式美术音频管线、打包存档（待讨论）
+- [x] **模块 B**：职业生态、多技能构筑、养成经济与 Mod/DLC 架构 — 主体已定稿，且已完成 Q 版动骨小样本验证（[module-b-operators-and-progression.md](./modules/module-b-operators-and-progression.md)）
+- [x] **模块 C**：主线战役、突袭挑战、剧场系统与无尽资源关 — 已定稿（[module-c-campaign-and-theater.md](./modules/module-c-campaign-and-theater.md)）
+- [ ] **模块 D ~ G**：肉鸽模式、关卡编辑器、正式美术音频管线、打包存档（待讨论）
 
 ---
 

@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Text, type Texture } from 'pixi.js';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
 import type { BattleEvent, BattleSnapshot, EnemyInstance, OperatorInstance } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
-import type { Direction, GridPos, StageDef } from '../data/types';
+import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
 import {
   loadCroissantCutoutAssets,
   loadCroissantExpressionHeads,
@@ -80,6 +80,13 @@ export class DessertBoardRenderer {
   private croissantExprHeads: Partial<Record<ExpressionMood, Texture>> = {};
   private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
+  private dyingEnemyViews = new Map<string, { view: Container; maxLife: number }>();
+  private visualHpHold = new Map<string, number>();
+  private pendingImpactCount = new Map<string, number>();
+  private impactFlashTimers = new Map<string, number>();
+  private delayedHits: { timer: number; ev: Extract<BattleEvent, { type: 'hit' }> }[] = [];
+  private deferredDeaths = new Map<string, { x: number; y: number; color: string }>();
+  private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
   private projectiles: ActiveProjectile[] = [];
   private popups: FloatingPopup[] = [];
   private particles: CandyParticle[] = [];
@@ -160,11 +167,20 @@ export class DessertBoardRenderer {
     for (const item of this.retreatingRigs) {
       item.rig.destroy();
     }
+    for (const dying of this.dyingEnemyViews.values()) {
+      dying.view.destroy({ children: true });
+    }
     this.previewRig?.destroy();
     this.previewRig = null;
     this.operatorRigs.clear();
     this.prevOpTimers.clear();
     this.retreatingRigs = [];
+    this.dyingEnemyViews.clear();
+    this.visualHpHold.clear();
+    this.pendingImpactCount.clear();
+    this.impactFlashTimers.clear();
+    this.delayedHits = [];
+    this.deferredDeaths.clear();
 
     if (this.initialized) {
       this.app.destroy(true, { children: true });
@@ -307,9 +323,15 @@ export class DessertBoardRenderer {
     events: BattleEvent[],
     selectedOperatorId: string | null,
     deployPreview: DeployPreviewState | null,
-    options?: { showEnemyRanges?: boolean },
+    options?: {
+      showEnemyRanges?: boolean;
+      onHitImpact?: (damageType: DamageType) => void;
+    },
   ): void {
     if (!this.initialized || this.destroyed) return;
+    if (options?.onHitImpact) {
+      this.onHitImpactCallback = options.onHitImpact;
+    }
     const simDt = snapshot.isPaused
       ? 0
       : dt * (snapshot.isPreviewSlowMo ? 0.2 : snapshot.timeScale);
@@ -328,10 +350,34 @@ export class DessertBoardRenderer {
     this.drawRoutes();
     this.drawHighlights(snapshot, selectedOperatorId, deployPreview, Boolean(options?.showEnemyRanges));
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
+    this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies);
     this.drawDeployPreview(deployPreview);
-    this.consumeBattleEvents(events);
-    this.updateFx(dt);
+
+    // Tick delayed hits & impact flash timers at simulation pace
+    for (let i = this.delayedHits.length - 1; i >= 0; i--) {
+      const dh = this.delayedHits[i];
+      dh.timer -= simDt;
+      if (dh.timer <= 0) {
+        this.delayedHits.splice(i, 1);
+        this.resolveVisualHit(dh.ev, true);
+      }
+    }
+    for (const [id, t] of this.impactFlashTimers.entries()) {
+      const nt = t - simDt;
+      if (nt <= 0) this.impactFlashTimers.delete(id);
+      else this.impactFlashTimers.set(id, nt);
+    }
+    for (const [id, dying] of this.dyingEnemyViews.entries()) {
+      dying.maxLife -= dt;
+      if (dying.maxLife <= 0) {
+        this.entityLayer.removeChild(dying.view);
+        dying.view.destroy({ children: true });
+        this.dyingEnemyViews.delete(id);
+      }
+    }
+
+    this.updateFx(dt, simDt);
 
     if (this.previewRig?.view.visible) {
       this.previewRig.update(dt);
@@ -792,8 +838,10 @@ export class DessertBoardRenderer {
       });
     }
 
-    // HP Bar
-    const hpRatio = Math.max(0, op.hp / op.maxHp);
+    // HP Bar (respects visualHpHold so bar drops only when delayed sword/projectile hits)
+    const heldHp = this.visualHpHold.get(op.instanceId) ?? 0;
+    const shownOpHp = Math.max(0, Math.min(op.maxHp, op.hp + heldHp));
+    const hpRatio = Math.max(0, shownOpHp / op.maxHp);
     hud.roundRect(-21, -39 + barYOffset, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.88 });
     hud.roundRect(-20, -38 + barYOffset, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
 
@@ -842,9 +890,13 @@ export class DessertBoardRenderer {
 
     for (const [id, view] of this.enemyViews.entries()) {
       if (!aliveIds.has(id)) {
-        this.entityLayer.removeChild(view);
-        view.destroy({ children: true });
         this.enemyViews.delete(id);
+        if ((this.pendingImpactCount.get(id) ?? 0) > 0) {
+          this.dyingEnemyViews.set(id, { view, maxLife: 0.55 });
+        } else {
+          this.entityLayer.removeChild(view);
+          view.destroy({ children: true });
+        }
       }
     }
 
@@ -965,8 +1017,10 @@ export class DessertBoardRenderer {
       scaleX = dirSign * (1 + t * 0.18);
       scaleY = 1 - t * 0.15;
     }
+    const hasPendingHit = (this.pendingImpactCount.get(enemy.instanceId) ?? 0) > 0;
+    const impactFlash = (this.impactFlashTimers.get(enemy.instanceId) ?? 0) > 0;
     body.scale.set(scaleX, scaleY);
-    body.tint = enemy.hitFlashTimer > 0 ? 0xffc2d1 : 0xffffff;
+    body.tint = impactFlash || (!hasPendingHit && enemy.hitFlashTimer > 0) ? 0xffc2d1 : 0xffffff;
     body.alpha = 1;
 
     hud.clear();
@@ -978,7 +1032,9 @@ export class DessertBoardRenderer {
         alpha: 0.85,
       });
     }
-    const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
+    const heldHp = this.visualHpHold.get(enemy.instanceId) ?? 0;
+    const shownHp = Math.max(0, Math.min(enemy.maxHp, enemy.hp + heldHp));
+    const hpRatio = Math.max(0, shownHp / enemy.maxHp);
     const barY = hoverY - 33;
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
     hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
@@ -1006,30 +1062,25 @@ export class DessertBoardRenderer {
           duration: 0.14,
         });
       } else if (ev.type === 'hit') {
-        const pos = this.tileToPixel(ev.x, ev.y);
-        const isHeal = ev.damageType === 'heal';
-        const isArts = ev.damageType === 'arts';
-        const prefix = isHeal ? '+' : '-';
-        const labelText = ev.isCrit ? `★${prefix}${ev.amount}` : `${prefix}${ev.amount}`;
-        const txt = new Text({
-          text: labelText,
-          style: {
-            fontSize: ev.isCrit ? 16 : 13,
-            fontWeight: '900',
-            fill: isHeal ? 0x059669 : isArts ? 0x7c3aed : 0xe11d48,
-            stroke: { color: 0xffffff, width: ev.isCrit ? 3.5 : 3 },
-          },
-        });
-        txt.anchor.set(0.5);
-        txt.position.set(pos.x + (Math.random() - 0.5) * 14, pos.y - 26);
-        this.fxLayer.addChild(txt);
-        this.popups.push({
-          text: txt,
-          vx: (Math.random() - 0.5) * 18,
-          vy: ev.isCrit ? -44 : -36,
-          life: ev.isCrit ? 0.78 : 0.65,
-          maxLife: ev.isCrit ? 0.78 : 0.65,
-        });
+        const targetId = ev.targetId;
+        const delta = ev.damageType === 'heal' ? -ev.amount : ev.amount;
+
+        if (ev.viaProjectile) {
+          if (targetId) {
+            this.visualHpHold.set(targetId, (this.visualHpHold.get(targetId) ?? 0) + delta);
+            this.pendingImpactCount.set(targetId, (this.pendingImpactCount.get(targetId) ?? 0) + 1);
+          }
+          this.delayedHits.push({ timer: 0.14, ev });
+        } else if (ev.sourceOperatorId && this.operatorRigs.has(ev.sourceOperatorId)) {
+          const rig = this.operatorRigs.get(ev.sourceOperatorId)!;
+          if (targetId) {
+            this.visualHpHold.set(targetId, (this.visualHpHold.get(targetId) ?? 0) + delta);
+            this.pendingImpactCount.set(targetId, (this.pendingImpactCount.get(targetId) ?? 0) + 1);
+          }
+          rig.queueOnHitFrame(() => this.resolveVisualHit(ev, true));
+        } else {
+          this.resolveVisualHit(ev, false);
+        }
       } else if (ev.type === 'cost_gain') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const txt = new Text({
@@ -1061,32 +1112,106 @@ export class DessertBoardRenderer {
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -22, life: 1.0, maxLife: 1.0 });
       } else if (ev.type === 'enemy_die') {
-        const pos = this.tileToPixel(ev.x, ev.y);
-        const color = hexToNum(ev.color);
-        for (let i = 0; i < 6; i++) {
-          const g = new Graphics();
-          g.circle(0, 0, 3.5).fill({ color });
-          g.position.set(pos.x, pos.y);
-          this.fxLayer.addChild(g);
-          const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
-          const speed = 35 + Math.random() * 45;
-          this.particles.push({
-            gfx: g,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed - 15,
-            life: 0.4,
-            maxLife: 0.4,
-          });
+        if (ev.enemyId && (this.pendingImpactCount.get(ev.enemyId) ?? 0) > 0) {
+          this.deferredDeaths.set(ev.enemyId, { x: ev.x, y: ev.y, color: ev.color });
+        } else {
+          this.spawnDeathBurst(ev.x, ev.y, ev.color);
         }
       }
     }
   }
 
-  private updateFx(dt: number): void {
-    // Projectiles
+  private resolveVisualHit(
+    ev: Extract<BattleEvent, { type: 'hit' }>,
+    wasQueued: boolean,
+  ): void {
+    const targetId = ev.targetId;
+    if (wasQueued && targetId) {
+      const delta = ev.damageType === 'heal' ? -ev.amount : ev.amount;
+      const nextHold = (this.visualHpHold.get(targetId) ?? 0) - delta;
+      if (Math.abs(nextHold) < 0.001) {
+        this.visualHpHold.delete(targetId);
+      } else {
+        this.visualHpHold.set(targetId, nextHold);
+      }
+
+      const nextCount = Math.max(0, (this.pendingImpactCount.get(targetId) ?? 1) - 1);
+      if (nextCount === 0) {
+        this.pendingImpactCount.delete(targetId);
+      } else {
+        this.pendingImpactCount.set(targetId, nextCount);
+      }
+
+      this.impactFlashTimers.set(targetId, 0.14);
+
+      if (nextCount === 0) {
+        const dying = this.dyingEnemyViews.get(targetId);
+        if (dying) {
+          this.entityLayer.removeChild(dying.view);
+          dying.view.destroy({ children: true });
+          this.dyingEnemyViews.delete(targetId);
+        }
+        const deathFx = this.deferredDeaths.get(targetId);
+        if (deathFx) {
+          this.deferredDeaths.delete(targetId);
+          this.spawnDeathBurst(deathFx.x, deathFx.y, deathFx.color);
+        }
+      }
+    }
+
+    this.onHitImpactCallback?.(ev.damageType);
+
+    const pos = this.tileToPixel(ev.x, ev.y);
+    const isHeal = ev.damageType === 'heal';
+    const isArts = ev.damageType === 'arts';
+    const prefix = isHeal ? '+' : '-';
+    const labelText = ev.isCrit ? `★${prefix}${ev.amount}` : `${prefix}${ev.amount}`;
+    const txt = new Text({
+      text: labelText,
+      style: {
+        fontSize: ev.isCrit ? 16 : 13,
+        fontWeight: '900',
+        fill: isHeal ? 0x059669 : isArts ? 0x7c3aed : 0xe11d48,
+        stroke: { color: 0xffffff, width: ev.isCrit ? 3.5 : 3 },
+      },
+    });
+    txt.anchor.set(0.5);
+    txt.position.set(pos.x + (Math.random() - 0.5) * 14, pos.y - 26);
+    this.fxLayer.addChild(txt);
+    this.popups.push({
+      text: txt,
+      vx: (Math.random() - 0.5) * 18,
+      vy: ev.isCrit ? -44 : -36,
+      life: ev.isCrit ? 0.78 : 0.65,
+      maxLife: ev.isCrit ? 0.78 : 0.65,
+    });
+  }
+
+  private spawnDeathBurst(x: number, y: number, colorHex: string): void {
+    const pos = this.tileToPixel(x, y);
+    const color = hexToNum(colorHex);
+    for (let i = 0; i < 6; i++) {
+      const g = new Graphics();
+      g.circle(0, 0, 3.5).fill({ color });
+      g.position.set(pos.x, pos.y);
+      this.fxLayer.addChild(g);
+      const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.4;
+      const speed = 35 + Math.random() * 45;
+      this.particles.push({
+        gfx: g,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 15,
+        life: 0.4,
+        maxLife: 0.4,
+      });
+    }
+  }
+
+  private updateFx(dt: number, simDt: number): void {
+    // Projectiles advance with simulation pace (so pause / 2x matches delayedHits)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      p.progress += dt / p.duration;
+      p.progress += simDt / p.duration;
       if (p.progress >= 1) {
         this.fxLayer.removeChild(p.gfx);
         p.gfx.destroy();

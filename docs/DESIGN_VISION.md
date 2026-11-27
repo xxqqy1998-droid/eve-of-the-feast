@@ -20,7 +20,7 @@
 | :--- | :--- | :--- | :--- |
 | **模块 A** | 底层战斗与地图机制内核 | 物理位移、前后摇与弹道、双端嘲讽矩阵、三段式属性管线、A*动态寻路、地形与钩子总线 | [module-a-combat-core.md](./modules/module-a-combat-core.md) |
 | **模块 B** | 职业生态、多技能与 Mod/DLC 架构 | 职业模板、干员养成/精英化、多技能规则、皮肤换装、Mod/DLC 外部扩展包机制 | [module-b-operators-and-progression.md](./modules/module-b-operators-and-progression.md) |
-| **模块 C** | 主线战役、突袭词条与剧场系统 | 章节结构、突袭挑战限制、轻小说式 AVG 剧情对话 | 待讨论落盘 |
+| **模块 C** | 主线战役、突袭词条与剧场系统 | 每章 10 关锚点、Rank 掉落、突袭挑战、轻日常剧场、无尽剿灭资源关 | [module-c-campaign-and-theater.md](./modules/module-c-campaign-and-theater.md) |
 | **模块 D** | 甜品奇境肉鸽（集成战略） | 节点地图、圣遗物藏品、局内招募与多结局 Boss | 待讨论落盘 |
 | **模块 E** | 可视化关卡与波次编辑器 | 拖拽画格、波次时间轴编辑、通路校验、JSON 导入导出 | 待讨论落盘 |
 | **模块 F** | 甜品正式美术与音频资产管线 | Trickcal 人设规范、立绘/皮肤/序列帧懒加载释放、BGM 与语音 | 待讨论落盘 |
