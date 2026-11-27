@@ -11,17 +11,17 @@
   },
   "bones": [
     { "name": "root", "label": "根节点 (Root)", "parent": null, "restX": 0, "restY": 0, "restRotation": 0, "zIndex": 0 },
-    { "name": "pelvis", "label": "骨盆重心 (Pelvis)", "parent": "root", "restX": 0, "restY": -30, "restRotation": 0, "zIndex": 5 },
-    { "name": "legBack", "label": "后腿靴 (Leg Back)", "parent": "pelvis", "restX": 7, "restY": -3, "restRotation": -4, "zIndex": 20, "partId": "legBack", "anchorX": 0.5, "anchorY": 0.22, "width": 17, "height": 35 },
-    { "name": "legFront", "label": "前腿靴 (Leg Front)", "parent": "pelvis", "restX": -7, "restY": -1, "restRotation": 3, "zIndex": 40, "partId": "legFront", "anchorX": 0.5, "anchorY": 0.22, "width": 17, "height": 35 },
+    { "name": "pelvis", "label": "骨盆重心 (Pelvis)", "parent": "root", "restX": 0, "restY": -30.5, "restRotation": 0, "zIndex": 5 },
+    { "name": "legBack", "label": "后腿靴 (Leg Back)", "parent": "pelvis", "restX": 6, "restY": -3, "restRotation": -12, "zIndex": 20, "partId": "legBack", "anchorX": 0.5, "anchorY": 0.22, "width": 17, "height": 35 },
+    { "name": "legFront", "label": "前腿靴 (Leg Front)", "parent": "pelvis", "restX": -6, "restY": -1, "restRotation": 2, "zIndex": 40, "partId": "legFront", "anchorX": 0.5, "anchorY": 0.22, "width": 17, "height": 35 },
     { "name": "torso", "label": "躯干纱裙 (Torso)", "parent": "pelvis", "restX": 0, "restY": 2, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.5, "anchorY": 0.72, "width": 55, "height": 52 },
     { "name": "armBack", "label": "副手左臂 (Arm Back)", "parent": "torso", "restX": 13, "restY": -24, "restRotation": 28, "zIndex": 30, "partId": "armBack", "anchorX": 0.24, "anchorY": 0.78, "width": 25, "height": 32 },
-    { "name": "shield", "label": "薄荷冰晶糖浆皿 (Shield)", "parent": "armBack", "restX": 20, "restY": -14, "restRotation": -28, "zIndex": 64, "partId": "shield", "anchorX": 0.5, "anchorY": 0.5, "width": 38, "height": 26 },
+    { "name": "shield", "label": "薄荷冰晶糖浆皿 (Shield)", "parent": "armBack", "restX": 15, "restY": -19, "restRotation": -28, "zIndex": 64, "partId": "shield", "anchorX": 0.5, "anchorY": 0.5, "width": 38, "height": 26 },
     { "name": "head", "label": "头部五官 (Head)", "parent": "torso", "restX": 1, "restY": -36, "restRotation": 0, "zIndex": 60, "partId": "head", "anchorX": 0.52, "anchorY": 0.85, "width": 70, "height": 78 },
     { "name": "hairBack", "label": "波浪薄荷长发 (Hair Back)", "parent": "head", "restX": -4, "restY": -22, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.5, "anchorY": 0.34, "width": 70, "height": 80 },
     { "name": "hat", "label": "薄荷冰圣代发饰 (Hat)", "parent": "head", "restX": -18, "restY": -35, "restRotation": -20, "zIndex": 68, "partId": "hat", "anchorX": 0.5, "anchorY": 0.78, "width": 32, "height": 56 },
-    { "name": "armFront", "label": "主手右臂 (Arm Front)", "parent": "torso", "restX": -14, "restY": -24, "restRotation": -26, "zIndex": 74, "partId": "armFront", "anchorX": 0.24, "anchorY": 0.78, "width": 26, "height": 33 },
-    { "name": "weapon", "label": "圣代冰晶长权杖 (Weapon)", "parent": "armFront", "restX": 2, "restY": -12, "restRotation": -32, "zIndex": 70, "partId": "weapon", "anchorX": 0.22, "anchorY": 0.84, "width": 42, "height": 64 }
+    { "name": "armFront", "label": "主手右臂 (Arm Front)", "parent": "torso", "restX": -12, "restY": -24, "restRotation": -42, "zIndex": 73, "partId": "armFront", "anchorX": 0.24, "anchorY": 0.78, "width": 26, "height": 33 },
+    { "name": "weapon", "label": "圣代冰晶长权杖 (Weapon)", "parent": "armFront", "restX": 14, "restY": -19, "restRotation": -20, "zIndex": 75, "partId": "weapon", "anchorX": 0.3, "anchorY": 0.68, "width": 42, "height": 64 }
   ],
   "clipOverrides": {
     "idle": {
@@ -30,6 +30,16 @@
           { "time": 0, "y": 0, "rotation": 0 },
           { "time": 0.5, "y": -3, "rotation": 4 },
           { "time": 1.0, "y": 0, "rotation": 0 }
+        ],
+        "armFront": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.5, "rotation": -5 },
+          { "time": 1.0, "rotation": 0 }
+        ],
+        "weapon": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.5, "rotation": 4 },
+          { "time": 1.0, "rotation": 0 }
         ]
       }
     },
@@ -39,40 +49,66 @@
       "hitPoint": 0.45,
       "overrides": {
         "armFront": [
-          { "time": 0.34, "rotation": -28 },
-          { "time": 0.5, "rotation": 18 }
+          { "time": 0, "rotation": 0 },
+          { "time": 0.3, "rotation": -20 },
+          { "time": 0.48, "rotation": 32, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
         ],
         "weapon": [
-          { "time": 0.34, "rotation": -14, "scaleX": 1.05, "scaleY": 1.05 },
-          { "time": 0.5, "rotation": 20, "scaleX": 1.18, "scaleY": 1.18 }
+          { "time": 0, "rotation": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.3, "rotation": -10, "scaleX": 1.05, "scaleY": 1.05 },
+          { "time": 0.48, "rotation": 26, "scaleX": 1.18, "scaleY": 1.18, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0, "scaleX": 1, "scaleY": 1 }
         ]
       }
     },
     "skill": {
       "name": "极地薄荷冻 (Skill)",
-      "duration": 1.0,
-      "hitPoint": 0.45,
+      "duration": 1.15,
+      "hitPoint": 0.48,
       "overrides": {
         "pelvis": [
-          { "time": 0.2, "y": 4, "scaleX": 1.06, "scaleY": 0.94 },
-          { "time": 0.45, "y": -15, "scaleX": 0.96, "scaleY": 1.06 }
+          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.22, "y": -8, "scaleX": 0.85, "scaleY": 1.04 },
+          { "time": 0.48, "y": -14, "scaleX": 1.04, "scaleY": 1.06, "easing": "easeOutBack" },
+          { "time": 0.78, "y": -6, "scaleX": 0.96, "scaleY": 1.02 },
+          { "time": 1.0, "y": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "torso": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.22, "rotation": -14 },
+          { "time": 0.48, "rotation": 14, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
         ],
         "armFront": [
-          { "time": 0.45, "rotation": -32 }
+          { "time": 0, "rotation": 0 },
+          { "time": 0.22, "rotation": -28 },
+          { "time": 0.48, "rotation": 44, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
         ],
         "weapon": [
-          { "time": 0.45, "rotation": -18, "scaleX": 1.24, "scaleY": 1.24 }
+          { "time": 0, "rotation": 0, "scaleX": 1, "scaleY": 1 },
+          { "time": 0.22, "rotation": -16, "scaleX": 1.12, "scaleY": 1.12 },
+          { "time": 0.48, "rotation": 34, "scaleX": 1.28, "scaleY": 1.28, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0, "scaleX": 1, "scaleY": 1 }
+        ],
+        "armBack": [
+          { "time": 0, "rotation": 0 },
+          { "time": 0.48, "rotation": -18, "easing": "easeOutBack" },
+          { "time": 1.0, "rotation": 0 }
         ],
         "shield": [
-          { "time": 0.45, "y": -8, "scaleX": 1.26, "scaleY": 1.26, "rotation": -14 }
+          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotation": 0 },
+          { "time": 0.48, "y": -8, "scaleX": 1.32, "scaleY": 1.32, "rotation": 14, "easing": "easeOutBack" },
+          { "time": 1.0, "y": 0, "scaleX": 1, "scaleY": 1, "rotation": 0 }
         ]
       }
     }
   },
   "defaultVariant": {
     "id": "standard",
-    "label": "清凉茶会（圣代基准）",
-    "description": "优雅轻快的冰霜茶会节拍（1.04x），托着薄荷糖浆碟轻舞法杖。",
+    "label": "冰霜华尔兹（圣代基准）",
+    "description": "优雅茶会微步站姿，右手掌端严丝合缝握持冰晶权杖、左手平托薄荷糖浆碟，大招旋步挥杖撒霜。",
     "params": {
       "tempoMultiplier": 1.04,
       "bounceAmplitude": 1.06,
