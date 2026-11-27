@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CROISSANT_RIG_DEF } from '../croissantRigData';
+import { getRegisteredRigIds, getRigDef } from '../rigRegistry';
 import {
   mergeTrackKeyframes,
   resolveClipTracks,
@@ -109,5 +110,23 @@ describe('rigAnimationMath', () => {
     expect(endRoot.alpha).toBe(0);
     expect(endPelvis.y).toBeGreaterThan(pelvisBone.restY);
     expect(endPelvis.scaleX).toBeGreaterThan(0.95);
+  });
+
+  it('resolves inherited rig definitions for all 6 starter operators without breaking bone parents', () => {
+    const rigIds = getRegisteredRigIds();
+    expect(rigIds).toEqual(['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint']);
+
+    for (const rigId of rigIds) {
+      const def = getRigDef(rigId);
+      const boneNames = new Set(def.bones.map((b) => b.name));
+      for (const bone of def.bones) {
+        if (bone.parent) {
+          expect(boneNames.has(bone.parent)).toBe(true);
+        }
+      }
+      const attackTracks = resolveClipTracks('attack', def.clips);
+      expect(attackTracks.armFront?.length).toBeGreaterThan(0);
+      expect(attackTracks.weapon?.length).toBeGreaterThan(0);
+    }
   });
 });

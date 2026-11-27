@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HOME_VOICE_SLOTS, OPERATOR_MAP } from '../../data/operators';
+import { HOME_VOICE_SLOTS, OPERATOR_MAP, OPERATORS } from '../../data/operators';
 import { registerDefaultBgmPack } from '../defaultBgmPack';
 import { registerDefaultSfxPack } from '../defaultSfxPack';
 import { SoundManager } from '../SoundManager';
@@ -132,31 +132,48 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     expect(sm.getAudioState().currentBgmScene).toBe('silent');
   });
 
-  it('cycles 3 distinct bilingual home assistant voice lines for op-croissant', () => {
-    const croissant = OPERATOR_MAP['op-croissant'];
-    expect(croissant).toBeDefined();
+  it('cycles 3 distinct bilingual home assistant voice lines and 8 VO slots for all 6 starter operators', () => {
+    expect(OPERATORS).toHaveLength(6);
+    const allSlots = [
+      'homeTap',
+      'homeTap2',
+      'homeTap3',
+      'deploy',
+      'select',
+      'skill1',
+      'skill2',
+      'victory',
+    ] as const;
 
     const sm = new SoundManager();
-    const zhTexts = HOME_VOICE_SLOTS.map((slot) => {
-      const entry = croissant.voiceLines?.[slot];
-      expect(entry).toBeDefined();
-      expect(entry?.textJa).toBeTruthy();
-      expect(entry?.audioUrls?.zh).toBeTruthy();
-      expect(entry?.audioUrls?.ja).toBeTruthy();
+    for (const op of OPERATORS) {
+      const zhTexts = HOME_VOICE_SLOTS.map((slot) => {
+        const entry = op.voiceLines?.[slot];
+        expect(entry).toBeDefined();
+        expect(entry?.textJa).toBeTruthy();
+        expect(entry?.audioUrls?.zh).toBeTruthy();
+        expect(entry?.audioUrls?.ja).toBeTruthy();
 
-      const ev = sm.playVoice(croissant.id, slot, entry);
-      expect(ev?.hasAudio).toBe(true);
-      expect(ev?.slot).toBe(slot);
-      return ev?.text;
-    });
+        const ev = sm.playVoice(op.id, slot, entry);
+        expect(ev?.hasAudio).toBe(true);
+        expect(ev?.slot).toBe(slot);
+        return ev?.text;
+      });
+      // All 3 home tap slots must carry distinct texts so the speech bubble and voice stay 1:1 synchronized
+      expect(new Set(zhTexts).size).toBe(3);
 
-    // All 3 home tap slots must carry distinct texts so the speech bubble and voice stay 1:1 synchronized
-    expect(new Set(zhTexts).size).toBe(3);
-
-    sm.setVoiceLanguage('ja');
-    for (const slot of HOME_VOICE_SLOTS) {
-      const ev = sm.playVoice(croissant.id, slot, croissant.voiceLines?.[slot]);
-      expect(ev?.hasAudio).toBe(true);
+      sm.setVoiceLanguage('ja');
+      for (const slot of allSlots) {
+        const entry = op.voiceLines?.[slot];
+        expect(entry?.audioUrls?.zh).toBeTruthy();
+        expect(entry?.audioUrls?.ja).toBeTruthy();
+        const ev = sm.playVoice(op.id, slot, entry);
+        expect(ev?.hasAudio).toBe(true);
+      }
+      sm.setVoiceLanguage('zh');
     }
+
+    const croissant = OPERATOR_MAP['op-croissant'];
+    expect(croissant.voiceLines?.homeTap?.text).toBeTruthy();
   });
 });

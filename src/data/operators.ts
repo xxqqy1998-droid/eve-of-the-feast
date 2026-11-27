@@ -1,6 +1,32 @@
+import blueberryAvatarUrl from '../assets/characters/blueberry/avatar.webp';
+import blueberrySkill1Url from '../assets/characters/blueberry/skill_s1.webp';
 import croissantAvatarUrl from '../assets/characters/croissant/avatar.webp';
 import croissantSkill1Url from '../assets/characters/croissant/skill_s1.webp';
 import croissantSkill2Url from '../assets/characters/croissant/skill_s2.webp';
+import macaronAvatarUrl from '../assets/characters/macaron/avatar.webp';
+import macaronSkill1Url from '../assets/characters/macaron/skill_s1.webp';
+import mintAvatarUrl from '../assets/characters/mint/avatar.webp';
+import mintSkill1Url from '../assets/characters/mint/skill_s1.webp';
+import puddingAvatarUrl from '../assets/characters/pudding/avatar.webp';
+import puddingSkill1Url from '../assets/characters/pudding/skill_s1.webp';
+import souffleAvatarUrl from '../assets/characters/souffle/avatar.webp';
+import souffleSkill1Url from '../assets/characters/souffle/skill_s1.webp';
+import blueberryVoJaDeployUrl from '../assets/audio/vo/blueberry/ja/deploy.wav';
+import blueberryVoJaHomeTapUrl from '../assets/audio/vo/blueberry/ja/homeTap.wav';
+import blueberryVoJaHomeTap2Url from '../assets/audio/vo/blueberry/ja/homeTap2.wav';
+import blueberryVoJaHomeTap3Url from '../assets/audio/vo/blueberry/ja/homeTap3.wav';
+import blueberryVoJaSelectUrl from '../assets/audio/vo/blueberry/ja/select.wav';
+import blueberryVoJaSkill1Url from '../assets/audio/vo/blueberry/ja/skill1.wav';
+import blueberryVoJaSkill2Url from '../assets/audio/vo/blueberry/ja/skill2.wav';
+import blueberryVoJaVictoryUrl from '../assets/audio/vo/blueberry/ja/victory.wav';
+import blueberryVoZhDeployUrl from '../assets/audio/vo/blueberry/zh/deploy.wav';
+import blueberryVoZhHomeTapUrl from '../assets/audio/vo/blueberry/zh/homeTap.wav';
+import blueberryVoZhHomeTap2Url from '../assets/audio/vo/blueberry/zh/homeTap2.wav';
+import blueberryVoZhHomeTap3Url from '../assets/audio/vo/blueberry/zh/homeTap3.wav';
+import blueberryVoZhSelectUrl from '../assets/audio/vo/blueberry/zh/select.wav';
+import blueberryVoZhSkill1Url from '../assets/audio/vo/blueberry/zh/skill1.wav';
+import blueberryVoZhSkill2Url from '../assets/audio/vo/blueberry/zh/skill2.wav';
+import blueberryVoZhVictoryUrl from '../assets/audio/vo/blueberry/zh/victory.wav';
 import croissantVoJaDeployUrl from '../assets/audio/vo/croissant/ja/deploy.wav';
 import croissantVoJaHomeTapUrl from '../assets/audio/vo/croissant/ja/homeTap.wav';
 import croissantVoJaHomeTap2Url from '../assets/audio/vo/croissant/ja/homeTap2.wav';
@@ -17,6 +43,70 @@ import croissantVoZhSelectUrl from '../assets/audio/vo/croissant/zh/select.wav';
 import croissantVoZhSkill1Url from '../assets/audio/vo/croissant/zh/skill1.wav';
 import croissantVoZhSkill2Url from '../assets/audio/vo/croissant/zh/skill2.wav';
 import croissantVoZhVictoryUrl from '../assets/audio/vo/croissant/zh/victory.wav';
+import macaronVoJaDeployUrl from '../assets/audio/vo/macaron/ja/deploy.wav';
+import macaronVoJaHomeTapUrl from '../assets/audio/vo/macaron/ja/homeTap.wav';
+import macaronVoJaHomeTap2Url from '../assets/audio/vo/macaron/ja/homeTap2.wav';
+import macaronVoJaHomeTap3Url from '../assets/audio/vo/macaron/ja/homeTap3.wav';
+import macaronVoJaSelectUrl from '../assets/audio/vo/macaron/ja/select.wav';
+import macaronVoJaSkill1Url from '../assets/audio/vo/macaron/ja/skill1.wav';
+import macaronVoJaSkill2Url from '../assets/audio/vo/macaron/ja/skill2.wav';
+import macaronVoJaVictoryUrl from '../assets/audio/vo/macaron/ja/victory.wav';
+import macaronVoZhDeployUrl from '../assets/audio/vo/macaron/zh/deploy.wav';
+import macaronVoZhHomeTapUrl from '../assets/audio/vo/macaron/zh/homeTap.wav';
+import macaronVoZhHomeTap2Url from '../assets/audio/vo/macaron/zh/homeTap2.wav';
+import macaronVoZhHomeTap3Url from '../assets/audio/vo/macaron/zh/homeTap3.wav';
+import macaronVoZhSelectUrl from '../assets/audio/vo/macaron/zh/select.wav';
+import macaronVoZhSkill1Url from '../assets/audio/vo/macaron/zh/skill1.wav';
+import macaronVoZhSkill2Url from '../assets/audio/vo/macaron/zh/skill2.wav';
+import macaronVoZhVictoryUrl from '../assets/audio/vo/macaron/zh/victory.wav';
+import mintVoJaDeployUrl from '../assets/audio/vo/mint/ja/deploy.wav';
+import mintVoJaHomeTapUrl from '../assets/audio/vo/mint/ja/homeTap.wav';
+import mintVoJaHomeTap2Url from '../assets/audio/vo/mint/ja/homeTap2.wav';
+import mintVoJaHomeTap3Url from '../assets/audio/vo/mint/ja/homeTap3.wav';
+import mintVoJaSelectUrl from '../assets/audio/vo/mint/ja/select.wav';
+import mintVoJaSkill1Url from '../assets/audio/vo/mint/ja/skill1.wav';
+import mintVoJaSkill2Url from '../assets/audio/vo/mint/ja/skill2.wav';
+import mintVoJaVictoryUrl from '../assets/audio/vo/mint/ja/victory.wav';
+import mintVoZhDeployUrl from '../assets/audio/vo/mint/zh/deploy.wav';
+import mintVoZhHomeTapUrl from '../assets/audio/vo/mint/zh/homeTap.wav';
+import mintVoZhHomeTap2Url from '../assets/audio/vo/mint/zh/homeTap2.wav';
+import mintVoZhHomeTap3Url from '../assets/audio/vo/mint/zh/homeTap3.wav';
+import mintVoZhSelectUrl from '../assets/audio/vo/mint/zh/select.wav';
+import mintVoZhSkill1Url from '../assets/audio/vo/mint/zh/skill1.wav';
+import mintVoZhSkill2Url from '../assets/audio/vo/mint/zh/skill2.wav';
+import mintVoZhVictoryUrl from '../assets/audio/vo/mint/zh/victory.wav';
+import puddingVoJaDeployUrl from '../assets/audio/vo/pudding/ja/deploy.wav';
+import puddingVoJaHomeTapUrl from '../assets/audio/vo/pudding/ja/homeTap.wav';
+import puddingVoJaHomeTap2Url from '../assets/audio/vo/pudding/ja/homeTap2.wav';
+import puddingVoJaHomeTap3Url from '../assets/audio/vo/pudding/ja/homeTap3.wav';
+import puddingVoJaSelectUrl from '../assets/audio/vo/pudding/ja/select.wav';
+import puddingVoJaSkill1Url from '../assets/audio/vo/pudding/ja/skill1.wav';
+import puddingVoJaSkill2Url from '../assets/audio/vo/pudding/ja/skill2.wav';
+import puddingVoJaVictoryUrl from '../assets/audio/vo/pudding/ja/victory.wav';
+import puddingVoZhDeployUrl from '../assets/audio/vo/pudding/zh/deploy.wav';
+import puddingVoZhHomeTapUrl from '../assets/audio/vo/pudding/zh/homeTap.wav';
+import puddingVoZhHomeTap2Url from '../assets/audio/vo/pudding/zh/homeTap2.wav';
+import puddingVoZhHomeTap3Url from '../assets/audio/vo/pudding/zh/homeTap3.wav';
+import puddingVoZhSelectUrl from '../assets/audio/vo/pudding/zh/select.wav';
+import puddingVoZhSkill1Url from '../assets/audio/vo/pudding/zh/skill1.wav';
+import puddingVoZhSkill2Url from '../assets/audio/vo/pudding/zh/skill2.wav';
+import puddingVoZhVictoryUrl from '../assets/audio/vo/pudding/zh/victory.wav';
+import souffleVoJaDeployUrl from '../assets/audio/vo/souffle/ja/deploy.wav';
+import souffleVoJaHomeTapUrl from '../assets/audio/vo/souffle/ja/homeTap.wav';
+import souffleVoJaHomeTap2Url from '../assets/audio/vo/souffle/ja/homeTap2.wav';
+import souffleVoJaHomeTap3Url from '../assets/audio/vo/souffle/ja/homeTap3.wav';
+import souffleVoJaSelectUrl from '../assets/audio/vo/souffle/ja/select.wav';
+import souffleVoJaSkill1Url from '../assets/audio/vo/souffle/ja/skill1.wav';
+import souffleVoJaSkill2Url from '../assets/audio/vo/souffle/ja/skill2.wav';
+import souffleVoJaVictoryUrl from '../assets/audio/vo/souffle/ja/victory.wav';
+import souffleVoZhDeployUrl from '../assets/audio/vo/souffle/zh/deploy.wav';
+import souffleVoZhHomeTapUrl from '../assets/audio/vo/souffle/zh/homeTap.wav';
+import souffleVoZhHomeTap2Url from '../assets/audio/vo/souffle/zh/homeTap2.wav';
+import souffleVoZhHomeTap3Url from '../assets/audio/vo/souffle/zh/homeTap3.wav';
+import souffleVoZhSelectUrl from '../assets/audio/vo/souffle/zh/select.wav';
+import souffleVoZhSkill1Url from '../assets/audio/vo/souffle/zh/skill1.wav';
+import souffleVoZhSkill2Url from '../assets/audio/vo/souffle/zh/skill2.wav';
+import souffleVoZhVictoryUrl from '../assets/audio/vo/souffle/zh/victory.wav';
 import type { OperatorDef, VoiceLineSlot } from './types';
 
 export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
@@ -206,6 +296,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '双倍鲜奶油',
         description: '攻击力 +60%、治疗目标数提升至 2 名并进入迷彩状态（免疫远程锁定），持续 15 秒。',
         accentColor: '#FB7185',
+        iconUrl: souffleSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
@@ -226,12 +317,82 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
     ],
+    voiceLines: {
+      homeTap: {
+        text: '鲜奶油备好两倍份量了，大家受伤了就尽管交给我吧~',
+        textJa: '生クリームは二倍の量を用意してありますから、ケガをしたら遠慮なくわたしに任せてくださいね！',
+        audioUrls: {
+          zh: souffleVoZhHomeTapUrl,
+          ja: souffleVoJaHomeTapUrl,
+        },
+      },
+      homeTap2: {
+        text: '高台视野真好呀，能一眼看到所有辛苦战斗的小伙伴。',
+        textJa: '高台からの眺めは本当にいいですね、頑張っているみんなのことを一目でちゃんと見守れます。',
+        audioUrls: {
+          zh: souffleVoZhHomeTap2Url,
+          ja: souffleVoJaHomeTap2Url,
+        },
+      },
+      homeTap3: {
+        text: '刚烤好的舒芙蕾还冒着暖呼呼的甜香，趁热休息一会儿吧？',
+        textJa: '焼き立てのスフレから甘い香りがふわっと広がってますよ、温かいうちに少し休憩しませんか？',
+        audioUrls: {
+          zh: souffleVoZhHomeTap3Url,
+          ja: souffleVoJaHomeTap3Url,
+        },
+      },
+      deploy: {
+        text: '莓果舒芙蕾报道！请把受伤的小伙伴交给温柔的鲜奶油吧。',
+        textJa: 'ベリー・スフレ、参ります！傷ついた仲間は、やさしい生クリームに任せてください！',
+        audioUrls: {
+          zh: souffleVoZhDeployUrl,
+          ja: souffleVoJaDeployUrl,
+        },
+      },
+      select: {
+        text: '嗯，我一直在这里看着大家哦。',
+        textJa: 'はい、いつでもみんなのことを見ていますよ。',
+        audioUrls: {
+          zh: souffleVoZhSelectUrl,
+          ja: souffleVoJaSelectUrl,
+        },
+      },
+      skill1: {
+        text: '双倍鲜奶油！温暖的甜意，请传达到每个人身边！',
+        textJa: 'ダブル・フレッシュクリーム！あたたかい甘さを、みんなのもとへ届けます！',
+        audioUrls: {
+          zh: souffleVoZhSkill1Url,
+          ja: souffleVoJaSkill1Url,
+        },
+      },
+      skill2: {
+        text: '草莓糖霜治愈礼赞——谁都不许倒下哦！',
+        textJa: 'ストロベリー・ヒールエール！誰ひとり倒れさせたりしませんから！',
+        audioUrls: {
+          zh: souffleVoZhSkill2Url,
+          ja: souffleVoJaSkill2Url,
+        },
+      },
+      victory: {
+        text: '大家都平安无事真是太好了，一起喝杯热草莓牛奶吧！',
+        textJa: 'みんな無事で本当によかったです！温かいイチゴミルクでほっと一息つきましょう！',
+        audioUrls: {
+          zh: souffleVoZhVictoryUrl,
+          ja: souffleVoJaVictoryUrl,
+        },
+      },
+    },
     visual: {
       primaryColor: '#FFD6E0',
       secondaryColor: '#FB7185',
       outlineColor: '#5C3D2E',
       cheekColor: '#FF85A1',
       motif: 'strawberry',
+      avatarUrl: souffleAvatarUrl,
+      portraitId: 'souffle',
+      portraitE2Id: 'souffle:e2',
+      rigId: 'souffle',
     },
   },
   {
@@ -276,6 +437,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '连珠跳跳糖',
         description: '攻速提升 80%，攻击力提升 20%，持续 12 秒。',
         accentColor: '#FACC15',
+        iconUrl: macaronSkill1Url,
         spType: 'attack',
         triggerType: 'manual',
         initSp: 8,
@@ -288,12 +450,82 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
     ],
+    voiceLines: {
+      homeTap: {
+        text: '天上的棉花糖无人机？正好拿来当跳跳糖的靶子！',
+        textJa: '空飛ぶマシュマロ・ドローン？ちょうどパチパチキャンディの的にぴったりじゃん！',
+        audioUrls: {
+          zh: macaronVoZhHomeTapUrl,
+          ja: macaronVoJaHomeTapUrl,
+        },
+      },
+      homeTap2: {
+        text: '只要角度摆得对，一条线上的甜点小怪统统拦下来~',
+        textJa: '角度さえバッチリ決まれば、直線上のスイーツ小悪党なんてまとめて撃ち抜いちゃうよ！',
+        audioUrls: {
+          zh: macaronVoZhHomeTap2Url,
+          ja: macaronVoJaHomeTap2Url,
+        },
+      },
+      homeTap3: {
+        text: '酸酸甜甜的柠檬马卡龙可不止外表精致，连发起来也很有力道呢！',
+        textJa: '甘酸っぱいレモン・マカロンは見た目だけじゃないんだから、連射の威力だってバッチリだよ！',
+        audioUrls: {
+          zh: macaronVoZhHomeTap3Url,
+          ja: macaronVoJaHomeTap3Url,
+        },
+      },
+      deploy: {
+        text: '柠檬马卡龙架枪完毕！高空和直线都交给我瞄准吧！',
+        textJa: 'レモン・マカロン、配置完了。空も地上も狙い撃つよ！',
+        audioUrls: {
+          zh: macaronVoZhDeployUrl,
+          ja: macaronVoJaDeployUrl,
+        },
+      },
+      select: {
+        text: '嘿嘿，下一个靶子在哪里呀？',
+        textJa: 'えへへっ、次のターゲットはどこかな？',
+        audioUrls: {
+          zh: macaronVoZhSelectUrl,
+          ja: macaronVoJaSelectUrl,
+        },
+      },
+      skill1: {
+        text: '连珠跳跳糖！尝尝柑橘爆裂的清脆节奏吧！',
+        textJa: 'バウンド・ポッピングシュガー！弾けるシトラスの連射、味わってみなよ！',
+        audioUrls: {
+          zh: macaronVoZhSkill1Url,
+          ja: macaronVoJaSkill1Url,
+        },
+      },
+      skill2: {
+        text: '超酸柠檬穿甲弹，一发直接打穿糖壳！',
+        textJa: 'サワーレモン・ブレイクショット！硬いシュガーアーマーごと撃ち抜くよ！',
+        audioUrls: {
+          zh: macaronVoZhSkill2Url,
+          ja: macaronVoJaSkill2Url,
+        },
+      },
+      victory: {
+        text: '全数命中！我可是连空中飞的棉花糖都不会放过的哦！',
+        textJa: '全弾命中！空飛ぶマシュマロだって一匹も逃がさないんだから！',
+        audioUrls: {
+          zh: macaronVoZhVictoryUrl,
+          ja: macaronVoJaVictoryUrl,
+        },
+      },
+    },
     visual: {
       primaryColor: '#FEF08A',
       secondaryColor: '#86EFAC',
       outlineColor: '#5C3D2E',
       cheekColor: '#FDA4AF',
       motif: 'macaron',
+      avatarUrl: macaronAvatarUrl,
+      portraitId: 'macaron',
+      portraitE2Id: 'macaron:e2',
+      rigId: 'macaron',
     },
   },
   {
@@ -322,6 +554,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '焦糖铁壁',
         description: '12 秒内防御力提升 75%，且每秒回复 110 点生命值。',
         accentColor: '#F59E0B',
+        iconUrl: puddingSkill1Url,
         spType: 'hit',
         triggerType: 'manual',
         initSp: 5,
@@ -341,12 +574,82 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
     ],
+    voiceLines: {
+      homeTap: {
+        text: '焦糖盾牌已经刷好亮晶晶的糖衣了，三只小怪一起上也没问题！',
+        textJa: 'キャラメルシールドにツヤツヤの糖衣を塗り直しました！三人まとめて来ても大丈夫です！',
+        audioUrls: {
+          zh: puddingVoZhHomeTapUrl,
+          ja: puddingVoJaHomeTapUrl,
+        },
+      },
+      homeTap2: {
+        text: '站在防线最前面让人特别安心呢，要不要尝一口布丁？',
+        textJa: '防衛線のいちばん前に立つと、なんだか安心するんです。プリン、ひとくちいかがですか？',
+        audioUrls: {
+          zh: puddingVoZhHomeTap2Url,
+          ja: puddingVoJaHomeTap2Url,
+        },
+      },
+      homeTap3: {
+        text: '千层酥皮和蛋奶可是一层一层叠起来的，绝对不会轻易晃动哦~',
+        textJa: 'ミルフィーユとカスタードを何層も重ねてありますから、簡単には揺らぎませんよ！',
+        audioUrls: {
+          zh: puddingVoZhHomeTap3Url,
+          ja: puddingVoJaHomeTap3Url,
+        },
+      },
+      deploy: {
+        text: '布丁千层盾，站稳脚跟！有这面糖壁在，防线绝不会倒！',
+        textJa: 'プリン・ミルフィーユシールド、着陣します！このキャラメルの壁がある限り、防衛線は崩れません！',
+        audioUrls: {
+          zh: puddingVoZhDeployUrl,
+          ja: puddingVoJaDeployUrl,
+        },
+      },
+      select: {
+        text: '嗯！我会稳稳守在这里的。',
+        textJa: 'はい！わたしがしっかりここを守り抜きます。',
+        audioUrls: {
+          zh: puddingVoZhSelectUrl,
+          ja: puddingVoJaSelectUrl,
+        },
+      },
+      skill1: {
+        text: '焦糖铁壁！越是猛烈的撞击，糖衣就会变得越坚固！',
+        textJa: 'キャラメル・アイアンウォール！攻撃を受けるほど、糖衣はもっと硬くなるんです！',
+        audioUrls: {
+          zh: puddingVoZhSkill1Url,
+          ja: puddingVoJaSkill1Url,
+        },
+      },
+      skill2: {
+        text: '千层金盾守护展开！大家尽管躲在我身后吧！',
+        textJa: 'ゴールデン・ミルフィーユガード！みなさん、わたしの後ろにいてください！',
+        audioUrls: {
+          zh: puddingVoZhSkill2Url,
+          ja: puddingVoJaSkill2Url,
+        },
+      },
+      victory: {
+        text: '呼……盾牌一点也没裂开呢，真是圆满的防守！',
+        textJa: 'ふぅ……シールドにひびひとつありませんね。完璧な守りでした！',
+        audioUrls: {
+          zh: puddingVoZhVictoryUrl,
+          ja: puddingVoJaVictoryUrl,
+        },
+      },
+    },
     visual: {
       primaryColor: '#FDE68A',
       secondaryColor: '#92400E',
       outlineColor: '#5C3D2E',
       cheekColor: '#FCA5A5',
       motif: 'pudding',
+      avatarUrl: puddingAvatarUrl,
+      portraitId: 'pudding',
+      portraitE2Id: 'pudding:e2',
+      rigId: 'pudding',
     },
   },
   {
@@ -387,6 +690,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '爆浆蓝莓雨',
         description: '12 秒内攻击力 +45%、攻速 +30，且群体法术溅射范围扩大至 1.5 格。',
         accentColor: '#6366F1',
+        iconUrl: blueberrySkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
@@ -399,12 +703,82 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
     ],
+    voiceLines: {
+      homeTap: {
+        text: '遇到厚甲重装骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
+        textJa: '硬い重装ナイトが来ても慌てないで、魔法のブルーベリー雨がその殻を溶かしてあげるわ！',
+        audioUrls: {
+          zh: blueberryVoZhHomeTapUrl,
+          ja: blueberryVoJaHomeTapUrl,
+        },
+      },
+      homeTap2: {
+        text: '扎堆过来的敌方甜品，刚好一发爆浆溅射全部带走！',
+        textJa: 'かたまって押し寄せるお菓子の敵なんて、爆裂スプラッシュ一発でまとめてお片付けね！',
+        audioUrls: {
+          zh: blueberryVoZhHomeTap2Url,
+          ja: blueberryVoJaHomeTap2Url,
+        },
+      },
+      homeTap3: {
+        text: '黑巧魔导书的午后研读时间到了，今天想看哪种甜点秘术呢？',
+        textJa: 'ビターチョコ魔導書の午後の研究時間よ。今日はどのスイーツ秘術を見てみる？',
+        audioUrls: {
+          zh: blueberryVoZhHomeTap3Url,
+          ja: blueberryVoJaHomeTap3Url,
+        },
+      },
+      deploy: {
+        text: '黑巧与星夜的秘法已就绪。就让蓝莓魔导书来改写战局吧。',
+        textJa: 'ビターチョコと星夜の秘法、準備完了。ブルーベリーの魔導書で戦局を塗り替えてあげるわ！',
+        audioUrls: {
+          zh: blueberryVoZhDeployUrl,
+          ja: blueberryVoJaDeployUrl,
+        },
+      },
+      select: {
+        text: '嗯？想借用一点星夜法术吗，指挥官？',
+        textJa: 'ん？星夜の魔力を少し借りたいのかしら、指揮官さん？',
+        audioUrls: {
+          zh: blueberryVoZhSelectUrl,
+          ja: blueberryVoJaSelectUrl,
+        },
+      },
+      skill1: {
+        text: '爆浆蓝莓雨！在浓醇可可的星阵下化为果酱吧！',
+        textJa: 'バースト・ブルーベリーメテオ！濃厚なカカオの星陣に溶けてしまいなさい！',
+        audioUrls: {
+          zh: blueberryVoZhSkill1Url,
+          ja: blueberryVoJaSkill1Url,
+        },
+      },
+      skill2: {
+        text: '暗夜黑巧终章，沉溺在莓果的深紫漩涡中吧！',
+        textJa: 'ミッドナイト・カカオフィナーレ！深紫のベリーの渦に沈みなさい！',
+        audioUrls: {
+          zh: blueberryVoZhSkill2Url,
+          ja: blueberryVoJaSkill2Url,
+        },
+      },
+      victory: {
+        text: '呵呵，这场胜利的味道，就像九成黑巧一样醇厚呢。',
+        textJa: 'ふふっ、この勝利の味はハイカカオみたいに濃厚で上出来ね。',
+        audioUrls: {
+          zh: blueberryVoZhVictoryUrl,
+          ja: blueberryVoJaVictoryUrl,
+        },
+      },
+    },
     visual: {
       primaryColor: '#C7D2FE',
       secondaryColor: '#6366F1',
       outlineColor: '#312E81',
       cheekColor: '#F9A8D4',
       motif: 'blueberry',
+      avatarUrl: blueberryAvatarUrl,
+      portraitId: 'blueberry',
+      portraitE2Id: 'blueberry:e2',
+      rigId: 'blueberry',
     },
   },
   {
@@ -456,6 +830,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '极地薄荷冻',
         description: '10 秒内同时攻击 2 名敌人，攻击 +30%，并附加 60% 强力减速与每秒 90 法术冻伤。',
         accentColor: '#14B8A6',
+        iconUrl: mintSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 8,
@@ -477,12 +852,82 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
     ],
+    voiceLines: {
+      homeTap: {
+        text: '用冰爽薄荷糖浆把急匆匆的敌人全都黏住减速吧~',
+        textJa: 'ひんやりミントシロップで、慌て者の敵をみーんな足止めしちゃいましょう！',
+        audioUrls: {
+          zh: mintVoZhHomeTapUrl,
+          ja: mintVoJaHomeTapUrl,
+        },
+      },
+      homeTap2: {
+        text: '慢下来之后，甜品屋的大家就能从容喝着下午茶防守啦。',
+        textJa: '動きがゆっくりになれば、スイーツショップのみんなも優雅にティータイムしながら守れますね。',
+        audioUrls: {
+          zh: mintVoZhHomeTap2Url,
+          ja: mintVoJaHomeTap2Url,
+        },
+      },
+      homeTap3: {
+        text: '来一杯加双份薄荷碎冰的圣代吗？能让整个指挥室都清醒过来哦！',
+        textJa: 'ミントクラッシュアイス二倍のサンデーはいかがですか？司令室じゅうがしゃきっと涼しくなりますよ！',
+        audioUrls: {
+          zh: mintVoZhHomeTap3Url,
+          ja: mintVoJaHomeTap3Url,
+        },
+      },
+      deploy: {
+        text: '薄荷圣代优雅登场！请各位敌人先冷静一下脚步吧。',
+        textJa: 'ミント・サンデー、涼やかに参ります！敵のみなさん、まずは落ち着いて足を止めてくださいね。',
+        audioUrls: {
+          zh: mintVoZhDeployUrl,
+          ja: mintVoJaDeployUrl,
+        },
+      },
+      select: {
+        text: '随时准备送上清凉茶点，请指示。',
+        textJa: 'ひんやりお茶会の準備はいつでもできていますよ、ご指示をどうぞ。',
+        audioUrls: {
+          zh: mintVoZhSelectUrl,
+          ja: mintVoJaSelectUrl,
+        },
+      },
+      skill1: {
+        text: '极地薄荷冻！感受一下双倍冰霜糖浆的华尔兹吧！',
+        textJa: 'ポーラー・ミントフリーズ！ダブルの氷結シロップ・ワルツをどうぞ！',
+        audioUrls: {
+          zh: mintVoZhSkill1Url,
+          ja: mintVoJaSkill1Url,
+        },
+      },
+      skill2: {
+        text: '雪花圣代冰封协奏曲，时间仿佛也慢下来了呢！',
+        textJa: 'スノーフレーク・サンデーコンチェルト！時間までゆっくり凍りつくようですね！',
+        audioUrls: {
+          zh: mintVoZhSkill2Url,
+          ja: mintVoJaSkill2Url,
+        },
+      },
+      victory: {
+        text: '清清爽爽地大获全胜！指挥官，来干一杯薄荷气泡水吧~',
+        textJa: '爽やかに大勝利ですね！指揮官さん、ミントソーダで乾杯しましょう！',
+        audioUrls: {
+          zh: mintVoZhVictoryUrl,
+          ja: mintVoJaVictoryUrl,
+        },
+      },
+    },
     visual: {
       primaryColor: '#A7F3D0',
       secondaryColor: '#14B8A6',
       outlineColor: '#134E4A',
       cheekColor: '#FDA4AF',
       motif: 'mint',
+      avatarUrl: mintAvatarUrl,
+      portraitId: 'mint',
+      portraitE2Id: 'mint:e2',
+      rigId: 'mint',
     },
   },
 ];

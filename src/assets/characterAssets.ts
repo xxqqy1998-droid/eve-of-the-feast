@@ -24,12 +24,42 @@ function makeLazyPortraitLoader(importer: () => Promise<{ default: string }>): P
 const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
   croissant: makeLazyPortraitLoader(() => import('./characters/croissant/portrait.webp')),
   'croissant:e2': makeLazyPortraitLoader(() => import('./characters/croissant/portrait_e2.webp')),
+  souffle: makeLazyPortraitLoader(() => import('./characters/souffle/portrait.webp')),
+  'souffle:e2': makeLazyPortraitLoader(() => import('./characters/souffle/portrait_e2.webp')),
+  macaron: makeLazyPortraitLoader(() => import('./characters/macaron/portrait.webp')),
+  'macaron:e2': makeLazyPortraitLoader(() => import('./characters/macaron/portrait_e2.webp')),
+  pudding: makeLazyPortraitLoader(() => import('./characters/pudding/portrait.webp')),
+  'pudding:e2': makeLazyPortraitLoader(() => import('./characters/pudding/portrait_e2.webp')),
+  blueberry: makeLazyPortraitLoader(() => import('./characters/blueberry/portrait.webp')),
+  'blueberry:e2': makeLazyPortraitLoader(() => import('./characters/blueberry/portrait_e2.webp')),
+  mint: makeLazyPortraitLoader(() => import('./characters/mint/portrait.webp')),
+  'mint:e2': makeLazyPortraitLoader(() => import('./characters/mint/portrait_e2.webp')),
 };
 
 const RIG_LOADERS: Record<string, RigBundleLoader> = {
   croissant: async () => {
     const mod = await import('../render/rig/croissantCutoutAssets');
     return mod.loadCroissantRigBundle();
+  },
+  souffle: async () => {
+    const mod = await import('../render/rig/operatorCutoutAssets');
+    return mod.loadOperatorRigBundle('souffle');
+  },
+  macaron: async () => {
+    const mod = await import('../render/rig/operatorCutoutAssets');
+    return mod.loadOperatorRigBundle('macaron');
+  },
+  pudding: async () => {
+    const mod = await import('../render/rig/operatorCutoutAssets');
+    return mod.loadOperatorRigBundle('pudding');
+  },
+  blueberry: async () => {
+    const mod = await import('../render/rig/operatorCutoutAssets');
+    return mod.loadOperatorRigBundle('blueberry');
+  },
+  mint: async () => {
+    const mod = await import('../render/rig/operatorCutoutAssets');
+    return mod.loadOperatorRigBundle('mint');
   },
 };
 

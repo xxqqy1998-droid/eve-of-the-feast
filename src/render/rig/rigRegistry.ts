@@ -1,8 +1,20 @@
 import { CROISSANT_RIG_DEF } from './croissantRigData';
+import {
+  BLUEBERRY_RIG_DEF,
+  MACARON_RIG_DEF,
+  MINT_RIG_DEF,
+  PUDDING_RIG_DEF,
+  SOUFFLE_RIG_DEF,
+} from './operatorRigs';
 import type { RigCharacterDef } from './types';
 
 export const RIG_DEF_REGISTRY: Record<string, RigCharacterDef> = {
   croissant: CROISSANT_RIG_DEF,
+  souffle: SOUFFLE_RIG_DEF,
+  macaron: MACARON_RIG_DEF,
+  pudding: PUDDING_RIG_DEF,
+  blueberry: BLUEBERRY_RIG_DEF,
+  mint: MINT_RIG_DEF,
 };
 
 /**
