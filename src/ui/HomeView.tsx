@@ -197,9 +197,9 @@ export function HomeView({
       </header>
 
       {/* Main Content: Left UI Menu + Right Open-Stage Assistant Portrait */}
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center justify-between gap-6 overflow-hidden px-8 py-5">
+      <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-6xl flex-1 items-center justify-between gap-6 overflow-hidden px-8 py-4">
         {/* Left: Navigation Cards & Briefing */}
-        <section className="relative z-20 flex w-full max-w-md shrink-0 flex-col gap-3.5">
+        <section className="relative z-20 flex max-h-full w-full max-w-md shrink-0 flex-col gap-3 overflow-y-auto pr-1">
           <button
             type="button"
             onClick={onGoStages}
@@ -282,12 +282,12 @@ export function HomeView({
         </section>
 
         {/* Right: Open-Stage Assistant Standing Portrait Showcase */}
-        <section className="relative flex h-full flex-1 flex-col items-center justify-end pb-2">
+        <section className="relative flex h-full min-h-0 flex-1 flex-col items-center justify-between pt-2 pb-1">
           {/* Soft stage halo behind assistant */}
           <div className="pointer-events-none absolute right-6 bottom-6 h-80 w-80 rounded-full bg-gradient-to-t from-[#FDE68A]/55 via-[#FFFDF9]/40 to-transparent blur-2xl" />
 
-          {/* Floating Speech Bubble */}
-          <div className="relative z-20 mb-3 max-w-sm self-start rounded-3xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/92 px-5 py-3.5 shadow-md backdrop-blur-sm lg:ml-6">
+          {/* Floating Speech Bubble (pinned inside safe area below topbar) */}
+          <div className="relative z-20 mb-2 max-w-sm shrink-0 self-start rounded-3xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/94 px-5 py-3 shadow-md backdrop-blur-sm lg:ml-4">
             <p className="text-sm font-bold leading-relaxed text-[#5C3D2E]">“{currentLine}”</p>
             <div className="mt-2 flex items-center justify-between gap-3 text-[11px] font-bold text-[#A17C5E]">
               <span className="flex items-center gap-1.5">
@@ -308,25 +308,25 @@ export function HomeView({
             <div className="absolute -bottom-2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#E6CDB2] bg-[#FFFDF9]" />
           </div>
 
-          {/* Frameless Interactive Portrait */}
+          {/* Frameless Interactive Portrait (min-h-0 prevents tall portrait from pushing bubble upward) */}
           <button
             type="button"
             onClick={handleTapAssistant}
-            className="group relative z-10 flex max-h-[calc(100%-6rem)] w-full flex-1 cursor-pointer items-end justify-center focus:outline-none"
+            className="group relative z-10 flex min-h-0 w-full flex-1 cursor-pointer items-end justify-center focus:outline-none"
             title="点一点看板立绘互动"
           >
-            <div className="animate-dessert-float flex h-full items-end justify-center transition-transform duration-300 group-hover:scale-[1.02]">
+            <div className="animate-dessert-float flex h-full min-h-0 w-full items-end justify-center transition-transform duration-300 group-hover:scale-[1.02]">
               <OperatorPortrait
                 visual={assistant.visual}
                 name={assistant.name}
-                className="max-h-full w-auto object-contain"
-                fallbackSize={220}
+                className="max-h-full max-w-full w-auto object-contain"
+                fallbackSize={200}
               />
             </div>
           </button>
 
           {/* Subtle Bottom Caption Bar */}
-          <div className="relative z-20 mt-1 flex items-center gap-2 rounded-full border border-[#E6CDB2]/80 bg-[#FFFDF9]/85 px-4 py-1 text-[11px] font-bold text-[#8C6D56] shadow-xs backdrop-blur-xs">
+          <div className="relative z-20 mt-1 flex shrink-0 items-center gap-2 rounded-full border border-[#E6CDB2]/80 bg-[#FFFDF9]/85 px-4 py-1 text-[11px] font-bold text-[#8C6D56] shadow-xs backdrop-blur-xs">
             <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
             <span>点击立绘互动触发语音台词</span>
             {assistant.voiceLines?.homeTap && (

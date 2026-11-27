@@ -1,105 +1,98 @@
-# 甜点防线 · 美术资产生产提示词与规范手册（第一弹：泡芙·可颂）
+# 甜点防线 · 美术资产生产提示词与规范手册（GPT 自然语言版 · 第一弹：泡芙·可颂）
 
-> 适用工具：**本地 ComfyUI（Pony / Anima / Z-Image）** 负责精一/精二立绘；**GPT Image / ComfyUI** 负责 1:1 技能图标。
-> 成品落盘路径：`src/assets/characters/croissant/`（生成后我可帮你用本地脚本自动抠底并压缩转成透明 `WebP`）。
-
----
-
-## 一、 角色视觉锚点（泡芙·可颂 · CROISSANT）
-
-为了让 5~7 头身正式立绘与局内 12 骨 Q 版小人保持“一眼认出是同一个人”，请固定以下关键外貌特征：
-- **发型与头饰**：暖金黄油色微卷中短发 + 头顶翘起一撮呆毛（ahoge）+ 左侧/后侧扎着一小束珊瑚粉色蝴蝶结低马尾；头顶右侧斜戴一枚**烤至金黄酥脆的牛角可颂发饰（点缀两片嫩绿薄荷叶）**。
-- **面容与气质**：5.5~6.5 头身日式二次元美少女（参考《明日方舟》与《碧蓝幻想》的精致笔触），暖琥珀金瞳孔，柔和红晕脸颊，元气、甜美、纯真可靠的小骑士笑容。
-- **服装**：焦糖棕与奶白配色的**甜品女仆小骑士礼服**——短款棕色小披肩（带金边滚边）、领口珊瑚粉蝴蝶结+迷你金可颂胸针、奶白色荷叶边围裙（左下绣着金色可颂与麦穗纹章，胸前两颗金纽扣）、泡泡短袖+棕色金扣皮护腕、白色蕾丝短袜 + 棕色搭扣小皮靴。
-- **武器（必须保留识别度）**：
-  - **右手**：**黄油华夫剑**（华夫格造型护手 + 焦糖条纹剑柄 + 剑身淋着融化的金黄甜黄油光泽）。
-  - **左手**：**草莓饼干圆盾**（曲奇饼干花边外圈 + 奶白糖霜盾面 + 中央一颗鲜红草莓配绿叶）。
+> 主力生图工具：**GPT Image（自然语言直接描述）**为主，亦可直接兼容本地 ComfyUI。
+> 成品落盘路径：`src/assets/characters/croissant/`（生成后交给猫娘用本地脚本一键精准抠底并压缩转成透明 `WebP` 挂载）。
 
 ---
 
-## 二、 泡芙·可颂 · 精一（初始）立绘提示词
+## 一、 核心美术口径：「透明底局部小景贴纸风（Die-Cut Vignette）」
 
-### 推荐规格与构图要求
-- **分辨率**：竖版 `1024 × 1536`（或 `1280 × 1792`），出图后保留完整全身或大腿以上大半身。
-- **背景**：纯白 `#FFFFFF` 或纯浅灰单色无阴影背景（方便无损抠底为透明通道）；**禁止文字、水印、边框与地面复杂阴影**。
-- **UI 适配站位**：主大厅与干员档案均把立绘放在**画面右侧舞台**，左侧会覆盖半透明信息栏，因此**角色正面或微朝左（面向画面中心信息区）、剑盾自然展开、整体重心不要太靠左边界**效果最佳。
+为了既保留背景元素对角色设定的叙事感，又能与主大厅和干员档案的半透明 UI 无缝融合、不出现矩形硬切边：
+1. **角色比例与画风**：参考《明日方舟》与《碧蓝幻想》的 **5.5~6.5 头身精致日系二次元美少女**，同时整体保持**甜美、可爱、纯真、柔和暖奶油色系**，不要黑深残或过度写实厚涂。
+2. **构图铁律（类似高级异形模切贴纸）**：
+   - **禁止铺满整张画布的方形大场景**；
+   - 允许在角色身后或脚下加入**与人设强相关的局部装饰性背景小景**（如半截拱门、浮动面包架、甜品徽章、飘扬缎带、悬浮糖霜光环等），但所有背景物件必须有**干净收束的外轮廓**；
+   - **四周外围大片留白**（要求“完全透明背景”或“纯净无杂色纯白 `#FFFFFF` 底，无投影外溢”），确保抠出透明通道后就像一张精致的二次元立体角色贴纸！
+3. **UI 适配站位**：主大厅和档案页都把立绘放在**右侧舞台**，因此主体微朝左（面向左侧功能/信息区）或正面向左挥洒特效时观感最佳。
 
-### 1. ComfyUI（Pony / Anima / Illustrious 系模型）英文提示词
-**Positive Prompt:**
+---
+
+## 二、 泡芙·可颂 · 精一（初始）立绘 GPT 提示词
+
+> **保存目标**：`src/assets/characters/croissant/portrait.webp`（建议竖版生图，如 `2:3` 或 `1024×1536`）
+
 ```text
-masterpiece, best quality, official game character standing illustration, Arknights and Granblue Fantasy art style, anime girl, solo, 1girl, full body, clean solid pure white background, simple background, no text,
-a sweet and innocent teenage anime knight girl with warm golden-blonde fluffy wavy bob hair, ahoge, side low ponytail tied with a coral-pink ribbon bow, wearing a golden baked croissant hairpiece with two fresh mint leaves on her head, sparkling honey-amber eyes, soft rosy cheeks, cheerful gentle smile,
-wearing a caramel-brown and cream-white pastry maid knight dress, short brown capelet with gold trim, coral-pink neck ribbon bow with a tiny golden croissant brooch, ruffled white apron with two gold buttons and small embroidered croissant emblem, puff sleeves with brown leather-and-gold cuffs, white ruffled ankle socks, brown buckled ankle boots,
-holding a glowing golden butter waffle sword (waffle-grid crossguard, melting golden butter on the blade) in her right hand, and a round scalloped strawberry frosting biscuit shield on her left arm,
-heroic yet cute standing pose facing slightly left, crisp clean anime lineart, luminous pastel cel-shading with soft painterly highlights, warm cream and honey dessert color palette, adult-friendly refined anime aesthetics
-```
+请帮我生成一张二次元手游《明日方舟》与《碧蓝幻想》风格的角色立绘，采用“异形贴纸式局部小景构图（Die-Cut Vignette）”：角色与身后的局部甜品小背景共同组成一个有收束边缘的完整主体，四周外围全部留作透明背景（如果无法直接输出透明通道，请使用完全纯净无阴影、无杂色的纯白 #FFFFFF 背景，绝不要铺满整张画面的矩形背景）。
 
-**Negative Prompt:**
-```text
-chibi, 2-head-tall, SD, loli toddler proportion, dark gritty cyberpunk, horror, blood, text, watermark, logo, signature, frame, border, complex background, scenery, drop shadow on floor, extra limbs, extra fingers, deformed weapon, cropped head, cropped feet
-```
+【角色定位与画风】
+- 5.5~6.5 头身日系二次元美少女（禁止 Q 版大头娃娃比例），画风细腻清透、笔触精致、高光柔和，保持甜美、可爱、纯真元气的奶油甜品幻想基调。
 
-### 2. GPT Image / 自然语言补充提示词（若用 GPT 辅助手稿）
-```text
-请绘制一张《明日方舟》与《碧蓝幻想》风格的日系二次元美少女角色全身立绘（5.5~6.5 头身真实日漫少女比例，禁止 Q 版大头小身），画风甜美可爱、纯真清新、光影精致干净。
-角色是「泡芙·可颂」，一位甜品骑士团的元气少女：
-1. 金黄色微卷中短发，头顶有一撮呆毛，侧边扎着珊瑚粉蝴蝶结小马尾，头上斜戴着带两片嫩绿薄荷叶的烤金黄可颂面包发饰；琥珀金色明亮大眼睛，温暖纯真的笑容。
-2. 身穿焦糖棕配奶白色的甜品女仆骑士裙：棕色金边短披肩、珊瑚粉领结与金色可颂胸针、双金扣奶油色荷叶边围裙（裙摆绣有可颂与麦穗徽章）、白泡泡袖配棕色金扣护腕、白花边短袜与棕色搭扣短靴。
-3. 右手举着「黄油华夫剑」（华夫饼纹路剑格、剑身流淌着亮晶晶的金黄融化黄油），左手臂挂着「草莓饼干圆盾」（曲奇花边圆盾，中央奶白糖霜上画着鲜红草莓）。
-4. 构图要求：角色微朝左侧面向观众站立，全身完整入画，纯白 #FFFFFF 无杂质背景，没有任何文字、边框或地面投影，方便直接抠图为透明立绘。
+【角色外观锚点（泡芙·可颂）】
+1. 发型与头饰：暖金黄油色微卷中短发，头顶有一撮俏皮翘起的呆毛，左侧耳后扎着一小束珊瑚粉色蝴蝶结低马尾；头顶右侧斜戴着一枚烤得金黄酥脆、带着两片嫩绿薄荷叶的牛角可颂面包发饰。
+2. 面容神态：明亮温暖的琥珀金色大眼睛，脸颊带有淡淡桃粉红晕，纯真元气、令人安心的微笑。
+3. 服装细节：焦糖棕与奶白色搭配的甜品女仆小骑士礼服——棕色金边短款小披肩、领口系着珊瑚粉蝴蝶结（正中别着一枚小巧的金色可颂胸针）、奶白色荷叶边围裙（胸前两颗金扣，围裙左下角绣着金色可颂与麦穗纹章）、蓬松白色短泡泡袖配棕色双金扣皮护腕、白色蕾丝花边短袜与棕色双搭扣短靴。
+4. 武器与姿势：角色站在画面中偏右、身体微朝左侧展开。右手潇洒地斜举起「黄油华夫剑」（华夫饼格子纹护手、焦糖条纹剑柄、剑身上流淌着半融化的诱人金黄甜黄油）；左手臂稳稳举着圆形的「草莓饼干圆盾」（锯齿花边烤曲奇外圈，中间抹着奶白糖霜和一颗饱满鲜红的带叶草莓）。
+
+【精一专属局部背景小景（贴纸式收束边缘）】
+- 在少女身后的中下半部分，点缀一组收束在圆弧范围内的轻量局部背景元素：一枚半透明的暖金色麦穗与糖霜骑士徽章浮雕圆环、几朵飘浮的淡黄色小奶油花与金黄麦穗，以及脚下踩着的一小块带糖霜装饰的暖木色烘焙小方砖台座（台座边缘干净收拢，不向四周无限延伸）。
+- 严格禁止出现任何文字、字母、水印、画框边框，也不要画大面积暗色阴影或满屏风景。
 ```
 
 ---
 
-## 三、 泡芙·可颂 · 精二（晋升 E2）立绘提示词
+## 三、 泡芙·可颂 · 精二（晋升 E2）立绘 GPT 提示词
 
-### 设计差异（对照《明日方舟》精二立绘语言）
-- 精一为“安静站姿手办级立绘”；**精二**改为**华丽动态大立绘**：剑身黄油金光绽放、背后展开甜品骑士团金色纹章光环/飘扬的焦糖丝带与飞舞的麦穗糖霜粒子，神情更加自信闪耀，同时保持可爱纯真基调与透明抠底友好度（背景为纯白 `#FFFFFF` 上飘散独立特效元素，或干净的纯白背景以便切图）。
+> **保存目标**：`src/assets/characters/croissant/portrait_e2.webp`（建议竖版 `2:3` 或方构图 `1024×1536` / `1024×1024`）
 
-### 1. ComfyUI 英文提示词（推荐分辨率 `1280 × 1792` 或横宽 `1536 × 1536` 方便大背景展示）
-**Positive Prompt:**
 ```text
-masterpiece, best quality, Arknights Elite 2 promotion illustration style, Granblue Fantasy full art style, anime girl, solo, 1girl, dynamic action splash art on clean pure white background, no text, no border,
-golden-blonde wavy bob hair flowing dynamically in the wind, ahoge, side ponytail with fluttering coral-pink ribbon, golden croissant beret with fresh mint leaves, sparkling honey-amber eyes full of determination and pure joy,
-same caramel-brown and cream pastry maid knight dress upgraded with flowing golden-trimmed capelet and billowing ribbons, embroidered croissant-and-wheat apron, brown buckled boots in mid-step dynamic lunge pose,
-raising her radiant Butter Waffle Sword high with swirling golden caramel aura and warm glowing butter light arcs, holding her Strawberry Frosting Biscuit Shield forward catching golden sparkles,
-surrounded by floating golden wheat ears, tiny sugar-crystal stars, delicate buttercream light ribbons, and a translucent golden pastry crest halo behind her,
-crisp detailed anime illustration, rich luminous cel-shading and soft rim lighting, warm honey-gold and strawberry-cream palette, clean silhouette against solid white background
-```
+请帮我生成一张二次元手游《明日方舟》“精英二晋升立绘（E2）”风格的华丽角色大立绘，沿用与精一一致的“异形贴纸式局部小景构图”：角色与身后华丽但边界收束的专属背景小景共同构成一个浮空整体，四周边缘保持留白和透明背景（若无法直接透明，请使用完全纯净无杂质的纯白 #FFFFFF 背景，不可画满全屏的矩形风景画）。
 
-**Negative Prompt:**
-```text
-chibi, SD, dark moody grime, blood, text, watermark, signature, dark busy background, black background, cropped head, bad anatomy, extra hands, distorted sword
+【角色定位与画风】
+- 与精一完全相同的 5.5~6.5 头身日系美少女「泡芙·可颂」，保留《明日方舟》与《碧蓝幻想》般华丽细腻的立绘光影与赛璐璐厚涂质感，保持甜美纯真但更具骑士团团长般闪耀自信的动态感染力。
+
+【角色外观与动态升级】
+1. 外貌完全一致：暖金微卷中短发与呆毛随风飘扬，珊瑚粉蝴蝶结侧马尾飞舞，头顶戴着两片嫩绿薄荷叶的金黄可颂发饰，琥珀金色大眼闪烁着坚定与喜悦的光芒。
+2. 服装完全一致但更飘逸：焦糖棕金边短披肩与身后珊瑚粉大丝带在风中扬起，奶油色可颂麦穗纹章围裙、泡泡袖护腕、白蕾丝短袜与棕色搭扣短靴，呈现出轻盈跃步迎战的动态全身姿（身体微朝左展开）。
+3. 武器特效升级：右手高举「黄油华夫剑」，剑锋迸发出温暖明亮的金色焦糖与流心黄油旋风剑气；左手将「草莓饼干圆盾」向前护在身侧，盾面泛起柔和的奶油星光护盾波纹。
+
+【精二专属华丽局部背景小景（必须有明确收束边界，不可铺满画布）】
+- 在她身后悬浮着一座**局部半截取景的巴洛克糖霜甜品工坊拱门与彩绘糖果玻璃小窗**（拱门上方点缀着金色烤牛角包雕塑与垂挂的丝带旗帜，左右两侧不超出主体范围太多、下端自然融入飘浮的金黄小麦穗、刚出炉的可颂剪影与星糖粒子中）。
+- 一道流光溢彩的金色焦糖缎带与奶油旋风环绕着她的身姿与拱门外圈收束，边缘干净利落、无矩形背景框、无任何文字水印。
 ```
 
 ---
 
-## 四、 技能图标（Skill Icons）生产提示词与规范
+## 四、 技能图标（Skill Icons）GPT 提示词
 
-### 通用规范（适配干员档案技能槽位 & 战斗底部技能按钮）
-- **尺寸**：生图 `512 × 512`（1:1 正方形），最终裁切/缩放为 `128 × 128` 透明或圆角深棕底 `WebP`。
-- **构图铁律**：**绝对禁止文字、数字、字母**；主体图标占画幅 70%~80%，轮廓清晰（深焦糖棕描边 `#5C3D2E`），高饱和奶油暖色调，一眼能看懂技能机制。
-- **保存命名**：
-  - `src/assets/characters/croissant/skill_s1.webp`（焦糖冲锋号）
-  - `src/assets/characters/croissant/skill_s2.webp`（黄油旋风护盾）
+> **保存目标**：`src/assets/characters/croissant/skill_s1.webp`、`skill_s2.webp`（建议 `1024×1024` 或 `512×512` 1:1 正方形生成，后处理缩至 `128×128`）
 
-### 1. 泡芙·可颂 S1「焦糖冲锋号」图标提示词（GPT Image / ComfyUI 通用）
+### 1. S1「焦糖冲锋号」图标提示词
 ```text
-2D game skill icon, 1:1 square icon, Trickcal and Arknights cute dessert style, NO text, NO letters, NO numbers,
-a glossy golden caramel herald horn (bugle) tilted diagonally upward, wrapped with a fluttering coral-pink ribbon, blowing out sparkling golden butter-syrup musical notes, glowing cream stars, and two tiny golden croissant-coin emblems,
-clean thick warm dark-brown outline, soft cel-shading, warm cream-yellow radial glow background (#FFF4D6 to #F59E0B), centered bold silhouette, high readability at small 48x48 icon size
+请绘制一枚 1:1 正方形的二次元策略塔防游戏技能图标（风格参考《明日方舟》与《嘟嘟脸恶作剧》的精致甜品卡通图标）。
+画面主体是一支斜向上举起的精致金色焦糖骑士冲锋号角（小号角），号角身上系着一条飘扬的珊瑚粉色丝带；喇叭口正吹出几颗闪耀的金色黄油糖浆音符、奶油星星以及两枚小小的牛角可颂金币光效。
+整体采用温暖的焦糖棕与奶油金渐变圆角方形背景，主体带有清晰的深棕色描边与高级感赛璐璐高光，构图居中饱满（缩小到 48×48 像素依然一眼看清号角轮廓）。
+严格要求：画面中绝对不要出现任何文字、数字、字母、边框水印。
 ```
 
-### 2. 泡芙·可颂 S2「黄油旋风护盾」图标提示词（GPT Image / ComfyUI 通用）
+### 2. S2「黄油旋风护盾」图标提示词
 ```text
-2D game skill icon, 1:1 square icon, Trickcal and Arknights cute dessert style, NO text, NO letters, NO numbers,
-a scalloped golden-biscuit round shield with white frosting and a bright red strawberry emblem at the center, encircled by a dynamic swirling golden butter whirlwind ring and crisp waffle-sword slash arcs, plus tiny mint-green healing sparkles,
-clean thick warm dark-brown outline, glossy anime shading, soft apricot-orange radiant background (#FFF1E0 to #FB923C), centered bold silhouette, high readability at small 48x48 icon size
+请绘制一枚 1:1 正方形的二次元策略塔防游戏技能图标（风格参考《明日方舟》与《嘟嘟脸恶作剧》的精致甜品卡通图标）。
+画面主体是一面居中的花边烤曲奇「草莓糖霜饼干圆盾」（中央有鲜红草莓与绿叶），饼干盾外圈正环绕着一圈高速旋转的金色黄油旋风与两道利落的华夫剑气弧光，周围点缀着几颗代表持续回血的薄荷绿柔和光粒。
+整体采用温暖的杏桃橘与奶油白渐变背景，主体带有清晰的深棕色描边与通透的高光质感，构图居中饱满（缩小到 48×48 像素依然一眼看清盾牌与旋风）。
+严格要求：画面中绝对不要出现任何文字、数字、字母、边框水印。
 ```
 
-### 3. 通用扩展模板（后续其他角色/工坊技能图标直接套用）
+---
+
+## 五、 后续干员通用「局部贴纸立绘」GPT 母版（可直接复制套用）
+
+以后给 **莓果·舒芙蕾 / 柠檬·马卡龙 / 布丁·千层盾 / 蓝莓·黑巧塔 / 薄荷·圣代** 出图时，只需替换中括号内容即可直接丢给 GPT：
+
 ```text
-2D game skill icon, 1:1 square icon, pastel dessert fantasy RPG style, NO text, NO letters, NO numbers,
-[主体道具/特效，如：双层鲜奶油裱花袋与爱心草莓 / 柠檬跳跳糖连珠弹道 / 焦糖布丁三层塔盾 / 爆浆蓝莓法杖流星 / 极地薄荷冰晶旋涡],
-clean thick dark-brown outline (#5C3D2E), luminous cel-shading, soft gradient background matching [主色], bold centered silhouette readable at 48x48 px
+请帮我生成一张二次元手游《明日方舟》与《碧蓝幻想》风格的角色立绘，采用“异形贴纸式局部小景构图（Die-Cut Vignette）”：角色与身后的局部甜品小背景共同组成一个边缘干净收束的完整主体，四周外围全部留作透明背景（或纯净无杂色、无投影的纯白 #FFFFFF 背景，绝不铺满矩形画面）。
+画风要求：5.5~6.5 头身甜美纯真日系美少女，笔触细腻清透，暖奶油甜品幻想美学。
+角色设定：[角色名称与外貌、发型、发饰、服装、武器特征]
+姿势朝向：微朝画面左侧展开，全身或大半身完整入画，不被裁切。
+局部背景小景（必须收束在角色周围，有明确轮廓）：[精一配轻量甜品小道具/徽章台座；精二配局部甜品工坊拱门/甜点器皿/属性元素光环与飘浮丝带]。
+严格禁止任何文字、数字、水印与画框。
 ```
