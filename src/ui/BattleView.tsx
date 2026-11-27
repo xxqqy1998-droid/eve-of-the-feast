@@ -931,7 +931,8 @@ export function BattleView({
                               <img
                                 src={skill.def.iconUrl}
                                 alt={skill.def.name}
-                                className="h-5 w-5 rounded-md object-cover shadow-2xs"
+                                className="h-6 w-6 rounded-lg object-cover shadow-2xs"
+                                draggable={false}
                               />
                             ) : (
                               <Sparkles

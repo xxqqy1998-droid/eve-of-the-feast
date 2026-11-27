@@ -355,30 +355,31 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                     key={skill.id}
                     className="flex items-start gap-3 rounded-2xl border-2 border-[#EEDCC5]/90 bg-[#FFFDF9]/84 p-3 backdrop-blur-[2px]"
                   >
-                    {/* Skill Icon Slot */}
-                    <div
-                      className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-[#FFF8EE] shadow-xs"
-                      style={{ borderColor: skill.accentColor }}
-                      title={skill.iconUrl ? skill.name : `${skill.name} · 技能图标槽位`}
-                    >
-                      {skill.iconUrl ? (
+                    {/* Skill Icon Slot (flush 64x64 when icon asset is present, accent placeholder otherwise) */}
+                    {skill.iconUrl ? (
+                      <div
+                        className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl shadow-sm"
+                        title={skill.name}
+                      >
                         <img
                           src={skill.iconUrl}
                           alt={skill.name}
-                          className="h-full w-full rounded-xl object-cover"
+                          className="h-full w-full object-cover"
+                          draggable={false}
                         />
-                      ) : (
-                        <>
-                          <Sparkles
-                            className="h-4 w-4"
-                            style={{ color: skill.accentColor }}
-                          />
-                          <span className="mt-0.5 text-[9px] font-black text-[#785A43]">
-                            S{idx + 1}
-                          </span>
-                        </>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <div
+                        className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-[#FFF8EE] shadow-xs"
+                        style={{ borderColor: skill.accentColor }}
+                        title={`${skill.name} · 技能图标槽位`}
+                      >
+                        <Sparkles className="h-5 w-5" style={{ color: skill.accentColor }} />
+                        <span className="mt-0.5 text-[10px] font-black text-[#785A43]">
+                          S{idx + 1}
+                        </span>
+                      </div>
+                    )}
 
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
