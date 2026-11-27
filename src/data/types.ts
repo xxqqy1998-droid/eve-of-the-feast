@@ -74,6 +74,9 @@ export interface SkillDef {
   name: string;
   description: string;
   accentColor: string;
+  /** Lazy-load identifier or URL for 1:1 square skill icon */
+  iconId?: string;
+  iconUrl?: string;
   spType: SpRecoveryType;
   triggerType: SkillTriggerType;
   initSp: number;
@@ -83,13 +86,17 @@ export interface SkillDef {
   effects: SkillEffects;
 }
 
-export type VoiceLineSlot =
-  | 'deploy'
-  | 'select'
-  | 'skill1'
-  | 'skill2'
-  | 'victory'
-  | 'homeTap';
+export type PortraitStageKey = 'e1' | 'e2';
+
+export interface OperatorSkinDef {
+  id: string;
+  name: string;
+  /** Lazy-load portrait ID or direct URL for this skin */
+  portraitId?: string;
+  portraitUrl?: string;
+  /** Optional rig skin override ID */
+  rigId?: string;
+}
 
 export interface VoiceLineDef {
   text: string;
@@ -115,16 +122,28 @@ export interface CharacterVisualDef {
     | 'marshmallow'
     | 'knight'
     | 'boss';
-  /** Lightweight square avatar thumbnail (<=128x128) safe for metadata-only boot */
+  /** Lightweight square avatar thumbnail (<=128x128) including hair/headgear */
   avatarUrl?: string;
-  /** Lazy-load identifier for standing portrait (resolved via AssetLifecycleManager) */
+  /** Lazy-load identifier for default/E1 standing portrait */
   portraitId?: string;
+  /** Optional E2 promotion standing portrait identifier */
+  portraitE2Id?: string;
+  /** Optional alternative skins */
+  skins?: OperatorSkinDef[];
   /** Lazy-load identifier for 2D skeletal rig bundle (resolved via AssetLifecycleManager) */
   rigId?: string;
   /** Reserved for future external URL override */
   portraitUrl?: string;
   spriteUrl?: string;
 }
+
+export type VoiceLineSlot =
+  | 'deploy'
+  | 'select'
+  | 'skill1'
+  | 'skill2'
+  | 'victory'
+  | 'homeTap';
 
 export interface OperatorDef {
   id: string;

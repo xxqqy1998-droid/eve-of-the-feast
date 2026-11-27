@@ -8,9 +8,14 @@ import {
   TRIGGER_LABELS,
 } from '../data/labels';
 import { OPERATORS } from '../data/operators';
-import type { OperatorDef, OperatorRole, VoiceLineSlot } from '../data/types';
+import type { OperatorDef, OperatorRole, PortraitStageKey, VoiceLineSlot } from '../data/types';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
+import { RigModelPreview } from './RigModelPreview';
+
+interface OperatorRosterViewProps {
+  onBack: () => void;
+}
 
 const VO_SLOT_META: { slot: VoiceLineSlot; label: string }[] = [
   { slot: 'homeTap', label: '大厅看板问候' },
@@ -21,9 +26,7 @@ const VO_SLOT_META: { slot: VoiceLineSlot; label: string }[] = [
   { slot: 'victory', label: '作战胜利欢呼' },
 ];
 
-interface OperatorRosterViewProps {
-  onBack: () => void;
-}
+type PortraitSelection = PortraitStageKey | `skin:${string}`;
 
 function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
   const minDx = Math.min(0, ...operator.range.map((r) => r.dx));
@@ -39,7 +42,7 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
   const rangeSet = new Set(operator.range.map((r) => `${r.dx},${r.dy}`));
 
   return (
-    <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE] p-3">
+    <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE]/85 p-2.5">
       {rows.map((dy) => (
         <div key={dy} className="flex gap-1">
           {cols.map((dx) => {
@@ -48,7 +51,7 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
             return (
               <div
                 key={`${dx},${dy}`}
-                className={`flex h-6 w-6 items-center justify-center rounded-md border text-[9px] font-black ${
+                className={`flex h-5 w-5 items-center justify-center rounded-md border text-[9px] font-black ${
                   isSelf
                     ? 'border-[#5C3D2E] bg-[#FAD6A5] text-[#5C3D2E]'
                     : inRange
@@ -70,6 +73,7 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
 export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
+  const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
   const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
 
   const availableRoles = useMemo(
@@ -85,10 +89,43 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
   const selected =
     filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? OPERATORS[0];
 
+  // Resolve active portrait selection (E1 / E2 / Skin)
+  const resolvedPortrait = useMemo(() => {
+    if (portraitMode === 'e1') {
+      return {
+        portraitId: selected.visual.portraitId,
+        directUrl: selected.visual.portraitUrl,
+        missingSlotLabel: undefined,
+      };
+    }
+    if (portraitMode === 'e2') {
+      const hasE2 = Boolean(selected.visual.portraitE2Id);
+      return {
+        portraitId: selected.visual.portraitE2Id,
+        directUrl: undefined,
+        missingSlotLabel: hasE2 ? undefined : '精二 (E2) 立绘槽位待导入',
+      };
+    }
+    const skinId = portraitMode.replace('skin:', '');
+    const skin = selected.visual.skins?.find((s) => s.id === skinId);
+    if (skin && (skin.portraitId || skin.portraitUrl)) {
+      return {
+        portraitId: skin.portraitId,
+        directUrl: skin.portraitUrl,
+        missingSlotLabel: undefined,
+      };
+    }
+    return {
+      portraitId: undefined,
+      directUrl: undefined,
+      missingSlotLabel: '时装皮肤槽位待解锁',
+    };
+  }, [selected, portraitMode]);
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3.5 shadow-xs">
+      <header className="flex items-center justify-between gap-3 border-b-2 border-[#E6CDB2] bg-[#FFFBF5]/90 px-6 py-3 shadow-xs">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -101,73 +138,52 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
           <div>
             <h1 className="text-lg font-black text-[#4A3728]">干员档案列表</h1>
             <p className="text-[11px] font-medium text-[#8C6D56]">
-              查看甜品干员基础属性、射程范围与多技能槽位配置
+              查看甜品干员基础属性、战斗建模预览、立绘姿态与多技能配置
             </p>
           </div>
         </div>
 
-        {/* Role Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setRoleFilter('all')}
-            className={`cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
-              roleFilter === 'all'
-                ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
-                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
-            }`}
-          >
-            全部 ({OPERATORS.length})
-          </button>
-          {availableRoles.map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => setRoleFilter(role)}
-              className={`cursor-pointer rounded-full border-2 px-3 py-1 text-xs font-extrabold transition ${
-                roleFilter === role
-                  ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
-                  : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
-              }`}
-            >
-              {ROLE_SHORT_LABELS[role]}
-            </button>
-          ))}
-        </div>
+        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56]">
+          共收录 {OPERATORS.length} 位甜品师
+        </span>
       </header>
 
-      {/* Main Split View */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
+      {/* Main Layout: Left Operator Cards | Center-Right Main Board (Translucent Info + Overlapping Portrait) | Far-Right Vertical Role Filter */}
+      <main className="mx-auto flex w-full max-w-[90rem] flex-1 gap-4 overflow-hidden px-5 py-4">
         {/* Left Operator Cards List */}
-        <section className="flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1">
+        <section className="dessert-scroll flex w-68 shrink-0 flex-col gap-2.5 overflow-y-auto pr-1">
           {filteredOperators.map((op) => {
             const active = op.id === selected.id;
             return (
               <button
                 key={op.id}
                 type="button"
-                onClick={() => setSelectedId(op.id)}
-                className={`flex cursor-pointer items-center gap-3.5 rounded-3xl border-3 p-3.5 text-left transition ${
+                onClick={() => {
+                  setSelectedId(op.id);
+                  setPortraitMode('e1');
+                  setActiveVoSlot(null);
+                }}
+                className={`flex cursor-pointer items-center gap-3 rounded-3xl border-3 p-3 text-left transition ${
                   active
                     ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
                     : 'border-[#E6CDB2] bg-[#FFFBF5]/80 hover:border-[#E59856] hover:bg-[#FFFDF9]'
                 }`}
               >
-                <div className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
-                  <OperatorAvatar visual={op.visual} name={op.name} size={56} />
+                <div className="flex h-15 w-15 shrink-0 items-center justify-center rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF4E6] p-1">
+                  <OperatorAvatar visual={op.visual} name={op.name} size={52} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-1.5">
                     <span className="truncate text-sm font-black text-[#4A3728]">{op.name}</span>
-                    <span className="tabular-nums rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+                    <span className="tabular-nums shrink-0 rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
                       费用 {op.cost}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] font-bold text-[#9A5B25]">
+                  <div className="mt-0.5 truncate text-[11px] font-bold text-[#9A5B25]">
                     {ROLE_FULL_LABELS[op.role]}
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[10px] font-semibold text-[#8C6D56]">
-                    <span>{op.deployType === 'ground' ? '地面部署' : '高台部署'}</span>
+                  <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-[#8C6D56]">
+                    <span>{op.deployType === 'ground' ? '地面' : '高台'}</span>
                     <span>·</span>
                     <span>阻挡 {op.blockCount}</span>
                     <span>·</span>
@@ -179,205 +195,313 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
           })}
         </section>
 
-        {/* Right Operator Detail Sheet */}
-        <section className="flex flex-1 flex-col gap-5 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-6 shadow-lg">
-          {/* Top Identity Banner with Standing Portrait */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#F3E1CC] pb-5">
-            <div className="flex items-center gap-5">
-              <div className="relative flex h-44 w-36 shrink-0 items-center justify-center rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFF9F0] to-[#FDEBD2] p-2 shadow-inner">
-                <OperatorPortrait
-                  visual={selected.visual}
-                  name={selected.name}
-                  className="h-40 w-auto object-contain"
-                  fallbackSize={106}
-                />
-                {selected.visual.portraitId && (
-                  <span className="absolute -bottom-2 rounded-full border border-[#E59856] bg-[#FFFDF9] px-2 py-0.5 text-[9px] font-black text-[#9A5B25] shadow-xs">
-                    正式立绘
-                  </span>
-                )}
-              </div>
-              <div>
-                <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25]">
-                    {ROLE_FULL_LABELS[selected.role]}
-                  </span>
-                  <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-extrabold text-[#065F46]">
-                    {selected.deployType === 'ground' ? '近战位（地面）' : '远程位（高台）'}
-                  </span>
-                  {selected.damageType === 'arts' && (
-                    <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#5B21B6]">
-                      法术伤害
-                    </span>
-                  )}
-                  {selected.splashRadius && (
-                    <span className="rounded-full bg-[#FCE7F3] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9D174D]">
-                      群体溅射
-                    </span>
-                  )}
-                  {selected.onHitBuff && (
-                    <span className="rounded-full bg-[#CCFBF1] px-2.5 py-0.5 text-[11px] font-extrabold text-[#115E59]">
-                      附带{selected.onHitBuff.label}
-                    </span>
-                  )}
-                  {selected.prioritizeAir && (
-                    <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0369A1]">
-                      优先对空
-                    </span>
-                  )}
-                </div>
-                <h2 className="text-2xl font-black text-[#4A3728]">{selected.name}</h2>
-                <p className="text-xs font-bold tracking-wider text-[#A17C5E]">
-                  {selected.codename} · {selected.title}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-end">
-              <span className="mb-1 flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
-                <Crosshair className="h-3.5 w-3.5 text-[#D97706]" />
-                默认朝右攻击范围
-              </span>
-              <AttackRangeGrid operator={selected} />
+        {/* Main Showcase Panel (Red Zone): Right Standing Portrait (Green Zone) + Left Translucent Gradient Info Overlay (Yellow Zone) */}
+        <section className="relative flex flex-1 overflow-hidden rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-br from-[#FFFDF9] via-[#FFF6E9] to-[#FDEBD2] shadow-lg">
+          {/* Green Zone: Standing Portrait Stage on Right */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[56%] items-end justify-center overflow-hidden pr-4 pb-2">
+            {/* Soft warm pedestal glow */}
+            <div className="absolute right-8 bottom-6 h-80 w-80 rounded-full bg-gradient-to-t from-[#FAD6A5]/45 via-[#FEF08A]/25 to-transparent blur-2xl" />
+            <div className="relative flex h-[94%] w-full items-end justify-center">
+              <OperatorPortrait
+                portraitId={resolvedPortrait.portraitId}
+                directUrl={resolvedPortrait.directUrl}
+                missingSlotLabel={resolvedPortrait.missingSlotLabel}
+                visual={selected.visual}
+                name={selected.name}
+                className="max-h-full w-auto object-contain"
+                fallbackSize={200}
+              />
             </div>
           </div>
 
-          {/* Core Stats Grid */}
-          <div>
-            <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
-              <Shield className="h-4 w-4 text-[#E59856]" />
-              基础作战面板
-            </h3>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                { label: '生命上限', value: selected.maxHp },
-                {
-                  label: selected.damageType === 'heal' ? '基础治疗量' : '基础攻击力',
-                  value: selected.atk,
-                },
-                { label: '物理防御', value: selected.def },
-                { label: '法术抗性', value: `${selected.res}%` },
-                { label: '阻挡数', value: selected.blockCount },
-                { label: '部署费用', value: selected.cost },
-                { label: '攻击间隔', value: `${selected.attackInterval}s` },
-                { label: '再部署时间', value: `${selected.redeployTime}s` },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] px-3.5 py-2.5"
+          {/* Portrait Promotion / Skin Switcher (Floating Top-Right inside Main Board) */}
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/88 p-1 shadow-sm backdrop-blur-md">
+            {(
+              [
+                { key: 'e1', label: '精一 · 初始' },
+                { key: 'e2', label: '精二 · 晋升' },
+                ...(selected.visual.skins?.map((skin) => ({
+                  key: `skin:${skin.id}` as PortraitSelection,
+                  label: skin.name,
+                })) ?? [{ key: 'skin:reserved' as PortraitSelection, label: '时装皮肤' }]),
+              ] as { key: PortraitSelection; label: string }[]
+            ).map((item) => {
+              const isSelected = portraitMode === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setPortraitMode(item.key)}
+                  className={`cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-extrabold transition ${
+                    isSelected
+                      ? 'bg-[#F59E0B] text-white shadow-xs'
+                      : 'text-[#785A43] hover:bg-[#FDEBD2]'
+                  }`}
                 >
-                  <div className="text-[11px] font-bold text-[#8C6D56]">{stat.label}</div>
-                  <div className="tabular-nums mt-0.5 text-base font-black text-[#4A3728]">
-                    {stat.value}
-                  </div>
-                </div>
-              ))}
-            </div>
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Multi-skill Slots Showcase */}
-          <div>
-            <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
-              <Swords className="h-4 w-4 text-[#D97706]" />
-              已装配技能槽位（支持多技能并发充能）
-            </h3>
-            <div className="space-y-2.5">
-              {selected.skills.map((skill, idx) => (
-                <div
-                  key={skill.id}
-                  className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE] p-4"
-                >
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#FEF08A] text-xs font-black text-[#92400E]">
-                        S{idx + 1}
+          {/* Yellow Zone: Translucent Gradient Info Overlay (Right -> Left opacity increases for crisp readability) */}
+          <div
+            className="dessert-scroll relative z-10 flex h-full w-[66%] max-w-3xl flex-col gap-4 overflow-y-auto py-5 pr-12 pl-6"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(255, 252, 246, 0.94) 0%, rgba(255, 252, 246, 0.88) 68%, rgba(255, 252, 246, 0.52) 86%, rgba(255, 252, 246, 0) 100%)',
+            }}
+          >
+            {/* Top Identity Banner with Live Chibi Rig Model Preview */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#EEDCC5]/80 pb-4">
+              <div className="flex items-center gap-4">
+                <div className="flex h-32 w-32 shrink-0 items-center justify-center rounded-3xl border-3 border-[#E59856]/80 bg-[#FFF4E6]/85 shadow-inner backdrop-blur-xs">
+                  <RigModelPreview
+                    key={selected.id}
+                    visual={selected.visual}
+                    name={selected.name}
+                    width={122}
+                    height={122}
+                    rigScale={0.72}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A5B25]">
+                      {ROLE_FULL_LABELS[selected.role]}
+                    </span>
+                    <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-extrabold text-[#065F46]">
+                      {selected.deployType === 'ground' ? '近战位（地面）' : '远程位（高台）'}
+                    </span>
+                    {selected.damageType === 'arts' && (
+                      <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#5B21B6]">
+                        法术伤害
                       </span>
-                      <span className="flex items-center gap-1 text-sm font-black text-[#4A3728]">
-                        <Sparkles className="h-4 w-4 text-[#F59E0B]" />
-                        {skill.name}
+                    )}
+                    {selected.splashRadius && (
+                      <span className="rounded-full bg-[#FCE7F3] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9D174D]">
+                        群体溅射
                       </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                      <span className="rounded-lg bg-[#E0F2FE] px-2 py-0.5 text-[#0369A1]">
-                        {SP_TYPE_LABELS[skill.spType]}
+                    )}
+                    {selected.onHitBuff && (
+                      <span className="rounded-full bg-[#CCFBF1] px-2.5 py-0.5 text-[10px] font-extrabold text-[#115E59]">
+                        附带{selected.onHitBuff.label}
                       </span>
-                      <span className="rounded-lg bg-[#FCE7F3] px-2 py-0.5 text-[#9D174D]">
-                        {TRIGGER_LABELS[skill.triggerType]}
+                    )}
+                    {selected.prioritizeAir && (
+                      <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0369A1]">
+                        优先对空
                       </span>
-                      <span className="tabular-nums rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
-                        初动 {skill.initSp} / 消耗 {skill.maxSp}
-                      </span>
-                      {skill.duration > 0 && (
-                        <span className="tabular-nums rounded-lg bg-[#ECFDF5] px-2 py-0.5 text-[#065F46]">
-                          持续 {skill.duration}s
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
-                  <p className="text-xs font-medium leading-relaxed text-[#6B4F3B]">
-                    {skill.description}
+                  <h2 className="text-2xl font-black text-[#4A3728]">{selected.name}</h2>
+                  <p className="text-xs font-bold tracking-wider text-[#A17C5E]">
+                    {selected.codename} · {selected.title}
                   </p>
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* Voice Line Slots Showcase (Module F §3.3) */}
-          <div>
-            <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
-                <Mic className="h-4 w-4 text-[#FB7185]" />
-                角色语音槽位预留（VO Slots · 点击试听/预览台词）
-              </h3>
-              <span className="rounded-full bg-[#F3E1CC]/70 px-2.5 py-0.5 text-[10px] font-bold text-[#8C6D56]">
-                {selected.voiceLines ? '已配置台词槽位' : '待实装语音台词'}
-              </span>
+              <div className="flex flex-col items-end">
+                <span className="mb-1 flex items-center gap-1 text-[10px] font-bold text-[#8C6D56]">
+                  <Crosshair className="h-3 w-3 text-[#D97706]" />
+                  攻击范围
+                </span>
+                <AttackRangeGrid operator={selected} />
+              </div>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {VO_SLOT_META.map(({ slot, label }) => {
-                const entry = selected.voiceLines?.[slot];
-                const isActive = activeVoSlot === slot;
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    disabled={!entry}
-                    onClick={() => {
-                      if (!entry) return;
-                      setActiveVoSlot(slot);
-                      soundManager.playUiClick();
-                      soundManager.playVoice(selected.id, slot, entry);
-                    }}
-                    className={`flex items-start justify-between gap-2 rounded-2xl border-2 p-3 text-left transition ${
-                      !entry
-                        ? 'cursor-not-allowed border-[#EDE0D0] bg-[#FAF4EC]/60 opacity-55'
-                        : isActive
-                          ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2] shadow-xs'
-                          : 'cursor-pointer border-[#EEDCC5] bg-[#FFF8EE] hover:border-[#F59E0B]'
-                    }`}
+
+            {/* Compact Core Stats Grid */}
+            <div>
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                <Shield className="h-3.5 w-3.5 text-[#E59856]" />
+                基础作战面板
+              </h3>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { label: '生命上限', value: selected.maxHp },
+                  {
+                    label: selected.damageType === 'heal' ? '基础治疗' : '基础攻击',
+                    value: selected.atk,
+                  },
+                  { label: '物理防御', value: selected.def },
+                  { label: '法术抗性', value: `${selected.res}%` },
+                  { label: '阻挡数', value: selected.blockCount },
+                  { label: '部署费用', value: selected.cost },
+                  { label: '攻击间隔', value: `${selected.attackInterval}s` },
+                  { label: '再部署', value: `${selected.redeployTime}s` },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl border-2 border-[#EEDCC5]/90 bg-[#FFFDF9]/82 px-3 py-2 backdrop-blur-[2px]"
                   >
+                    <div className="text-[10px] font-bold text-[#8C6D56]">{stat.label}</div>
+                    <div className="tabular-nums mt-0.5 text-sm font-black text-[#4A3728]">
+                      {stat.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Multi-skill Slots with Dedicated Skill Icon Slot */}
+            <div>
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                <Swords className="h-3.5 w-3.5 text-[#D97706]" />
+                已装配技能槽位（支持多技能并发充能）
+              </h3>
+              <div className="space-y-2">
+                {selected.skills.map((skill, idx) => (
+                  <div
+                    key={skill.id}
+                    className="flex items-start gap-3 rounded-2xl border-2 border-[#EEDCC5]/90 bg-[#FFFDF9]/84 p-3 backdrop-blur-[2px]"
+                  >
+                    {/* Skill Icon Slot */}
+                    <div
+                      className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-[#FFF8EE] shadow-xs"
+                      style={{ borderColor: skill.accentColor }}
+                      title={skill.iconUrl ? skill.name : `${skill.name} · 技能图标槽位`}
+                    >
+                      {skill.iconUrl ? (
+                        <img
+                          src={skill.iconUrl}
+                          alt={skill.name}
+                          className="h-full w-full rounded-xl object-cover"
+                        />
+                      ) : (
+                        <>
+                          <Sparkles
+                            className="h-4 w-4"
+                            style={{ color: skill.accentColor }}
+                          />
+                          <span className="mt-0.5 text-[9px] font-black text-[#785A43]">
+                            S{idx + 1}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-[11px] font-black text-[#5C3D2E]">
-                        <span>{label}</span>
-                        <span className="rounded bg-[#FFFDF9] px-1.5 py-0.2 text-[9px] font-bold text-[#9A5B25]">
-                          {entry?.audioUrl ? '音频就绪' : entry ? '静默预留' : '未配置'}
-                        </span>
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-sm font-black text-[#4A3728]">{skill.name}</span>
+                        <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                          <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.5 text-[#0369A1]">
+                            {SP_TYPE_LABELS[skill.spType]}
+                          </span>
+                          <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.5 text-[#9D174D]">
+                            {TRIGGER_LABELS[skill.triggerType]}
+                          </span>
+                          <span className="tabular-nums rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-[#92400E]">
+                            {skill.initSp}/{skill.maxSp} SP
+                          </span>
+                          {skill.duration > 0 && (
+                            <span className="tabular-nums rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[#065F46]">
+                              {skill.duration}s
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <p className="mt-1 truncate text-[11px] font-medium text-[#785A43]">
-                        {entry ? `“${entry.text}”` : '等待补充角色台词与音频文件'}
+                      <p className="text-[11px] font-medium leading-relaxed text-[#5C3D2E]">
+                        {skill.description}
                       </p>
                     </div>
-                    <Volume2
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        isActive ? 'text-[#E11D48]' : 'text-[#A17C5E]'
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Compact Voice Line Slots */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                  <Mic className="h-3.5 w-3.5 text-[#FB7185]" />
+                  角色语音槽位（VO Slots）
+                </h3>
+                <span className="rounded-full bg-[#FFFDF9]/80 px-2 py-0.5 text-[10px] font-bold text-[#8C6D56]">
+                  {selected.voiceLines ? '点击试听/预览台词' : '待实装台词'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {VO_SLOT_META.map(({ slot, label }) => {
+                  const entry = selected.voiceLines?.[slot];
+                  const isActive = activeVoSlot === slot;
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      disabled={!entry}
+                      onClick={() => {
+                        if (!entry) return;
+                        setActiveVoSlot(slot);
+                        soundManager.playUiClick();
+                        soundManager.playVoice(selected.id, slot, entry);
+                      }}
+                      className={`flex items-start justify-between gap-2 rounded-2xl border-2 p-2.5 text-left backdrop-blur-[2px] transition ${
+                        !entry
+                          ? 'cursor-not-allowed border-[#EDE0D0]/80 bg-[#FAF4EC]/55 opacity-55'
+                          : isActive
+                            ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2]/90 shadow-xs'
+                            : 'cursor-pointer border-[#EEDCC5]/90 bg-[#FFFDF9]/82 hover:border-[#F59E0B]'
                       }`}
-                    />
-                  </button>
-                );
-              })}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 text-[10px] font-black text-[#5C3D2E]">
+                          <span className="truncate">{label}</span>
+                          <span className="shrink-0 rounded bg-[#FDEBD2]/90 px-1 py-0.2 text-[9px] font-bold text-[#9A5B25]">
+                            {entry?.audioUrl ? '音频' : entry ? '预留' : '空'}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[10px] font-medium text-[#785A43]">
+                          {entry ? `“${entry.text}”` : '待补充角色台词'}
+                        </p>
+                      </div>
+                      <Volume2
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                          isActive ? 'text-[#E11D48]' : 'text-[#A17C5E]'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
+
+        {/* Far-Right Vertical Role Filter Bar (Blue Zone) */}
+        <aside className="flex w-22 shrink-0 flex-col gap-2 rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFBF5]/90 p-2.5 shadow-md">
+          <div className="pb-1 text-center text-[10px] font-black tracking-wider text-[#9A5B25]">
+            职业筛选
+          </div>
+          <button
+            type="button"
+            onClick={() => setRoleFilter('all')}
+            className={`cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black transition ${
+              roleFilter === 'all'
+                ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F] shadow-xs'
+                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
+            }`}
+          >
+            <div>全部</div>
+            <div className="tabular-nums text-[10px] font-extrabold opacity-80">
+              ({OPERATORS.length})
+            </div>
+          </button>
+
+          {availableRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setRoleFilter(role)}
+              className={`cursor-pointer rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-black transition ${
+                roleFilter === role
+                  ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F] shadow-xs'
+                  : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
+              }`}
+            >
+              {ROLE_SHORT_LABELS[role]}
+            </button>
+          ))}
+        </aside>
       </main>
     </div>
   );
