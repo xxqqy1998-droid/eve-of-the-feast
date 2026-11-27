@@ -39,6 +39,8 @@ import {
   type DeployPreviewState,
 } from '../render/DessertBoardRenderer';
 import { OperatorAvatar } from './OperatorAvatar';
+import { getToneTextClass } from './statFormatters';
+import { StatBreakdownList } from './StatPipelineDisplay';
 
 interface BattleViewProps {
   stage: StageDef;
@@ -103,6 +105,7 @@ export function BattleView({
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
+  const [showStatBreakdown, setShowStatBreakdown] = useState(false);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [showEnemyRanges, setShowEnemyRanges] = useState(false);
 
@@ -372,7 +375,13 @@ export function BattleView({
 
   const handleStartCardDrag = (operatorId: string, e: React.PointerEvent) => {
     const card = snapshot.cards.find((c) => c.operatorId === operatorId);
-    if (!card || card.isDeployed || card.redeployRemaining > 0 || snapshot.cost < card.def.cost) {
+    if (
+      !card ||
+      card.isDeployed ||
+      card.redeployRemaining > 0 ||
+      snapshot.cost < card.effectiveCost ||
+      (card.countsTowardDeployLimit && snapshot.deploymentCount >= snapshot.deploymentLimit)
+    ) {
       return;
     }
     e.preventDefault();
@@ -611,6 +620,19 @@ export function BattleView({
               {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
             </span>
           </div>
+
+          <div
+            className={`flex items-center gap-2 rounded-2xl border-2 px-3 py-1.5 shadow-xs ${
+              snapshot.deploymentCount >= snapshot.deploymentLimit
+                ? 'border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
+                : 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1]'
+            }`}
+          >
+            <span className="text-xs font-bold">可部署</span>
+            <span className="tabular-nums text-sm font-black">
+              {snapshot.deploymentLimit - snapshot.deploymentCount} / {snapshot.deploymentLimit}
+            </span>
+          </div>
         </div>
 
         {/* Playback Controls */}
@@ -809,7 +831,14 @@ export function BattleView({
             )}
 
             {/* Selected Operator Arknights-style Translucent Floating Action Panel */}
-            {selectedOperator && !deployPreview?.lockedTile && (
+            {selectedOperator && !deployPreview?.lockedTile && (() => {
+              const opCard = snapshot.cards.find((c) => c.operatorId === selectedOperator.def.id);
+              const baseCost = opCard?.effectiveCost ?? selectedOperator.computedStats.cost.final;
+              const refundAmount = Math.floor(
+                baseCost * selectedOperator.computedStats.retreatRefundRate.final,
+              );
+              const cs = selectedOperator.computedStats;
+              return (
               <aside
                 onPointerDown={(e) => e.stopPropagation()}
                 style={getTileAnchoredStyle(
@@ -817,7 +846,7 @@ export function BattleView({
                   selectedOperator.gridY,
                   stage,
                 )}
-                className="pointer-events-auto absolute w-68 rounded-3xl border-2 border-[#E2C7A8]/90 bg-[#FFFDF9]/80 p-3 shadow-xl backdrop-blur-md"
+                className="pointer-events-auto absolute w-72 rounded-3xl border-2 border-[#E2C7A8]/90 bg-[#FFFDF9]/85 p-3 shadow-xl backdrop-blur-md"
               >
                 {/* Compact Header with Retreat Button */}
                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -839,8 +868,10 @@ export function BattleView({
                         </span>
                       </div>
                       <div className="text-[10px] font-semibold text-[#785A43]">
-                        HP {selectedOperator.hp}/{selectedOperator.maxHp} · 阻挡{' '}
-                        {selectedOperator.blockedEnemyIds.length}/{selectedOperator.def.blockCount}
+                        HP <span className={getToneTextClass(cs.maxHp.tone)}>{selectedOperator.hp}/{selectedOperator.maxHp}</span> · 阻挡{' '}
+                        <span className={getToneTextClass(cs.blockCount.tone)}>
+                          {selectedOperator.blockedEnemyIds.length}/{cs.blockCount.final}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -852,11 +883,11 @@ export function BattleView({
                         e.currentTarget.blur();
                         handleRetreat(selectedOperator.instanceId);
                       }}
-                      title={`撤退干员（返还 ${Math.floor(selectedOperator.def.cost * 0.5)} 费用）`}
+                      title={`撤退干员（返还 ${refundAmount} 费用 · 再部署 ${cs.redeployTime.final}s）`}
                       className="flex cursor-pointer items-center gap-1 rounded-xl border border-[#FDA4AF] bg-[#FFF1F2]/90 px-2 py-1 text-[10px] font-extrabold text-[#BE123C] transition hover:bg-[#FFE4E6] active:scale-95"
                     >
                       <Undo2 className="h-3 w-3" />
-                      撤退 +{Math.floor(selectedOperator.def.cost * 0.5)}
+                      撤退 +{refundAmount}
                     </button>
                     <button
                       type="button"
@@ -871,13 +902,62 @@ export function BattleView({
                   </div>
                 </div>
 
-                {/* Compact Stats Strip */}
-                <div className="tabular-nums mb-2 flex items-center justify-between rounded-xl bg-[#FFF6EA]/85 px-2.5 py-1 text-[10px] font-bold text-[#6B4F3B]">
-                  <span>攻击 {selectedOperator.def.atk}</span>
-                  <span>防御 {selectedOperator.def.def}</span>
-                  <span>{DIRECTION_LABELS[selectedOperator.direction]}</span>
-                  <span>#{selectedOperator.deployOrder}</span>
+                {/* Real-Time StatPipeline Strip (Green = Buff, Red = Debuff) */}
+                <div className="tabular-nums mb-2 rounded-xl bg-[#FFF6EA]/90 px-2.5 py-1.5 text-[10px] font-bold text-[#6B4F3B]">
+                  <div className="flex items-center justify-between gap-1">
+                    <span>
+                      攻 <strong className={getToneTextClass(cs.atk.tone)}>{cs.atk.final}</strong>
+                    </span>
+                    <span>
+                      防 <strong className={getToneTextClass(cs.def.tone)}>{cs.def.final}</strong>
+                    </span>
+                    <span>
+                      抗 <strong className={getToneTextClass(cs.res.tone)}>{cs.res.final}</strong>
+                    </span>
+                    <span>
+                      速 <strong className={getToneTextClass(cs.aspd.tone)}>{cs.aspd.final}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        setShowStatBreakdown((prev) => !prev);
+                      }}
+                      className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[9px] font-black transition ${
+                        showStatBreakdown
+                          ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
+                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#9A5B25] hover:border-[#F59E0B]'
+                      }`}
+                    >
+                      {showStatBreakdown ? '收起明细' : '属性明细'}
+                    </button>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[9px] font-semibold text-[#8C6D56]">
+                    <span>
+                      再部署 <strong className={getToneTextClass(cs.redeployTime.tone)}>{cs.redeployTime.final}s</strong>
+                    </span>
+                    <span>{DIRECTION_LABELS[selectedOperator.direction]}</span>
+                    <span>部署顺位 #{selectedOperator.deployOrder}</span>
+                  </div>
                 </div>
+
+                {showStatBreakdown && (
+                  <div className="mb-2 max-h-36 overflow-y-auto pr-0.5">
+                    <StatBreakdownList
+                      compact
+                      details={[
+                        cs.maxHp,
+                        cs.atk,
+                        cs.def,
+                        cs.res,
+                        cs.aspd,
+                        cs.blockCount,
+                        cs.redeployTime,
+                        cs.retreatRefundRate,
+                      ]}
+                    />
+                  </div>
+                )}
 
                 {/* Active Buff Badges */}
                 {selectedOperator.buffs.length > 0 && (
@@ -978,7 +1058,8 @@ export function BattleView({
                   })}
                 </div>
               </aside>
-            )}
+              );
+            })()}
           </div>
         </div>
 
@@ -1275,9 +1356,12 @@ export function BattleView({
         {/* Operator Cards */}
         <div className="flex flex-1 items-center justify-center gap-2.5 overflow-x-auto px-3 py-1">
           {snapshot.cards.map((card) => {
-            const affordable = snapshot.cost >= card.def.cost;
+            const limitReached =
+              card.countsTowardDeployLimit &&
+              snapshot.deploymentCount >= snapshot.deploymentLimit;
+            const affordable = snapshot.cost >= card.effectiveCost;
             const onCooldown = card.redeployRemaining > 0;
-            const disabled = card.isDeployed || onCooldown || !affordable;
+            const disabled = card.isDeployed || onCooldown || !affordable || limitReached;
             const isArmed =
               deployPreview &&
               !deployPreview.lockedTile &&
@@ -1309,8 +1393,16 @@ export function BattleView({
                     <span>·</span>
                     <span>{deployLabel}</span>
                   </div>
-                  <div className="mt-1 inline-flex items-center rounded-lg bg-[#FEF08A] px-1.5 py-0.5 text-[10px] font-black text-[#854D0E]">
-                    费用 {card.def.cost}
+                  <div
+                    className={`mt-1 inline-flex items-center rounded-lg px-1.5 py-0.5 text-[10px] font-black ${
+                      card.costDetail.tone === 'buff'
+                        ? 'bg-[#D1FAE5] text-[#059669]'
+                        : card.costDetail.tone === 'debuff'
+                          ? 'bg-[#FFE4E6] text-[#E11D48]'
+                          : 'bg-[#FEF08A] text-[#854D0E]'
+                    }`}
+                  >
+                    费用 {card.effectiveCost}
                   </div>
                 </div>
 

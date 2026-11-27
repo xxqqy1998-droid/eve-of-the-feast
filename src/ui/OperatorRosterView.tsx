@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Crosshair, Mic, Shield, Sparkles, Swords, Volume2 } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
+import { computeOperatorStats, type StatModifier } from '../core/StatPipeline';
 import {
   ROLE_FULL_LABELS,
   ROLE_SHORT_LABELS,
@@ -12,6 +13,8 @@ import type { OperatorDef, OperatorRole, PortraitStageKey, VoiceLineSlot } from 
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 import { RigModelPreview } from './RigModelPreview';
+import { getToneCardClass, getToneTextClass } from './statFormatters';
+import { StatBreakdownList } from './StatPipelineDisplay';
 
 interface OperatorRosterViewProps {
   onBack: () => void;
@@ -75,6 +78,17 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
   const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
+  const [previewSkillIndex, setPreviewSkillIndex] = useState<number | null>(null);
+  const [previewPresets, setPreviewPresets] = useState<{
+    talentFastRedeploy: boolean;
+    terrainSugarAtk: boolean;
+    challengeAffix: boolean;
+  }>({
+    talentFastRedeploy: false,
+    terrainSugarAtk: false,
+    challengeAffix: false,
+  });
+  const [showStatBreakdown, setShowStatBreakdown] = useState(false);
 
   const availableRoles = useMemo(
     () => Array.from(new Set(OPERATORS.map((o) => o.role))),
@@ -88,6 +102,122 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
 
   const selected =
     filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? OPERATORS[0];
+
+  const previewModifiers = useMemo<StatModifier[]>(() => {
+    const mods: StatModifier[] = [];
+    if (previewPresets.talentFastRedeploy) {
+      mods.push({
+        id: 'preview:talent:redeploy',
+        stat: 'redeployTime',
+        sourceKind: 'talent',
+        sourceLabel: '快速支援编队天赋',
+        additivePct: -0.1,
+      });
+    }
+    if (previewPresets.terrainSugarAtk) {
+      mods.push({
+        id: 'preview:terrain:atk',
+        stat: 'atk',
+        sourceKind: 'terrain',
+        sourceLabel: '糖霜加攻地格',
+        additivePct: 0.2,
+      });
+    }
+    if (previewPresets.challengeAffix) {
+      mods.push(
+        {
+          id: 'preview:stage:redeploy',
+          stat: 'redeployTime',
+          sourceKind: 'stage',
+          sourceLabel: '突袭再部署延长',
+          additivePct: 0.5,
+        },
+        {
+          id: 'preview:stage:cost',
+          stat: 'cost',
+          sourceKind: 'stage',
+          sourceLabel: '突袭费用上涨',
+          flat: 2,
+        },
+        {
+          id: 'preview:stage:def',
+          stat: 'def',
+          sourceKind: 'stage',
+          sourceLabel: '焦糖侵蚀降防',
+          additivePct: -0.15,
+        },
+      );
+    }
+
+    if (previewSkillIndex !== null) {
+      const sk = selected.skills[previewSkillIndex];
+      if (sk) {
+        if (sk.effects.atkMultiplier && sk.effects.atkMultiplier !== 1) {
+          mods.push({
+            id: `preview:sk:${sk.id}:atk`,
+            stat: 'atk',
+            sourceKind: 'skill',
+            sourceLabel: sk.name,
+            multiplier: sk.effects.atkMultiplier,
+          });
+        }
+        if (sk.effects.defMultiplier && sk.effects.defMultiplier !== 1) {
+          mods.push({
+            id: `preview:sk:${sk.id}:def`,
+            stat: 'def',
+            sourceKind: 'skill',
+            sourceLabel: sk.name,
+            multiplier: sk.effects.defMultiplier,
+          });
+        }
+        if (sk.effects.aspdBonus) {
+          mods.push({
+            id: `preview:sk:${sk.id}:aspd`,
+            stat: 'aspd',
+            sourceKind: 'skill',
+            sourceLabel: sk.name,
+            flat: sk.effects.aspdBonus,
+          });
+        }
+        const sb = sk.effects.selfBuff;
+        if (sb) {
+          if (sb.effects.atkMultiplier && sb.effects.atkMultiplier !== 1) {
+            mods.push({
+              id: `preview:sb:${sb.id}:atk`,
+              stat: 'atk',
+              sourceKind: 'buff',
+              sourceLabel: sb.label,
+              multiplier: sb.effects.atkMultiplier,
+            });
+          }
+          if (sb.effects.defMultiplier && sb.effects.defMultiplier !== 1) {
+            mods.push({
+              id: `preview:sb:${sb.id}:def`,
+              stat: 'def',
+              sourceKind: 'buff',
+              sourceLabel: sb.label,
+              multiplier: sb.effects.defMultiplier,
+            });
+          }
+          if (sb.effects.aspdBonus) {
+            mods.push({
+              id: `preview:sb:${sb.id}:aspd`,
+              stat: 'aspd',
+              sourceKind: 'buff',
+              sourceLabel: sb.label,
+              flat: sb.effects.aspdBonus,
+            });
+          }
+        }
+      }
+    }
+    return mods;
+  }, [selected, previewSkillIndex, previewPresets]);
+
+  const computedStats = useMemo(
+    () => computeOperatorStats(selected, previewModifiers),
+    [selected, previewModifiers],
+  );
 
   // Resolve active portrait selection (E1 / E2 / Skin)
   const resolvedPortrait = useMemo(() => {
@@ -162,6 +292,7 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                   setSelectedId(op.id);
                   setPortraitMode('e1');
                   setActiveVoSlot(null);
+                  setPreviewSkillIndex(null);
                 }}
                 className={`flex cursor-pointer items-center gap-3 rounded-3xl border-3 p-3 text-left transition ${
                   active
@@ -310,50 +441,165 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
               </div>
             </div>
 
-            {/* Compact Core Stats Grid */}
+            {/* Compact Core Stats Grid with StatPipeline Real-Time Color & Breakdown */}
             <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
-                <Shield className="h-3.5 w-3.5 text-[#E59856]" />
-                基础作战面板
-              </h3>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                  <Shield className="h-3.5 w-3.5 text-[#E59856]" />
+                  基础作战面板（支持管线预览）
+                </h3>
+                <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewPresets((p) => ({ ...p, terrainSugarAtk: !p.terrainSugarAtk }))
+                    }
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                      previewPresets.terrainSugarAtk
+                        ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                        : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                    }`}
+                  >
+                    糖霜格 +20%攻
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewPresets((p) => ({ ...p, talentFastRedeploy: !p.talentFastRedeploy }))
+                    }
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                      previewPresets.talentFastRedeploy
+                        ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                        : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                    }`}
+                  >
+                    天赋 -10%再部署
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewPresets((p) => ({ ...p, challengeAffix: !p.challengeAffix }))
+                    }
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                      previewPresets.challengeAffix
+                        ? 'border-[#FB7185] bg-[#FFE4E6] text-[#BE123C]'
+                        : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                    }`}
+                  >
+                    突袭负面词条
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowStatBreakdown((prev) => !prev)}
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 font-black transition ${
+                      showStatBreakdown
+                        ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
+                        : 'border-[#E6CDB2] bg-[#FFF8EC] text-[#9A5B25] hover:border-[#F59E0B]'
+                    }`}
+                  >
+                    {showStatBreakdown ? '隐藏明细' : '加成明细'}
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-4 gap-2">
                 {[
-                  { label: '生命上限', value: selected.maxHp },
                   {
-                    label: selected.damageType === 'heal' ? '基础治疗' : '基础攻击',
-                    value: selected.atk,
+                    label: '生命上限',
+                    value: computedStats.maxHp.final,
+                    tone: computedStats.maxHp.tone,
                   },
-                  { label: '物理防御', value: selected.def },
-                  { label: '法术抗性', value: `${selected.res}%` },
-                  { label: '阻挡数', value: selected.blockCount },
-                  { label: '部署费用', value: selected.cost },
-                  { label: '攻击间隔', value: `${selected.attackInterval}s` },
-                  { label: '再部署', value: `${selected.redeployTime}s` },
+                  {
+                    label: selected.damageType === 'heal' ? '基础治疗' : '攻击力',
+                    value: computedStats.atk.final,
+                    tone: computedStats.atk.tone,
+                  },
+                  {
+                    label: '物理防御',
+                    value: computedStats.def.final,
+                    tone: computedStats.def.tone,
+                  },
+                  {
+                    label: '法术抗性',
+                    value: `${computedStats.res.final}%`,
+                    tone: computedStats.res.tone,
+                  },
+                  {
+                    label: '阻挡数',
+                    value: computedStats.blockCount.final,
+                    tone: computedStats.blockCount.tone,
+                  },
+                  {
+                    label: '部署费用',
+                    value: computedStats.cost.final,
+                    tone: computedStats.cost.tone,
+                  },
+                  {
+                    label: '攻击间隔',
+                    value: `${computedStats.attackInterval.toFixed(2)}s`,
+                    tone: computedStats.aspd.tone,
+                  },
+                  {
+                    label: '再部署时间',
+                    value: `${computedStats.redeployTime.final}s`,
+                    tone: computedStats.redeployTime.tone,
+                  },
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="rounded-2xl border-2 border-[#EEDCC5]/90 bg-[#FFFDF9]/82 px-3 py-2 backdrop-blur-[2px]"
+                    className={`rounded-2xl border-2 px-3 py-2 backdrop-blur-[2px] transition ${getToneCardClass(
+                      stat.tone,
+                    )}`}
                   >
                     <div className="text-[10px] font-bold text-[#8C6D56]">{stat.label}</div>
-                    <div className="tabular-nums mt-0.5 text-sm font-black text-[#4A3728]">
+                    <div
+                      className={`tabular-nums mt-0.5 text-sm font-black ${getToneTextClass(
+                        stat.tone,
+                      )}`}
+                    >
                       {stat.value}
                     </div>
                   </div>
                 ))}
               </div>
+
+              {showStatBreakdown && (
+                <div className="mt-2">
+                  <StatBreakdownList
+                    details={[
+                      computedStats.maxHp,
+                      computedStats.atk,
+                      computedStats.def,
+                      computedStats.res,
+                      computedStats.aspd,
+                      computedStats.blockCount,
+                      computedStats.cost,
+                      computedStats.redeployTime,
+                      computedStats.retreatRefundRate,
+                    ]}
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Multi-skill Slots with Dedicated Skill Icon Slot */}
+            {/* Multi-skill Slots with Dedicated Skill Icon Slot & Click-to-Preview Buff */}
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
                 <Swords className="h-3.5 w-3.5 text-[#D97706]" />
-                已装配技能槽位（支持多技能并发充能）
+                已装配技能槽位（点击技能卡可模拟面板加成）
               </h3>
               <div className="space-y-2">
-                {selected.skills.map((skill, idx) => (
+                {selected.skills.map((skill, idx) => {
+                  const isPreviewing = previewSkillIndex === idx;
+                  return (
                   <div
                     key={skill.id}
-                    className="flex items-start gap-3 rounded-2xl border-2 border-[#EEDCC5]/90 bg-[#FFFDF9]/84 p-3 backdrop-blur-[2px]"
+                    onClick={() => setPreviewSkillIndex((prev) => (prev === idx ? null : idx))}
+                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 backdrop-blur-[2px] transition ${
+                      isPreviewing
+                        ? 'border-[#10B981] bg-[#ECFDF5]/90 shadow-sm'
+                        : 'border-[#EEDCC5]/90 bg-[#FFFDF9]/84 hover:border-[#F59E0B]'
+                    }`}
                   >
                     {/* Skill Icon Slot (flush 64x64 when icon asset is present, accent placeholder otherwise) */}
                     {skill.iconUrl ? (
@@ -406,7 +652,8 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                       </p>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

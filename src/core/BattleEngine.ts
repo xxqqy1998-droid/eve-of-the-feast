@@ -1,6 +1,6 @@
 import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
-import type { BuffDef, Direction, OperatorDef, StageDef } from '../data/types';
+import type { BuffDef, Direction, StageDef } from '../data/types';
 import {
   canDeployOnTile,
   computeRemainingRouteDistance,
@@ -8,10 +8,17 @@ import {
   getOperatorAttackTiles,
   isPointInTileSet,
 } from './gridUtils';
+import {
+  computeEnemyStats,
+  computeOperatorStats,
+  type StatModifier,
+} from './StatPipeline';
 import type {
+  BattleEngineOptions,
   BattleEvent,
   BattlePhase,
   BattleSnapshot,
+  BattleSquadMember,
   BuffInstance,
   DeployCardState,
   EnemyInstance,
@@ -29,7 +36,11 @@ interface ScheduledSpawn {
 
 export class BattleEngine {
   private stage: StageDef;
-  private squadIds: string[];
+  private squadMembers: BattleSquadMember[];
+  private memberMap = new Map<string, BattleSquadMember>();
+  private externalModifiers: StatModifier[];
+  private stageModifiers: StatModifier[];
+  private deploymentLimit: number;
   private phase: BattlePhase = 'playing';
   private elapsedTime = 0;
   private cost: number;
@@ -49,12 +60,253 @@ export class BattleEngine {
   private defeatedOrLeakedEnemies = 0;
   private pendingEvents: BattleEvent[] = [];
 
-  constructor(stage: StageDef, squadOperatorIds: string[]) {
+  constructor(
+    stage: StageDef,
+    squad: (string | BattleSquadMember)[],
+    options: BattleEngineOptions = {},
+  ) {
     this.stage = stage;
-    this.squadIds = squadOperatorIds;
+    this.squadMembers = squad.map((item) =>
+      typeof item === 'string' ? { operatorId: item } : item,
+    );
+    this.externalModifiers = options.externalModifiers ?? [];
+    this.stageModifiers = options.stageModifiers ?? [];
+    this.deploymentLimit = options.deploymentLimit ?? stage.deploymentLimit ?? 8;
     this.cost = stage.initialCost;
     this.life = stage.initialLife;
     this.initBattle();
+  }
+
+  private getMemberStaticModifiers(member?: BattleSquadMember): StatModifier[] {
+    const mods: StatModifier[] = [];
+    if (member?.overrides) {
+      const ov = member.overrides;
+      if (ov.maxHpBonus) {
+        mods.push({
+          id: `rental:${member.operatorId}:hp`,
+          stat: 'maxHp',
+          sourceKind: 'rental',
+          sourceLabel: '出击快照生命加成',
+          flat: ov.maxHpBonus,
+        });
+      }
+      if (ov.atkBonus) {
+        mods.push({
+          id: `rental:${member.operatorId}:atk`,
+          stat: 'atk',
+          sourceKind: 'rental',
+          sourceLabel: '出击快照攻击加成',
+          flat: ov.atkBonus,
+        });
+      }
+      if (ov.defBonus) {
+        mods.push({
+          id: `rental:${member.operatorId}:def`,
+          stat: 'def',
+          sourceKind: 'rental',
+          sourceLabel: '出击快照防御加成',
+          flat: ov.defBonus,
+        });
+      }
+      if (ov.redeployTimePct) {
+        mods.push({
+          id: `rental:${member.operatorId}:redeploy`,
+          stat: 'redeployTime',
+          sourceKind: 'rental',
+          sourceLabel: '潜能/快照再部署调整',
+          additivePct: ov.redeployTimePct,
+        });
+      }
+    }
+    if (member?.modifiers) {
+      mods.push(...member.modifiers);
+    }
+    mods.push(...this.stageModifiers, ...this.externalModifiers);
+    return mods;
+  }
+
+  private collectOperatorModifiers(op: OperatorInstance): StatModifier[] {
+    const member = this.memberMap.get(op.def.id);
+    const mods = this.getMemberStaticModifiers(member);
+
+    for (const sk of op.skills) {
+      if (!sk.isActive) continue;
+      if (sk.def.effects.atkMultiplier && sk.def.effects.atkMultiplier !== 1) {
+        mods.push({
+          id: `skill:${sk.def.id}:atk`,
+          stat: 'atk',
+          sourceKind: 'skill',
+          sourceLabel: sk.def.name,
+          multiplier: sk.def.effects.atkMultiplier,
+        });
+      }
+      if (sk.def.effects.defMultiplier && sk.def.effects.defMultiplier !== 1) {
+        mods.push({
+          id: `skill:${sk.def.id}:def`,
+          stat: 'def',
+          sourceKind: 'skill',
+          sourceLabel: sk.def.name,
+          multiplier: sk.def.effects.defMultiplier,
+        });
+      }
+      if (sk.def.effects.aspdBonus) {
+        mods.push({
+          id: `skill:${sk.def.id}:aspd`,
+          stat: 'aspd',
+          sourceKind: 'skill',
+          sourceLabel: sk.def.name,
+          flat: sk.def.effects.aspdBonus,
+        });
+      }
+    }
+
+    for (const buff of op.buffs) {
+      if (buff.effects.atkMultiplier && buff.effects.atkMultiplier !== 1) {
+        mods.push({
+          id: `buff:${buff.id}:atkMult`,
+          stat: 'atk',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          multiplier: buff.effects.atkMultiplier,
+        });
+      }
+      if (buff.effects.defMultiplier && buff.effects.defMultiplier !== 1) {
+        mods.push({
+          id: `buff:${buff.id}:defMult`,
+          stat: 'def',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          multiplier: buff.effects.defMultiplier,
+        });
+      }
+      if (buff.effects.aspdBonus) {
+        mods.push({
+          id: `buff:${buff.id}:aspd`,
+          stat: 'aspd',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.aspdBonus,
+        });
+      }
+      if (buff.effects.atkFlat) {
+        mods.push({
+          id: `buff:${buff.id}:atkFlat`,
+          stat: 'atk',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.atkFlat,
+        });
+      }
+      if (buff.effects.defFlat) {
+        mods.push({
+          id: `buff:${buff.id}:defFlat`,
+          stat: 'def',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.defFlat,
+        });
+      }
+      if (buff.effects.maxHpFlat) {
+        mods.push({
+          id: `buff:${buff.id}:hpFlat`,
+          stat: 'maxHp',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.maxHpFlat,
+        });
+      }
+      if (buff.effects.blockCountBonus) {
+        mods.push({
+          id: `buff:${buff.id}:block`,
+          stat: 'blockCount',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.blockCountBonus,
+        });
+      }
+    }
+
+    return mods;
+  }
+
+  private refreshOperatorStats(op: OperatorInstance): void {
+    op.computedStats = computeOperatorStats(op.def, this.collectOperatorModifiers(op));
+    op.maxHp = op.computedStats.maxHp.final;
+    op.hp = Math.min(op.hp, op.maxHp);
+  }
+
+  private collectEnemyModifiers(enemy: EnemyInstance): StatModifier[] {
+    const mods: StatModifier[] = [...this.stageModifiers, ...this.externalModifiers];
+
+    // Strongest slow buff applies (non-stacking Arknights slow rule)
+    let strongestSlowBuff: BuffInstance | null = null;
+    for (const buff of enemy.buffs) {
+      if (buff.effects.moveSpeedMultiplier !== undefined) {
+        if (
+          !strongestSlowBuff ||
+          buff.effects.moveSpeedMultiplier < (strongestSlowBuff.effects.moveSpeedMultiplier ?? 1)
+        ) {
+          strongestSlowBuff = buff;
+        }
+      }
+      if (buff.effects.atkMultiplier && buff.effects.atkMultiplier !== 1) {
+        mods.push({
+          id: `buff:${buff.id}:atk`,
+          stat: 'atk',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          targetSide: 'enemy',
+          multiplier: buff.effects.atkMultiplier,
+        });
+      }
+      if (buff.effects.defMultiplier && buff.effects.defMultiplier !== 1) {
+        mods.push({
+          id: `buff:${buff.id}:def`,
+          stat: 'def',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          targetSide: 'enemy',
+          multiplier: buff.effects.defMultiplier,
+        });
+      }
+      if (buff.effects.aspdBonus) {
+        mods.push({
+          id: `buff:${buff.id}:aspd`,
+          stat: 'aspd',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          targetSide: 'enemy',
+          flat: buff.effects.aspdBonus,
+        });
+      }
+    }
+
+    if (strongestSlowBuff && strongestSlowBuff.effects.moveSpeedMultiplier !== undefined) {
+      mods.push({
+        id: `buff:${strongestSlowBuff.id}:moveSpeed`,
+        stat: 'moveSpeed',
+        sourceKind: 'buff',
+        sourceLabel: strongestSlowBuff.label,
+        targetSide: 'enemy',
+        multiplier: strongestSlowBuff.effects.moveSpeedMultiplier,
+      });
+    }
+
+    return mods;
+  }
+
+  private refreshEnemyStats(enemy: EnemyInstance): void {
+    enemy.computedStats = computeEnemyStats(enemy.def, this.collectEnemyModifiers(enemy));
+    enemy.maxHp = enemy.computedStats.maxHp.final;
+    enemy.hp = Math.min(enemy.hp, enemy.maxHp);
+  }
+
+  private getCurrentDeploymentCount(): number {
+    let count = 0;
+    for (const op of this.operators) {
+      if (op.countsTowardDeployLimit) count += 1;
+    }
+    return count;
   }
 
   private initBattle(): void {
@@ -68,16 +320,27 @@ export class BattleEngine {
     this.enemies = [];
     this.defeatedOrLeakedEnemies = 0;
     this.pendingEvents = [];
+    this.memberMap.clear();
 
-    this.cards = this.squadIds
-      .map((id) => OPERATOR_MAP[id])
-      .filter((def): def is OperatorDef => Boolean(def))
-      .map((def) => ({
+    this.cards = [];
+    for (const member of this.squadMembers) {
+      const def = OPERATOR_MAP[member.operatorId];
+      if (!def) continue;
+      this.memberMap.set(def.id, member);
+      const staticStats = computeOperatorStats(def, this.getMemberStaticModifiers(member));
+      this.cards.push({
         operatorId: def.id,
         def,
         isDeployed: false,
         redeployRemaining: 0,
-      }));
+        countsTowardDeployLimit: member.countsTowardDeployLimit ?? true,
+        effectiveCost: staticStats.cost.final,
+        effectiveRedeployTime: staticStats.redeployTime.final,
+        costDetail: staticStats.cost,
+        redeployDetail: staticStats.redeployTime,
+        retreatRefundRateDetail: staticStats.retreatRefundRate,
+      });
+    }
 
     this.scheduledSpawns = [];
     for (const wave of this.stage.spawns) {
@@ -179,7 +442,10 @@ export class BattleEngine {
 
     const card = this.cards.find((c) => c.operatorId === operatorId);
     if (!card || card.isDeployed || card.redeployRemaining > 0) return false;
-    if (this.cost < card.def.cost) return false;
+    if (card.countsTowardDeployLimit && this.getCurrentDeploymentCount() >= this.deploymentLimit) {
+      return false;
+    }
+    if (this.cost < card.effectiveCost) return false;
 
     const tileType = this.stage.tiles[gridY][gridX];
     if (!canDeployOnTile(card.def.deployType, tileType)) return false;
@@ -199,16 +465,23 @@ export class BattleEngine {
     }
 
     const card = this.cards.find((c) => c.operatorId === operatorId)!;
-    this.cost -= card.def.cost;
+    const member = this.memberMap.get(operatorId);
+    this.cost -= card.effectiveCost;
     card.isDeployed = true;
     card.redeployRemaining = 0;
 
-    const skills: SkillInstance[] = card.def.skills.map((skillDef) => ({
+    const slotLimit = member?.overrides?.unlockedSkillSlots;
+    const rawSkills =
+      slotLimit !== undefined ? card.def.skills.slice(0, Math.max(1, slotLimit)) : card.def.skills;
+
+    const skills: SkillInstance[] = rawSkills.map((skillDef) => ({
       def: skillDef,
       sp: skillDef.initSp,
       isActive: false,
       activeRemaining: 0,
     }));
+
+    const initialStats = computeOperatorStats(card.def, this.getMemberStaticModifiers(member));
 
     const instance: OperatorInstance = {
       instanceId: `op-inst-${++this.instanceSeq}`,
@@ -217,9 +490,11 @@ export class BattleEngine {
       gridY,
       direction,
       deployOrder: ++this.deployCounter,
-      hp: card.def.maxHp,
-      maxHp: card.def.maxHp,
+      countsTowardDeployLimit: card.countsTowardDeployLimit,
+      hp: initialStats.maxHp.final,
+      maxHp: initialStats.maxHp.final,
       attackCooldown: 0.15,
+      computedStats: initialStats,
       skills,
       buffs: [],
       blockedEnemyIds: [],
@@ -243,6 +518,7 @@ export class BattleEngine {
     if (idx === -1) return false;
 
     const op = this.operators[idx];
+    this.refreshOperatorStats(op);
     this.operators.splice(idx, 1);
 
     // Release blocked enemies
@@ -252,14 +528,15 @@ export class BattleEngine {
       }
     }
 
-    // Refund 50% DP (floored), enter redeploy cooldown
-    const refund = Math.floor(op.def.cost * 0.5);
+    const card = this.cards.find((c) => c.operatorId === op.def.id);
+    const refundCostBase = card ? card.effectiveCost : op.computedStats.cost.final;
+    const refund = Math.floor(refundCostBase * op.computedStats.retreatRefundRate.final);
     this.cost = Math.min(this.stage.maxCost, this.cost + refund);
 
-    const card = this.cards.find((c) => c.operatorId === op.def.id);
     if (card) {
       card.isDeployed = false;
-      card.redeployRemaining = op.def.redeployTime;
+      card.redeployRemaining = op.computedStats.redeployTime.final;
+      card.effectiveRedeployTime = op.computedStats.redeployTime.final;
     }
 
     return true;
@@ -295,6 +572,8 @@ export class BattleEngine {
       skill.isActive = true;
       skill.activeRemaining = skill.def.duration;
     }
+
+    this.refreshOperatorStats(op);
 
     this.pendingEvents.push({
       type: 'skill_activate',
@@ -365,6 +644,7 @@ export class BattleEngine {
 
     const start = route.waypoints[0];
     const nextIdx = route.waypoints.length > 1 ? 1 : 0;
+    const initialStats = computeEnemyStats(def, [...this.stageModifiers, ...this.externalModifiers]);
 
     const enemy: EnemyInstance = {
       instanceId: `en-inst-${++this.instanceSeq}`,
@@ -374,9 +654,10 @@ export class BattleEngine {
       nextWaypointIndex: nextIdx,
       x: start.x,
       y: start.y,
-      hp: def.maxHp,
-      maxHp: def.maxHp,
+      hp: initialStats.maxHp.final,
+      maxHp: initialStats.maxHp.final,
       attackCooldown: 0.4,
+      computedStats: initialStats,
       blockedByOperatorId: null,
       isAttackingRanged: false,
       attackPauseTimer: 0,
@@ -483,6 +764,8 @@ export class BattleEngine {
           }
         }
       }
+
+      this.refreshOperatorStats(op);
     }
   }
 
@@ -539,7 +822,7 @@ export class BattleEngine {
           (op) =>
             op.hp > 0 &&
             !this.isUnitStunned(op.buffs) &&
-            op.def.blockCount > op.blockedEnemyIds.length &&
+            op.computedStats.blockCount.final > op.blockedEnemyIds.length &&
             distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= 0.45,
         )
         .sort((a, b) => b.deployOrder - a.deployOrder);
@@ -562,6 +845,7 @@ export class BattleEngine {
       enemy.attackPauseTimer = Math.max(0, enemy.attackPauseTimer - dt);
       enemy.isAttackingRanged = false;
       this.tickBuffList(enemy, { x: enemy.x, y: enemy.y }, dt);
+      this.refreshEnemyStats(enemy);
       if (enemy.hp <= 0 || this.isUnitStunned(enemy.buffs)) {
         continue;
       }
@@ -573,7 +857,7 @@ export class BattleEngine {
           enemy.facingLeft = blocker.gridX < enemy.x;
           if (enemy.attackCooldown <= 0) {
             this.performEnemyAttack(enemy, blocker);
-            enemy.attackCooldown = enemy.def.attackInterval;
+            enemy.attackCooldown = enemy.computedStats.attackInterval;
           }
           continue;
         }
@@ -591,25 +875,19 @@ export class BattleEngine {
           enemy.isAttackingRanged = true;
           enemy.facingLeft = target.gridX < enemy.x;
           this.performEnemyAttack(enemy, target);
-          enemy.attackCooldown = enemy.def.attackInterval;
+          enemy.attackCooldown = enemy.computedStats.attackInterval;
           enemy.attackPauseTimer = 0.35;
           continue;
         }
       }
 
-      // Case 3: Move along route waypoints (respecting slow buffs)
+      // Case 3: Move along route waypoints (respecting slow buffs via StatPipeline)
       if (enemy.nextWaypointIndex < enemy.waypoints.length) {
         const targetWp = enemy.waypoints[enemy.nextWaypointIndex];
         const dx = targetWp.x - enemy.x;
         const dy = targetWp.y - enemy.y;
         const dist = Math.hypot(dx, dy);
-        let speedMult = 1;
-        for (const buff of enemy.buffs) {
-          if (buff.effects.moveSpeedMultiplier !== undefined) {
-            speedMult = Math.min(speedMult, buff.effects.moveSpeedMultiplier);
-          }
-        }
-        const stepDist = enemy.def.moveSpeed * Math.max(0, speedMult) * dt;
+        const stepDist = enemy.computedStats.moveSpeed.final * dt;
 
         if (Math.abs(dx) > 0.01) {
           enemy.facingLeft = dx < 0;
@@ -653,12 +931,13 @@ export class BattleEngine {
 
   private performEnemyAttack(enemy: EnemyInstance, target: OperatorInstance): void {
     enemy.attackAnimTimer = 0.18;
-    const targetStats = this.getEffectiveOperatorStats(target);
+    this.refreshEnemyStats(enemy);
+    this.refreshOperatorStats(target);
     const damage = this.calculateDamage(
-      enemy.def.atk,
+      enemy.computedStats.atk.final,
       enemy.def.damageType,
-      targetStats.def,
-      target.def.res,
+      target.computedStats.def.final,
+      target.computedStats.res.final,
     );
 
     target.hp = Math.max(0, target.hp - damage);
@@ -666,6 +945,7 @@ export class BattleEngine {
 
     if (enemy.def.onHitBuff) {
       this.applyBuffToList(target.buffs, enemy.def.onHitBuff);
+      this.refreshOperatorStats(target);
     }
 
     // Charge hit-recovery SP on target operator if any skill uses 'hit'
@@ -707,9 +987,7 @@ export class BattleEngine {
     splashRadius: number;
     onHitBuffs: BuffDef[];
   } {
-    let atkMult = 1;
-    let defMult = 1;
-    let aspdBonus = 0;
+    this.refreshOperatorStats(op);
     let maxTargets = 1;
     let splashRadius = op.def.splashRadius ?? 0;
     const onHitBuffs: BuffDef[] = [];
@@ -719,15 +997,6 @@ export class BattleEngine {
 
     for (const sk of op.skills) {
       if (!sk.isActive) continue;
-      if (sk.def.effects.atkMultiplier) {
-        atkMult *= sk.def.effects.atkMultiplier;
-      }
-      if (sk.def.effects.defMultiplier) {
-        defMult *= sk.def.effects.defMultiplier;
-      }
-      if (sk.def.effects.aspdBonus) {
-        aspdBonus += sk.def.effects.aspdBonus;
-      }
       if (sk.def.effects.maxTargets) {
         maxTargets = Math.max(maxTargets, sk.def.effects.maxTargets);
       }
@@ -739,17 +1008,10 @@ export class BattleEngine {
       }
     }
 
-    for (const buff of op.buffs) {
-      if (buff.effects.atkMultiplier) atkMult *= buff.effects.atkMultiplier;
-      if (buff.effects.defMultiplier) defMult *= buff.effects.defMultiplier;
-      if (buff.effects.aspdBonus) aspdBonus += buff.effects.aspdBonus;
-    }
-
-    const effectiveAspd = Math.max(20, 100 + aspdBonus);
     return {
-      atk: Math.round(op.def.atk * atkMult),
-      def: Math.round(op.def.def * defMult),
-      attackInterval: op.def.attackInterval * (100 / effectiveAspd),
+      atk: op.computedStats.atk.final,
+      def: op.computedStats.def.final,
+      attackInterval: op.computedStats.attackInterval,
       maxTargets,
       splashRadius,
       onHitBuffs,
@@ -764,11 +1026,20 @@ export class BattleEngine {
     isSplash: boolean,
     viaProjectile = false,
   ): void {
-    const dmg = this.calculateDamage(atk, op.def.damageType as 'physical' | 'arts', enemy.def.def, enemy.def.res);
+    this.refreshEnemyStats(enemy);
+    const dmg = this.calculateDamage(
+      atk,
+      op.def.damageType as 'physical' | 'arts',
+      enemy.computedStats.def.final,
+      enemy.computedStats.res.final,
+    );
     enemy.hp = Math.max(0, enemy.hp - dmg);
     enemy.hitFlashTimer = 0.14;
     for (const buff of onHitBuffs) {
       this.applyBuffToList(enemy.buffs, buff);
+    }
+    if (onHitBuffs.length > 0) {
+      this.refreshEnemyStats(enemy);
     }
     this.pendingEvents.push({
       type: 'hit',
@@ -956,7 +1227,8 @@ export class BattleEngine {
       const card = this.cards.find((c) => c.operatorId === dead.def.id);
       if (card) {
         card.isDeployed = false;
-        card.redeployRemaining = dead.def.redeployTime;
+        card.redeployRemaining = dead.computedStats.redeployTime.final;
+        card.effectiveRedeployTime = dead.computedStats.redeployTime.final;
       }
     }
     if (deadOps.length > 0) {
@@ -1041,6 +1313,8 @@ export class BattleEngine {
       maxCost: this.stage.maxCost,
       life: this.life,
       maxLife: this.stage.initialLife,
+      deploymentCount: this.getCurrentDeploymentCount(),
+      deploymentLimit: this.deploymentLimit,
       totalEnemies: this.scheduledSpawns.length,
       defeatedOrLeakedEnemies: this.defeatedOrLeakedEnemies,
       remainingPendingSpawns: this.scheduledSpawns.filter((s) => !s.spawned).length,

@@ -36,6 +36,11 @@ export interface BuffEffect {
   atkMultiplier?: number;
   defMultiplier?: number;
   aspdBonus?: number;
+  /** Optional flat or percentage stat bonuses forwarded to StatPipeline */
+  atkFlat?: number;
+  defFlat?: number;
+  maxHpFlat?: number;
+  blockCountBonus?: number;
   /** Damage over time per second (applied every 0.5s) */
   dotPerSec?: number;
   /** Heal over time per second (applied every 0.5s) */
@@ -190,6 +195,9 @@ export interface EnemyDef {
   damageType: 'physical' | 'arts';
   canAttackHighGround: boolean;
   lifePointCost: number;
+  /** Optional physical weight (0..7) & taunt level (Module A) */
+  weight?: number;
+  tauntLevel?: number;
   /** Optional buff applied to attacked operators (e.g. stun) */
   onHitBuff?: BuffDef;
   visual: CharacterVisualDef;
@@ -225,6 +233,8 @@ export interface StageDef {
   maxCost: number;
   costRegenPerSec: number;
   initialLife: number;
+  /** Optional max simultaneous deployed units counting toward limit (defaults to 8) */
+  deploymentLimit?: number;
   /** Row-major grid of TileType strings */
   tiles: TileType[][];
   routes: EnemyRoute[];

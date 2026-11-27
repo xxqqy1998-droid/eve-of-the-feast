@@ -765,6 +765,7 @@ export class DessertBoardRenderer {
         }
       }
       rig.setFacing(visualFacing);
+      rig.setAspd(op.computedStats.aspd.final);
 
       const prev = this.prevOpTimers.get(op.instanceId) ?? { attack: 0, hit: 0 };
       const currentClip = rig.getCurrentClipId();
@@ -877,11 +878,12 @@ export class DessertBoardRenderer {
         .stroke({ width: 1.8, color: 0xb45309 });
     }
 
-    // Block pips at bottom
-    if (op.def.blockCount > 0) {
-      for (let i = 0; i < op.def.blockCount; i++) {
+    // Block pips at bottom (driven dynamically by StatPipeline blockCount)
+    const blockCap = op.computedStats.blockCount.final;
+    if (blockCap > 0) {
+      for (let i = 0; i < blockCap; i++) {
         const occupied = i < op.blockedEnemyIds.length;
-        const bx = (i - (op.def.blockCount - 1) / 2) * 10;
+        const bx = (i - (blockCap - 1) / 2) * 10;
         hud.circle(bx, 26, 3.5)
           .fill({ color: occupied ? 0xfb7185 : 0xfff8ec })
           .stroke({ width: 1.5, color: 0x5c3d2e });

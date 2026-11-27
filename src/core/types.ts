@@ -8,6 +8,49 @@ import type {
   SkillDef,
   StageDef,
 } from '../data/types';
+import type {
+  ComputedStatDetail,
+  EnemyComputedStats,
+  OperatorComputedStats,
+  StatModifier,
+} from './StatPipeline';
+
+/**
+ * Optional runtime override for roguelike recruitment, temporary promotions,
+ * or trial stages without mutating player's persistent save data (Module D §2).
+ */
+export interface OperatorRentalOverride {
+  level?: number;
+  elite?: 0 | 1 | 2;
+  maxHpBonus?: number;
+  atkBonus?: number;
+  defBonus?: number;
+  redeployTimePct?: number;
+  /** Optional skill unlock / override count */
+  unlockedSkillSlots?: number;
+}
+
+/**
+ * Standardized battle squad snapshot consumed by BattleEngine (Module D §2).
+ */
+export interface BattleSquadMember {
+  operatorId: string;
+  overrides?: OperatorRentalOverride;
+  modifiers?: StatModifier[];
+  /** Whether deploying this unit counts toward global deploymentLimit (false reserved for summons) */
+  countsTowardDeployLimit?: boolean;
+}
+
+export interface BattleEngineOptions {
+  /** Global external modifiers (roguelike relics, team talents, challenge affixes) */
+  externalModifiers?: StatModifier[];
+  /** Optional stage-level modifiers (e.g. redeploy +50% / cost tweaks) */
+  stageModifiers?: StatModifier[];
+  /** Reserved external HookBus listeners (Module A-7 / Module D) */
+  externalHooks?: unknown[];
+  /** Optional deployment limit override */
+  deploymentLimit?: number;
+}
 
 export interface SkillInstance {
   def: SkillDef;
@@ -33,9 +76,12 @@ export interface OperatorInstance {
   gridY: number;
   direction: Direction;
   deployOrder: number;
+  countsTowardDeployLimit: boolean;
   hp: number;
   maxHp: number;
   attackCooldown: number;
+  /** Real-time 3-stage StatPipeline output + source breakdown */
+  computedStats: OperatorComputedStats;
   /** Multi-skill instances supported natively */
   skills: SkillInstance[];
   buffs: BuffInstance[];
@@ -58,6 +104,7 @@ export interface EnemyInstance {
   hp: number;
   maxHp: number;
   attackCooldown: number;
+  computedStats: EnemyComputedStats;
   blockedByOperatorId: string | null;
   isAttackingRanged: boolean;
   attackPauseTimer: number;
@@ -73,6 +120,12 @@ export interface DeployCardState {
   def: OperatorDef;
   isDeployed: boolean;
   redeployRemaining: number;
+  countsTowardDeployLimit: boolean;
+  effectiveCost: number;
+  effectiveRedeployTime: number;
+  costDetail: ComputedStatDetail;
+  redeployDetail: ComputedStatDetail;
+  retreatRefundRateDetail: ComputedStatDetail;
 }
 
 export type BattlePhase = 'playing' | 'victory' | 'defeat';
@@ -148,6 +201,8 @@ export interface BattleSnapshot {
   maxCost: number;
   life: number;
   maxLife: number;
+  deploymentCount: number;
+  deploymentLimit: number;
   totalEnemies: number;
   defeatedOrLeakedEnemies: number;
   remainingPendingSpawns: number;

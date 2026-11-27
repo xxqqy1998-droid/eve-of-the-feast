@@ -371,4 +371,91 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(finalSnap.phase).toBe('victory');
     expect(finalSnap.life).toBeGreaterThan(0);
   });
+
+  it('applies BattleSquadMember overrides, externalModifiers, redeploy pipeline, and deploymentLimit', () => {
+    const stage = createCustomStage({
+      initialCost: 40,
+      maxCost: 99,
+      deploymentLimit: 1,
+    });
+
+    const engine = new BattleEngine(
+      stage,
+      [
+        {
+          operatorId: 'op-croissant',
+          overrides: {
+            maxHpBonus: 200,
+            atkBonus: 50,
+            redeployTimePct: -0.1,
+            unlockedSkillSlots: 1,
+          },
+        },
+        {
+          operatorId: 'op-macaron',
+          countsTowardDeployLimit: false, // Summon-like slot exemption
+        },
+      ],
+      {
+        externalModifiers: [
+          {
+            id: 'relic-refund',
+            stat: 'retreatRefundRate',
+            sourceKind: 'relic',
+            sourceLabel: '焦糖回收契约',
+            flat: 0.25, // 0.50 -> 0.75 refund rate
+          },
+          {
+            id: 'relic-cost',
+            stat: 'cost',
+            sourceKind: 'relic',
+            sourceLabel: '先锋免税印章',
+            flat: -2, // 10 -> 8 cost
+            targetFilter: { roles: ['vanguard'] },
+          },
+        ],
+        stageModifiers: [
+          {
+            id: 'stage-redeploy-up',
+            stat: 'redeployTime',
+            sourceKind: 'stage',
+            sourceLabel: '极寒延迟',
+            additivePct: 0.5, // Combined with -0.10 = +40% -> 18 * 1.4 = 25.2s
+          },
+        ],
+      },
+    );
+
+    const initSnap = engine.getSnapshot();
+    expect(initSnap.deploymentLimit).toBe(1);
+    const croissantCard = initSnap.cards.find((c) => c.operatorId === 'op-croissant')!;
+    expect(croissantCard.effectiveCost).toBe(8);
+    expect(croissantCard.costDetail.tone).toBe('buff');
+    expect(croissantCard.effectiveRedeployTime).toBe(25.2);
+    expect(croissantCard.redeployDetail.tone).toBe('debuff');
+
+    // Deploy op-croissant (consumes 1 deploymentLimit slot, costs 8 DP)
+    const deployed = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+    expect(deployed).not.toBeNull();
+    expect(deployed.skills.length).toBe(1); // unlockedSkillSlots override
+    expect(deployed.maxHp).toBe(OPERATOR_MAP['op-croissant'].maxHp + 200);
+    expect(deployed.computedStats.atk.final).toBe(OPERATOR_MAP['op-croissant'].atk + 50);
+    expect(deployed.computedStats.atk.tone).toBe('buff');
+    expect(engine.getSnapshot().cost).toBe(32); // 40 - 8
+    expect(engine.getSnapshot().deploymentCount).toBe(1);
+
+    // op-macaron has countsTowardDeployLimit: false, so she can still deploy at limit=1!
+    expect(engine.canDeployAt('op-macaron', 2, 0)).toBe(true);
+    const macaron = engine.deployOperator('op-macaron', 2, 0, 'DOWN')!;
+    expect(macaron).not.toBeNull();
+    expect(engine.getSnapshot().deploymentCount).toBe(1);
+
+    // Retreat op-croissant -> refunds floor(8 * 0.75) = 6 DP and applies 25.2s redeploy cooldown
+    expect(engine.retreatOperator(deployed.instanceId)).toBe(true);
+    const afterRetreat = engine.getSnapshot();
+    expect(afterRetreat.cost).toBe(32 - 12 + 6); // 40 - 8 - 12(macaron) + 6
+    expect(afterRetreat.deploymentCount).toBe(0);
+    const updatedCard = afterRetreat.cards.find((c) => c.operatorId === 'op-croissant')!;
+    expect(updatedCard.redeployRemaining).toBeCloseTo(25.2, 2);
+  });
 });
