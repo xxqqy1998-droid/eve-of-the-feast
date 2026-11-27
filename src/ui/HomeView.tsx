@@ -26,6 +26,7 @@ interface HomeViewProps {
   onChangeAssistant: (operatorId: string) => void;
   onToggleMute: () => void;
   onToggleBgmMute: () => void;
+  onToggleVoiceLanguage: () => void;
   onResetSave: () => void;
 }
 
@@ -64,6 +65,7 @@ export function HomeView({
   onChangeAssistant,
   onToggleMute,
   onToggleBgmMute,
+  onToggleVoiceLanguage,
   onResetSave,
 }: HomeViewProps) {
   const [lineIndex, setLineIndex] = useState(0);
@@ -132,6 +134,18 @@ export function HomeView({
               {totalStarsEarned} / {totalStarsMax}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleVoiceLanguage}
+            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/90 px-3 py-1.5 text-xs font-bold text-[#5C3D2E] transition hover:bg-[#FFF4E6] active:scale-95"
+            title="切换角色配音语言（中文 / 日语）"
+          >
+            <span>配音</span>
+            <span className="rounded-md bg-[#FDEBD2] px-1.5 py-0.2 text-[10px] font-black text-[#9A5B25]">
+              {saveData.voiceLanguage === 'ja' ? '日本語' : '中文'}
+            </span>
+          </button>
 
           <button
             type="button"

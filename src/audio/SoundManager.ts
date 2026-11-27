@@ -1,4 +1,4 @@
-import type { DamageType, VoiceLineDef, VoiceLineSlot } from '../data/types';
+import type { DamageType, VoiceLanguage, VoiceLineDef, VoiceLineSlot } from '../data/types';
 
 export type BgmScene = 'home' | 'stages' | 'battle' | 'boss' | 'theater' | 'silent';
 
@@ -96,6 +96,7 @@ export class SoundManager {
 
   private muted = false;
   private bgmMuted = false;
+  private voiceLanguage: VoiceLanguage = 'zh';
   private volumes: AudioTrackVolumes = {
     master: 1.0,
     bgm: 0.55,
@@ -111,6 +112,7 @@ export class SoundManager {
   private sfxBufferLoading = new Map<string, Promise<AudioBuffer | null>>();
 
   private activeBgmAudio: HTMLAudioElement | null = null;
+  private activeBgmUrl: string | null = null;
   private activeVoAudio: HTMLAudioElement | null = null;
   private bgmSchedulerTimer: number | null = null;
   private bgmStepIndex = 0;
@@ -145,6 +147,14 @@ export class SoundManager {
 
   public isBgmMuted(): boolean {
     return this.bgmMuted;
+  }
+
+  public setVoiceLanguage(lang: VoiceLanguage): void {
+    this.voiceLanguage = lang;
+  }
+
+  public getVoiceLanguage(): VoiceLanguage {
+    return this.voiceLanguage;
   }
 
   public setVolumes(partial: Partial<AudioTrackVolumes>): void {
@@ -192,6 +202,20 @@ export class SoundManager {
 
   public setBgmScene(scene: BgmScene): void {
     if (this.currentBgmScene === scene) return;
+    const nextUrl = this.bgmUrlOverrides.get(scene);
+    // Keep playing seamlessly if adjacent menus share the exact same BGM file
+    if (
+      scene !== 'silent' &&
+      !this.muted &&
+      !this.bgmMuted &&
+      nextUrl &&
+      this.activeBgmAudio &&
+      this.activeBgmUrl === nextUrl
+    ) {
+      this.currentBgmScene = scene;
+      return;
+    }
+
     this.currentBgmScene = scene;
     this.bgmStepIndex = 0;
     this.stopBgmPlayback();
@@ -213,8 +237,7 @@ export class SoundManager {
 
   /**
    * Triggers a character voice line slot (Module F §3.3).
-   * If audioUrl is omitted, remains silently reserved without errors and still emits
-   * the VoiceTriggerEvent so UI speech bubbles/subtitles can display smoothly.
+   * Supports bilingual zh/ja URL maps with silent fallback when audio is absent.
    */
   public playVoice(
     operatorId: string,
@@ -223,11 +246,13 @@ export class SoundManager {
   ): VoiceTriggerEvent | null {
     if (!line) return null;
 
+    const resolvedUrl = line.audioUrls?.[this.voiceLanguage] ?? line.audioUrl;
+
     const event: VoiceTriggerEvent = {
       operatorId,
       slot,
       text: line.text,
-      hasAudio: Boolean(line.audioUrl),
+      hasAudio: Boolean(resolvedUrl),
       timestamp: Date.now(),
     };
 
@@ -235,19 +260,23 @@ export class SoundManager {
       listener(event);
     }
 
-    if (this.muted || !line.audioUrl || typeof Audio === 'undefined') {
+    if (this.muted || !resolvedUrl || typeof Audio === 'undefined') {
       return event;
     }
 
     this.stopActiveVoice();
     try {
-      const audio = new Audio(line.audioUrl);
+      const audio = new Audio(resolvedUrl);
       audio.volume = this.volumes.master * this.volumes.vo;
       this.activeVoAudio = audio;
+      this.syncGainValues();
       audio.addEventListener(
         'ended',
         () => {
-          if (this.activeVoAudio === audio) this.activeVoAudio = null;
+          if (this.activeVoAudio === audio) {
+            this.activeVoAudio = null;
+            this.syncGainValues();
+          }
         },
         { once: true },
       );
@@ -270,6 +299,7 @@ export class SoundManager {
         // Ignore
       }
       this.activeVoAudio = null;
+      this.syncGainValues();
     }
   }
 
@@ -283,11 +313,26 @@ export class SoundManager {
         void ctx.resume().then(() => {
           void this.preloadRegisteredSfx();
           if (!this.muted && !this.bgmMuted && this.currentBgmScene !== 'silent') {
-            this.startBgmForScene(this.currentBgmScene);
+            if (this.activeBgmAudio && this.activeBgmAudio.paused) {
+              void this.activeBgmAudio.play().catch(() => {});
+            } else if (!this.activeBgmAudio && this.bgmSchedulerTimer === null) {
+              this.startBgmForScene(this.currentBgmScene);
+            }
           }
         });
-      } else if (ctx && ctx.state === 'running') {
-        void this.preloadRegisteredSfx();
+      } else {
+        if (ctx && ctx.state === 'running') {
+          void this.preloadRegisteredSfx();
+        }
+        if (
+          this.activeBgmAudio &&
+          this.activeBgmAudio.paused &&
+          !this.muted &&
+          !this.bgmMuted &&
+          this.currentBgmScene !== 'silent'
+        ) {
+          void this.activeBgmAudio.play().catch(() => {});
+        }
       }
     };
 
@@ -331,16 +376,22 @@ export class SoundManager {
 
   private syncGainValues(): void {
     const master = this.muted ? 0 : this.volumes.master;
+    const duckFactor = this.activeVoAudio ? 0.55 : 1.0;
     if (this.ctx && this.masterGain && this.bgmGain && this.sfxGain && this.voGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.setTargetAtTime(master, now, 0.03);
-      this.bgmGain.gain.setTargetAtTime(this.bgmMuted ? 0 : this.volumes.bgm, now, 0.06);
+      this.bgmGain.gain.setTargetAtTime(
+        this.bgmMuted ? 0 : this.volumes.bgm * duckFactor,
+        now,
+        0.06,
+      );
       this.sfxGain.gain.setTargetAtTime(this.volumes.sfx, now, 0.02);
       this.voGain.gain.setTargetAtTime(this.volumes.vo, now, 0.02);
     }
 
     if (this.activeBgmAudio) {
-      this.activeBgmAudio.volume = this.muted || this.bgmMuted ? 0 : master * this.volumes.bgm;
+      this.activeBgmAudio.volume =
+        this.muted || this.bgmMuted ? 0 : master * this.volumes.bgm * duckFactor;
     }
     if (this.activeVoAudio) {
       this.activeVoAudio.volume = this.muted ? 0 : master * this.volumes.vo;
@@ -358,8 +409,9 @@ export class SoundManager {
       try {
         const audio = new Audio(customUrl);
         audio.loop = true;
-        audio.volume = this.volumes.master * this.volumes.bgm;
+        audio.volume = this.volumes.master * this.volumes.bgm * (this.activeVoAudio ? 0.55 : 1.0);
         this.activeBgmAudio = audio;
+        this.activeBgmUrl = customUrl;
         void audio.play().catch(() => {
           // Will start after user gesture
         });
@@ -425,6 +477,7 @@ export class SoundManager {
         // Ignore
       }
       this.activeBgmAudio = null;
+      this.activeBgmUrl = null;
     }
   }
 

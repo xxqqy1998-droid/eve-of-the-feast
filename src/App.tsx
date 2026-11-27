@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { registerDefaultBgmPack } from './audio/defaultBgmPack';
 import { registerDefaultSfxPack } from './audio/defaultSfxPack';
 import { soundManager } from './audio/SoundManager';
 
 registerDefaultSfxPack(soundManager);
+registerDefaultBgmPack(soundManager);
 import {
   clearSaveData,
   loadSaveData,
@@ -35,6 +37,10 @@ export function App() {
   }, [saveData.bgmMuted]);
 
   useEffect(() => {
+    soundManager.setVoiceLanguage(saveData.voiceLanguage);
+  }, [saveData.voiceLanguage]);
+
+  useEffect(() => {
     if (screen === 'home') {
       soundManager.setBgmScene('home');
     } else if (screen === 'battle') {
@@ -56,6 +62,17 @@ export function App() {
   const handleToggleBgmMute = useCallback(() => {
     setSaveData((prev) => {
       const updated = { ...prev, bgmMuted: !prev.bgmMuted };
+      writeSaveData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleToggleVoiceLanguage = useCallback(() => {
+    setSaveData((prev) => {
+      const updated = {
+        ...prev,
+        voiceLanguage: prev.voiceLanguage === 'zh' ? ('ja' as const) : ('zh' as const),
+      };
       writeSaveData(updated);
       return updated;
     });
@@ -115,7 +132,13 @@ export function App() {
   }
 
   if (screen === 'operators') {
-    return <OperatorRosterView onBack={() => setScreen('home')} />;
+    return (
+      <OperatorRosterView
+        voiceLanguage={saveData.voiceLanguage}
+        onToggleVoiceLanguage={handleToggleVoiceLanguage}
+        onBack={() => setScreen('home')}
+      />
+    );
   }
 
   if (screen === 'riglab') {
@@ -131,6 +154,7 @@ export function App() {
       onChangeAssistant={handleChangeAssistant}
       onToggleMute={handleToggleMute}
       onToggleBgmMute={handleToggleBgmMute}
+      onToggleVoiceLanguage={handleToggleVoiceLanguage}
       onResetSave={handleResetSave}
     />
   );

@@ -103,10 +103,15 @@ export interface OperatorSkinDef {
   rigId?: string;
 }
 
+export type VoiceLanguage = 'zh' | 'ja';
+
 export interface VoiceLineDef {
   text: string;
+  textJa?: string;
   /** Optional audio file URL; when omitted, slot stays reserved silently */
   audioUrl?: string;
+  /** Optional bilingual audio URL map (zh / ja) */
+  audioUrls?: Partial<Record<VoiceLanguage, string>>;
 }
 
 export interface CharacterVisualDef {

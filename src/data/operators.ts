@@ -1,6 +1,18 @@
 import croissantAvatarUrl from '../assets/characters/croissant/avatar.webp';
 import croissantSkill1Url from '../assets/characters/croissant/skill_s1.webp';
 import croissantSkill2Url from '../assets/characters/croissant/skill_s2.webp';
+import croissantVoJaDeployUrl from '../assets/audio/vo/croissant/ja/deploy.wav';
+import croissantVoJaHomeTapUrl from '../assets/audio/vo/croissant/ja/homeTap.wav';
+import croissantVoJaSelectUrl from '../assets/audio/vo/croissant/ja/select.wav';
+import croissantVoJaSkill1Url from '../assets/audio/vo/croissant/ja/skill1.wav';
+import croissantVoJaSkill2Url from '../assets/audio/vo/croissant/ja/skill2.wav';
+import croissantVoJaVictoryUrl from '../assets/audio/vo/croissant/ja/victory.wav';
+import croissantVoZhDeployUrl from '../assets/audio/vo/croissant/zh/deploy.wav';
+import croissantVoZhHomeTapUrl from '../assets/audio/vo/croissant/zh/homeTap.wav';
+import croissantVoZhSelectUrl from '../assets/audio/vo/croissant/zh/select.wav';
+import croissantVoZhSkill1Url from '../assets/audio/vo/croissant/zh/skill1.wav';
+import croissantVoZhSkill2Url from '../assets/audio/vo/croissant/zh/skill2.wav';
+import croissantVoZhVictoryUrl from '../assets/audio/vo/croissant/zh/victory.wav';
 import type { OperatorDef } from './types';
 
 export const OPERATORS: OperatorDef[] = [
@@ -70,12 +82,54 @@ export const OPERATORS: OperatorDef[] = [
       },
     ],
     voiceLines: {
-      homeTap: { text: '黄油和焦糖今天也香气十足！随时准备去路口守门啦~' },
-      deploy: { text: '黄油骑士团，出发！这条甜点防线就交给我来守住！' },
-      select: { text: '嗯嗯！听候指挥官调遣~' },
-      skill1: { text: '焦糖冲锋号——全员开胃上阵！' },
-      skill2: { text: '黄油旋风护盾！谁也别想咬破我的饼干盾！' },
-      victory: { text: '演习大成功！回去奖励自己两个刚出炉的牛角包吧~' },
+      homeTap: {
+        text: '黄油和焦糖今天也香气十足！随时准备去路口守门啦~',
+        textJa: 'バターとキャラメル、今日もいい香り！いつでも門番に出発できますよ！',
+        audioUrls: {
+          zh: croissantVoZhHomeTapUrl,
+          ja: croissantVoJaHomeTapUrl,
+        },
+      },
+      deploy: {
+        text: '黄油骑士团，出发！这条甜点防线就交给我来守住！',
+        textJa: 'バター騎士団、出陣です！このスイーツ防衛線は、わたしに任せてください！',
+        audioUrls: {
+          zh: croissantVoZhDeployUrl,
+          ja: croissantVoJaDeployUrl,
+        },
+      },
+      select: {
+        text: '嗯嗯！听候指挥官调遣~',
+        textJa: 'はーい！指揮官さん、ご命令をどうぞ！',
+        audioUrls: {
+          zh: croissantVoZhSelectUrl,
+          ja: croissantVoJaSelectUrl,
+        },
+      },
+      skill1: {
+        text: '焦糖冲锋号——全员开胃上阵！',
+        textJa: 'キャラメル・ファンファーレ！みんな、突撃ですよー！',
+        audioUrls: {
+          zh: croissantVoZhSkill1Url,
+          ja: croissantVoJaSkill1Url,
+        },
+      },
+      skill2: {
+        text: '黄油旋风护盾！谁也别想咬破我的饼干盾！',
+        textJa: 'バター・旋風シールド！わたしのビスケット盾は誰にも砕けません！',
+        audioUrls: {
+          zh: croissantVoZhSkill2Url,
+          ja: croissantVoJaSkill2Url,
+        },
+      },
+      victory: {
+        text: '演习大成功！回去奖励自己两个刚出炉的牛角包吧~',
+        textJa: '作戦大成功です！帰ったら焼きたてのクロワッサンを二つ食べちゃいましょう！',
+        audioUrls: {
+          zh: croissantVoZhVictoryUrl,
+          ja: croissantVoJaVictoryUrl,
+        },
+      },
     },
     visual: {
       primaryColor: '#FAD6A5',

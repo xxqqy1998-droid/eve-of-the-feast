@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { registerDefaultBgmPack } from '../defaultBgmPack';
 import { registerDefaultSfxPack } from '../defaultSfxPack';
 import { SoundManager } from '../SoundManager';
 
@@ -76,5 +77,57 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     }).not.toThrow();
     await expect(sm.preloadRegisteredSfx()).resolves.toBeUndefined();
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('switches bilingual voiceLanguage (zh / ja) while preserving Chinese battle subtitles', () => {
+    const sm = new SoundManager();
+    expect(sm.getVoiceLanguage()).toBe('zh');
+
+    const line = {
+      text: '焦糖冲锋号——全员开胃上阵！',
+      textJa: 'キャラメル・ファンファーレ！みんな、突撃ですよー！',
+      audioUrls: {
+        zh: '/vo/croissant/zh/skill1.wav',
+        ja: '/vo/croissant/ja/skill1.wav',
+      },
+    };
+
+    const zhRes = sm.playVoice('op-croissant', 'skill1', line);
+    expect(zhRes).not.toBeNull();
+    expect(zhRes?.hasAudio).toBe(true);
+    expect(zhRes?.text).toBe(line.text);
+
+    sm.setVoiceLanguage('ja');
+    expect(sm.getVoiceLanguage()).toBe('ja');
+
+    const jaRes = sm.playVoice('op-croissant', 'skill1', line);
+    expect(jaRes).not.toBeNull();
+    expect(jaRes?.hasAudio).toBe(true);
+    // Battle subtitles stay readable in Chinese even when Japanese dub is active
+    expect(jaRes?.text).toBe(line.text);
+
+    // If a language clip is omitted for the active language, slot degrades gracefully without throwing
+    const zhOnlyRes = sm.playVoice('op-croissant', 'select', {
+      text: '仅中文台词',
+      audioUrls: { zh: '/vo/croissant/zh/select.wav' },
+    });
+    expect(zhOnlyRes?.hasAudio).toBe(false);
+  });
+
+  it('registers default BGM pack and transitions seamlessly between home and stages in Node', () => {
+    const sm = new SoundManager();
+    registerDefaultBgmPack(sm);
+
+    sm.setBgmScene('home');
+    expect(sm.getAudioState().currentBgmScene).toBe('home');
+
+    sm.setBgmScene('stages');
+    expect(sm.getAudioState().currentBgmScene).toBe('stages');
+
+    sm.setBgmScene('battle');
+    expect(sm.getAudioState().currentBgmScene).toBe('battle');
+
+    sm.setBgmScene('silent');
+    expect(sm.getAudioState().currentBgmScene).toBe('silent');
   });
 });

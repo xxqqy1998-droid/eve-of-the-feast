@@ -9,7 +9,13 @@ import {
   TRIGGER_LABELS,
 } from '../data/labels';
 import { OPERATORS } from '../data/operators';
-import type { OperatorDef, OperatorRole, PortraitStageKey, VoiceLineSlot } from '../data/types';
+import type {
+  OperatorDef,
+  OperatorRole,
+  PortraitStageKey,
+  VoiceLanguage,
+  VoiceLineSlot,
+} from '../data/types';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 import { RigModelPreview } from './RigModelPreview';
@@ -17,6 +23,8 @@ import { getToneCardClass, getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
 
 interface OperatorRosterViewProps {
+  voiceLanguage: VoiceLanguage;
+  onToggleVoiceLanguage: () => void;
   onBack: () => void;
 }
 
@@ -73,7 +81,11 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
   );
 }
 
-export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
+export function OperatorRosterView({
+  voiceLanguage,
+  onToggleVoiceLanguage,
+  onBack,
+}: OperatorRosterViewProps) {
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
@@ -659,18 +671,28 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
 
             {/* Compact Voice Line Slots */}
             <div>
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
                   <Mic className="h-3.5 w-3.5 text-[#FB7185]" />
                   角色语音槽位（VO Slots）
                 </h3>
-                <span className="rounded-full bg-[#FFFDF9]/80 px-2 py-0.5 text-[10px] font-bold text-[#8C6D56]">
-                  {selected.voiceLines ? '点击试听/预览台词' : '待实装台词'}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onToggleVoiceLanguage}
+                    className="cursor-pointer rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/90 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] transition hover:border-[#F59E0B]"
+                  >
+                    语种：{voiceLanguage === 'ja' ? '日本語' : '中文'}
+                  </button>
+                  <span className="rounded-full bg-[#FFFDF9]/80 px-2 py-0.5 text-[10px] font-bold text-[#8C6D56]">
+                    {selected.voiceLines ? '点击试听配音' : '待实装台词'}
+                  </span>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {VO_SLOT_META.map(({ slot, label }) => {
                   const entry = selected.voiceLines?.[slot];
+                  const hasLangAudio = Boolean(entry?.audioUrls?.[voiceLanguage] ?? entry?.audioUrl);
                   const isActive = activeVoSlot === slot;
                   return (
                     <button
@@ -694,12 +716,20 @@ export function OperatorRosterView({ onBack }: OperatorRosterViewProps) {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 text-[10px] font-black text-[#5C3D2E]">
                           <span className="truncate">{label}</span>
-                          <span className="shrink-0 rounded bg-[#FDEBD2]/90 px-1 py-0.2 text-[9px] font-bold text-[#9A5B25]">
-                            {entry?.audioUrl ? '音频' : entry ? '预留' : '空'}
+                          <span
+                            className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-bold ${
+                              hasLangAudio
+                                ? 'bg-[#D1FAE5] text-[#065F46]'
+                                : 'bg-[#FDEBD2]/90 text-[#9A5B25]'
+                            }`}
+                          >
+                            {hasLangAudio ? (voiceLanguage === 'ja' ? '日配' : '中配') : entry ? '预留' : '空'}
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-[10px] font-medium text-[#785A43]">
-                          {entry ? `“${entry.text}”` : '待补充角色台词'}
+                          {entry
+                            ? `“${voiceLanguage === 'ja' && entry.textJa ? entry.textJa : entry.text}”`
+                            : '待补充角色台词'}
                         </p>
                       </div>
                       <Volume2

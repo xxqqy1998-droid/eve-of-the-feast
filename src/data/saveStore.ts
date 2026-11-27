@@ -1,3 +1,5 @@
+import type { VoiceLanguage } from './types';
+
 export interface StageProgress {
   stars: number; // 1..3
   clears: number;
@@ -10,6 +12,7 @@ export interface GameSaveData {
   assistantOperatorId: string;
   soundMuted: boolean;
   bgmMuted: boolean;
+  voiceLanguage: VoiceLanguage;
 }
 
 const SAVE_KEY = 'dessert_defense_save_v1';
@@ -29,6 +32,7 @@ const DEFAULT_SAVE: GameSaveData = {
   assistantOperatorId: 'op-croissant',
   soundMuted: false,
   bgmMuted: false,
+  voiceLanguage: 'zh',
 };
 
 export function loadSaveData(): GameSaveData {
@@ -46,6 +50,7 @@ export function loadSaveData(): GameSaveData {
       assistantOperatorId: parsed.assistantOperatorId ?? DEFAULT_SAVE.assistantOperatorId,
       soundMuted: Boolean(parsed.soundMuted),
       bgmMuted: Boolean(parsed.bgmMuted),
+      voiceLanguage: parsed.voiceLanguage === 'ja' ? 'ja' : 'zh',
     };
   } catch {
     return { ...DEFAULT_SAVE };
@@ -92,6 +97,7 @@ export function clearSaveData(): GameSaveData {
     assistantOperatorId: DEFAULT_SAVE.assistantOperatorId,
     soundMuted: prev.soundMuted,
     bgmMuted: prev.bgmMuted,
+    voiceLanguage: prev.voiceLanguage,
   };
   writeSaveData(fresh);
   return fresh;
