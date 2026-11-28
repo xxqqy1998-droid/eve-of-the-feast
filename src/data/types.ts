@@ -267,11 +267,19 @@ export interface CharacterVisualDef {
     | 'pudding'
     | 'blueberry'
     | 'mint'
+    | 'sera'
+    | 'cayenne'
     | 'gingerbread'
     | 'truffle'
     | 'marshmallow'
     | 'knight'
-    | 'boss';
+    | 'boss'
+    | 'can_biscuit'
+    | 'can_sardine'
+    | 'can_hotpot'
+    | 'can_surstromming'
+    | 'boss_ringpull'
+    | 'boss_canele';
   /** Lightweight square avatar thumbnail (<=128x128) including hair/headgear */
   avatarUrl?: string;
   /** Lazy-load identifier for default/E1 standing portrait */
@@ -475,12 +483,62 @@ export interface BattlefieldDeviceDef {
   cooldown?: number;
 }
 
+export type StageKind = 'sandbox' | 'main' | 'challenge' | 'trial' | 'endless' | 'custom';
+
+export interface StageDropItem {
+  materialId: string;
+  /** Probability in [0..1] */
+  chance: number;
+  minCount: number;
+  maxCount: number;
+}
+
+export interface StageFirstClearReward {
+  tokens: number;
+  unlockTickets?: number;
+  unlocksOperatorId?: string;
+  materials?: Record<string, number>;
+}
+
+export interface StageRepeatReward {
+  tokens: number;
+  drops: StageDropItem[];
+}
+
+export interface StageChallengeModifier {
+  title: string;
+  description: string;
+  enemyHpMultiplier?: number;
+  enemyAtkMultiplier?: number;
+  enemyDefMultiplier?: number;
+  enemyMoveSpeedMultiplier?: number;
+  costRegenMultiplier?: number;
+  deploymentLimitOverride?: number;
+  banRoles?: OperatorRole[];
+  extraSpawns?: SpawnWaveItem[];
+}
+
 export interface StageDef {
   id: string;
   code: string;
   name: string;
   subtitle: string;
   description: string;
+  /** Optional campaign chapter index (0 = sandbox/special, 1+ = story chapter) */
+  chapter?: number;
+  /** Stage category used by stage select, rewards, and theater hooks */
+  stageKind?: StageKind;
+  recommendedLevel?: string;
+  isBossStage?: boolean;
+  /** Theater script IDs triggered before/after entering or clearing this stage */
+  beforeScriptId?: string;
+  afterScriptId?: string;
+  /** Operator featured in an unlimited-squad personal trial stage */
+  trialOperatorId?: string;
+  firstClearRewards?: StageFirstClearReward;
+  repeatRewards?: StageRepeatReward;
+  /** Optional Challenge Mode affix overlay applied when playing challenge difficulty */
+  challengeRule?: StageChallengeModifier;
   cols: number;
   rows: number;
   initialCost: number;
@@ -503,6 +561,89 @@ export interface StageDef {
   tiles: TileType[][];
   routes: EnemyRoute[];
   spawns: SpawnWaveItem[];
+}
+
+export type StageValidationSeverity = 'error' | 'warning';
+
+export interface StageValidationIssue {
+  severity: StageValidationSeverity;
+  code: string;
+  message: string;
+  path?: string;
+  coords?: GridPos;
+}
+
+export interface StageValidationResult {
+  valid: boolean;
+  issues: StageValidationIssue[];
+}
+
+export type GachaPoolType = 'starter' | 'standard' | 'rate_up';
+
+export interface GachaBannerDef {
+  id: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  poolType: GachaPoolType;
+  /** Tickets needed to unlock a locked rate_up banner (0 = unlocked at start) */
+  unlockTicketCost: number;
+  singlePullCost: number;
+  tenPullCost: number;
+  rateUpOperatorIds: string[];
+  featuredRarity5Ids: string[];
+  featuredRarity6Ids: string[];
+  /** Optional subset pool for themed or Mod banners; defaults to full eligible registry */
+  operatorPoolIds?: string[];
+  bannerPoster?: string;
+  accentColor: string;
+  source?: string;
+}
+
+export interface GachaBannerState {
+  unlocked: boolean;
+  pullsSinceFiveStar: number;
+  pullsSinceSixStar: number;
+  guaranteedFeaturedNext: boolean;
+  totalPulls: number;
+}
+
+export interface GachaPullRecord {
+  id: string;
+  timestamp: number;
+  bannerId: string;
+  operatorId: string;
+  rarity: 3 | 4 | 5 | 6;
+  isNew: boolean;
+  convertedPotential: boolean;
+  refundedTokens: number;
+  overflowSparkTokens: number;
+}
+
+export interface GachaPullResult {
+  records: GachaPullRecord[];
+  spentTokens: number;
+  refundedTokens: number;
+  gainedSparkTokens: number;
+  bonusMaterials: Record<string, number>;
+}
+
+export type ShopItemCategory = 'material' | 'gift' | 'ticket' | 'operator';
+export type ShopCurrency = 'progressionTokens' | 'sparkTokens';
+
+export interface ShopItemDef {
+  id: string;
+  name: string;
+  description: string;
+  category: ShopItemCategory;
+  currency: ShopCurrency;
+  price: number;
+  /** Optional per-account purchase limit (undefined = unlimited) */
+  maxPurchases?: number;
+  rewardMaterialId?: string;
+  rewardQuantity?: number;
+  rewardOperatorId?: string;
+  accentColor: string;
 }
 
 export type TheaterSpeakerExpression =
