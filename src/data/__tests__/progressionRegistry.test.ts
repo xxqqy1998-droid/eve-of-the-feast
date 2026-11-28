@@ -202,6 +202,18 @@ describe('progression persistence', () => {
     expect(migrated.operatorGrowth[croissant.id]).toEqual(createDefaultOperatorGrowth(croissant));
     expect(migrated.materialInventory).toEqual({});
     expect(migrated.progressionTokens).toBe(0);
+    expect(migrated).toMatchObject({
+      saveVersion: 4,
+      ownedOperators: { [croissant.id]: true },
+      gachaUnlockTickets: 1,
+      sparkTokens: 0,
+      unlockedBannerIds: ['banner-starter', 'banner-standard'],
+      bannerStates: {},
+      gachaHistory: [],
+      shopPurchases: {},
+      customStages: [],
+      clearedChallengeIds: {},
+    });
 
     const updated = {
       ...migrated,
@@ -216,6 +228,10 @@ describe('progression persistence', () => {
       materialInventory: {},
       progressionTokens: 0,
       stageProgress: {},
+      gachaUnlockTickets: 1,
+      sparkTokens: 0,
+      customStages: [],
+      clearedChallengeIds: {},
       voiceLanguage: 'ja',
       soundMuted: true,
     });
