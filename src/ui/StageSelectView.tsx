@@ -357,7 +357,12 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                           </span>
                         </div>
                         <div className="tabular-nums text-[10px] font-bold text-[#8C6D56]">
-                          费用 {op.cost} · {op.deployType === 'ground' ? '地面' : '高台'}
+                          费用 {op.cost} ·{' '}
+                          {op.deployType === 'ground'
+                            ? '地面'
+                            : op.deployType === 'all'
+                              ? '双栖'
+                              : '高台'}
                         </div>
                       </div>
                       <div

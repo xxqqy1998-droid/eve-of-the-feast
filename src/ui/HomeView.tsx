@@ -629,7 +629,7 @@ export function HomeView({
                 </div>
                 <h2 className="text-xl font-black text-[#4A3728] drop-shadow-2xs">干员档案列表</h2>
                 <p className="mt-0.5 text-xs font-semibold text-[#785A43]">
-                  已收录 {OPERATORS.length} 位甜品师 · 六大基础职业集结
+                  已收录 {OPERATORS.length} 位店员 · 八大烹饪职业集结
                 </p>
               </div>
               <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-white/90 bg-gradient-to-br from-[#FFE4E6] via-[#FFF1F2] to-[#FBCFE8] shadow-[0_4px_12px_rgba(244,63,94,0.18)]">
