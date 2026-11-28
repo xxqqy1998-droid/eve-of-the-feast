@@ -8,6 +8,7 @@ import { CHAPTER1_STAGES, CHAPTER1_STAGE_MAP, CHAPTER1_TRIAL_STAGES } from '../c
 import { ENEMY_MAP } from '../enemies';
 import { MATERIAL_MAP } from '../materials';
 import { OPERATOR_MAP } from '../operators';
+import { THEATER_SCRIPT_MAP } from '../theaterScripts';
 
 const WALKABLE_TILES = new Set<TileType>(['ground', 'spawn', 'goal', 'no_deploy_ground']);
 const FORBIDDEN_DIALOGUE = /塔防|费用|DP|部署|血条|关卡|CD|机制/;
@@ -312,6 +313,21 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
 
       advance(engine, 38);
       expect(engine.getSnapshot().enemies.some((enemy) => enemy.def.id === bossId)).toBe(true);
+    }
+  });
+
+  it('links every stage theater script anchor and preserves diegetic dialogue rules', () => {
+    const referencedScripts = CHAPTER1_STAGES.flatMap((stage) =>
+      [stage.beforeScriptId, stage.afterScriptId].filter((id): id is string => Boolean(id)),
+    );
+    expect(referencedScripts.length).toBeGreaterThanOrEqual(8);
+    for (const scriptId of referencedScripts) {
+      const script = THEATER_SCRIPT_MAP[scriptId];
+      expect(script).toBeDefined();
+      expect(script.lines.length).toBeGreaterThanOrEqual(2);
+      for (const line of script.lines) {
+        expect(line.text).not.toMatch(FORBIDDEN_DIALOGUE);
+      }
     }
   });
 });

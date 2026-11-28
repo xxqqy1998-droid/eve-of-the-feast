@@ -1,3 +1,4 @@
+import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from './chapter1Stages';
 import type { StageDef } from './types';
 
 export const SANDBOX_STAGE: StageDef = {
@@ -919,7 +920,7 @@ export const WORKSHOP_FINALE_STAGE: StageDef = {
   ],
 };
 
-export const STAGES: StageDef[] = [
+export const SANDBOX_STAGES: StageDef[] = [
   SANDBOX_STAGE,
   DUAL_LANE_STAGE,
   FORTRESS_STAGE,
@@ -928,4 +929,10 @@ export const STAGES: StageDef[] = [
   ABYSS_PUSH_STAGE,
   CRATE_MAZE_STAGE,
   WORKSHOP_FINALE_STAGE,
+];
+
+export const STAGES: StageDef[] = [
+  ...SANDBOX_STAGES,
+  ...CHAPTER1_STAGES,
+  ...CHAPTER1_TRIAL_STAGES,
 ];

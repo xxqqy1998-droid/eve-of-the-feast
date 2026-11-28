@@ -1,3 +1,9 @@
+import cayenneAvatarUrl from '../assets/characters/cayenne/avatar.webp';
+import cayenneSkill1Url from '../assets/characters/cayenne/skill_s1.webp';
+import cayenneSkill2Url from '../assets/characters/cayenne/skill_s2.webp';
+import seraAvatarUrl from '../assets/characters/sera/avatar.webp';
+import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
+import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
 import type { OperatorDef } from './types';
 
 export const CHAPTER1_OPERATORS: OperatorDef[] = [
@@ -39,6 +45,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         name: '回潮垫铲',
         description: '顺手挥出大铲，造成 155% 攻击力的物理伤害，并以力度 1 将命中的敌人推向前方。',
         accentColor: '#0EA5E9',
+        iconUrl: seraSkill1Url,
         spType: 'auto',
         triggerType: 'auto',
         initSp: 0,
@@ -56,6 +63,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         description:
           '持续 14 秒，攻击力提升 85%、攻速 +45，每次挥铲以力度 2 推开范围内所有敌人，并附加海盐潮涌减速。',
         accentColor: '#1D4ED8',
+        iconUrl: seraSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 8,
@@ -116,6 +124,9 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       outlineColor: '#0F172A',
       cheekColor: '#FDE68A',
       motif: 'sera',
+      avatarUrl: seraAvatarUrl,
+      portraitId: 'sera',
+      portraitE2Id: 'sera:e2',
     },
   },
   {
@@ -163,6 +174,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         name: '猛火快切',
         description: '持续 12 秒，攻击力提升 65%、攻速 +55，连续劈出炙热飞刃收割空中与地面先头部队。',
         accentColor: '#F97316',
+        iconUrl: cayenneSkill1Url,
         spType: 'attack',
         triggerType: 'manual',
         initSp: 5,
@@ -180,6 +192,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         description:
           '持续 15 秒，攻击力提升 95%、无视目标 50% 防御，命中附加焦椒灼烧，每秒造成 160 点真实伤害、持续 3 秒。',
         accentColor: '#DC2626',
+        iconUrl: cayenneSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
@@ -239,6 +252,9 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       outlineColor: '#270909',
       cheekColor: '#FDA4AF',
       motif: 'cayenne',
+      avatarUrl: cayenneAvatarUrl,
+      portraitId: 'cayenne',
+      portraitE2Id: 'cayenne:e2',
     },
   },
 ];

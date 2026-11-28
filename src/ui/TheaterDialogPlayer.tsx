@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
+import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
 import type {
   TheaterLineDef,
@@ -308,8 +309,10 @@ function TheaterDialogPlayerContent({
 }
 
 function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean }) {
-  const operator = line.speakerId ? OPERATOR_MAP[line.speakerId] : undefined;
-  const visual = operator?.visual;
+  const character = line.speakerId
+    ? (OPERATOR_MAP[line.speakerId] ?? ENEMY_MAP[line.speakerId])
+    : undefined;
+  const visual = character?.visual;
   const expression = line.expression ?? 'normal';
 
   return (

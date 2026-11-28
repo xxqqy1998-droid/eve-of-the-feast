@@ -452,7 +452,11 @@ export function OperatorRosterView({
                       {ROLE_FULL_LABELS[selected.role]}
                     </span>
                     <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-extrabold text-[#065F46]">
-                      {selected.deployType === 'ground' ? '近战位（地面）' : '远程位（高台）'}
+                      {selected.deployType === 'ground'
+                        ? '近战位（地面）'
+                        : selected.deployType === 'all'
+                          ? '全地形（地面 / 高台双栖）'
+                          : '远程位（高台）'}
                     </span>
                     {selected.damageType === 'arts' && (
                       <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#5B21B6]">

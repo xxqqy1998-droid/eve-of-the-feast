@@ -11,7 +11,13 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
     visual.motif === 'truffle' ||
     visual.motif === 'marshmallow' ||
     visual.motif === 'knight' ||
-    visual.motif === 'boss';
+    visual.motif === 'boss' ||
+    visual.motif === 'can_biscuit' ||
+    visual.motif === 'can_sardine' ||
+    visual.motif === 'can_hotpot' ||
+    visual.motif === 'can_surstromming' ||
+    visual.motif === 'boss_ringpull' ||
+    visual.motif === 'boss_canele';
 
   return (
     <svg
@@ -127,6 +133,33 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
             cy="-20"
             rx="7"
             ry="4"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2"
+          />
+        </g>
+      )}
+      {visual.motif === 'sera' && (
+        <g>
+          <polygon
+            points="-12,-20 -2,-28 8,-19"
+            fill="#BAE6FD"
+            stroke={visual.outlineColor}
+            strokeWidth="2"
+          />
+          <circle cx="10" cy="-16" r="4" fill="#FDE68A" stroke={visual.outlineColor} strokeWidth="2" />
+        </g>
+      )}
+      {visual.motif === 'cayenne' && (
+        <g>
+          <polygon
+            points="-14,-15 -18,-30 -6,-21"
+            fill={visual.secondaryColor}
+            stroke={visual.outlineColor}
+            strokeWidth="2"
+          />
+          <polygon
+            points="14,-15 18,-30 6,-21"
             fill={visual.secondaryColor}
             stroke={visual.outlineColor}
             strokeWidth="2"
@@ -289,6 +322,70 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
           <circle cx="7" cy="-1" r="3.2" fill={visual.secondaryColor} />
           <circle cx="-11" cy="6" r="3.8" fill={visual.cheekColor} opacity="0.75" />
           <circle cx="11" cy="6" r="3.8" fill={visual.cheekColor} opacity="0.75" />
+        </g>
+      )}
+
+      {visual.motif === 'can_biscuit' && (
+        <g>
+          <rect x="-15" y="-13" width="30" height="29" rx="7" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="2.8" />
+          <ellipse cx="0" cy="-14" rx="16" ry="5" fill="#E2E8F0" stroke={visual.outlineColor} strokeWidth="2.4" />
+          <circle cx="-6" cy="-1" r="2.3" fill={visual.outlineColor} />
+          <circle cx="6" cy="-1" r="2.3" fill={visual.outlineColor} />
+          <rect x="-8" y="6" width="16" height="4" rx="2" fill={visual.secondaryColor} />
+        </g>
+      )}
+
+      {visual.motif === 'can_sardine' && (
+        <g>
+          <rect x="-19" y="-12" width="38" height="28" rx="6" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="3" />
+          <rect x="-17" y="-18" width="34" height="7" rx="3" fill="#CBD5E1" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <circle cx="-9" cy="-2" r="2.4" fill={visual.outlineColor} />
+          <circle cx="0" cy="-2" r="2.4" fill={visual.outlineColor} />
+          <circle cx="9" cy="-2" r="2.4" fill={visual.outlineColor} />
+          <rect x="-11" y="5" width="22" height="5" rx="2" fill={visual.secondaryColor} />
+        </g>
+      )}
+
+      {visual.motif === 'can_hotpot' && (
+        <g>
+          <rect x="-17" y="-13" width="34" height="30" rx="10" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="2.8" />
+          <ellipse cx="0" cy="-15" rx="15" ry="5" fill="#F97316" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <rect x="10" y="-10" width="12" height="6" rx="3" fill={visual.secondaryColor} stroke={visual.outlineColor} strokeWidth="2" />
+          <circle cx="-6" cy="-1" r="2.6" fill="#FEF08A" />
+          <circle cx="6" cy="-1" r="2.6" fill="#FEF08A" />
+        </g>
+      )}
+
+      {visual.motif === 'can_surstromming' && (
+        <g>
+          <rect x="-18" y="-14" width="36" height="32" rx="16" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="2.8" />
+          <path d="M -8 -18 Q -4 -26 0 -18 Q 5 -27 9 -18" fill="none" stroke="#84CC16" strokeWidth="2.8" strokeLinecap="round" />
+          <line x1="-10" y1="-5" x2="-3" y2="-2" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <line x1="10" y1="-5" x2="3" y2="-2" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <circle cx="-6" cy="1" r="2.5" fill={visual.secondaryColor} />
+          <circle cx="6" cy="1" r="2.5" fill={visual.secondaryColor} />
+        </g>
+      )}
+
+      {visual.motif === 'boss_ringpull' && (
+        <g>
+          <rect x="-20" y="-17" width="40" height="38" rx="14" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="3.2" />
+          <circle cx="0" cy="-22" r="7" fill="none" stroke="#F97316" strokeWidth="3.4" />
+          <line x1="-11" y1="-6" x2="-2" y2="-1" stroke="#F43F5E" strokeWidth="2.8" />
+          <line x1="11" y1="-6" x2="2" y2="-1" stroke="#F43F5E" strokeWidth="2.8" />
+          <circle cx="-7" cy="1" r="3" fill="#FEF08A" />
+          <circle cx="7" cy="1" r="3" fill="#FEF08A" />
+          <path d="M -7 8 Q 0 13 7 8" fill="none" stroke="#FB7185" strokeWidth="2.4" strokeLinecap="round" />
+        </g>
+      )}
+
+      {visual.motif === 'boss_canele' && (
+        <g>
+          <rect x="-22" y="-18" width="44" height="40" rx="16" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="3.2" />
+          <polygon points="-16,-18 -9,-30 0,-22 9,-30 16,-18" fill="#E0F2FE" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <circle cx="-8" cy="-1" r="3" fill="#38BDF8" />
+          <circle cx="8" cy="-1" r="3" fill="#38BDF8" />
+          <line x1="-6" y1="8" x2="6" y2="8" stroke={visual.outlineColor} strokeWidth="2" strokeLinecap="round" />
         </g>
       )}
 

@@ -10,6 +10,12 @@ describe('preloadBattleRigs', () => {
       expect(hasPortraitLoader(`${assetId}:e2`)).toBe(true);
       expect(hasRigLoader(assetId)).toBe(true);
     }
+    for (const ch1Id of ['sera', 'cayenne']) {
+      expect(hasPortraitLoader(ch1Id)).toBe(true);
+      expect(hasPortraitLoader(`${ch1Id}:e2`)).toBe(true);
+    }
+    expect(hasPortraitLoader('enemy-boss-ringpull')).toBe(true);
+    expect(hasPortraitLoader('enemy-boss-canele')).toBe(true);
   });
 
   it('only loads rig bundles for operators present in squadIds and disposes on scope exit', async () => {

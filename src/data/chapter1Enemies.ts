@@ -163,6 +163,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       outlineColor: '#270909',
       cheekColor: '#FED7AA',
       motif: 'boss_ringpull',
+      portraitId: 'enemy-boss-ringpull',
     },
   },
   {
@@ -201,6 +202,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       outlineColor: '#1E293B',
       cheekColor: '#BFDBFE',
       motif: 'boss_canele',
+      portraitId: 'enemy-boss-canele',
     },
   },
 ];

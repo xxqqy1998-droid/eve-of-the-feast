@@ -34,6 +34,16 @@ const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
   'blueberry:e2': makeLazyPortraitLoader(() => import('./characters/blueberry/portrait_e2.webp')),
   mint: makeLazyPortraitLoader(() => import('./characters/mint/portrait.webp')),
   'mint:e2': makeLazyPortraitLoader(() => import('./characters/mint/portrait_e2.webp')),
+  sera: makeLazyPortraitLoader(() => import('./characters/sera/portrait.webp')),
+  'sera:e2': makeLazyPortraitLoader(() => import('./characters/sera/portrait_e2.webp')),
+  cayenne: makeLazyPortraitLoader(() => import('./characters/cayenne/portrait.webp')),
+  'cayenne:e2': makeLazyPortraitLoader(() => import('./characters/cayenne/portrait_e2.webp')),
+  'enemy-boss-ringpull': makeLazyPortraitLoader(
+    () => import('./enemies/boss_ringpull_portrait.webp'),
+  ),
+  'enemy-boss-canele': makeLazyPortraitLoader(
+    () => import('./enemies/boss_canele_portrait.webp'),
+  ),
 };
 
 const RIG_LOADERS: Record<string, RigBundleLoader> = {

@@ -107,6 +107,7 @@ import souffleVoZhSelectUrl from '../assets/audio/vo/souffle/zh/select.wav';
 import souffleVoZhSkill1Url from '../assets/audio/vo/souffle/zh/skill1.wav';
 import souffleVoZhSkill2Url from '../assets/audio/vo/souffle/zh/skill2.wav';
 import souffleVoZhVictoryUrl from '../assets/audio/vo/souffle/zh/victory.wav';
+import { CHAPTER1_OPERATORS } from './chapter1Operators';
 import type { OperatorDef, VoiceLineSlot } from './types';
 
 export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
@@ -1000,6 +1001,7 @@ export const OPERATORS: OperatorDef[] = [
       rigId: 'mint',
     },
   },
+  ...CHAPTER1_OPERATORS,
 ];
 
 export const OPERATOR_MAP: Record<string, OperatorDef> = Object.fromEntries(

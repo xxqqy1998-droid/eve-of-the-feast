@@ -1,3 +1,4 @@
+import { CHAPTER1_SCRIPTS } from './chapter1Scripts';
 import type { TheaterScriptDef } from './types';
 
 export const THEATER_SHOWCASE_SCRIPT: TheaterScriptDef = {
@@ -53,3 +54,12 @@ export const THEATER_SHOWCASE_SCRIPT: TheaterScriptDef = {
     },
   ],
 };
+
+export const THEATER_SCRIPTS: TheaterScriptDef[] = [
+  THEATER_SHOWCASE_SCRIPT,
+  ...CHAPTER1_SCRIPTS,
+];
+
+export const THEATER_SCRIPT_MAP: Record<string, TheaterScriptDef> = Object.fromEntries(
+  THEATER_SCRIPTS.map((script) => [script.id, script]),
+);

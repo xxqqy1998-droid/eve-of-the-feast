@@ -40,6 +40,19 @@ import decorRosterRibbon from './ui/decors/decor_roster_ribbon.webp';
 import decorSparkles from './ui/decors/decor_sparkles.webp';
 import decorWaxSeal from './ui/decors/decor_wax_seal.webp';
 
+import matEliteBadge1 from './ui/materials/elite-badge-1.webp';
+import matEliteBadge2 from './ui/materials/elite-badge-2.webp';
+import matExpSweet from './ui/materials/exp-sweet.webp';
+import matExpSweetDeluxe from './ui/materials/exp-sweet-deluxe.webp';
+import matModuleBlock from './ui/materials/module-block.webp';
+import matModuleBlockRefined from './ui/materials/module-block-refined.webp';
+import matProgressionToken from './ui/materials/progression-token.webp';
+import matSkillBookAdvanced from './ui/materials/skill-book-advanced.webp';
+import matSkillBookBasic from './ui/materials/skill-book-basic.webp';
+import matSkillBookMastery from './ui/materials/skill-book-mastery.webp';
+import matTrustGift from './ui/materials/trust-gift.webp';
+import matTrustGiftDeluxe from './ui/materials/trust-gift-deluxe.webp';
+
 export const UI_ICONS = {
   battleEmblem: iconBattleEmblem,
   gameLogo: iconGameLogo,
@@ -86,6 +99,25 @@ export const UI_DECORS = {
   rosterRibbon: decorRosterRibbon,
   rigLabCorner: decorRigLabCorner,
 } as const;
+
+export const UI_MATERIAL_ICONS: Record<string, string> = {
+  'exp-sweet': matExpSweet,
+  'exp-sweet-deluxe': matExpSweetDeluxe,
+  'progression-token': matProgressionToken,
+  'skill-book-basic': matSkillBookBasic,
+  'skill-book-advanced': matSkillBookAdvanced,
+  'skill-book-mastery': matSkillBookMastery,
+  'elite-badge-1': matEliteBadge1,
+  'elite-badge-2': matEliteBadge2,
+  'module-block': matModuleBlock,
+  'module-block-refined': matModuleBlockRefined,
+  'trust-gift': matTrustGift,
+  'trust-gift-deluxe': matTrustGiftDeluxe,
+};
+
+export function getMaterialIconUrl(materialId: string): string | undefined {
+  return UI_MATERIAL_ICONS[materialId];
+}
 
 export type WallpaperLoader = () => Promise<string>;
 

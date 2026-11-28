@@ -853,6 +853,30 @@ export class DessertBoardRenderer {
         // Mint leaves hair clip
         g.ellipse(-8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
         g.ellipse(8, -21, 7, 4).fill({ color: secondary }).stroke({ width: 2, color: outline });
+      } else if (op.def.visual.motif === 'sera') {
+        g.poly([
+          { x: -12, y: -18 },
+          { x: -2, y: -27 },
+          { x: 8, y: -18 },
+        ])
+          .fill({ color: 0xbae6fd })
+          .stroke({ width: 2, color: outline });
+        g.circle(10, -16, 4).fill({ color: 0xfde68a }).stroke({ width: 2, color: outline });
+      } else if (op.def.visual.motif === 'cayenne') {
+        g.poly([
+          { x: -14, y: -14 },
+          { x: -18, y: -29 },
+          { x: -6, y: -19 },
+        ])
+          .fill({ color: secondary })
+          .stroke({ width: 2, color: outline });
+        g.poly([
+          { x: 14, y: -14 },
+          { x: 18, y: -29 },
+          { x: 6, y: -19 },
+        ])
+          .fill({ color: secondary })
+          .stroke({ width: 2, color: outline });
       }
 
       // Squishy Trickcal-style cheeks & eyes
@@ -1310,6 +1334,56 @@ export class DessertBoardRenderer {
       g.circle(7, -2, 3.2).fill({ color: secondary });
       g.circle(-11, 5, 4).fill({ color: cheek, alpha: 0.7 });
       g.circle(11, 5, 4).fill({ color: cheek, alpha: 0.7 });
+    } else if (enemy.def.visual.motif === 'can_biscuit') {
+      g.ellipse(0, 17, 16, 6).fill({ color: 0x1e293b, alpha: 0.22 });
+      g.roundRect(-15, -14, 30, 30, 7).fill({ color: primary }).stroke({ width: 2.8, color: outline });
+      g.ellipse(0, -15, 16, 5).fill({ color: 0xe2e8f0 }).stroke({ width: 2.4, color: outline });
+      g.circle(-6, -1, 2.3).fill({ color: outline });
+      g.circle(6, -1, 2.3).fill({ color: outline });
+      g.roundRect(-8, 6, 16, 4, 2).fill({ color: secondary });
+    } else if (enemy.def.visual.motif === 'can_sardine') {
+      g.ellipse(0, 18, 20, 6.5).fill({ color: 0x0f172a, alpha: 0.24 });
+      g.roundRect(-19, -13, 38, 29, 6).fill({ color: primary }).stroke({ width: 3, color: outline });
+      g.roundRect(-17, -19, 34, 7, 3).fill({ color: 0xcbd5e1 }).stroke({ width: 2.2, color: outline });
+      g.circle(-9, -2, 2.4).fill({ color: outline });
+      g.circle(0, -2, 2.4).fill({ color: outline });
+      g.circle(9, -2, 2.4).fill({ color: outline });
+      g.roundRect(-11, 5, 22, 5, 2).fill({ color: secondary });
+    } else if (enemy.def.visual.motif === 'can_hotpot') {
+      g.ellipse(0, 17, 18, 6).fill({ color: 0x431407, alpha: 0.24 });
+      g.roundRect(-17, -14, 34, 31, 10).fill({ color: primary }).stroke({ width: 2.8, color: outline });
+      g.ellipse(0, -15, 15, 5).fill({ color: 0xf97316 }).stroke({ width: 2.2, color: outline });
+      g.roundRect(10, -10, 12, 6, 3).fill({ color: secondary }).stroke({ width: 2, color: outline });
+      g.circle(-6, -1, 2.6).fill({ color: 0xfef08a });
+      g.circle(6, -1, 2.6).fill({ color: 0xfef08a });
+    } else if (enemy.def.visual.motif === 'can_surstromming') {
+      g.ellipse(0, 18, 19, 6.5).fill({ color: 0x1a2e05, alpha: 0.25 });
+      g.roundRect(-18, -15, 36, 33, 16).fill({ color: primary }).stroke({ width: 2.8, color: outline });
+      g.moveTo(-8, -19).quadraticCurveTo(-4, -27, 0, -19).quadraticCurveTo(5, -28, 9, -19).stroke({ width: 2.8, color: 0x84cc16 });
+      g.circle(-6, 1, 2.5).fill({ color: secondary });
+      g.circle(6, 1, 2.5).fill({ color: secondary });
+    } else if (enemy.def.visual.motif === 'boss_ringpull') {
+      g.ellipse(0, 21, 23, 7.5).fill({ color: 0x0f172a, alpha: 0.28 });
+      g.roundRect(-20, -18, 40, 39, 14).fill({ color: primary }).stroke({ width: 3.2, color: outline });
+      g.circle(0, -23, 7).stroke({ width: 3.4, color: 0xf97316 });
+      g.circle(-7, 1, 3).fill({ color: 0xfef08a });
+      g.circle(7, 1, 3).fill({ color: 0xfef08a });
+      g.moveTo(-7, 8).quadraticCurveTo(0, 13, 7, 8).stroke({ width: 2.4, color: 0xfb7185 });
+    } else if (enemy.def.visual.motif === 'boss_canele') {
+      g.ellipse(0, 22, 25, 8.5).fill({ color: 0x0f172a, alpha: 0.3 });
+      g.roundRect(-22, -20, 44, 42, 16).fill({ color: primary }).stroke({ width: 3.4, color: outline });
+      g.poly([
+        { x: -16, y: -19 },
+        { x: -9, y: -31 },
+        { x: 0, y: -23 },
+        { x: 9, y: -31 },
+        { x: 16, y: -19 },
+      ])
+        .fill({ color: 0xe0f2fe })
+        .stroke({ width: 2.2, color: outline });
+      g.circle(-8, -1, 3).fill({ color: 0x38bdf8 });
+      g.circle(8, -1, 3).fill({ color: 0x38bdf8 });
+      g.moveTo(-6, 8).lineTo(6, 8).stroke({ width: 2.2, color: outline });
     } else {
       // Gingerbread soldier
       g.ellipse(0, 17, 16, 6).fill({ color: 0x402218, alpha: 0.2 });

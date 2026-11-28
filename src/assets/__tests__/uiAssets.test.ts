@@ -11,8 +11,10 @@ import { AssetLifecycleManager } from '../AssetLifecycleManager';
 import {
   UI_DECORS,
   UI_ICONS,
+  UI_MATERIAL_ICONS,
   UI_ROLE_ICONS,
   acquireHomeWallpaper,
+  getMaterialIconUrl,
   getRoleBadgeIcon,
   hasWallpaperLoader,
 } from '../uiAssets';
@@ -55,6 +57,8 @@ describe('UI assets & home wallpapers', () => {
     expect(UI_ROLE_ICONS.specialist).toMatch(/\/role_specialist\.webp$/);
     expect(UI_ICONS.gameLogo).toMatch(/\/icon_game_logo\.webp$/);
     expect(UI_ICONS.guideBook).toMatch(/\/icon_guide_book\.webp$/);
+    expect(Object.keys(UI_MATERIAL_ICONS)).toHaveLength(12);
+    expect(getMaterialIconUrl('elite-badge-2')).toMatch(/\/elite-badge-2\.webp$/);
   });
 
   it('lazy-loads wallpapers on demand via AssetScope LRU cache without loading unused presets', async () => {

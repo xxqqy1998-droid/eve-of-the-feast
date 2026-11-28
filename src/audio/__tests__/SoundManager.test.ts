@@ -132,8 +132,16 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     expect(sm.getAudioState().currentBgmScene).toBe('silent');
   });
 
-  it('cycles 3 distinct bilingual home assistant voice lines and 8 VO slots for all 6 starter operators', () => {
-    expect(OPERATORS).toHaveLength(6);
+  it('cycles 3 distinct bilingual home assistant voice lines and 8 VO slots for all operators', () => {
+    expect(OPERATORS.length).toBeGreaterThanOrEqual(8);
+    const voicedOperatorIds = new Set([
+      'op-croissant',
+      'op-strawberry',
+      'op-macaron',
+      'op-pudding',
+      'op-blueberry',
+      'op-mint',
+    ]);
     const allSlots = [
       'homeTap',
       'homeTap2',
@@ -147,15 +155,18 @@ describe('SoundManager (3-track audio & VO slots)', () => {
 
     const sm = new SoundManager();
     for (const op of OPERATORS) {
+      const hasRecordedAudio = voicedOperatorIds.has(op.id);
       const zhTexts = HOME_VOICE_SLOTS.map((slot) => {
         const entry = op.voiceLines?.[slot];
         expect(entry).toBeDefined();
         expect(entry?.textJa).toBeTruthy();
-        expect(entry?.audioUrls?.zh).toBeTruthy();
-        expect(entry?.audioUrls?.ja).toBeTruthy();
+        if (hasRecordedAudio) {
+          expect(entry?.audioUrls?.zh).toBeTruthy();
+          expect(entry?.audioUrls?.ja).toBeTruthy();
+        }
 
         const ev = sm.playVoice(op.id, slot, entry);
-        expect(ev?.hasAudio).toBe(true);
+        expect(ev?.hasAudio).toBe(hasRecordedAudio);
         expect(ev?.slot).toBe(slot);
         return ev?.text;
       });
@@ -165,10 +176,14 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       sm.setVoiceLanguage('ja');
       for (const slot of allSlots) {
         const entry = op.voiceLines?.[slot];
-        expect(entry?.audioUrls?.zh).toBeTruthy();
-        expect(entry?.audioUrls?.ja).toBeTruthy();
+        expect(entry?.text).toBeTruthy();
+        expect(entry?.textJa).toBeTruthy();
+        if (hasRecordedAudio) {
+          expect(entry?.audioUrls?.zh).toBeTruthy();
+          expect(entry?.audioUrls?.ja).toBeTruthy();
+        }
         const ev = sm.playVoice(op.id, slot, entry);
-        expect(ev?.hasAudio).toBe(true);
+        expect(ev?.hasAudio).toBe(hasRecordedAudio);
       }
       sm.setVoiceLanguage('zh');
     }
