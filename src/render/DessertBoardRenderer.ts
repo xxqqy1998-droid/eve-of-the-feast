@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { preloadBattleRigs } from '../assets/characterAssets';
+import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
 import type {
   BattleEvent,
@@ -443,7 +444,12 @@ export class DessertBoardRenderer {
         if (enemy.def.attackRange <= 0) continue;
         const pos = this.tileToPixel(enemy.x, enemy.y);
         const radiusPx = enemy.def.attackRange * TILE_SIZE;
-        const ringColor = enemy.def.damageType === 'arts' ? 0x8b5cf6 : 0x0ea5e9;
+        const ringColor =
+          enemy.def.damageType === 'true'
+            ? 0xfacc15
+            : enemy.def.damageType === 'arts'
+              ? 0x8b5cf6
+              : 0x0ea5e9;
         g.circle(pos.x, pos.y, radiusPx)
           .fill({ color: ringColor, alpha: 0.07 })
           .stroke({ width: 1.8, color: ringColor, alpha: 0.45 });
@@ -911,6 +917,13 @@ export class DessertBoardRenderer {
     hud.roundRect(-21, -39 + barYOffset, 42, 6, 3).fill({ color: 0x4a3728, alpha: 0.88 });
     hud.roundRect(-20, -38 + barYOffset, 40 * hpRatio, 4, 2).fill({ color: 0x34d399 });
 
+    // Independent White Shield Bar overlaid cleanly above HP bar
+    if (op.shield > 0 && op.maxShield > 0) {
+      const shieldRatio = Math.max(0, Math.min(1, op.shield / op.maxShield));
+      hud.roundRect(-21, -44 + barYOffset, 42, 4.5, 2).fill({ color: 0x334155, alpha: 0.85 });
+      hud.roundRect(-20, -43.2 + barYOffset, 40 * shieldRatio, 3, 1.5).fill({ color: 0xffffff });
+    }
+
     // Primary SP Bar (first skill slot preview) + Ready Sparkle indicator if any skill is ready
     if (op.skills.length > 0) {
       const sk = op.skills[0];
@@ -928,7 +941,8 @@ export class DessertBoardRenderer {
 
     const hasReadySkill = op.skills.some((s) => !s.isActive && s.sp >= s.def.maxSp);
     if (hasReadySkill) {
-      const bobY = -48 + barYOffset + Math.sin(this.pulseTime * 7) * 2.5;
+      const readyOffset = op.shield > 0 ? -53 : -48;
+      const bobY = readyOffset + barYOffset + Math.sin(this.pulseTime * 7) * 2.5;
       hud.poly([
         { x: 0, y: bobY - 6 },
         { x: 5, y: bobY },
@@ -939,11 +953,16 @@ export class DessertBoardRenderer {
         .stroke({ width: 1.8, color: 0xb45309 });
     }
 
-    // Block pips at bottom (driven dynamically by StatPipeline blockCount)
+    // Block pips at bottom (driven dynamically by StatPipeline blockCount & enemy blockConsume)
     const blockCap = op.computedStats.blockCount.final;
     if (blockCap > 0) {
+      let usedBlocks = 0;
+      for (const eid of op.blockedEnemyIds) {
+        const be = enemyMap.get(eid);
+        usedBlocks += be ? getEnemyBlockConsume(be.def) : 1;
+      }
       for (let i = 0; i < blockCap; i++) {
-        const occupied = i < op.blockedEnemyIds.length;
+        const occupied = i < usedBlocks;
         const bx = (i - (blockCap - 1) / 2) * 10;
         hud.circle(bx, 26, 3.5)
           .fill({ color: occupied ? 0xfb7185 : 0xfff8ec })
@@ -1069,7 +1088,12 @@ export class DessertBoardRenderer {
     const body = view.getChildByLabel('body') as Container;
     const hud = view.getChildByLabel('hud') as Graphics;
 
-    const hoverY = enemy.def.isFlying ? -18 + Math.sin(this.pulseTime * 5 + enemy.x) * 4 : 0;
+    const airborneLift = enemy.isLevitated ? -22 : 0;
+    const hoverY = enemy.def.isFlying
+      ? -18 + Math.sin(this.pulseTime * 5 + enemy.x) * 4
+      : airborneLift !== 0
+        ? airborneLift + Math.sin(this.pulseTime * 7 + enemy.x) * 3
+        : 0;
     body.y = hoverY;
 
     const dirSign = enemy.facingLeft ? -1 : 1;
@@ -1083,16 +1107,35 @@ export class DessertBoardRenderer {
     const impactFlash = (this.impactFlashTimers.get(enemy.instanceId) ?? 0) > 0;
     body.scale.set(scaleX, scaleY);
     body.tint = impactFlash || enemy.hitFlashTimer > 0 ? 0xffc2d1 : 0xffffff;
-    body.alpha = enemy.def.isStealth ? (enemy.isRevealed ? 0.94 : 0.42) : 1;
+    body.alpha = enemy.isSleeping
+      ? 0.65
+      : enemy.def.isStealth
+        ? enemy.isRevealed
+          ? 0.94
+          : 0.42
+        : 1;
 
     hud.clear();
+    if (enemy.isLevitated) {
+      // Ground shadow & swirling sky-blue cyclone under levitated unit
+      hud.ellipse(0, 17, 13, 5).fill({ color: 0x0284c7, alpha: 0.28 });
+      hud.ellipse(0, 15, 19, 6.5).stroke({ width: 2, color: 0x38bdf8, alpha: 0.85 });
+    } else if (enemy.isBound) {
+      // Crisp jade/teal snare circle locking enemy feet
+      hud.ellipse(0, 17, 20, 7).stroke({ width: 2.6, color: 0x10b981, alpha: 0.9 });
+    } else if (enemy.isSleeping) {
+      hud.ellipse(0, 17, 20, 7).stroke({ width: 2.2, color: 0x818cf8, alpha: 0.85 });
+    } else if (enemy.def.unblockable) {
+      hud.ellipse(0, 17, 19, 6.5).stroke({ width: 2, color: 0xf43f5e, alpha: 0.72 });
+    }
+
     if (enemy.def.isStealth) {
       hud.ellipse(0, enemy.def.isFlying ? 18 : 17, 21, 8).stroke({
         width: 2.4,
         color: enemy.isRevealed ? 0x06b6d4 : 0xa855f7,
         alpha: enemy.isRevealed ? 0.9 : 0.72,
       });
-    } else if (enemy.buffs.length > 0) {
+    } else if (enemy.buffs.length > 0 && !enemy.isBound && !enemy.isLevitated && !enemy.isSleeping) {
       const topBuff = enemy.buffs[0];
       hud.ellipse(0, enemy.def.isFlying ? 18 : 17, 20, 7.5).stroke({
         width: 2.2,
@@ -1105,13 +1148,20 @@ export class DessertBoardRenderer {
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
     hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
 
+    if (enemy.shield > 0 && enemy.maxShield > 0) {
+      const sRatio = Math.max(0, Math.min(1, enemy.shield / enemy.maxShield));
+      hud.roundRect(-17, barY - 5, 34, 4, 2).fill({ color: 0x334155, alpha: 0.85 });
+      hud.roundRect(-16, barY - 4.3, 32 * sRatio, 2.6, 1.5).fill({ color: 0xffffff });
+    }
+
     if (enemy.computedStats.tauntLevel.final > 0) {
       // Amber taunt marker above enemy HP bar
+      const markerY = enemy.shield > 0 ? barY - 5 : barY;
       hud.poly([
-        { x: 0, y: barY - 8 },
-        { x: 4.5, y: barY - 3.5 },
-        { x: 0, y: barY - 1 },
-        { x: -4.5, y: barY - 3.5 },
+        { x: 0, y: markerY - 8 },
+        { x: 4.5, y: markerY - 3.5 },
+        { x: 0, y: markerY - 1 },
+        { x: -4.5, y: markerY - 3.5 },
       ])
         .fill({ color: 0xf59e0b })
         .stroke({ width: 1.2, color: 0xffffff });
@@ -1240,6 +1290,36 @@ export class DessertBoardRenderer {
     for (const ev of events) {
       if (ev.type === 'hit') {
         this.resolveVisualHit(ev);
+      } else if (ev.type === 'dodge') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const txt = new Text({
+          text: '闪避',
+          style: {
+            fontSize: 12,
+            fontWeight: '800',
+            fill: 0x38bdf8,
+            stroke: { color: 0xffffff, width: 3 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 28);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -30, life: 0.65, maxLife: 0.65 });
+      } else if (ev.type === 'status_immune') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const txt = new Text({
+          text: ev.label,
+          style: {
+            fontSize: 11,
+            fontWeight: '800',
+            fill: 0x64748b,
+            stroke: { color: 0xffffff, width: 2.8 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 36);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -24, life: 0.75, maxLife: 0.75 });
       } else if (ev.type === 'cost_gain') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const txt = new Text({
@@ -1306,10 +1386,20 @@ export class DessertBoardRenderer {
     const pos = this.tileToPixel(ev.x, ev.y);
     const isHeal = ev.damageType === 'heal';
     const isArts = ev.damageType === 'arts';
-    const impactColor = isHeal ? 0xfb7185 : isArts ? 0x8b5cf6 : 0xf59e0b;
+    const isTrue = ev.damageType === 'true';
+    const fullyShielded = Boolean(ev.shieldAbsorbed && ev.shieldAbsorbed >= ev.amount);
+    const impactColor = isHeal
+      ? 0xfb7185
+      : fullyShielded
+        ? 0x38bdf8
+        : isTrue
+          ? 0xfef08a
+          : isArts
+            ? 0x8b5cf6
+            : 0xf59e0b;
     for (let i = 0; i < 3; i++) {
       const spark = new Graphics();
-      spark.circle(0, 0, isArts ? 3.4 : 2.5).fill({ color: impactColor, alpha: 0.85 });
+      spark.circle(0, 0, isArts || isTrue ? 3.4 : 2.5).fill({ color: impactColor, alpha: 0.85 });
       spark.position.set(pos.x, pos.y - 6);
       this.fxLayer.addChild(spark);
       const angle = (Math.PI * 2 * i) / 3 + Math.random() * 0.6;
@@ -1322,14 +1412,26 @@ export class DessertBoardRenderer {
       });
     }
     const prefix = isHeal ? '+' : '-';
-    const labelText = ev.isCrit ? `★${prefix}${ev.amount}` : `${prefix}${ev.amount}`;
+    const shieldSuffix = fullyShielded ? ' 盾' : '';
+    const baseText = `${prefix}${ev.amount}${shieldSuffix}`;
+    const labelText = ev.isCrit ? `★${baseText}` : baseText;
+    const textFill = isHeal
+      ? 0x059669
+      : fullyShielded
+        ? 0x0284c7
+        : isTrue
+          ? 0xffffff
+          : isArts
+            ? 0x7c3aed
+            : 0xe11d48;
+    const strokeColor = isTrue ? 0x92400e : 0xffffff;
     const txt = new Text({
       text: labelText,
       style: {
         fontSize: ev.isCrit ? 16 : 13,
         fontWeight: '900',
-        fill: isHeal ? 0x059669 : isArts ? 0x7c3aed : 0xe11d48,
-        stroke: { color: 0xffffff, width: ev.isCrit ? 3.5 : 3 },
+        fill: textFill,
+        stroke: { color: strokeColor, width: ev.isCrit ? 3.5 : 3 },
       },
     });
     txt.anchor.set(0.5);

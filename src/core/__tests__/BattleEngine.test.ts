@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
-import { DUAL_LANE_STAGE, FORTRESS_STAGE, SANDBOX_STAGE, SHADOW_MAZE_STAGE } from '../../data/stages';
+import {
+  DUAL_LANE_STAGE,
+  FORTRESS_STAGE,
+  SANDBOX_STAGE,
+  SHADOW_MAZE_STAGE,
+  SHIELD_TRIAL_STAGE,
+} from '../../data/stages';
 import type { StageDef } from '../../data/types';
 import { BattleEngine } from '../BattleEngine';
 
@@ -713,5 +719,204 @@ describe('BattleEngine core rules & regression simulations', () => {
     const finalSnap = engine.getSnapshot();
     expect(finalSnap.phase).toBe('victory');
     expect(finalSnap.life).toBeGreaterThan(0);
+  });
+
+  it('integrates Stage 12 shields, multi-block, unblockable phantoms, bind/levitate/sleep, immunities, and SB-05 victory', () => {
+    // 1. Multi-block consumption (blockConsume: 2) + white shield depletion
+    const blockStage = createCustomStage({
+      initialCost: 60,
+      spawns: [
+        { id: 's-col', enemyId: 'enemy-colossus-mille', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+        { id: 's-gb', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 6.5, count: 1, interval: 1 },
+      ],
+    });
+    const blockEngine = new BattleEngine(blockStage, ['op-croissant']);
+    const vanguard = blockEngine.deployOperator('op-croissant', 3, 1, 'LEFT')!;
+    // Advance until colossus reaches Croissant at x=3 (~6.1s) and absorbs Croissant's strikes
+    advanceEngine(blockEngine, 8.2);
+    let bSnap = blockEngine.getSnapshot();
+    const colossus = bSnap.enemies.find((e) => e.def.id === 'enemy-colossus-mille');
+    expect(colossus).toBeDefined();
+    expect(colossus!.shield).toBeLessThan(900);
+    expect(colossus!.blockedByOperatorId).toBe(vanguard.instanceId);
+    // Advance further until gingerbread arrives (~10.4s): because Colossus consumes 2/2 block, gingerbread slips past!
+    advanceEngine(blockEngine, 4.0);
+    bSnap = blockEngine.getSnapshot();
+    const gingerbread = bSnap.enemies.find((e) => e.def.id === 'enemy-gingerbread');
+    expect(gingerbread).toBeDefined();
+    expect(gingerbread!.blockedByOperatorId).toBeNull();
+    expect(bSnap.operators[0].blockedEnemyIds).toEqual([colossus!.instanceId]);
+
+    // Activating Croissant S2 grants 420 white shield in addition to HoT
+    blockEngine.healAndChargeAllOperators();
+    expect(blockEngine.activateSkill(vanguard.instanceId, 1)).toBe(true);
+    bSnap = blockEngine.getSnapshot();
+    expect(bSnap.operators[0].shield).toBeGreaterThan(0);
+    expect(bSnap.operators[0].shield).toBeLessThanOrEqual(420);
+
+    // 2. Dodge RNG + True damage bypass + Unblockable phantom + Immune status event
+    const dodgeStage = createCustomStage({
+      initialCost: 60,
+      spawns: [
+        { id: 's-phantom', enemyId: 'enemy-meringue-phantom', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const luckyDodgeEngine = new BattleEngine(dodgeStage, ['op-pudding'], {
+      rng: () => 0.1, // Below phantom's 35% physicalDodge -> Pudding's physical hits get dodged!
+    });
+    const blocker = luckyDodgeEngine.deployOperator('op-pudding', 3, 1, 'LEFT')!;
+    luckyDodgeEngine.deployOperator('op-pudding', 1, 1, 'RIGHT');
+    // Unblockable phantom never gets blocked even on the exact same tile, and Pudding attacks are dodged
+    advanceEngine(luckyDodgeEngine, 5.0);
+    const dodgeSnap = luckyDodgeEngine.getSnapshot();
+    const dodgeEvents = luckyDodgeEngine.consumeEvents();
+    expect(dodgeEvents.some((e) => e.type === 'dodge')).toBe(true);
+    // Unblockable phantom passes right through and is never captured into blockedEnemyIds
+    expect(dodgeSnap.operators[0].blockedEnemyIds.length).toBe(0);
+    // True damage hits Pudding ignoring high DEF!
+    expect(blocker.hp).toBeLessThan(blocker.maxHp);
+
+    // 3. Stun-immune & Levitate-immune Frost Royal emits status_immune instead of being controlled
+    try {
+      OPERATOR_MAP['test-stun-caster'] = {
+        ...OPERATOR_MAP['op-pudding'],
+        id: 'test-stun-caster',
+        atk: 120,
+        damageType: 'physical',
+        onHitBuff: {
+          id: 'buff-test-stun',
+          label: '震荡眩晕',
+          duration: 2.5,
+          color: '#F59E0B',
+          effects: { stun: true },
+        },
+        skills: [],
+      };
+      const immuneStage = createCustomStage({
+        initialCost: 60,
+        spawns: [
+          { id: 's-royal', enemyId: 'enemy-frost-royal', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+        ],
+      });
+      const immuneEngine = new BattleEngine(immuneStage, ['test-stun-caster'], { rng: () => 0.99 });
+      immuneEngine.deployOperator('test-stun-caster', 2, 1, 'LEFT');
+      advanceEngine(immuneEngine, 5.0);
+      const imEvents = immuneEngine.consumeEvents();
+      const imSnap = immuneEngine.getSnapshot();
+      expect(imEvents.some((e) => e.type === 'status_immune' && e.label.includes('眩晕免疫'))).toBe(true);
+      if (imSnap.enemies[0]) {
+        expect(imSnap.enemies[0].isStunned).toBe(false);
+      }
+    } finally {
+      delete OPERATOR_MAP['test-stun-caster'];
+    }
+
+    // 4. Levitate lifts enemy airborne (breaks block + ground melee stops hitting) & Sleep makes invulnerable/untargetable
+    try {
+      OPERATOR_MAP['test-levitate-caster'] = {
+        ...OPERATOR_MAP['op-mint'],
+        id: 'test-levitate-caster',
+        atk: 50,
+        damageType: 'arts',
+        canTargetAir: true,
+        onHitBuff: {
+          id: 'buff-test-levitate',
+          label: '浮空测试',
+          duration: 3.0,
+          color: '#38BDF8',
+          effects: { levitate: true },
+        },
+        skills: [],
+      };
+      OPERATOR_MAP['test-sleep-supporter'] = {
+        ...OPERATOR_MAP['op-mint'],
+        id: 'test-sleep-supporter',
+        atk: 40,
+        damageType: 'arts',
+        onHitBuff: {
+          id: 'buff-test-sleep',
+          label: '沉睡测试',
+          duration: 5.0,
+          color: '#818CF8',
+          effects: { sleep: true },
+        },
+        skills: [],
+      };
+
+      const ctrlStage = createCustomStage({
+        initialCost: 90,
+        spawns: [
+          { id: 's-gb', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+        ],
+      });
+      const levEngine = new BattleEngine(ctrlStage, ['op-croissant', 'test-levitate-caster']);
+      levEngine.deployOperator('op-croissant', 2, 1, 'LEFT');
+      advanceEngine(levEngine, 4.8);
+      expect(levEngine.getSnapshot().operators[0].blockedEnemyIds.length).toBe(1);
+      // Deploy levitate caster -> levitates blocked knight, breaking ground block & halting melee Croissant
+      levEngine.deployOperator('test-levitate-caster', 2, 0, 'DOWN');
+      advanceEngine(levEngine, 0.8);
+      const levSnap = levEngine.getSnapshot();
+      expect(levSnap.enemies[0].isLevitated).toBe(true);
+      expect(levSnap.operators[0].blockedEnemyIds.length).toBe(0);
+
+      const sleepEngine = new BattleEngine(ctrlStage, ['op-macaron', 'test-sleep-supporter']);
+      const sleeper = sleepEngine.deployOperator('test-sleep-supporter', 2, 0, 'DOWN')!;
+      advanceEngine(sleepEngine, 2.2);
+      expect(sleepEngine.getSnapshot().enemies[0].isSleeping).toBe(true);
+      sleepEngine.retreatOperator(sleeper.instanceId);
+      const hpAtSleep = sleepEngine.getSnapshot().enemies[0].hp;
+      sleepEngine.deployOperator('op-macaron', 3, 0, 'LEFT');
+      advanceEngine(sleepEngine, 1.0);
+      // Sleeping enemy remains untargetable and invulnerable while Macaron stands by
+      expect(sleepEngine.getSnapshot().operators[0].attackState).toBe('idle');
+      expect(sleepEngine.getSnapshot().enemies[0].hp).toBe(hpAtSleep);
+    } finally {
+      delete OPERATOR_MAP['test-levitate-caster'];
+      delete OPERATOR_MAP['test-sleep-supporter'];
+    }
+
+    // 5. Full SB-05 (白盾穿甲试炼场) sandbox victory simulation
+    const sb5Engine = new BattleEngine(SHIELD_TRIAL_STAGE, [
+      'op-croissant',
+      'op-pudding',
+      'op-mint',
+      'op-macaron',
+      'op-blueberry',
+      'op-strawberry',
+    ]);
+    const sb5Plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
+      { id: 'op-croissant', x: 5, y: 2, dir: 'LEFT', done: false },
+      { id: 'op-macaron', x: 6, y: 1, dir: 'DOWN', done: false },
+      { id: 'op-mint', x: 4, y: 2, dir: 'RIGHT', done: false },
+      { id: 'op-blueberry', x: 6, y: 3, dir: 'UP', done: false },
+      { id: 'op-strawberry', x: 6, y: 0, dir: 'DOWN', done: false },
+      { id: 'op-pudding', x: 7, y: 2, dir: 'LEFT', done: false },
+    ];
+
+    for (let t = 0; t < 160; t += 0.05) {
+      sb5Engine.step(0.05);
+      const snap = sb5Engine.getSnapshot();
+      for (const step of sb5Plan) {
+        if (!step.done && snap.cost >= OPERATOR_MAP[step.id].cost) {
+          if (sb5Engine.deployOperator(step.id, step.x, step.y, step.dir)) {
+            step.done = true;
+          }
+        }
+      }
+      for (const op of snap.operators) {
+        for (let i = 0; i < op.skills.length; i++) {
+          const sk = op.skills[i];
+          if (!sk.isActive && sk.sp >= sk.def.maxSp) {
+            sb5Engine.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+      if (snap.phase !== 'playing') break;
+    }
+
+    const sb5Final = sb5Engine.getSnapshot();
+    expect(sb5Final.phase).toBe('victory');
+    expect(sb5Final.life).toBeGreaterThan(0);
   });
 });

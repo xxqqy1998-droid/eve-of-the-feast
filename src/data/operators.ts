@@ -154,7 +154,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-butter-guard',
         name: '黄油旋风护盾',
-        description: '立即获得 5 点费用，并赋予自身 7 秒护盾：防御 +35%、攻速 +40、每秒恢复 60 点生命。',
+        description: '立即获得 5 点费用，并赋予自身 7 秒护盾：420 点白盾、防御 +35%、攻速 +40、每秒恢复 60 点生命。',
         accentColor: '#FB923C',
         iconUrl: croissantSkill2Url,
         spType: 'attack',
@@ -171,6 +171,7 @@ export const OPERATORS: OperatorDef[] = [
             duration: 7,
             color: '#FB923C',
             effects: {
+              shieldAmount: 420,
               defMultiplier: 1.35,
               aspdBonus: 40,
               hotPerSec: 60,
@@ -435,7 +436,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sugar-burst',
         name: '连珠跳跳糖',
-        description: '攻速提升 80%，攻击力提升 20%，持续 12 秒。',
+        description: '攻速提升 80%，攻击力提升 20%，攻击无视目标 30% 防御，持续 12 秒。',
         accentColor: '#FACC15',
         iconUrl: macaronSkill1Url,
         spType: 'attack',
@@ -447,6 +448,7 @@ export const OPERATORS: OperatorDef[] = [
         effects: {
           aspdBonus: 80,
           atkMultiplier: 1.2,
+          defPenPct: 0.3,
         },
       },
     ],
@@ -688,7 +690,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-blueberry-meteor',
         name: '爆浆蓝莓雨',
-        description: '12 秒内攻击力 +45%、攻速 +30，且群体法术溅射范围扩大至 1.5 格。',
+        description: '12 秒内攻击力 +45%、攻速 +30、溅射范围扩大至 1.5 格、无视 15 点法抗并附加 25% 脆弱。',
         accentColor: '#6366F1',
         iconUrl: blueberrySkill1Url,
         spType: 'auto',
@@ -700,6 +702,16 @@ export const OPERATORS: OperatorDef[] = [
           atkMultiplier: 1.45,
           aspdBonus: 30,
           aoeSplashRadius: 1.5,
+          resPenFlat: 15,
+          onHitBuff: {
+            id: 'buff-blueberry-fragile',
+            label: '酥脆脆弱',
+            duration: 3.5,
+            color: '#818CF8',
+            effects: {
+              fragile: 0.25,
+            },
+          },
         },
       },
     ],
@@ -828,7 +840,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-polar-mint',
         name: '极地薄荷冻',
-        description: '10 秒内同时攻击 2 名敌人，攻击 +30%，并附加 60% 强力减速与每秒 90 法术冻伤。',
+        description: '10 秒内同时攻击 2 名敌人，攻击 +30%，并附加束缚定身、60% 减速与每秒 90 法术冻伤。',
         accentColor: '#14B8A6',
         iconUrl: mintSkill1Url,
         spType: 'auto',
@@ -845,6 +857,7 @@ export const OPERATORS: OperatorDef[] = [
             duration: 2.2,
             color: '#2DD4BF',
             effects: {
+              bind: true,
               moveSpeedMultiplier: 0.4,
               dotPerSec: 90,
             },

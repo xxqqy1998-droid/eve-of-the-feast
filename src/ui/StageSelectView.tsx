@@ -251,6 +251,31 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                             嘲讽+{enemy.tauntLevel}
                           </span>
                         )}
+                        {(enemy.initialShield ?? 0) > 0 && (
+                          <span className="shrink-0 rounded bg-[#F1F5F9] px-1 text-[9px] font-bold text-[#334155]">
+                            白盾
+                          </span>
+                        )}
+                        {(enemy.blockConsume ?? 1) > 1 && (
+                          <span className="shrink-0 rounded bg-[#FFE4E6] px-1 text-[9px] font-bold text-[#BE123C]">
+                            占{enemy.blockConsume}阻挡
+                          </span>
+                        )}
+                        {enemy.unblockable && (
+                          <span className="shrink-0 rounded bg-[#FCE7F3] px-1 text-[9px] font-bold text-[#9D174D]">
+                            不可阻挡
+                          </span>
+                        )}
+                        {enemy.damageType === 'true' && (
+                          <span className="shrink-0 rounded bg-[#FEF9C3] px-1 text-[9px] font-bold text-[#854D0E]">
+                            真伤
+                          </span>
+                        )}
+                        {((enemy.physicalDodge ?? 0) > 0 || (enemy.artsDodge ?? 0) > 0) && (
+                          <span className="shrink-0 rounded bg-[#E0E7FF] px-1 text-[9px] font-bold text-[#3730A3]">
+                            闪避
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-[10px] leading-snug text-[#785A43]">
                         {enemy.description}

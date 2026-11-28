@@ -1,6 +1,26 @@
 import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
-import type { BuffDef, Direction, EnemyDef, OperatorDef, StageDef } from '../data/types';
+import type { BuffDef, DamageType, Direction, EnemyDef, OperatorDef, StageDef } from '../data/types';
+import {
+  absorbDamageWithShield,
+  calculateMitigatedDamage,
+  canUnitAttack,
+  canUnitBlock,
+  canUnitMove,
+  combineDodgeChances,
+  filterBuffForImmunities,
+  getEnemyBlockConsume,
+  getMaxFragileFromBuffs,
+  isEnemyBlockable,
+  isUnitBound,
+  isUnitLevitated,
+  isUnitSleeping,
+  isUnitStunned,
+  mergePenetration,
+  shouldDodgeAttack,
+  type PenetrationSpec,
+  type UnitImmunityFlags,
+} from './CombatMechanics';
 import {
   canDeployOnTile,
   computeRemainingRouteDistance,
@@ -15,9 +35,11 @@ import {
 } from './StatPipeline';
 import {
   computeRevealedEnemyIds,
+  isEnemyAirborne,
   isEnemyTargetableByOperator,
   isOperatorCamouflaged,
   isOperatorTargetableByEnemy,
+  isOperatorUntargetable,
   selectEnemyTarget,
   selectOperatorTargets,
 } from './TargetSelection';
@@ -50,6 +72,7 @@ export class BattleEngine {
   private externalModifiers: StatModifier[];
   private stageModifiers: StatModifier[];
   private deploymentLimit: number;
+  private readonly rng: () => number;
   private phase: BattlePhase = 'playing';
   private elapsedTime = 0;
   private cost: number;
@@ -83,6 +106,7 @@ export class BattleEngine {
     this.externalModifiers = options.externalModifiers ?? [];
     this.stageModifiers = options.stageModifiers ?? [];
     this.deploymentLimit = options.deploymentLimit ?? stage.deploymentLimit ?? 8;
+    this.rng = options.rng ?? Math.random;
     this.cost = stage.initialCost;
     this.life = stage.initialLife;
     this.initBattle();
@@ -515,6 +539,7 @@ export class BattleEngine {
     }));
 
     const initialStats = computeOperatorStats(card.def, this.getMemberStaticModifiers(member));
+    const initShield = Math.max(0, card.def.initialShield ?? 0);
 
     const instance: OperatorInstance = {
       instanceId: `op-inst-${++this.instanceSeq}`,
@@ -526,6 +551,9 @@ export class BattleEngine {
       countsTowardDeployLimit: card.countsTowardDeployLimit,
       hp: initialStats.maxHp.final,
       maxHp: initialStats.maxHp.final,
+      baseShield: initShield,
+      shield: initShield,
+      maxShield: initShield,
       attackCooldown: 0.05,
       attackState: 'idle',
       windupRemaining: 0,
@@ -536,6 +564,10 @@ export class BattleEngine {
       buffs: [],
       blockedEnemyIds: [],
       isCamouflaged: false,
+      isStunned: false,
+      isBound: false,
+      isSleeping: false,
+      isLevitated: false,
       lastTargetX: null,
       hitFlashTimer: 0,
       attackAnimTimer: 0,
@@ -604,8 +636,16 @@ export class BattleEngine {
       });
     }
 
+    if (skill.def.effects.instantShield && skill.def.effects.instantShield > 0) {
+      op.baseShield += skill.def.effects.instantShield;
+      this.syncUnitShieldAndStatus(op);
+    }
+
     if (skill.def.effects.selfBuff) {
-      this.applyBuffToList(op.buffs, skill.def.effects.selfBuff);
+      this.applyBuffToUnit(op, skill.def.effects.selfBuff, op.def, {
+        x: op.gridX,
+        y: op.gridY,
+      });
     }
 
     if (skill.def.duration > 0) {
@@ -696,6 +736,7 @@ export class BattleEngine {
     const start = route.waypoints[0];
     const nextIdx = route.waypoints.length > 1 ? 1 : 0;
     const initialStats = computeEnemyStats(def, [...this.stageModifiers, ...this.externalModifiers]);
+    const initShield = Math.max(0, def.initialShield ?? 0);
 
     const enemy: EnemyInstance = {
       instanceId: `en-inst-${++this.instanceSeq}`,
@@ -707,6 +748,9 @@ export class BattleEngine {
       y: start.y,
       hp: initialStats.maxHp.final,
       maxHp: initialStats.maxHp.final,
+      baseShield: initShield,
+      shield: initShield,
+      maxShield: initShield,
       attackCooldown: 0.4,
       attackState: 'idle',
       windupRemaining: 0,
@@ -727,37 +771,155 @@ export class BattleEngine {
         route.waypoints,
         nextIdx,
       ),
+      isStunned: false,
+      isBound: false,
+      isSleeping: false,
+      isLevitated: false,
       buffs: [],
     };
 
     this.enemies.push(enemy);
   }
 
-  private applyBuffToList(list: BuffInstance[], def: BuffDef): void {
-    const existing = list.find((b) => b.id === def.id);
-    if (existing) {
-      existing.duration = def.duration;
-      existing.remaining = def.duration;
-      existing.effects = def.effects;
-      return;
+  private syncUnitShieldAndStatus(unit: {
+    baseShield: number;
+    shield: number;
+    maxShield: number;
+    buffs: BuffInstance[];
+    isStunned: boolean;
+    isBound: boolean;
+    isSleeping: boolean;
+    isLevitated: boolean;
+  }): void {
+    let buffShield = 0;
+    for (const b of unit.buffs) {
+      if (b.shieldRemaining && b.shieldRemaining > 0) {
+        buffShield += b.shieldRemaining;
+      }
     }
-    list.push({
-      id: def.id,
-      label: def.label,
-      color: def.color,
-      duration: def.duration,
-      remaining: def.duration,
-      tickTimer: 0.5,
-      effects: def.effects,
-    });
+    const total = Math.max(0, unit.baseShield) + buffShield;
+    unit.shield = total;
+    if (total <= 0) {
+      unit.maxShield = 0;
+    } else if (total > unit.maxShield) {
+      unit.maxShield = total;
+    }
+    unit.isStunned = isUnitStunned(unit.buffs);
+    unit.isBound = isUnitBound(unit.buffs);
+    unit.isSleeping = isUnitSleeping(unit.buffs);
+    unit.isLevitated = isUnitLevitated(unit.buffs);
   }
 
-  private isUnitStunned(buffs: BuffInstance[]): boolean {
-    return buffs.some((b) => b.effects.stun);
+  private applyShieldAndHpDamage(
+    unit: {
+      hp: number;
+      baseShield: number;
+      shield: number;
+      maxShield: number;
+      buffs: BuffInstance[];
+      isStunned: boolean;
+      isBound: boolean;
+      isSleeping: boolean;
+      isLevitated: boolean;
+    },
+    damage: number,
+  ): { shieldAbsorbed: number; hpDamage: number } {
+    const shieldedBuffIndices: number[] = [];
+    const buffShields: number[] = [];
+    for (let i = 0; i < unit.buffs.length; i++) {
+      const rem = unit.buffs[i].shieldRemaining ?? 0;
+      if (rem > 0) {
+        shieldedBuffIndices.push(i);
+      }
+    }
+    shieldedBuffIndices.sort((a, b) => unit.buffs[a].remaining - unit.buffs[b].remaining);
+    for (const idx of shieldedBuffIndices) {
+      buffShields.push(unit.buffs[idx].shieldRemaining ?? 0);
+    }
+
+    const res = absorbDamageWithShield(damage, unit.baseShield, buffShields);
+    unit.baseShield = res.nextBaseShield;
+    for (let i = 0; i < shieldedBuffIndices.length; i++) {
+      unit.buffs[shieldedBuffIndices[i]].shieldRemaining = res.buffDeltas[i];
+    }
+    if (res.hpDamage > 0) {
+      unit.hp = Math.max(0, unit.hp - res.hpDamage);
+    }
+    this.syncUnitShieldAndStatus(unit);
+    return {
+      shieldAbsorbed: res.shieldAbsorbed,
+      hpDamage: res.hpDamage,
+    };
+  }
+
+  private applyBuffToUnit(
+    unit: {
+      baseShield: number;
+      shield: number;
+      maxShield: number;
+      buffs: BuffInstance[];
+      isStunned: boolean;
+      isBound: boolean;
+      isSleeping: boolean;
+      isLevitated: boolean;
+    },
+    def: BuffDef,
+    immunities: UnitImmunityFlags,
+    pos: { x: number; y: number },
+  ): void {
+    const { filtered, resisted } = filterBuffForImmunities(def, immunities);
+    if (resisted.length > 0) {
+      this.pendingEvents.push({
+        type: 'status_immune',
+        x: pos.x,
+        y: pos.y,
+        label: `${resisted.join('/')}免疫`,
+      });
+    }
+    if (!filtered) {
+      return;
+    }
+
+    const grantShield =
+      filtered.effects.shieldAmount !== undefined ? Math.max(0, filtered.effects.shieldAmount) : undefined;
+    const existing = unit.buffs.find((b) => b.id === filtered.id);
+    if (existing) {
+      existing.duration = filtered.duration;
+      existing.remaining = filtered.duration;
+      existing.effects = filtered.effects;
+      if (grantShield !== undefined) {
+        existing.shieldRemaining = Math.max(existing.shieldRemaining ?? 0, grantShield);
+      }
+      this.syncUnitShieldAndStatus(unit);
+      return;
+    }
+
+    unit.buffs.push({
+      id: filtered.id,
+      label: filtered.label,
+      color: filtered.color,
+      duration: filtered.duration,
+      remaining: filtered.duration,
+      tickTimer: 0.5,
+      shieldRemaining: grantShield,
+      effects: filtered.effects,
+    });
+    this.syncUnitShieldAndStatus(unit);
   }
 
   private tickBuffList(
-    unit: { hp: number; maxHp: number; buffs: BuffInstance[] },
+    unit: {
+      hp: number;
+      maxHp: number;
+      baseShield: number;
+      shield: number;
+      maxShield: number;
+      buffs: BuffInstance[];
+      isStunned: boolean;
+      isBound: boolean;
+      isSleeping: boolean;
+      isLevitated: boolean;
+    },
     pos: { x: number; y: number },
     dt: number,
   ): void {
@@ -779,15 +941,16 @@ export class BattleEngine {
             damageType: 'heal',
           });
         }
-        if (buff.effects.dotPerSec && unit.hp > 0) {
+        if (buff.effects.dotPerSec && unit.hp > 0 && !isUnitSleeping(unit.buffs)) {
           const dot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
-          unit.hp = Math.max(0, unit.hp - dot);
+          const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
           this.pendingEvents.push({
             type: 'hit',
             x: pos.x,
             y: pos.y,
             amount: dot,
             damageType: 'arts',
+            shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
           });
         }
       }
@@ -796,6 +959,7 @@ export class BattleEngine {
         unit.buffs.splice(i, 1);
       }
     }
+    this.syncUnitShieldAndStatus(unit);
   }
 
   private updateOperatorsTimersAndSkills(dt: number): void {
@@ -826,13 +990,27 @@ export class BattleEngine {
     }
   }
 
+  private getOperatorUsedBlockCount(
+    op: OperatorInstance,
+    enemyMap: Map<string, EnemyInstance>,
+  ): number {
+    let used = 0;
+    for (const eid of op.blockedEnemyIds) {
+      const e = enemyMap.get(eid);
+      if (e && e.hp > 0) {
+        used += getEnemyBlockConsume(e.def);
+      }
+    }
+    return used;
+  }
+
   private resolveBlocking(): void {
-    // Clear stale block references if enemy is gone or dead
+    // Clear stale block references if enemy is gone, dead, unblockable, or operator cannot block
     const activeEnemyMap = new Map(this.enemies.map((e) => [e.instanceId, e]));
     const activeOpMap = new Map(this.operators.map((o) => [o.instanceId, o]));
 
     for (const op of this.operators) {
-      if (this.isUnitStunned(op.buffs)) {
+      if (!canUnitBlock(op.buffs) || op.computedStats.blockCount.final <= 0) {
         for (const eid of op.blockedEnemyIds) {
           const enemy = activeEnemyMap.get(eid);
           if (enemy && enemy.blockedByOperatorId === op.instanceId) {
@@ -842,25 +1020,55 @@ export class BattleEngine {
         op.blockedEnemyIds = [];
         continue;
       }
+
       op.blockedEnemyIds = op.blockedEnemyIds.filter((eid) => {
         const e = activeEnemyMap.get(eid);
-        return Boolean(e && e.hp > 0 && e.blockedByOperatorId === op.instanceId);
+        const keep = Boolean(
+          e && e.hp > 0 && e.blockedByOperatorId === op.instanceId && isEnemyBlockable(e),
+        );
+        if (e && !keep && e.blockedByOperatorId === op.instanceId) {
+          e.blockedByOperatorId = null;
+        }
+        return keep;
       });
+
+      // Dynamically shed trailing enemies if operator blockCount dropped below consumed slots
+      let used = this.getOperatorUsedBlockCount(op, activeEnemyMap);
+      const cap = op.computedStats.blockCount.final;
+      while (used > cap && op.blockedEnemyIds.length > 0) {
+        const droppedId = op.blockedEnemyIds.pop()!;
+        const dropped = activeEnemyMap.get(droppedId);
+        if (dropped) {
+          if (dropped.blockedByOperatorId === op.instanceId) {
+            dropped.blockedByOperatorId = null;
+          }
+          used -= getEnemyBlockConsume(dropped.def);
+        }
+      }
     }
 
     for (const enemy of this.enemies) {
-      if (enemy.def.isFlying || enemy.hp <= 0) {
-        enemy.blockedByOperatorId = null;
+      if (enemy.hp <= 0 || !isEnemyBlockable(enemy)) {
+        if (enemy.blockedByOperatorId) {
+          const prevBlocker = activeOpMap.get(enemy.blockedByOperatorId);
+          if (prevBlocker) {
+            prevBlocker.blockedEnemyIds = prevBlocker.blockedEnemyIds.filter(
+              (id) => id !== enemy.instanceId,
+            );
+          }
+          enemy.blockedByOperatorId = null;
+        }
         continue;
       }
 
-      // Keep existing block if blocker still alive, unstunned, and close enough
+      // Keep existing block if blocker still alive, able to block, and close enough
       if (enemy.blockedByOperatorId) {
         const blocker = activeOpMap.get(enemy.blockedByOperatorId);
         if (
           blocker &&
           blocker.hp > 0 &&
-          !this.isUnitStunned(blocker.buffs) &&
+          canUnitBlock(blocker.buffs) &&
+          blocker.blockedEnemyIds.includes(enemy.instanceId) &&
           distanceBetween(enemy.x, enemy.y, blocker.gridX, blocker.gridY) <= 0.65
         ) {
           continue;
@@ -873,15 +1081,19 @@ export class BattleEngine {
         enemy.blockedByOperatorId = null;
       }
 
-      // Try to find an available unstunned ground operator on or very near the enemy's position
+      // Try to find an available ground operator with enough free block slots (respecting blockConsume)
+      const neededBlock = getEnemyBlockConsume(enemy.def);
       const candidates = this.operators
-        .filter(
-          (op) =>
-            op.hp > 0 &&
-            !this.isUnitStunned(op.buffs) &&
-            op.computedStats.blockCount.final > op.blockedEnemyIds.length &&
-            distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= 0.45,
-        )
+        .filter((op) => {
+          if (op.hp <= 0 || !canUnitBlock(op.buffs)) return false;
+          const freeBlock =
+            op.computedStats.blockCount.final -
+            this.getOperatorUsedBlockCount(op, activeEnemyMap);
+          return (
+            freeBlock >= neededBlock &&
+            distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= 0.45
+          );
+        })
         .sort((a, b) => b.deployOrder - a.deployOrder);
 
       if (candidates.length > 0) {
@@ -961,7 +1173,7 @@ export class BattleEngine {
       enemy.isAttackingRanged = false;
       this.tickBuffList(enemy, { x: enemy.x, y: enemy.y }, dt);
       this.refreshEnemyStats(enemy);
-      if (enemy.hp <= 0 || this.isUnitStunned(enemy.buffs)) {
+      if (enemy.hp <= 0 || !canUnitAttack(enemy.buffs)) {
         this.clearEnemyWindup(enemy);
         continue;
       }
@@ -973,8 +1185,7 @@ export class BattleEngine {
           target &&
           target.hp > 0 &&
           (!enemy.windupIsRanged
-            ? enemy.blockedByOperatorId === target.instanceId &&
-              !target.buffs.some((b) => b.effects.invulnerable || b.effects.untargetable)
+            ? enemy.blockedByOperatorId === target.instanceId && !isOperatorUntargetable(target)
             : isOperatorTargetableByEnemy(enemy, target, 0.2));
 
         if (!stillValid || !target) {
@@ -1002,6 +1213,7 @@ export class BattleEngine {
           enemy.computedStats.attackInterval - windupDur + overshoot,
         );
 
+        const enemyPen = this.getEnemyPenetration(enemy);
         if (isRanged) {
           enemy.attackPauseTimer = 0.2;
           this.spawnProjectile({
@@ -1018,6 +1230,10 @@ export class BattleEngine {
             damage: enemy.computedStats.atk.final,
             damageType: enemy.def.damageType,
             color: enemy.def.visual.secondaryColor,
+            defPenFlat: enemyPen.defPenFlat,
+            defPenPct: enemyPen.defPenPct,
+            resPenFlat: enemyPen.resPenFlat,
+            resPenPct: enemyPen.resPenPct,
             onHitBuffs: enemy.def.onHitBuff ? [enemy.def.onHitBuff] : undefined,
           });
         } else {
@@ -1027,6 +1243,7 @@ export class BattleEngine {
             enemy.def.onHitBuff ? [enemy.def.onHitBuff] : undefined,
             target,
             false,
+            enemyPen,
           );
         }
         continue;
@@ -1082,8 +1299,8 @@ export class BattleEngine {
         }
       }
 
-      // Case 3: Move along route waypoints (respecting slow buffs via StatPipeline)
-      if (enemy.nextWaypointIndex < enemy.waypoints.length) {
+      // Case 3: Move along route waypoints (respecting slow & bind/control states)
+      if (canUnitMove(enemy.buffs) && enemy.nextWaypointIndex < enemy.waypoints.length) {
         const targetWp = enemy.waypoints[enemy.nextWaypointIndex];
         const dx = targetWp.x - enemy.x;
         const dy = targetWp.y - enemy.y;
@@ -1113,27 +1330,77 @@ export class BattleEngine {
     }
   }
 
+  private getOperatorPenetration(op: OperatorInstance): Required<PenetrationSpec> {
+    const activeSkillSpecs = op.skills
+      .filter((sk) => sk.isActive)
+      .map((sk) => sk.def.effects);
+    const buffSpecs = op.buffs.map((b) => b.effects);
+    return mergePenetration(op.def, ...activeSkillSpecs, ...buffSpecs);
+  }
+
+  private getOperatorDodgeChance(op: OperatorInstance, kind: 'physical' | 'arts'): number {
+    const base = kind === 'physical' ? op.def.physicalDodge ?? 0 : op.def.artsDodge ?? 0;
+    let skillBest = 0;
+    for (const sk of op.skills) {
+      if (!sk.isActive) continue;
+      const val = kind === 'physical' ? sk.def.effects.physicalDodge : sk.def.effects.artsDodge;
+      if (val && val > skillBest) skillBest = val;
+    }
+    return combineDodgeChances(base, skillBest, op.buffs, kind);
+  }
+
+  private getEnemyPenetration(enemy: EnemyInstance): Required<PenetrationSpec> {
+    return mergePenetration(enemy.def, ...enemy.buffs.map((b) => b.effects));
+  }
+
+  private getEnemyDodgeChance(enemy: EnemyInstance, kind: 'physical' | 'arts'): number {
+    const base = kind === 'physical' ? enemy.def.physicalDodge ?? 0 : enemy.def.artsDodge ?? 0;
+    return combineDodgeChances(base, 0, enemy.buffs, kind);
+  }
+
   private resolveEnemyHit(
     rawAtk: number,
-    damageType: 'physical' | 'arts',
+    damageType: 'physical' | 'arts' | 'true',
     onHitBuffs: BuffDef[] | undefined,
     target: OperatorInstance,
     viaProjectile: boolean,
+    penetration?: PenetrationSpec,
   ): void {
+    if (isOperatorUntargetable(target)) return;
     this.refreshOperatorStats(target);
-    const damage = this.calculateDamage(
-      rawAtk,
-      damageType,
-      target.computedStats.def.final,
-      target.computedStats.res.final,
-    );
 
-    target.hp = Math.max(0, target.hp - damage);
+    const dodgeChance =
+      damageType === 'true' ? 0 : this.getOperatorDodgeChance(target, damageType);
+    if (shouldDodgeAttack(damageType, dodgeChance, this.rng)) {
+      this.pendingEvents.push({
+        type: 'dodge',
+        x: target.gridX,
+        y: target.gridY,
+        targetId: target.instanceId,
+        damageType,
+      });
+      return;
+    }
+
+    const fragile = getMaxFragileFromBuffs(target.buffs);
+    const damage = calculateMitigatedDamage({
+      atk: rawAtk,
+      damageType,
+      targetDef: target.computedStats.def.final,
+      targetRes: target.computedStats.res.final,
+      penetration,
+      fragile,
+    });
+
+    const { shieldAbsorbed } = this.applyShieldAndHpDamage(target, damage);
     target.hitFlashTimer = 0.14;
 
     if (onHitBuffs && onHitBuffs.length > 0) {
       for (const buff of onHitBuffs) {
-        this.applyBuffToList(target.buffs, buff);
+        this.applyBuffToUnit(target, buff, target.def, {
+          x: target.gridX,
+          y: target.gridY,
+        });
       }
       this.refreshOperatorStats(target);
     }
@@ -1152,6 +1419,7 @@ export class BattleEngine {
       y: target.gridY,
       amount: damage,
       damageType,
+      shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
       targetId: target.instanceId,
       viaProjectile,
     });
@@ -1163,11 +1431,14 @@ export class BattleEngine {
     attackInterval: number;
     maxTargets: number;
     splashRadius: number;
+    damageType: DamageType;
+    penetration: Required<PenetrationSpec>;
     onHitBuffs: BuffDef[];
   } {
     this.refreshOperatorStats(op);
     let maxTargets = 1;
     let splashRadius = op.def.splashRadius ?? 0;
+    let damageType: DamageType = op.def.damageType;
     const onHitBuffs: BuffDef[] = [];
     if (op.def.onHitBuff) {
       onHitBuffs.push(op.def.onHitBuff);
@@ -1181,6 +1452,9 @@ export class BattleEngine {
       if (sk.def.effects.aoeSplashRadius) {
         splashRadius = Math.max(splashRadius, sk.def.effects.aoeSplashRadius);
       }
+      if (sk.def.effects.damageTypeOverride) {
+        damageType = sk.def.effects.damageTypeOverride;
+      }
       if (sk.def.effects.onHitBuff) {
         onHitBuffs.push(sk.def.effects.onHitBuff);
       }
@@ -1192,6 +1466,8 @@ export class BattleEngine {
       attackInterval: op.computedStats.attackInterval,
       maxTargets,
       splashRadius,
+      damageType,
+      penetration: this.getOperatorPenetration(op),
       onHitBuffs,
     };
   }
@@ -1199,25 +1475,44 @@ export class BattleEngine {
   private applyOperatorHit(
     sourceInstanceId: string,
     baseAtk: number,
-    damageType: 'physical' | 'arts',
+    damageType: 'physical' | 'arts' | 'true',
     enemy: EnemyInstance,
     atk: number,
     onHitBuffs: BuffDef[],
     isSplash: boolean,
     viaProjectile = false,
     isCritOverride?: boolean,
+    penetration?: PenetrationSpec,
   ): void {
+    if (isUnitSleeping(enemy.buffs)) return;
     this.refreshEnemyStats(enemy);
-    const dmg = this.calculateDamage(
+
+    const dodgeChance =
+      damageType === 'true' ? 0 : this.getEnemyDodgeChance(enemy, damageType);
+    if (shouldDodgeAttack(damageType, dodgeChance, this.rng)) {
+      this.pendingEvents.push({
+        type: 'dodge',
+        x: enemy.x,
+        y: enemy.y,
+        targetId: enemy.instanceId,
+        damageType,
+      });
+      return;
+    }
+
+    const fragile = getMaxFragileFromBuffs(enemy.buffs);
+    const dmg = calculateMitigatedDamage({
       atk,
       damageType,
-      enemy.computedStats.def.final,
-      enemy.computedStats.res.final,
-    );
-    enemy.hp = Math.max(0, enemy.hp - dmg);
+      targetDef: enemy.computedStats.def.final,
+      targetRes: enemy.computedStats.res.final,
+      penetration,
+      fragile,
+    });
+    const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmg);
     enemy.hitFlashTimer = 0.14;
     for (const buff of onHitBuffs) {
-      this.applyBuffToList(enemy.buffs, buff);
+      this.applyBuffToUnit(enemy, buff, enemy.def, { x: enemy.x, y: enemy.y });
     }
     if (onHitBuffs.length > 0) {
       this.refreshEnemyStats(enemy);
@@ -1229,6 +1524,7 @@ export class BattleEngine {
       amount: dmg,
       damageType,
       isCrit: isCritOverride !== undefined ? !isSplash && isCritOverride : !isSplash && atk > baseAtk * 1.15,
+      shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
       targetId: enemy.instanceId,
       sourceOperatorId: sourceInstanceId,
       viaProjectile,
@@ -1241,7 +1537,7 @@ export class BattleEngine {
 
   private updateOperatorActions(dt: number): void {
     for (const op of this.operators) {
-      if (op.hp <= 0 || this.isUnitStunned(op.buffs)) {
+      if (op.hp <= 0 || !canUnitAttack(op.buffs)) {
         this.clearOperatorWindup(op);
         continue;
       }
@@ -1342,7 +1638,7 @@ export class BattleEngine {
         this.grantAttackSp(op);
 
         const isRanged = this.isOperatorRangedProjectile(op.def);
-        const damageType = op.def.damageType as 'physical' | 'arts';
+        const damageType = stats.damageType as 'physical' | 'arts' | 'true';
         if (isRanged) {
           const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
           for (const enemy of validEnemies) {
@@ -1363,6 +1659,10 @@ export class BattleEngine {
               isCrit: stats.atk > op.def.atk * 1.15,
               splashRadius: stats.splashRadius,
               canTargetAir: op.def.canTargetAir,
+              defPenFlat: stats.penetration.defPenFlat,
+              defPenPct: stats.penetration.defPenPct,
+              resPenFlat: stats.penetration.resPenFlat,
+              resPenPct: stats.penetration.resPenPct,
               onHitBuffs: stats.onHitBuffs,
             });
           }
@@ -1379,12 +1679,15 @@ export class BattleEngine {
               stats.onHitBuffs,
               false,
               false,
+              undefined,
+              stats.penetration,
             );
 
             if (stats.splashRadius > 0) {
               for (const nearby of this.enemies) {
                 if (nearby.hp <= 0 || hitEnemyIds.has(nearby.instanceId)) continue;
-                if (nearby.def.isFlying && !op.def.canTargetAir) continue;
+                if (isUnitSleeping(nearby.buffs)) continue;
+                if (isEnemyAirborne(nearby) && !op.def.canTargetAir) continue;
                 if (distanceBetween(enemy.x, enemy.y, nearby.x, nearby.y) <= stats.splashRadius) {
                   hitEnemyIds.add(nearby.instanceId);
                   this.applyOperatorHit(
@@ -1396,6 +1699,8 @@ export class BattleEngine {
                     stats.onHitBuffs,
                     true,
                     false,
+                    undefined,
+                    stats.penetration,
                   );
                 }
               }
@@ -1497,8 +1802,14 @@ export class BattleEngine {
         const baseAtk = sourceDef?.atk ?? p.damage;
         const hitIds = new Set<string>();
         const targetEnemy = enemyMap.get(p.targetInstanceId);
-        const dmgType = p.damageType as 'physical' | 'arts';
+        const dmgType = p.damageType as 'physical' | 'arts' | 'true';
         const buffs = p.onHitBuffs ?? [];
+        const projPen: PenetrationSpec = {
+          defPenFlat: p.defPenFlat,
+          defPenPct: p.defPenPct,
+          resPenFlat: p.resPenFlat,
+          resPenPct: p.resPenPct,
+        };
 
         if (targetEnemy && targetEnemy.hp > 0) {
           hitIds.add(targetEnemy.instanceId);
@@ -1512,13 +1823,15 @@ export class BattleEngine {
             false,
             true,
             p.isCrit,
+            projPen,
           );
         }
 
         if (p.splashRadius && p.splashRadius > 0) {
           for (const nearby of this.enemies) {
             if (nearby.hp <= 0 || hitIds.has(nearby.instanceId)) continue;
-            if (nearby.def.isFlying && !p.canTargetAir) continue;
+            if (isUnitSleeping(nearby.buffs)) continue;
+            if (isEnemyAirborne(nearby) && !p.canTargetAir) continue;
             if (distanceBetween(p.x, p.y, nearby.x, nearby.y) <= p.splashRadius) {
               hitIds.add(nearby.instanceId);
               this.applyOperatorHit(
@@ -1530,6 +1843,8 @@ export class BattleEngine {
                 buffs,
                 true,
                 true,
+                undefined,
+                projPen,
               );
             }
           }
@@ -1555,10 +1870,16 @@ export class BattleEngine {
         if (op && op.hp > 0) {
           this.resolveEnemyHit(
             p.damage,
-            p.damageType as 'physical' | 'arts',
+            p.damageType as 'physical' | 'arts' | 'true',
             p.onHitBuffs,
             op,
             true,
+            {
+              defPenFlat: p.defPenFlat,
+              defPenPct: p.defPenPct,
+              resPenFlat: p.resPenFlat,
+              resPenPct: p.resPenPct,
+            },
           );
         }
       }
@@ -1575,19 +1896,6 @@ export class BattleEngine {
         }
       }
     }
-  }
-
-  private calculateDamage(
-    atk: number,
-    damageType: 'physical' | 'arts',
-    targetDef: number,
-    targetRes: number,
-  ): number {
-    if (damageType === 'physical') {
-      return Math.max(Math.round(atk * 0.05), Math.round(atk - targetDef));
-    }
-    const resFactor = Math.max(0.05, 1 - targetRes / 100);
-    return Math.max(Math.round(atk * 0.05), Math.round(atk * resFactor));
   }
 
   private cleanupAndEvaluate(): void {

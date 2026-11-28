@@ -22,7 +22,7 @@ export type OperatorRole =
 
 export type DeployTerrain = 'ground' | 'high' | 'all';
 
-export type DamageType = 'physical' | 'arts' | 'heal';
+export type DamageType = 'physical' | 'arts' | 'true' | 'heal';
 
 export type SpRecoveryType = 'auto' | 'attack' | 'hit';
 
@@ -40,6 +40,12 @@ export interface BuffEffect {
   moveSpeedMultiplier?: number;
   /** Stun disables movement, attacks, and blocking */
   stun?: boolean;
+  /** Bind disables movement while still allowing attacks and blocking */
+  bind?: boolean;
+  /** Sleep disables movement, attacks, and blocking, making the target untargetable and invulnerable */
+  sleep?: boolean;
+  /** Levitate lifts a unit into the air, disabling movement/attack/ground-block and marking it airborne */
+  levitate?: boolean;
   /** Camouflage makes deployed operator immune to enemy ranged lock-on (splash still hits) */
   camouflage?: boolean;
   /** Untargetable units cannot be acquired as primary target */
@@ -62,6 +68,22 @@ export interface BuffEffect {
   dotPerSec?: number;
   /** Heal over time per second (applied every 0.5s) */
   hotPerSec?: number;
+  /** Fragile bonus multiplier (0.25 = target takes +25% damage from physical, arts, and true attacks) */
+  fragile?: number;
+  /** Independent white shield capacity granted while buff is active */
+  shieldAmount?: number;
+  /** Flat DEF ignored by attacker [0..inf) */
+  defPenFlat?: number;
+  /** Percentage DEF ignored by attacker [0..1] */
+  defPenPct?: number;
+  /** Flat RES ignored by attacker [0..inf) */
+  resPenFlat?: number;
+  /** Percentage RES ignored by attacker [0..1] */
+  resPenPct?: number;
+  /** Physical dodge rate [0..1] */
+  physicalDodge?: number;
+  /** Arts dodge rate [0..1] */
+  artsDodge?: number;
 }
 
 export interface BuffDef {
@@ -89,6 +111,22 @@ export interface SkillEffects {
   onHitBuff?: BuffDef;
   /** Buff applied to self upon activation */
   selfBuff?: BuffDef;
+  /** Override damage type while active (e.g. 'true') */
+  damageTypeOverride?: Exclude<DamageType, 'heal'>;
+  /** Flat white shield granted on skill activation */
+  instantShield?: number;
+  /** Flat DEF ignored by skill attacks */
+  defPenFlat?: number;
+  /** Percentage DEF ignored by skill attacks [0..1] */
+  defPenPct?: number;
+  /** Flat RES ignored by skill attacks */
+  resPenFlat?: number;
+  /** Percentage RES ignored by skill attacks [0..1] */
+  resPenPct?: number;
+  /** Temporary physical dodge rate while active [0..1] */
+  physicalDodge?: number;
+  /** Temporary arts dodge rate while active [0..1] */
+  artsDodge?: number;
 }
 
 export interface SkillDef {
@@ -208,6 +246,22 @@ export interface OperatorDef {
   splashRadius?: number;
   /** Optional base buff applied on every hit */
   onHitBuff?: BuffDef;
+  /** Initial permanent white shield on deployment */
+  initialShield?: number;
+  /** Passive armor / RES penetration */
+  defPenFlat?: number;
+  defPenPct?: number;
+  resPenFlat?: number;
+  resPenPct?: number;
+  /** Passive physical / arts dodge [0..1] */
+  physicalDodge?: number;
+  artsDodge?: number;
+  /** Crowd-control immunity flags */
+  immuneStun?: boolean;
+  immuneBind?: boolean;
+  immuneSleep?: boolean;
+  immuneSlow?: boolean;
+  immuneLevitate?: boolean;
   range: OffsetPos[];
   /** Multi-skill slot architecture: supports 1..N equipped skills natively */
   skills: SkillDef[];
@@ -232,9 +286,28 @@ export interface EnemyDef {
   attackRange: number; // 0 = melee (only attacks blocker), >0 = ranged radius in tiles
   /** Projectile flight speed in tiles/sec when attackRange > 0 */
   projectileSpeed?: number;
-  damageType: 'physical' | 'arts';
+  damageType: 'physical' | 'arts' | 'true';
   canAttackHighGround: boolean;
   lifePointCost: number;
+  /** Block slots consumed while blocked (default 1) */
+  blockConsume?: number;
+  /** Ground unit that cannot be blocked by operators */
+  unblockable?: boolean;
+  /** Initial permanent white shield upon spawning */
+  initialShield?: number;
+  /** Armor / RES penetration & dodge [0..1] */
+  defPenFlat?: number;
+  defPenPct?: number;
+  resPenFlat?: number;
+  resPenPct?: number;
+  physicalDodge?: number;
+  artsDodge?: number;
+  /** Crowd-control immunity flags */
+  immuneStun?: boolean;
+  immuneBind?: boolean;
+  immuneSleep?: boolean;
+  immuneSlow?: boolean;
+  immuneLevitate?: boolean;
   /** Optional physical weight (0..7) & taunt level (Module A) */
   weight?: number;
   tauntLevel?: number;

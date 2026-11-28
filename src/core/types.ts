@@ -51,6 +51,8 @@ export interface BattleEngineOptions {
   externalHooks?: unknown[];
   /** Optional deployment limit override */
   deploymentLimit?: number;
+  /** Optional RNG override for deterministic dodge/random checks in tests */
+  rng?: () => number;
 }
 
 export interface SkillInstance {
@@ -67,6 +69,7 @@ export interface BuffInstance {
   duration: number;
   remaining: number;
   tickTimer: number;
+  shieldRemaining?: number;
   effects: BuffEffect;
 }
 
@@ -95,6 +98,10 @@ export interface ProjectileEntity {
   isCrit?: boolean;
   splashRadius?: number;
   canTargetAir?: boolean;
+  defPenFlat?: number;
+  defPenPct?: number;
+  resPenFlat?: number;
+  resPenPct?: number;
   onHitBuffs?: BuffDef[];
 }
 
@@ -108,6 +115,9 @@ export interface OperatorInstance {
   countsTowardDeployLimit: boolean;
   hp: number;
   maxHp: number;
+  baseShield: number;
+  shield: number;
+  maxShield: number;
   attackCooldown: number;
   attackState: AttackState;
   windupRemaining: number;
@@ -121,6 +131,10 @@ export interface OperatorInstance {
   blockedEnemyIds: string[];
   /** Whether enemy ranged attacks are currently blocked from locking onto this operator */
   isCamouflaged: boolean;
+  isStunned: boolean;
+  isBound: boolean;
+  isSleeping: boolean;
+  isLevitated: boolean;
   lastTargetX?: number | null;
   hitFlashTimer: number;
   attackAnimTimer: number;
@@ -138,6 +152,9 @@ export interface EnemyInstance {
   y: number;
   hp: number;
   maxHp: number;
+  baseShield: number;
+  shield: number;
+  maxShield: number;
   attackCooldown: number;
   attackState: AttackState;
   windupRemaining: number;
@@ -154,6 +171,10 @@ export interface EnemyInstance {
   hitFlashTimer: number;
   attackAnimTimer: number;
   remainingDistance: number;
+  isStunned: boolean;
+  isBound: boolean;
+  isSleeping: boolean;
+  isLevitated: boolean;
   buffs: BuffInstance[];
 }
 
@@ -185,9 +206,23 @@ export type BattleEvent =
       amount: number;
       damageType: DamageType;
       isCrit?: boolean;
+      shieldAbsorbed?: number;
       targetId?: string;
       sourceOperatorId?: string;
       viaProjectile?: boolean;
+    }
+  | {
+      type: 'dodge';
+      x: number;
+      y: number;
+      targetId?: string;
+      damageType: DamageType;
+    }
+  | {
+      type: 'status_immune';
+      x: number;
+      y: number;
+      label: string;
     }
   | {
       type: 'skill_activate';

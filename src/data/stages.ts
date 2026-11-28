@@ -457,9 +457,105 @@ export const SHADOW_MAZE_STAGE: StageDef = {
   ],
 };
 
+export const SHIELD_TRIAL_STAGE: StageDef = {
+  id: 'stage-sb-05',
+  code: 'SB-05',
+  name: '白盾穿甲试炼场',
+  subtitle: '阶段12机制沙盒 · 真伤/破甲/闪避/白盾/多阻挡与控制免疫验证',
+  description:
+    '用于集中测试白盾护盾条、2 阻挡巨像、不可阻挡幻影、物理/法术闪避、真实伤害穿透，以及免疫眩晕/浮空后的束缚与脆弱破防联动。',
+  cols: 10,
+  rows: 6,
+  initialCost: 28,
+  maxCost: 99,
+  costRegenPerSec: 1.75,
+  initialLife: 5,
+  deploymentLimit: 8,
+  // prettier-ignore
+  tiles: [
+    ['wall',  'wall',  'high',   'high',   'high',   'high',   'high',   'wall',  'wall',  'wall'],
+    ['spawn', 'ground','ground', 'ground', 'ground', 'ground', 'high',   'ground','ground','goal'],
+    ['wall',  'high',  'high',   'ground', 'high',   'ground', 'ground', 'ground','high',  'wall'],
+    ['spawn', 'ground','ground', 'ground', 'ground', 'ground', 'high',   'ground','ground','goal'],
+    ['wall',  'high',  'ground', 'high',   'high',   'ground', 'high',   'high',  'wall',  'wall'],
+    ['wall',  'wall',  'wall',   'wall',   'wall',   'wall',   'wall',   'wall',  'wall',  'wall'],
+  ],
+  routes: [
+    {
+      id: 'sb5-north',
+      label: '北路重盾战线（巨像/近卫）',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 5, y: 1 },
+        { x: 5, y: 2 },
+        { x: 7, y: 2 },
+        { x: 7, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+    {
+      id: 'sb5-south',
+      label: '南路幻影突袭线（不可阻挡/真伤）',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 3 },
+        { x: 5, y: 3 },
+        { x: 5, y: 2 },
+        { x: 7, y: 2 },
+        { x: 7, y: 3 },
+        { x: 9, y: 3 },
+      ],
+    },
+  ],
+  spawns: [
+    {
+      id: 'sb5-w1-vanguard-check',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'sb5-north',
+      startTime: 2.0,
+      count: 2,
+      interval: 3.5,
+    },
+    {
+      id: 'sb5-w1-phantom',
+      enemyId: 'enemy-meringue-phantom',
+      routeId: 'sb5-south',
+      startTime: 10.0,
+      count: 2,
+      interval: 6.5,
+    },
+    {
+      id: 'sb5-w2-colossus',
+      enemyId: 'enemy-colossus-mille',
+      routeId: 'sb5-north',
+      startTime: 19.0,
+      count: 2,
+      interval: 7.5,
+    },
+    {
+      id: 'sb5-w3-frost-royal',
+      enemyId: 'enemy-frost-royal',
+      routeId: 'sb5-north',
+      startTime: 30.0,
+      count: 2,
+      interval: 7.0,
+    },
+    {
+      id: 'sb5-w3-phantom-rush',
+      enemyId: 'enemy-meringue-phantom',
+      routeId: 'sb5-south',
+      startTime: 34.0,
+      count: 2,
+      interval: 6.0,
+    },
+  ],
+};
+
 export const STAGES: StageDef[] = [
   SANDBOX_STAGE,
   DUAL_LANE_STAGE,
   FORTRESS_STAGE,
   SHADOW_MAZE_STAGE,
+  SHIELD_TRIAL_STAGE,
 ];

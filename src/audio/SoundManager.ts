@@ -612,6 +612,8 @@ export class SoundManager {
       this.playTone(680, 920, 0.11, 'sine', 0.045);
     } else if (damageType === 'arts') {
       this.playTone(540, 320, 0.1, 'triangle', 0.055);
+    } else if (damageType === 'true') {
+      this.playTone(760, 420, 0.09, 'sine', 0.065);
     } else {
       this.playTone(260, 130, 0.075, 'triangle', 0.06);
     }

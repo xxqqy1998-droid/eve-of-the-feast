@@ -1,9 +1,10 @@
 import type { GridPos, OperatorTargetPriority } from '../data/types';
+import { canUnitAttack, isUnitLevitated, isUnitSleeping } from './CombatMechanics';
 import { distanceBetween, getOperatorAttackTiles, isPointInTileSet } from './gridUtils';
 import type { EnemyInstance, OperatorInstance } from './types';
 
-function isUnitStunned(unit: { buffs: { effects: { stun?: boolean } }[] }): boolean {
-  return unit.buffs.some((b) => b.effects.stun);
+export function isEnemyAirborne(enemy: Pick<EnemyInstance, 'def' | 'buffs'>): boolean {
+  return Boolean(enemy.def.isFlying || isUnitLevitated(enemy.buffs));
 }
 
 export function isOperatorCamouflaged(op: OperatorInstance): boolean {
@@ -11,11 +12,11 @@ export function isOperatorCamouflaged(op: OperatorInstance): boolean {
 }
 
 export function isOperatorUntargetable(op: OperatorInstance): boolean {
-  return op.buffs.some((b) => b.effects.invulnerable || b.effects.untargetable);
+  return isUnitSleeping(op.buffs) || op.buffs.some((b) => b.effects.invulnerable || b.effects.untargetable);
 }
 
 export function isOperatorStealthRevealer(op: OperatorInstance): boolean {
-  if (op.hp <= 0 || isUnitStunned(op)) return false;
+  if (op.hp <= 0 || !canUnitAttack(op.buffs)) return false;
   return Boolean(op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal));
 }
 
@@ -81,8 +82,9 @@ export function isEnemyTargetableByOperator(
   revealedEnemyIds: ReadonlySet<string>,
 ): boolean {
   if (enemy.hp <= 0) return false;
+  if (isUnitSleeping(enemy.buffs)) return false;
   if (enemy.def.untargetable || enemy.buffs.some((b) => b.effects.untargetable)) return false;
-  if (enemy.def.isFlying && !op.def.canTargetAir) return false;
+  if (isEnemyAirborne(enemy) && !op.def.canTargetAir) return false;
   if (
     enemy.def.isStealth &&
     enemy.blockedByOperatorId === null &&
@@ -129,7 +131,7 @@ export function compareOperatorTargetCandidates(
   if (tauntDiff !== 0) return tauntDiff;
 
   if (priority === 'air') {
-    const airDiff = (b.def.isFlying ? 1 : 0) - (a.def.isFlying ? 1 : 0);
+    const airDiff = (isEnemyAirborne(b) ? 1 : 0) - (isEnemyAirborne(a) ? 1 : 0);
     if (airDiff !== 0) return airDiff;
   } else if (priority === 'lowestDef') {
     const defDiff = a.computedStats.def.final - b.computedStats.def.final;

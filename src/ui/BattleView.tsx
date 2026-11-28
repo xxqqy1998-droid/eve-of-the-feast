@@ -1098,11 +1098,20 @@ export function BattleView({
                           {selectedOperator.hp}
                         </strong>
                         /{selectedOperator.maxHp}
+                        {selectedOperator.shield > 0 && (
+                          <span className="ml-1.5 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-black text-[#475569]">
+                            盾 {selectedOperator.shield}
+                          </span>
+                        )}
                       </span>
                       <span>
                         阻挡{' '}
                         <strong className={getToneTextClass(cs.blockCount.tone)}>
-                          {selectedOperator.blockedEnemyIds.length}/{cs.blockCount.final}
+                          {selectedOperator.blockedEnemyIds.reduce((sum, eid) => {
+                            const blocked = snapshot.enemies.find((e) => e.instanceId === eid);
+                            return sum + Math.max(1, Math.floor(blocked?.def.blockConsume ?? 1));
+                          }, 0)}
+                          /{cs.blockCount.final}
                         </strong>
                       </span>
                     </div>

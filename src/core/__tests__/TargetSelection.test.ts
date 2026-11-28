@@ -27,6 +27,7 @@ function makeOp(
   const baseDef = OPERATOR_MAP[overrides.baseId ?? 'op-croissant'];
   const def: OperatorDef = { ...baseDef, ...overrides.defOverrides };
   const computedStats = computeOperatorStats(def, overrides.modifiers ?? []);
+  const opBuffs = overrides.buffs ?? [];
   return {
     instanceId: id,
     def,
@@ -37,6 +38,9 @@ function makeOp(
     countsTowardDeployLimit: true,
     hp: computedStats.maxHp.final,
     maxHp: computedStats.maxHp.final,
+    baseShield: 0,
+    shield: 0,
+    maxShield: 0,
     attackCooldown: 0,
     attackState: 'idle',
     windupRemaining: 0,
@@ -44,9 +48,13 @@ function makeOp(
     windupTargetIds: [],
     computedStats,
     skills: [],
-    buffs: overrides.buffs ?? [],
+    buffs: opBuffs,
     blockedEnemyIds: overrides.blockedEnemyIds ?? [],
-    isCamouflaged: (overrides.buffs ?? []).some((b) => b.effects.camouflage),
+    isCamouflaged: opBuffs.some((b) => b.effects.camouflage),
+    isStunned: opBuffs.some((b) => b.effects.stun),
+    isBound: opBuffs.some((b) => b.effects.bind),
+    isSleeping: opBuffs.some((b) => b.effects.sleep),
+    isLevitated: opBuffs.some((b) => b.effects.levitate),
     hitFlashTimer: 0,
     attackAnimTimer: 0,
     spawnAnimTimer: 0,
@@ -70,6 +78,7 @@ function makeEnemy(
   const baseDef = ENEMY_MAP[overrides.baseId ?? 'enemy-gingerbread'];
   const def: EnemyDef = { ...baseDef, ...overrides.defOverrides };
   const computedStats = computeEnemyStats(def, overrides.modifiers ?? []);
+  const enemyBuffs = overrides.buffs ?? [];
   return {
     instanceId: id,
     def,
@@ -83,6 +92,9 @@ function makeEnemy(
     y: overrides.y ?? 1,
     hp: overrides.hp ?? computedStats.maxHp.final,
     maxHp: computedStats.maxHp.final,
+    baseShield: def.initialShield ?? 0,
+    shield: def.initialShield ?? 0,
+    maxShield: def.initialShield ?? 0,
     attackCooldown: 0,
     attackState: 'idle',
     windupRemaining: 0,
@@ -98,6 +110,10 @@ function makeEnemy(
     hitFlashTimer: 0,
     attackAnimTimer: 0,
     remainingDistance: overrides.remainingDistance ?? 3,
+    isStunned: enemyBuffs.some((b) => b.effects.stun),
+    isBound: enemyBuffs.some((b) => b.effects.bind),
+    isSleeping: enemyBuffs.some((b) => b.effects.sleep),
+    isLevitated: enemyBuffs.some((b) => b.effects.levitate),
     buffs: overrides.buffs ?? [],
   };
 }
