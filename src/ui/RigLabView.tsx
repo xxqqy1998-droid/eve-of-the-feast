@@ -320,7 +320,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
             className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:border-[#D97706] hover:bg-[#FFF4E6]"
           >
             <ArrowLeft className="h-4 w-4" />
-            返回指挥室
+            返回大本营
           </button>
           <div>
             <div className="flex items-center gap-2">

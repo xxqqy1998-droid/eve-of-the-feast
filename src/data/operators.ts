@@ -116,7 +116,7 @@ export const OPERATORS: OperatorDef[] = [
     id: 'op-croissant',
     name: '泡芙·可颂',
     codename: 'CROISSANT',
-    title: '黄油骑士团 · 先锋',
+    title: '黄油骑士团 · 侍者',
     role: 'vanguard',
     archetypeId: 'vanguard-pioneer',
     rarity: 5,
@@ -207,24 +207,24 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
       homeTap3: {
-        text: '指挥官辛苦啦~要不要先尝一口刚出炉的蜂蜜牛角包再继续作战？',
-        textJa: '指揮官さん、お疲れさまです！作戦の前に、焼きたてのハニー・クロワッサンはいかがですか？',
+        text: '店长辛苦啦~要不要先尝一口刚出炉的蜂蜜牛角包再继续守店？',
+        textJa: '店長さん、お疲れさまです！お店を守る前に、焼きたてのハニー・クロワッサンはいかがですか？',
         audioUrls: {
           zh: croissantVoZhHomeTap3Url,
           ja: croissantVoJaHomeTap3Url,
         },
       },
       deploy: {
-        text: '黄油骑士团，出发！这条甜点防线就交给我来守住！',
-        textJa: 'バター騎士団、出陣です！このスイーツ防衛線は、わたしに任せてください！',
+        text: '黄油骑士团，出发！这条甜品屋防线就交给我来守住！',
+        textJa: 'バター騎士団、出陣です！このお菓子屋の防衛線は、わたしに任せてください！',
         audioUrls: {
           zh: croissantVoZhDeployUrl,
           ja: croissantVoJaDeployUrl,
         },
       },
       select: {
-        text: '嗯嗯！听候指挥官调遣~',
-        textJa: 'はーい！指揮官さん、ご命令をどうぞ！',
+        text: '嗯嗯！听候店长调遣~',
+        textJa: 'はーい！店長さん、ご命令をどうぞ！',
         audioUrls: {
           zh: croissantVoZhSelectUrl,
           ja: croissantVoJaSelectUrl,
@@ -247,8 +247,8 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
       victory: {
-        text: '演习大成功！回去奖励自己两个刚出炉的牛角包吧~',
-        textJa: '作戦大成功です！帰ったら焼きたてのクロワッサンを二つ食べちゃいましょう！',
+        text: '守店大成功！回去奖励自己两个刚出炉的牛角包吧~',
+        textJa: 'お店守り大成功です！帰ったら焼きたてのクロワッサンを二つ食べちゃいましょう！',
         audioUrls: {
           zh: croissantVoZhVictoryUrl,
           ja: croissantVoJaVictoryUrl,
@@ -271,7 +271,7 @@ export const OPERATORS: OperatorDef[] = [
     id: 'op-strawberry',
     name: '莓果·舒芙蕾',
     codename: 'SOUFFLE',
-    title: '鲜奶油工坊 · 医疗',
+    title: '鲜奶油工坊 · 食疗师',
     role: 'medic',
     archetypeId: 'medic-single',
     rarity: 4,
@@ -413,7 +413,7 @@ export const OPERATORS: OperatorDef[] = [
     id: 'op-macaron',
     name: '柠檬·马卡龙',
     codename: 'MACARON',
-    title: '柑橘糖霜社 · 狙击',
+    title: '柑橘糖霜社 · 食猎手',
     role: 'sniper',
     archetypeId: 'sniper-marksman',
     rarity: 4,
@@ -551,7 +551,7 @@ export const OPERATORS: OperatorDef[] = [
     id: 'op-pudding',
     name: '布丁·千层盾',
     codename: 'PUDDING',
-    title: '焦糖壁垒 · 重装',
+    title: '焦糖壁垒 · 铁厨',
     role: 'defender',
     archetypeId: 'defender-protector',
     rarity: 5,
@@ -679,7 +679,7 @@ export const OPERATORS: OperatorDef[] = [
     id: 'op-blueberry',
     name: '蓝莓·黑巧塔',
     codename: 'BLUEBERRY',
-    title: '莓果法典 · 术师',
+    title: '莓果法典 · 炼味师',
     role: 'caster',
     archetypeId: 'caster-splash',
     rarity: 5,
@@ -742,8 +742,8 @@ export const OPERATORS: OperatorDef[] = [
     ],
     voiceLines: {
       homeTap: {
-        text: '遇到厚甲重装骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
-        textJa: '硬い重装ナイトが来ても慌てないで、魔法のブルーベリー雨がその殻を溶かしてあげるわ！',
+        text: '遇到厚甲铁厨骑士也别慌，法术蓝莓雨会帮大家融化铁皮厚甲~',
+        textJa: '硬い鉄皮シェフナイトが来ても慌てないで、魔法のブルーベリー雨がその殻を溶かしてあげるわ！',
         audioUrls: {
           zh: blueberryVoZhHomeTapUrl,
           ja: blueberryVoJaHomeTapUrl,
@@ -774,8 +774,8 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
       select: {
-        text: '嗯？想借用一点星夜法术吗，指挥官？',
-        textJa: 'ん？星夜の魔力を少し借りたいのかしら、指揮官さん？',
+        text: '嗯？想借用一点星夜法术吗，店长？',
+        textJa: 'ん？星夜の魔力を少し借りたいのかしら、店長さん？',
         audioUrls: {
           zh: blueberryVoZhSelectUrl,
           ja: blueberryVoJaSelectUrl,
@@ -822,7 +822,7 @@ export const OPERATORS: OperatorDef[] = [
     id: 'op-mint',
     name: '薄荷·圣代',
     codename: 'MINT',
-    title: '冰霜沙龙 · 辅助',
+    title: '冰霜沙龙 · 调味师',
     role: 'supporter',
     archetypeId: 'supporter-decelerator',
     rarity: 4,
@@ -940,8 +940,8 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
       homeTap3: {
-        text: '来一杯加双份薄荷碎冰的圣代吗？能让整个指挥室都清醒过来哦！',
-        textJa: 'ミントクラッシュアイス二倍のサンデーはいかがですか？司令室じゅうがしゃきっと涼しくなりますよ！',
+        text: '来一杯加双份薄荷碎冰的圣代吗？能让整个甜品屋茶室都清醒过来哦！',
+        textJa: 'ミントクラッシュアイス二倍のサンデーはいかがですか？お茶室じゅうがしゃきっと涼しくなりますよ！',
         audioUrls: {
           zh: mintVoZhHomeTap3Url,
           ja: mintVoJaHomeTap3Url,
@@ -980,8 +980,8 @@ export const OPERATORS: OperatorDef[] = [
         },
       },
       victory: {
-        text: '清清爽爽地大获全胜！指挥官，来干一杯薄荷气泡水吧~',
-        textJa: '爽やかに大勝利ですね！指揮官さん、ミントソーダで乾杯しましょう！',
+        text: '清清爽爽地大获全胜！店长，来干一杯薄荷气泡水吧~',
+        textJa: '爽やかに大勝利ですね！店長さん、ミントソーダで乾杯しましょう！',
         audioUrls: {
           zh: mintVoZhVictoryUrl,
           ja: mintVoJaVictoryUrl,

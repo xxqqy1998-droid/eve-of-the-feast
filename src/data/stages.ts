@@ -3,7 +3,7 @@ import type { StageDef } from './types';
 export const SANDBOX_STAGE: StageDef = {
   id: 'stage-sandbox-01',
   code: 'SB-01',
-  name: '糖霜演习场',
+  name: '糖霜街口迎战',
   subtitle: '沙盒测试关卡',
   description: '包含红门出怪点、蓝门防线、地面道路与饼干高台的基础沙盒地图，用于测试干员部署、阻挡、索敌与飞行兵拦截。',
   cols: 10,
@@ -127,7 +127,7 @@ export const DUAL_LANE_STAGE: StageDef = {
   code: 'SB-02',
   name: '焦糖双道试炼',
   subtitle: '进阶双线关卡',
-  description: '上下双路夹击与高空无人机并发的甜品街区！考验地面阻挡点选择、高台医疗覆盖与手动技能爆发时机。',
+  description: '上下双路夹击与高空无人机并发的甜品街区！考验地面阻挡点选择、高台食疗师覆盖与手动技能爆发时机。',
   cols: 10,
   rows: 6,
   initialCost: 16,
@@ -236,8 +236,8 @@ export const FORTRESS_STAGE: StageDef = {
   id: 'stage-sandbox-03',
   code: 'SB-03',
   name: '蜜糖高墙要塞',
-  subtitle: '重甲与领主强袭',
-  description: '焦糖重甲骑士与黑森林甜点领主联手来袭！利用十字防线布置重装、群体术师、减速辅助与医疗，稳固防线吧。',
+  subtitle: '重甲与统领强袭',
+  description: '焦糖重甲骑士与黑森林甜点统领联手来袭！利用十字防线布置铁厨、炼味师、调味师与食疗师，稳固防线吧。',
   cols: 10,
   rows: 6,
   initialCost: 20,
@@ -483,7 +483,7 @@ export const SHIELD_TRIAL_STAGE: StageDef = {
   routes: [
     {
       id: 'sb5-north',
-      label: '北路重盾战线（巨像/近卫）',
+      label: '北路重盾战线（巨像/主刀手）',
       isAirRoute: false,
       waypoints: [
         { x: 0, y: 1 },

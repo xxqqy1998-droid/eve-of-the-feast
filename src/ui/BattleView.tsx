@@ -1895,7 +1895,7 @@ export function BattleView({
               )}
               <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] px-3 py-1 text-xs font-extrabold text-[#92400E]">
                 <Shield className="h-3.5 w-3.5" />
-                {snapshot.phase === 'victory' ? '演习大成功' : '甜点防线失守'}
+                {snapshot.phase === 'victory' ? '守店大成功' : '甜品屋失守了'}
               </div>
               {snapshot.phase === 'victory' && (
                 <div className="my-2 flex items-center justify-center gap-2">
@@ -1920,7 +1920,7 @@ export function BattleView({
               <p className="mb-3 text-xs font-medium text-[#8C6D56]">
                 {snapshot.phase === 'victory'
                   ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
-                  : '重新调整一下高台与先锋站位试试看吧~'}
+                  : '重新调整一下高台与前厅侍者站位试试看吧~'}
               </p>
               <div className="mb-4 flex justify-center">
                 <img
@@ -1967,7 +1967,7 @@ export function BattleView({
                 className="h-5 w-5 shrink-0 object-contain drop-shadow-2xs"
                 draggable={false}
               />
-              甜点费用
+              备餐费用
             </span>
             <span className="rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#B45309]">
               DP
