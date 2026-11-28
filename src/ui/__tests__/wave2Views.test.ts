@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ENEMIES } from '../../data/enemies';
+import { DEFAULT_BANNERS } from '../../data/gacha';
+import { OPERATORS } from '../../data/operators';
+import { loadSaveData, type GameSaveData } from '../../data/saveStore';
+import { SHOP_ITEMS } from '../../data/shop';
+import {
+  createEmptyStageTemplate,
+  exportStageJson,
+  importStageJson,
+  validateStageDef,
+} from '../../data/stageEditor';
+import { ShopAndGachaView } from '../ShopAndGachaView';
+import { StageWorkbenchView } from '../StageWorkbenchView';
+
+const SAVE_KEY = 'dessert_defense_save_v1';
+const KNOWN_ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
+
+let storage: Map<string, string>;
+
+beforeEach(() => {
+  storage = new Map();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+const noop = () => undefined;
+
+function fundedSave(): GameSaveData {
+  return { ...loadSaveData(), progressionTokens: 5000, sparkTokens: 500, gachaUnlockTickets: 2 };
+}
+
+describe('ShopAndGachaView', () => {
+  it('renders the recruit tab, banners, currencies and shop catalogue without throwing', () => {
+    const html = renderToStaticMarkup(
+      createElement(ShopAndGachaView, { saveData: fundedSave(), onUpdateSave: noop, onBack: noop }),
+    );
+
+    expect(html).toContain('返回大厅');
+    expect(html).toContain('风味招募与补给商店');
+    expect(html).toContain('干员风味招募（抽卡）');
+    expect(html).toContain('补给与晶核商店');
+    expect(html).toContain('甜点代币');
+    expect(html).toContain('卡池解锁券');
+    expect(html).toContain('溢彩晶核');
+
+    expect(html).toContain(DEFAULT_BANNERS[0].name);
+    expect(html).toContain('新手特惠');
+    expect(html).toContain('常驻池');
+    expect(html).toContain('限时 UP');
+    expect(html).toContain('已垫 6★');
+    expect(html).toContain('5★保底');
+    expect(html).toContain('单抽');
+    expect(html).toContain('十连招募');
+    expect(html).toContain('需 1 券');
+    expect(html).toContain('已开启');
+
+    expect(html).toContain('全部商品');
+    expect(html).toContain('养成素材 (代币)');
+    expect(html).toContain('好感礼物');
+    expect(html).toContain('晶核直兑 (溢彩晶核)');
+    for (const item of SHOP_ITEMS) {
+      expect(html).toContain(item.name);
+    }
+    expect(html).toContain('经验糖粒');
+    expect(html).toContain('最近招募记录');
+  });
+
+  it('keeps the gacha roster playable and priced for every default banner', () => {
+    expect(DEFAULT_BANNERS.length).toBeGreaterThanOrEqual(4);
+    expect(OPERATORS.length).toBeGreaterThan(0);
+    expect(SHOP_ITEMS.length).toBeGreaterThan(0);
+    for (const banner of DEFAULT_BANNERS) {
+      expect(banner.singlePullCost).toBeGreaterThan(0);
+      expect(banner.tenPullCost).toBeGreaterThan(banner.singlePullCost);
+    }
+  });
+});
+
+describe('StageWorkbenchView', () => {
+  it('renders the studio workspace, brush palette, inspector tabs and validation badge', () => {
+    const html = renderToStaticMarkup(
+      createElement(StageWorkbenchView, {
+        saveData: fundedSave(),
+        onSaveCustomStage: noop,
+        onDeleteCustomStage: noop,
+        onPlaytestStage: noop,
+        onBack: noop,
+      }),
+    );
+
+    expect(html).toContain('甜品工坊 · 关卡设计台');
+    expect(html).toContain('校验通过 ✓');
+    expect(html).toContain('导入 / 导出 JSON');
+    expect(html).toContain('保存到工坊');
+    expect(html).toContain('一键实机试玩');
+    expect(html).toContain('新建空白模板');
+
+    expect(html).toContain('基础地块');
+    expect(html).toContain('地形特性');
+    expect(html).toContain('战场装置');
+    expect(html).toContain('地面');
+    expect(html).toContain('高台');
+    expect(html).toContain('墙体');
+    expect(html).toContain('红门出怪');
+    expect(html).toContain('蓝门终点');
+    expect(html).toContain('深坑');
+    expect(html).toContain('禁部署地面');
+    expect(html).toContain('清除特性');
+    expect(html).toContain('移除装置');
+    expect(html).toContain('攻击冰霜');
+    expect(html).toContain('预设路障箱');
+
+    expect(html).toContain('基本参数');
+    expect(html).toContain('路线编辑');
+    expect(html).toContain('波次时间轴');
+    expect(html).toContain('实时校验问题');
+    expect(html).toContain('战场画布');
+    expect(html).toContain('地图尺寸调整');
+  });
+});
+
+describe('workbench helper utilities', () => {
+  it('creates a valid empty stage template and round-trips it through JSON', () => {
+    const stage = createEmptyStageTemplate('custom-test', 'TEST-01');
+    const validation = validateStageDef(stage, KNOWN_ENEMY_IDS);
+    expect(validation.valid).toBe(true);
+    expect(validation.issues).toEqual([]);
+
+    const json = exportStageJson(stage);
+    expect(json).toContain('"code": "TEST-01"');
+
+    const imported = importStageJson(json, KNOWN_ENEMY_IDS);
+    expect(imported.ok).toBe(true);
+    if (imported.ok) {
+      expect(imported.stage.id).toBe('custom-test');
+      expect(imported.stage.code).toBe('TEST-01');
+      expect(imported.stage.tiles).toHaveLength(stage.rows);
+      expect(imported.stage.tiles[0]).toHaveLength(stage.cols);
+    }
+  });
+
+  it('rejects malformed JSON and stages referencing unknown enemies', () => {
+    expect(importStageJson('{ this is not json', KNOWN_ENEMY_IDS)).toMatchObject({ ok: false });
+
+    const stage = createEmptyStageTemplate('custom-bad', 'BAD-01');
+    stage.spawns[0].enemyId = 'enemy-does-not-exist';
+    const validation = validateStageDef(stage, KNOWN_ENEMY_IDS);
+    expect(validation.valid).toBe(false);
+    expect(validation.issues.some(({ code }) => code === 'UNKNOWN_SPAWN_ENEMY')).toBe(true);
+  });
+
+  it('flags stage metadata and dimension errors predictably', () => {
+    const stage = createEmptyStageTemplate('custom-edge', 'EDGE-01');
+    stage.cols = 2;
+    stage.rows = 2;
+    stage.tiles = [['ground', 'ground'], ['ground', 'ground']];
+    const validation = validateStageDef(stage, KNOWN_ENEMY_IDS);
+    expect(validation.valid).toBe(false);
+    const codes = validation.issues.map(({ code }) => code);
+    expect(codes).toContain('INVALID_MAP_SIZE');
+    expect(codes).toContain('MISSING_SPAWN');
+    expect(codes).toContain('MISSING_GOAL');
+  });
+});
+
+describe('save storage fixture', () => {
+  it('loads a default save with the expected economy fields', () => {
+    const save = loadSaveData();
+    expect(save.unlockedBannerIds).toContain('banner-starter');
+    expect(typeof save.progressionTokens).toBe('number');
+    expect(typeof save.gachaUnlockTickets).toBe('number');
+    expect(typeof save.sparkTokens).toBe('number');
+    expect(Array.isArray(save.gachaHistory)).toBe(true);
+    expect(Array.isArray(save.customStages)).toBe(true);
+    expect(storage.has(SAVE_KEY)).toBe(false);
+  });
+});
