@@ -1,4 +1,4 @@
-import type { OperatorRole } from '../data/types';
+import type { OperatorRarity, OperatorRole } from '../data/types';
 import type { HomeWallpaperId } from '../data/wallpapers';
 import type { AssetScope } from './AssetLifecycleManager';
 
@@ -56,6 +56,9 @@ import gachaPosterSera from './ui/gacha/gacha_poster_sera.webp';
 import gachaPosterCayenne from './ui/gacha/gacha_poster_cayenne.webp';
 import gachaBgStarter from './ui/gacha/gacha_bg_starter.webp';
 import gachaBgStandard from './ui/gacha/gacha_bg_standard.webp';
+import gachaBoxR1 from './ui/gacha/box_r1.webp';
+import gachaBoxR2 from './ui/gacha/box_r2.webp';
+import gachaBoxR3 from './ui/gacha/box_r3.webp';
 
 export const UI_ICONS = {
   battleEmblem: iconBattleEmblem,
@@ -128,6 +131,9 @@ export const UI_GACHA_ART = {
   posterCayenne: gachaPosterCayenne,
   bgStarter: gachaBgStarter,
   bgStandard: gachaBgStandard,
+  boxR1: gachaBoxR1,
+  boxR2: gachaBoxR2,
+  boxR3: gachaBoxR3,
 } as const;
 
 export function getGachaBannerArt(bannerId: string, customPoster?: string): string {
@@ -136,6 +142,12 @@ export function getGachaBannerArt(bannerId: string, customPoster?: string): stri
   if (bannerId === 'banner-cayenne-up') return UI_GACHA_ART.posterCayenne;
   if (bannerId === 'banner-starter') return UI_GACHA_ART.bgStarter;
   return UI_GACHA_ART.bgStandard;
+}
+
+export function getGachaGiftBoxArt(rarity: OperatorRarity): string {
+  if (rarity >= 3) return UI_GACHA_ART.boxR3;
+  if (rarity === 2) return UI_GACHA_ART.boxR2;
+  return UI_GACHA_ART.boxR1;
 }
 
 export type WallpaperLoader = () => Promise<string>;

@@ -650,6 +650,39 @@ export class SoundManager {
     this.playTone(349.23, 293.66, 0.24, 'triangle', 0.08, 0.18);
     this.playTone(261.63, 220, 0.35, 'sine', 0.08, 0.38);
   }
+
+  public playGachaBoxAppear(highestRarity: 1 | 2 | 3): void {
+    if (highestRarity === 3) {
+      this.playTone(523.25, 523.25, 0.14, 'triangle', 0.07, 0);
+      this.playTone(659.25, 659.25, 0.14, 'triangle', 0.07, 0.08);
+      this.playTone(783.99, 783.99, 0.16, 'triangle', 0.08, 0.16);
+      this.playTone(1046.5, 1174.66, 0.28, 'sine', 0.09, 0.24);
+      return;
+    }
+    if (highestRarity === 2) {
+      this.playTone(587.33, 659.25, 0.12, 'sine', 0.06, 0);
+      this.playTone(783.99, 880, 0.18, 'sine', 0.07, 0.09);
+      return;
+    }
+    this.playTone(523.25, 659.25, 0.12, 'sine', 0.05, 0);
+  }
+
+  public playGachaBoxOpen(rarity: 1 | 2 | 3): void {
+    if (rarity === 3) {
+      this.playTone(523.25, 523.25, 0.14, 'triangle', 0.08, 0);
+      this.playTone(659.25, 659.25, 0.14, 'triangle', 0.08, 0.06);
+      this.playTone(783.99, 783.99, 0.16, 'triangle', 0.09, 0.12);
+      this.playTone(1046.5, 1046.5, 0.24, 'sine', 0.1, 0.18);
+      this.playTone(1318.51, 1567.98, 0.36, 'sine', 0.09, 0.26);
+      return;
+    }
+    if (rarity === 2) {
+      this.playTone(587.33, 659.25, 0.12, 'sine', 0.06, 0);
+      this.playTone(880, 987.77, 0.2, 'sine', 0.075, 0.07);
+      return;
+    }
+    this.playTone(659.25, 783.99, 0.11, 'sine', 0.05, 0);
+  }
 }
 
 function clamp01(v: number): number {

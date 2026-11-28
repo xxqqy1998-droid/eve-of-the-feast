@@ -39,6 +39,8 @@ import type {
   OperatorRarity,
   ShopItemDef,
 } from '../data/types';
+import { GachaRecruitOverlay } from './GachaRecruitOverlay';
+import { getBannerThemeMeta } from './gachaVisuals';
 import { GmDebugModal } from './GmDebugModal';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
@@ -106,6 +108,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
   const [notice, setNotice] = useState<string | null>(null);
   const [showWarehouseModal, setShowWarehouseModal] = useState(false);
   const [showOddsModal, setShowOddsModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showGmModal, setShowGmModal] = useState(false);
   const [confirmItem, setConfirmItem] = useState<{ item: ShopItemDef; initialQty: number } | null>(
     null,
@@ -121,12 +124,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
     () => computeBannerOdds(activeBanner, OPERATORS, bannerState),
     [activeBanner, bannerState],
   );
-
-  const showcaseOperators = useMemo(() => {
-    const rateUpEntries = bannerOdds.operatorOdds.filter((entry) => entry.isRateUp);
-    if (rateUpEntries.length > 0) return rateUpEntries;
-    return bannerOdds.operatorOdds.slice(0, 6);
-  }, [bannerOdds]);
+  const themeMeta = useMemo(() => getBannerThemeMeta(activeBanner), [activeBanner]);
 
   const compositePortraits = useMemo(() => {
     if (activeBanner.poolType === 'rate_up') return [];
@@ -249,7 +247,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-6xl px-6 pt-4">
+      <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-2 px-5 pt-2.5 pb-1">
         <div className="flex flex-wrap items-center gap-2">
           {([
             { id: 'recruit', label: '干员风味招募（抽卡）' },
@@ -273,402 +271,271 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
           ))}
         </div>
         {notice && (
-          <div className="mt-3 rounded-2xl border-2 border-[#FCD34D] bg-[#FFFBEB] px-4 py-2 text-xs font-bold text-[#92400E]">
+          <div className="rounded-2xl border-2 border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-1 text-xs font-bold text-[#92400E] shadow-2xs">
             {notice}
           </div>
         )}
       </div>
 
-      {/* ────────────────── RECRUIT / GACHA TAB ────────────────── */}
+      {/* ────────────────── RECRUIT / GACHA TAB (Full Widescreen Hero Layout) ────────────────── */}
       <main
-        className={`dessert-scroll mx-auto w-full max-w-6xl flex-1 overflow-y-auto p-6 ${
+        className={`mx-auto flex w-full max-w-[94rem] flex-1 flex-col gap-3.5 overflow-hidden px-5 pb-4 pt-2 lg:flex-row ${
           tab === 'recruit' ? '' : 'hidden'
         }`}
       >
-        <div className="flex flex-col gap-5 lg:flex-row">
-          {/* Left Banner Cards with Visual Art Strips */}
-          <section className="flex w-full shrink-0 flex-col gap-3 lg:w-76">
-            {DEFAULT_BANNERS.map((banner) => {
-              const locked =
-                banner.unlockTicketCost > 0 && !saveData.unlockedBannerIds.includes(banner.id);
-              const active = banner.id === activeBanner.id;
-              const bannerArt = getGachaBannerArt(banner.id, banner.bannerPoster);
+        {/* Left Banner Cards List (Pinned Flush Left) */}
+        <section className="dessert-scroll-subtle flex w-full shrink-0 flex-row gap-2.5 overflow-x-auto pb-1 lg:w-64 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible lg:pb-0 lg:pr-1 xl:w-68">
+          {DEFAULT_BANNERS.map((banner) => {
+            const locked =
+              banner.unlockTicketCost > 0 && !saveData.unlockedBannerIds.includes(banner.id);
+            const active = banner.id === activeBanner.id;
+            const bannerArt = getGachaBannerArt(banner.id, banner.bannerPoster);
 
-              return (
-                <button
-                  key={banner.id}
-                  type="button"
-                  onClick={() => {
-                    soundManager.playUiClick();
-                    setSelectedBannerId(banner.id);
-                    setPullResult(null);
-                    setNotice(null);
-                  }}
-                  style={{ borderLeftColor: banner.accentColor }}
-                  className={`dessert-btn-jelly relative flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-3xl border-3 border-l-8 p-4 text-left transition ${
-                    active
-                      ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
-                      : 'border-[#E6CDB2] bg-[#FFFBF5]/90 hover:border-[#E59856]'
-                  }`}
-                >
-                  {/* Visual Scenic Thumbnail Strip */}
-                  <img
-                    src={bannerArt}
-                    alt=""
-                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-28"
-                    draggable={false}
-                  />
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, rgba(255,253,249,0.96) 0%, rgba(255,253,249,0.88) 58%, rgba(255,253,249,0.35) 100%)',
-                    }}
-                  />
-
-                  <div className="relative z-10 flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded-xl px-2.5 py-0.5 text-[11px] font-black ${
-                        banner.poolType === 'rate_up'
-                          ? 'bg-[#FFE4E6] text-[#E11D48]'
-                          : 'bg-[#FAD6A5] text-[#5C3D2E]'
-                      }`}
-                    >
-                      {POOL_LABELS[banner.poolType]}
-                    </span>
-                    {locked ? (
-                      <span className="flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-black text-[#B91C1C]">
-                        <Lock className="h-3 w-3" /> 需 {banner.unlockTicketCost} 券
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-black text-[#047857]">
-                        已开启
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative z-10 text-sm font-black text-[#4A3728]">{banner.name}</div>
-                  <div className="relative z-10 text-[11px] font-bold text-[#785A43]">
-                    {banner.subtitle}
-                  </div>
-                </button>
-              );
-            })}
-          </section>
-
-          {/* Right Banner Showcase */}
-          <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-5 shadow-lg">
-            {/* Widescreen Banner Key-Art Poster Stage */}
-            <div className="relative min-h-[15.5rem] overflow-hidden rounded-3xl border-2 border-[#E6CDB2] shadow-sm">
-              <img
-                src={getGachaBannerArt(activeBanner.id, activeBanner.bannerPoster)}
-                alt={activeBanner.name}
-                className="absolute inset-0 h-full w-full object-cover object-[72%_24%]"
-                draggable={false}
-              />
-
-              {/* Composited Standing Portraits for Starter & Standard Scenery Backdrops */}
-              {compositePortraits.length > 0 && (
-                <div className="pointer-events-none absolute inset-y-0 right-2 flex w-[56%] items-end justify-end overflow-hidden">
-                  {compositePortraits.map((op, idx) => (
-                    <div
-                      key={op.id}
-                      className={`relative h-[108%] ${
-                        idx === 0 ? '-mr-14 z-10 translate-y-2' : 'z-0 translate-y-3 opacity-95'
-                      }`}
-                    >
-                      <OperatorPortrait
-                        portraitId={op.visual.portraitId}
-                        visual={op.visual}
-                        name={op.name}
-                        className="h-full w-auto object-contain drop-shadow-[0_10px_22px_rgba(40,25,18,0.45)]"
-                        fallbackSize={160}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Left Scrim & Poster Overlay Copy */}
-              <div
-                className="relative z-20 flex h-full min-h-[15.5rem] flex-col justify-between p-5"
-                style={{
-                  background:
-                    'linear-gradient(90deg, rgba(25,16,12,0.82) 0%, rgba(35,22,16,0.68) 44%, rgba(35,22,16,0.12) 74%, rgba(35,22,16,0) 100%)',
+            return (
+              <button
+                key={banner.id}
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setSelectedBannerId(banner.id);
+                  setPullResult(null);
+                  setNotice(null);
                 }}
+                style={{ borderLeftColor: banner.accentColor }}
+                className={`dessert-btn-jelly relative flex min-w-52 shrink-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-2xl border-3 border-l-8 p-3.5 text-left transition lg:min-w-0 ${
+                  active
+                    ? 'border-[#D97706] bg-[#FFFDF9] shadow-md ring-2 ring-[#F59E0B]/30'
+                    : 'border-[#E6CDB2] bg-[#FFFBF5]/90 hover:border-[#E59856]'
+                }`}
               >
-                <div className="max-w-md space-y-2 text-white">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-3 py-0.5 text-[11px] font-black shadow-xs ${
-                        activeBanner.poolType === 'rate_up'
-                          ? 'bg-[#E11D48] text-white'
-                          : 'bg-[#F59E0B] text-white'
-                      }`}
-                    >
-                      {POOL_LABELS[activeBanner.poolType]}
-                    </span>
-                    {activeBanner.poolType === 'rate_up' && (
-                      <span className="rounded-full bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#854D0E]">
-                        当期 UP 占对应星级 50% 出率
-                      </span>
-                    )}
-                    {bannerState?.guaranteedFeaturedNext && (
-                      <span className="rounded-full bg-[#FB7185] px-2.5 py-0.5 text-[10px] font-black text-white">
-                        下个 ★3 必中当期 UP!
-                      </span>
-                    )}
-                  </div>
-
-                  <h2 className="text-2xl font-black tracking-tight drop-shadow-sm">
-                    {activeBanner.name}
-                  </h2>
-                  <p className="text-xs font-semibold leading-relaxed text-[#FDEBD2]">
-                    {activeBanner.description}
-                  </p>
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-black text-white">
-                    <span className="tabular-nums rounded-full bg-black/45 px-3 py-1 backdrop-blur-xs">
-                      已垫 ★3：{threeStarPityCount} / 40
-                    </span>
-                    {bannerOdds.tierSummary
-                      .filter((t) => t.inPool)
-                      .map((t) => (
-                        <span
-                          key={t.rarity}
-                          className="tabular-nums rounded-full bg-white/18 px-2.5 py-1 backdrop-blur-xs"
-                        >
-                          ★{t.rarity} {t.ratePct}%
-                        </span>
-                      ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playUiClick();
-                      setShowOddsModal(true);
-                    }}
-                    className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#FEF08A] bg-[#FFFDF9]/95 px-3.5 py-1.5 text-xs font-black text-[#5C3D2E] shadow-md hover:bg-[#FEF9C3]"
-                  >
-                    <Eye className="h-3.5 w-3.5 text-[#E11D48]" />
-                    <span>卡池详情与概率</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Concrete Rate-Up & Pool Odds Preview */}
-            <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#5C3D2E]">
-                <span className="flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#D97706]" />
-                  {activeBanner.poolType === 'rate_up'
-                    ? '当期概率提升（UP）干员与实时单抽占比'
-                    : '本池可招募干员与实时单抽概率'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundManager.playUiClick();
-                    setShowOddsModal(true);
+                <img
+                  src={bannerArt}
+                  alt=""
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-30"
+                  draggable={false}
+                />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, rgba(255,253,249,0.96) 0%, rgba(255,253,249,0.88) 58%, rgba(255,253,249,0.3) 100%)',
                   }}
-                  className="cursor-pointer text-[11px] font-black text-[#E11D48] underline"
-                >
-                  查看全部 {bannerOdds.operatorOdds.length} 名干员概率 →
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2.5">
-                {showcaseOperators.map((entry) => (
-                  <div
-                    key={entry.operator.id}
-                    className={`flex items-center gap-2 rounded-2xl border-2 px-3 py-2 ${
-                      entry.isRateUp
-                        ? 'border-[#FB7185] bg-[#FFF1F2] shadow-2xs'
-                        : 'border-[#F3E1CC] bg-[#FFF8EE]'
+                />
+
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded-xl px-2 py-0.5 text-[10px] font-black ${
+                      banner.poolType === 'rate_up'
+                        ? 'bg-[#FFE4E6] text-[#E11D48]'
+                        : 'bg-[#FAD6A5] text-[#5C3D2E]'
                     }`}
                   >
-                    <OperatorAvatar
-                      visual={entry.operator.visual}
-                      name={entry.operator.name}
-                      size={40}
-                    />
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`text-xs font-black ${
-                            entry.isRateUp ? 'text-[#BE123C]' : 'text-[#4A3728]'
-                          }`}
-                        >
-                          {entry.operator.name}
-                        </span>
-                        {entry.isRateUp && (
-                          <span className="rounded bg-[#E11D48] px-1.5 py-0.2 text-[9px] font-black text-white">
-                            UP!
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-black">
-                        <RarityStars rarity={entry.rarity} />
-                        <span
-                          className={`tabular-nums ${
-                            entry.isRateUp ? 'text-[#E11D48]' : 'text-[#9A5B25]'
-                          }`}
-                        >
-                          {entry.ratePct.toFixed(2)}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                    {POOL_LABELS[banner.poolType]}
+                  </span>
+                  {locked ? (
+                    <span className="flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-black text-[#B91C1C]">
+                      <Lock className="h-3 w-3" /> 需 {banner.unlockTicketCost} 券
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-black text-[#047857]">
+                      已开启
+                    </span>
+                  )}
+                </div>
+                <div className="relative z-10 truncate text-[13px] font-black text-[#4A3728]">
+                  {banner.name}
+                </div>
+                <div className="relative z-10 truncate text-[10px] font-bold text-[#785A43]">
+                  {banner.subtitle}
+                </div>
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Right Giant Full-Bleed Key-Art Poster Stage */}
+        <section className="relative flex min-h-[26rem] flex-1 overflow-hidden rounded-3xl border-3 border-[#E2C7A8] bg-[#241610] shadow-xl">
+          {/* Full-Bleed Poster Illustration */}
+          <img
+            src={getGachaBannerArt(activeBanner.id, activeBanner.bannerPoster)}
+            alt={activeBanner.name}
+            className={`animate-gacha-poster-float pointer-events-none absolute inset-0 h-full w-full object-cover ${
+              activeBanner.poolType === 'rate_up' ? 'object-[64%_16%]' : 'object-center'
+            }`}
+            draggable={false}
+          />
+
+          {/* Large Standing Portraits for Starter & Standard Scenic Pools */}
+          {compositePortraits.length > 0 && (
+            <div className="pointer-events-none absolute inset-y-0 right-4 flex w-[60%] items-end justify-end overflow-hidden pr-2">
+              {compositePortraits.map((op, idx) => (
+                <div
+                  key={op.id}
+                  className={`relative flex h-[92%] items-end ${
+                    idx === 0 ? '-mr-20 z-10 translate-y-2' : 'z-0 translate-y-4 opacity-95'
+                  }`}
+                >
+                  <OperatorPortrait
+                    portraitId={op.visual.portraitId}
+                    visual={op.visual}
+                    name={op.name}
+                    className="h-full w-auto object-contain drop-shadow-[0_16px_32px_rgba(30,18,12,0.55)]"
+                    fallbackSize={220}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Directional Vignette (Preserves Center Character Clarity, Protects Edges) */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(22,12,8,0.48) 0%, rgba(22,12,8,0) 26%, rgba(22,12,8,0.06) 56%, rgba(16,9,6,0.88) 100%)',
+            }}
+          />
+
+          {/* Top-Left Pool Status & Brief Rule Pills */}
+          <div className="pointer-events-none absolute top-5 left-6 z-20 flex max-w-xl flex-col gap-2 text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full px-3 py-0.5 text-[11px] font-black shadow-sm ${
+                  activeBanner.poolType === 'rate_up'
+                    ? 'bg-[#E11D48] text-white'
+                    : 'bg-[#F59E0B] text-white'
+                }`}
+              >
+                {POOL_LABELS[activeBanner.poolType]}
+              </span>
+              {activeBanner.poolType === 'rate_up' && (
+                <span className="rounded-full bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#854D0E] shadow-sm">
+                  当期 UP 占对应星级 50% 出率
+                </span>
+              )}
+              {bannerState?.guaranteedFeaturedNext && (
+                <span className="rounded-full bg-[#FB7185] px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+                  下个 ★3 必中当期 UP!
+                </span>
+              )}
+            </div>
+            <p className="inline-block max-w-md rounded-2xl bg-[#1C100B]/55 px-3 py-1.5 text-[11px] font-semibold leading-relaxed text-[#FDEBD2] backdrop-blur-xs">
+              {activeBanner.description}
+            </p>
+          </div>
+
+          {/* Lower-Left Horizontal Artistic Theme Title Typography */}
+          <div className="pointer-events-none absolute bottom-5 left-6 z-20 max-w-[50%]">
+            <div className="text-[10px] font-black tracking-[0.26em] text-[#FDE68A]/90 uppercase drop-shadow-sm">
+              {themeMeta.englishTagline}
+            </div>
+            <div
+              className="my-1.5 h-[2px] w-56 rounded-full"
+              style={{ backgroundImage: themeMeta.accentBarGradientCss }}
+            />
+            <h2
+              className="bg-clip-text font-serif text-3xl font-black tracking-wide text-transparent sm:text-4xl xl:text-5xl"
+              style={{
+                backgroundImage: themeMeta.titleGradientCss,
+                filter: `drop-shadow(${themeMeta.outlineShadowCss})`,
+              }}
+            >
+              {themeMeta.artTitle}
+            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-0.5 text-[11px] font-black backdrop-blur-xs ${themeMeta.pillClass}`}
+              >
+                {themeMeta.featuredLabel}
+              </span>
+            </div>
+          </div>
+
+          {/* Bottom-Right Consolidated Action Dock (Buttons, Odds & History) */}
+          <div className="absolute right-5 bottom-5 z-30 flex max-w-md flex-col items-end gap-2.5 rounded-3xl border border-[#FEF08A]/45 bg-[#23140E]/82 p-3.5 text-white backdrop-blur-md shadow-2xl">
+            {/* Compact Pity, Odds & History Trigger Strip */}
+            <div className="flex flex-wrap items-center justify-end gap-1.5 text-[11px] font-black">
+              <span className="tabular-nums rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[#FEF08A]">
+                已垫 ★3：{threeStarPityCount} / 40
+              </span>
+              {bannerOdds.tierSummary
+                .filter((t) => t.inPool && t.rarity >= 2)
+                .map((t) => (
+                  <span
+                    key={t.rarity}
+                    className="tabular-nums rounded-full bg-white/15 px-2.5 py-1 text-[#FFFDF9]"
+                  >
+                    ★{t.rarity} {t.ratePct}%
+                  </span>
                 ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setShowOddsModal(true);
+                }}
+                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border border-[#FEF08A]/80 bg-[#FFFDF9] px-3 py-1 text-[#5C3D2E] hover:bg-[#FEF9C3]"
+              >
+                <Eye className="h-3.5 w-3.5 text-[#E11D48]" />
+                <span>卡池详情与概率</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setShowHistoryModal(true);
+                }}
+                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border border-white/25 bg-[#3B261A]/90 px-2.5 py-1 text-[#FDEBD2] hover:bg-[#5C3D2E]"
+              >
+                <ScrollText className="h-3.5 w-3.5 text-[#FBBF24]" />
+                <span>招募记录 ({recentHistory.length})</span>
+              </button>
             </div>
 
+            {/* Draw / Unlock Action Row */}
             {isLocked ? (
-              <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-[#FCA5A5] bg-[#FFF5F5] px-6 py-7 text-center">
-                <Lock className="h-8 w-8 text-[#DC2626]" />
-                <p className="text-sm font-black text-[#991B1B]">该限时 UP 卡池尚未解锁</p>
-                <p className="text-xs font-semibold text-[#B45309]">
-                  消耗 {activeBanner.unlockTicketCost} 张卡池解锁券即可开启本期招募
-                </p>
+              <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FCA5A5]/45 bg-[#450A0A]/65 px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#FECACA]">
+                  <Lock className="h-4 w-4 shrink-0 text-[#F87171]" />
+                  <span>需消耗 {activeBanner.unlockTicketCost} 张解锁券开启本期卡池</span>
+                </div>
                 <button
                   type="button"
                   onClick={handleUnlock}
-                  className="dessert-btn-jelly dessert-btn-shine cursor-pointer rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-6 py-2 text-sm font-black text-[#5C3D2E] shadow-md"
+                  className="dessert-btn-jelly dessert-btn-shine cursor-pointer rounded-2xl border-2 border-[#FACC15] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-4 py-2 text-xs font-black text-[#451A03] shadow-md"
                 >
-                  使用 1 张解锁券开启卡池
+                  使用 1 张解锁券开启
                 </button>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2.5">
+                <span className="mr-auto flex items-center gap-1 rounded-xl bg-black/35 px-2.5 py-1 text-[11px] font-bold text-[#FDE68A]">
+                  <Coins className="h-3.5 w-3.5 text-[#FBBF24]" />
+                  <span className="tabular-nums">{saveData.progressionTokens}</span> 代币
+                </span>
                 <button
                   type="button"
                   onClick={() => handlePull(1)}
-                  className="dessert-btn-jelly cursor-pointer rounded-2xl border-3 border-[#E59856] bg-[#FFF8EC] px-5 py-2.5 text-sm font-black text-[#5C3D2E] shadow-sm hover:bg-[#FDEBD2]"
+                  className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#E59856] bg-[#FFF8EC] px-4 py-2 text-xs font-black text-[#5C3D2E] shadow-md hover:bg-[#FDEBD2]"
                 >
-                  单抽 · {activeBanner.singlePullCost} 代币
+                  单抽 · {activeBanner.singlePullCost}
                 </button>
                 <button
                   type="button"
                   onClick={() => handlePull(10)}
-                  className="dessert-btn-jelly dessert-btn-shine cursor-pointer rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] px-6 py-2.5 text-sm font-black text-[#5C3D2E] shadow-md"
+                  className="dessert-btn-jelly dessert-btn-shine cursor-pointer rounded-2xl border-3 border-[#FACC15] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] px-5 py-2 text-xs font-black text-[#451A03] shadow-lg"
                 >
-                  十连招募 · {activeBanner.tenPullCost} 代币
+                  十连招募 · {activeBanner.tenPullCost}
                 </button>
-                <span className="flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
-                  <Coins className="h-3.5 w-3.5 text-[#D97706]" />
-                  当前持有 {saveData.progressionTokens} 甜点代币
-                </span>
               </div>
             )}
-
-            {pullResult && (
-              <div className="rounded-3xl border-2 border-[#E59856] bg-[#FFFBEB] p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#5C3D2E]">
-                    <Sparkles className="h-4 w-4 text-[#D97706]" />
-                    招募结果 · 本次共鸣 {pullResult.records.length} 位
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-black">
-                    <span className="rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[#047857]">
-                      返还代币 +{pullResult.refundedTokens}
-                    </span>
-                    <span className="rounded-full bg-[#F3E8FF] px-2 py-0.5 text-[#6B21A8]">
-                      获得晶核 +{pullResult.gainedSparkTokens}
-                    </span>
-                    {Object.entries(pullResult.bonusMaterials).map(([materialId, quantity]) => (
-                      <span
-                        key={materialId}
-                        className="flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2 py-0.5 text-[#9A5B25]"
-                      >
-                        <img
-                          src={UI_MATERIAL_ICONS[materialId] ?? getMaterial(materialId)?.iconUrl ?? ''}
-                          alt=""
-                          className="h-3.5 w-3.5 object-contain"
-                          draggable={false}
-                        />
-                        {getMaterial(materialId)?.name ?? materialId} ×{quantity}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {pullResult.records.map((record) => {
-                    const operator = operatorFor(record.operatorId);
-                    const status = recordStatus(record);
-                    return (
-                      <div
-                        key={record.id}
-                        className={`flex items-center gap-2.5 rounded-2xl border-2 p-2.5 ${
-                          record.rarity === 3
-                            ? 'border-[#F59E0B] bg-[#FEF3C7]/60'
-                            : 'border-[#F3E1CC] bg-[#FFFDF9]'
-                        }`}
-                      >
-                        {operator ? (
-                          <OperatorAvatar visual={operator.visual} name={operator.name} size={44} />
-                        ) : (
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FDEBD2] text-lg font-black text-[#9A5B25]">
-                            ?
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate text-xs font-black text-[#4A3728]">
-                              {operator?.name ?? record.operatorId}
-                            </span>
-                            <RarityStars rarity={record.rarity} />
-                          </div>
-                          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-black ${status.tone}`}>
-                            {status.label}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="border-t-2 border-[#F3E1CC] pt-3">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black text-[#8C6D56]">
-                <ScrollText className="h-4 w-4 text-[#D97706]" />
-                最近招募记录（{recentHistory.length}）
-              </h3>
-              <div className="dessert-scroll flex max-h-48 flex-col gap-1.5 overflow-y-auto pr-1">
-                {recentHistory.length === 0 && (
-                  <p className="rounded-xl bg-[#FFF8EE] px-3 py-2 text-[11px] font-semibold text-[#9A5B25]">
-                    还没有招募记录，先去抽一发试试手气吧~
-                  </p>
-                )}
-                {recentHistory.map((record) => {
-                  const operator = operatorFor(record.operatorId);
-                  const status = recordStatus(record);
-                  return (
-                    <div
-                      key={record.id}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-[#FFF8EE] px-3 py-1.5"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <RarityStars rarity={record.rarity} />
-                        <span className="truncate text-[11px] font-black text-[#4A3728]">
-                          {operator?.name ?? record.operatorId}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-[10px] font-bold text-[#9A5B25]">{status.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        </div>
+          </div>
+        </section>
       </main>
 
       {/* ────────────────── SHOP TAB ────────────────── */}
       <main
-        className={`dessert-scroll mx-auto w-full max-w-6xl flex-1 overflow-y-auto p-6 ${
+        className={`dessert-scroll mx-auto w-full max-w-[94rem] flex-1 overflow-y-auto px-5 pb-6 pt-3 ${
           tab === 'shop' ? '' : 'hidden'
         }`}
       >
@@ -816,7 +683,23 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
         </div>
       </main>
 
-      {/* Modals */}
+      {/* Modals & Gacha Ceremony */}
+      {pullResult && (
+        <GachaRecruitOverlay
+          result={pullResult}
+          banner={activeBanner}
+          voiceLanguage={saveData.voiceLanguage}
+          operatorCatalog={OPERATORS}
+          onClose={() => setPullResult(null)}
+        />
+      )}
+
+      <GachaHistoryModal
+        isOpen={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
+        records={recentHistory}
+      />
+
       <GachaOddsModal
         isOpen={showOddsModal}
         onClose={() => setShowOddsModal(false)}
@@ -1166,14 +1049,109 @@ function ShopPurchaseModal({
           >
             取消
           </button>
+            <button
+              type="button"
+              disabled={!canAfford}
+              onClick={() => onConfirm(qty)}
+              className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-5 py-2 text-xs font-black text-[#5C3D2E] shadow-xs disabled:opacity-45"
+            >
+              确认兑换
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+/* ────────────────── Gacha History Drawer Modal ────────────────── */
+
+function GachaHistoryModal({
+  isOpen,
+  onClose,
+  records,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  records: GachaPullRecord[];
+}) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc, { capture: true });
+    return () => window.removeEventListener('keydown', handleEsc, { capture: true });
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B261A]/55 p-4 backdrop-blur-xs"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="最近招募记录"
+        className="animate-dessert-pop flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border-3 border-[#E59856] bg-[#FFFDF9] shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <ScrollText className="h-4.5 w-4.5 text-[#D97706]" />
+            <h2 className="text-base font-black text-[#4A3728]">
+              最近招募记录（{records.length}）
+            </h2>
+          </div>
           <button
             type="button"
-            disabled={!canAfford}
-            onClick={() => onConfirm(qty)}
-            className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-5 py-2 text-xs font-black text-[#5C3D2E] shadow-xs disabled:opacity-45"
+            onClick={() => {
+              soundManager.playUiClick();
+              onClose();
+            }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#E6CDB2] bg-white text-[#785A43]"
           >
-            确认兑换
+            <X className="h-4 w-4" />
           </button>
+        </div>
+
+        <div className="dessert-scroll-subtle flex flex-col gap-2 overflow-y-auto p-5">
+          {records.length === 0 ? (
+            <p className="rounded-2xl bg-[#FFF8EE] px-4 py-3 text-xs font-semibold text-[#9A5B25]">
+              还没有招募记录，先在右下角抽一发试试手气吧~
+            </p>
+          ) : (
+            records.map((record) => {
+              const operator = operatorFor(record.operatorId);
+              const status = recordStatus(record);
+              return (
+                <div
+                  key={record.id}
+                  className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2 ${
+                    record.rarity === 3
+                      ? 'border-[#F59E0B] bg-[#FEF3C7]/60'
+                      : 'border-[#F3E1CC] bg-[#FFF8EE]'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <RarityStars rarity={record.rarity} />
+                    <span className="truncate text-xs font-black text-[#4A3728]">
+                      {operator?.name ?? record.operatorId}
+                    </span>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-black ${status.tone}`}>
+                    {status.label}
+                  </span>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

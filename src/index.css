@@ -233,12 +233,132 @@ body,
   animation: dessert-shine-sweep 4.5s ease-in-out infinite;
 }
 
+/* Gacha Gift-Box & Hero Poster Keyframes */
+@keyframes gacha-box-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.72) rotate(-5deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.06) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-gacha-box-drop {
+  animation: gacha-box-drop 0.45s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes gacha-box-shake-open {
+  0% {
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+  20% {
+    transform: scale(1.08) rotate(-7deg);
+    filter: brightness(1.18);
+  }
+  42% {
+    transform: scale(1.14) rotate(7deg);
+    filter: brightness(1.38);
+  }
+  65% {
+    transform: scale(1.22) rotate(-3deg);
+    filter: brightness(1.75) drop-shadow(0 0 28px rgba(250, 204, 21, 0.95));
+  }
+  100% {
+    transform: scale(1.42) rotate(0deg);
+    opacity: 0;
+    filter: brightness(2.2);
+  }
+}
+
+.animate-gacha-box-open {
+  animation: gacha-box-shake-open 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes gacha-burst-ring {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.3);
+  }
+}
+
+.animate-gacha-burst-ring {
+  animation: gacha-burst-ring 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes gacha-rays-spin {
+  0% {
+    transform: rotate(0deg) scale(0.98);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.98);
+  }
+}
+
+.animate-gacha-rays-spin {
+  animation: gacha-rays-spin 18s linear infinite;
+}
+
+@keyframes gacha-portrait-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+    filter: brightness(1.65) saturate(0.7);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.12) saturate(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+.animate-gacha-portrait-reveal {
+  animation: gacha-portrait-reveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gacha-poster-float {
+  0%,
+  100% {
+    transform: scale(1.01) translateY(0px);
+  }
+  50% {
+    transform: scale(1.022) translateY(-4px);
+  }
+}
+
+.animate-gacha-poster-float {
+  animation: gacha-poster-float 7s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-dessert-float,
   .animate-dessert-twinkle,
   .animate-dessert-seal,
   .animate-dessert-pop,
   .animate-dessert-wallpaper,
+  .animate-gacha-box-drop,
+  .animate-gacha-box-open,
+  .animate-gacha-burst-ring,
+  .animate-gacha-rays-spin,
+  .animate-gacha-portrait-reveal,
+  .animate-gacha-poster-float,
   .dessert-skill-ready,
   .dessert-btn-shine-auto::after {
     animation: none !important;

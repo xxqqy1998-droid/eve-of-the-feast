@@ -12,6 +12,7 @@ import {
   importStageJson,
   validateStageDef,
 } from '../../data/stageEditor';
+import { GachaRecruitOverlay } from '../GachaRecruitOverlay';
 import { ShopAndGachaView } from '../ShopAndGachaView';
 import { StageWorkbenchView } from '../StageWorkbenchView';
 import { HomeView } from '../HomeView';
@@ -80,7 +81,83 @@ describe('ShopAndGachaView', () => {
       expect(html).toContain(item.name);
     }
     expect(html).toContain('经验糖粒');
-    expect(html).toContain('最近招募记录');
+    expect(html).toContain('招募记录');
+    expect(html).toContain('SUNLIT PATISSERIE');
+  });
+
+  it('renders single and ten-pull food gift box ceremonies with rarity-tiered boxes', () => {
+    const singleHtml = renderToStaticMarkup(
+      createElement(GachaRecruitOverlay, {
+        banner: DEFAULT_BANNERS[2],
+        voiceLanguage: 'zh',
+        operatorCatalog: OPERATORS,
+        onClose: noop,
+        result: {
+          spentTokens: 180,
+          refundedTokens: 0,
+          gainedSparkTokens: 0,
+          bonusMaterials: {},
+          records: [
+            {
+              id: 'pull-1',
+              timestamp: 100,
+              bannerId: DEFAULT_BANNERS[2].id,
+              operatorId: 'op-sera',
+              rarity: 3,
+              isNew: true,
+              convertedPotential: false,
+              refundedTokens: 0,
+              overflowSparkTokens: 0,
+            },
+          ],
+        },
+      }),
+    );
+    expect(singleHtml).toContain('单份风味礼盒已送达');
+    expect(singleHtml).toContain('皇家金箔尊享甜品匣');
+    expect(singleHtml).toContain('直达新伙伴 / ★3 礼盒');
+
+    const tenPullHtml = renderToStaticMarkup(
+      createElement(GachaRecruitOverlay, {
+        banner: DEFAULT_BANNERS[0],
+        voiceLanguage: 'zh',
+        operatorCatalog: OPERATORS,
+        onClose: noop,
+        result: {
+          spentTokens: 1000,
+          refundedTokens: 45,
+          gainedSparkTokens: 0,
+          bonusMaterials: {},
+          records: [
+            {
+              id: 'p1',
+              timestamp: 1,
+              bannerId: DEFAULT_BANNERS[0].id,
+              operatorId: 'op-croissant',
+              rarity: 1,
+              isNew: false,
+              convertedPotential: true,
+              refundedTokens: 15,
+              overflowSparkTokens: 0,
+            },
+            {
+              id: 'p2',
+              timestamp: 2,
+              bannerId: DEFAULT_BANNERS[0].id,
+              operatorId: 'op-strawberry',
+              rarity: 2,
+              isNew: true,
+              convertedPotential: false,
+              refundedTokens: 0,
+              overflowSparkTokens: 0,
+            },
+          ],
+        },
+      }),
+    );
+    expect(tenPullHtml).toContain('十份风味礼盒已送达');
+    expect(tenPullHtml).toContain('牛皮烘焙小食盒');
+    expect(tenPullHtml).toContain('草莓奶油缎带礼盒');
   });
 
   it('keeps the gacha roster playable and priced for every default banner', () => {
