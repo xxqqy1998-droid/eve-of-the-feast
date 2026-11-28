@@ -101,15 +101,34 @@ export class DessertBoardRenderer {
     };
   }
 
+  private computeTargetResolution(displayWidth: number): number {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const { width } = this.getLogicalSize();
+    const cssScale = displayWidth > 0 ? Math.max(1, displayWidth / width) : 1;
+    return Math.min(4, Math.max(2, dpr * cssScale));
+  }
+
+  public syncDisplayResolution(displayCssWidth: number): void {
+    if (!this.initialized || this.destroyed) return;
+    const { width, height } = this.getLogicalSize();
+    const targetRes = this.computeTargetResolution(displayCssWidth);
+    if (Math.abs(this.app.renderer.resolution - targetRes) < 0.08) return;
+    this.app.renderer.resize(width, height, targetRes);
+    const canvas = this.app.canvas;
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+  }
+
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
+    const initialResolution = this.computeTargetResolution(containerEl.clientWidth);
     const [, rigBundles] = await Promise.all([
       this.app.init({
         width,
         height,
         backgroundAlpha: 0,
         antialias: true,
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        resolution: initialResolution,
         autoDensity: true,
       }),
       preloadBattleRigs(this.assetScope, this.squadIds),
@@ -156,6 +175,7 @@ export class DessertBoardRenderer {
 
     this.drawStaticBoard();
     this.initialized = true;
+    this.syncDisplayResolution(containerEl.clientWidth);
   }
 
   public destroy(): void {

@@ -112,10 +112,12 @@ export function BattleView({
       const availW = Math.max(360, el.clientWidth - 20);
       const availH = Math.max(240, el.clientHeight - 16);
       const scale = Math.min(availW / logicalW, availH / logicalH);
+      const nextW = Math.round(logicalW * scale);
       setBoardBoxSize({
-        w: Math.round(logicalW * scale),
+        w: nextW,
         h: Math.round(logicalH * scale),
       });
+      rendererRef.current?.syncDisplayResolution(nextW);
     };
     updateSize();
     if (typeof ResizeObserver === 'undefined') return;
@@ -894,54 +896,90 @@ export function BattleView({
                 </div>
               </div>
             )}
+          </div>
+        </div>
 
-            {/* Selected Operator Arknights-style Translucent Floating Action Panel */}
-            {selectedOperator && !deployPreview?.lockedTile && (() => {
-              const opCard = snapshot.cards.find((c) => c.operatorId === selectedOperator.def.id);
-              const baseCost = opCard?.effectiveCost ?? selectedOperator.computedStats.cost.final;
-              const refundAmount = Math.floor(
-                baseCost * selectedOperator.computedStats.retreatRefundRate.final,
-              );
-              const cs = selectedOperator.computedStats;
-              return (
-              <aside
-                onPointerDown={(e) => e.stopPropagation()}
-                style={getTileAnchoredStyle(
-                  selectedOperator.gridX,
-                  selectedOperator.gridY,
-                  stage,
-                )}
-                className="pointer-events-auto absolute w-72 rounded-3xl border-2 border-[#E2C7A8]/90 bg-[#FFFDF9]/85 p-3 shadow-xl backdrop-blur-md"
+        {/* Arknights-Style Side Large Operator Showcase Drawer (Right Side with Translucent Gradient & Portrait) */}
+        {selectedOperator && !deployPreview?.lockedTile && (() => {
+          const opCard = snapshot.cards.find((c) => c.operatorId === selectedOperator.def.id);
+          const baseCost = opCard?.effectiveCost ?? selectedOperator.computedStats.cost.final;
+          const refundAmount = Math.floor(
+            baseCost * selectedOperator.computedStats.retreatRefundRate.final,
+          );
+          const cs = selectedOperator.computedStats;
+          const hpPct =
+            selectedOperator.maxHp > 0
+              ? Math.min(100, Math.max(0, (selectedOperator.hp / selectedOperator.maxHp) * 100))
+              : 0;
+          return (
+            <aside
+              key={selectedOperator.instanceId}
+              onPointerDown={(e) => e.stopPropagation()}
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(255, 250, 242, 0.90) 0%, rgba(252, 234, 206, 0.84) 55%, rgba(246, 209, 165, 0.78) 100%)',
+              }}
+              className="animate-dessert-pop pointer-events-auto absolute inset-y-3 right-3 z-35 flex w-[27.5rem] max-w-[44vw] flex-col overflow-hidden rounded-3xl border-3 border-[#E59856]/90 shadow-[0_18px_48px_rgba(74,55,40,0.28)] backdrop-blur-md"
+            >
+              {/* Soft Ambient Corner Glow */}
+              <div className="pointer-events-none absolute -top-14 -right-14 h-56 w-56 rounded-full bg-[#FEF08A]/45 blur-3xl" />
+
+              {/* Right Standing Portrait Layer */}
+              <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[66%] items-end justify-center overflow-hidden pt-5 pr-1">
+                <div className="absolute right-4 bottom-4 h-64 w-64 rounded-full bg-gradient-to-t from-[#FAD6A5]/55 via-[#FEF08A]/30 to-transparent blur-2xl" />
+                <OperatorPortrait
+                  visual={selectedOperator.def.visual}
+                  name={selectedOperator.def.name}
+                  className="max-h-[95%] w-auto object-contain opacity-95 drop-shadow-[0_16px_26px_rgba(74,55,40,0.24)]"
+                  fallbackSize={200}
+                />
+              </div>
+
+              {/* Close Button Top-Right */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setSelectedOpId(null);
+                }}
+                className="dessert-chip-pill absolute top-3 right-3 z-30 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9]/92 text-[#785A43] shadow-xs hover:border-[#E59856] hover:text-[#4A3728]"
+                title="关闭信息看板 (Esc)"
               >
-                {/* Compact Header with Retreat Button */}
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF4E6]/90 p-0.5">
-                      <OperatorAvatar
-                        visual={selectedOperator.def.visual}
-                        name={selectedOperator.def.name}
-                        size={34}
+                <X className="h-4 w-4" />
+              </button>
+
+              {/* Left Translucent Readable Controls Column */}
+              <div
+                className="dessert-scroll-subtle relative z-10 flex h-full w-[64%] flex-col gap-2.5 overflow-y-auto py-4 pr-7 pl-4"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(255, 251, 245, 0.93) 0%, rgba(255, 251, 245, 0.82) 68%, rgba(255, 251, 245, 0.25) 90%, rgba(255, 251, 245, 0) 100%)',
+                }}
+              >
+                {/* Operator Identity Header */}
+                <div className="border-b-2 border-[#EEDCC5]/80 pb-2.5">
+                  <div className="mb-1.5 flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E6CDB2] bg-[#FFF8EC] px-2 py-0.5 text-[10px] font-black text-[#9A5B25]">
+                      <img
+                        src={getRoleBadgeIcon(selectedOperator.def.role)}
+                        alt=""
+                        className="h-3.5 w-3.5 object-contain"
+                        draggable={false}
                       />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="truncate text-xs font-extrabold text-[#4A3728]">
-                          {selectedOperator.def.name}
-                        </span>
-                        <span className="shrink-0 rounded-md bg-[#FDEBD2]/90 px-1 py-0.5 text-[9px] font-bold text-[#9A5B25]">
-                          {ROLE_SHORT_LABELS[selectedOperator.def.role]}
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-semibold text-[#785A43]">
-                        HP <span className={getToneTextClass(cs.maxHp.tone)}>{selectedOperator.hp}/{selectedOperator.maxHp}</span> · 阻挡{' '}
-                        <span className={getToneTextClass(cs.blockCount.tone)}>
-                          {selectedOperator.blockedEnemyIds.length}/{cs.blockCount.final}
-                        </span>
-                      </div>
-                    </div>
+                      {ROLE_SHORT_LABELS[selectedOperator.def.role]}
+                    </span>
+                    <span className="rounded-full bg-[#FDEBD2]/90 px-2 py-0.5 text-[10px] font-extrabold text-[#785A43]">
+                      朝向 {DIRECTION_LABELS[selectedOperator.direction]}
+                    </span>
+                    <span className="rounded-full bg-white/85 px-1.5 py-0.5 text-[9px] font-bold text-[#8C6D56]">
+                      #{selectedOperator.deployOrder}
+                    </span>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="truncate text-xl font-black text-[#4A3728]">
+                      {selectedOperator.def.name}
+                    </h2>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -949,65 +987,83 @@ export function BattleView({
                         handleRetreat(selectedOperator.instanceId);
                       }}
                       title={`撤退干员（返还 ${refundAmount} 费用 · 再部署 ${cs.redeployTime.final}s）`}
-                      className="flex cursor-pointer items-center gap-1 rounded-xl border border-[#FDA4AF] bg-[#FFF1F2]/90 px-2 py-1 text-[10px] font-extrabold text-[#BE123C] transition hover:bg-[#FFE4E6] active:scale-95"
+                      className="dessert-chip-pill flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-[#FDA4AF] bg-[#FFF1F2]/95 px-2.5 py-1 text-[11px] font-black text-[#BE123C] shadow-2xs hover:bg-[#FFE4E6]"
                     >
-                      <Undo2 className="h-3 w-3" />
+                      <Undo2 className="h-3.5 w-3.5" />
                       撤退 +{refundAmount}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        setSelectedOpId(null);
-                      }}
-                      className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F7E3CC]/80"
-                    >
-                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Real-Time StatPipeline Strip (Green = Buff, Red = Debuff) */}
-                <div className="tabular-nums mb-2 rounded-xl bg-[#FFF6EA]/90 px-2.5 py-1.5 text-[10px] font-bold text-[#6B4F3B]">
-                  <div className="flex items-center justify-between gap-1">
+                {/* HP & Block Bar */}
+                <div className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/88 px-3 py-2 shadow-2xs">
+                  <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#6B4F3B]">
                     <span>
-                      攻 <strong className={getToneTextClass(cs.atk.tone)}>{cs.atk.final}</strong>
+                      生命 <strong className={getToneTextClass(cs.maxHp.tone)}>{selectedOperator.hp}</strong>/{selectedOperator.maxHp}
                     </span>
                     <span>
-                      防 <strong className={getToneTextClass(cs.def.tone)}>{cs.def.final}</strong>
+                      阻挡{' '}
+                      <strong className={getToneTextClass(cs.blockCount.tone)}>
+                        {selectedOperator.blockedEnemyIds.length}/{cs.blockCount.final}
+                      </strong>
                     </span>
-                    <span>
-                      抗 <strong className={getToneTextClass(cs.res.tone)}>{cs.res.final}</strong>
-                    </span>
-                    <span>
-                      速 <strong className={getToneTextClass(cs.aspd.tone)}>{cs.aspd.final}</strong>
-                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3E1CC]">
+                    <div
+                      className={`h-full rounded-full transition-all duration-150 ${
+                        hpPct <= 35
+                          ? 'bg-gradient-to-r from-[#FB7185] to-[#E11D48]'
+                          : 'bg-gradient-to-r from-[#34D399] to-[#10B981]'
+                      }`}
+                      style={{ width: `${hpPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Compact Combat Stats Matrix */}
+                <div className="tabular-nums rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/88 p-2.5 shadow-2xs">
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-[#6B4F3B]">
+                    <div className="flex items-center justify-between rounded-xl bg-[#FFF6EA] px-2.5 py-1">
+                      <span>攻击力</span>
+                      <strong className={getToneTextClass(cs.atk.tone)}>{cs.atk.final}</strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-[#FFF6EA] px-2.5 py-1">
+                      <span>物理防御</span>
+                      <strong className={getToneTextClass(cs.def.tone)}>{cs.def.final}</strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-[#FFF6EA] px-2.5 py-1">
+                      <span>法术抗性</span>
+                      <strong className={getToneTextClass(cs.res.tone)}>{cs.res.final}%</strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-[#FFF6EA] px-2.5 py-1">
+                      <span>攻速 / 再部署</span>
+                      <span>
+                        <strong className={getToneTextClass(cs.aspd.tone)}>{cs.aspd.final}</strong>
+                        <span className="mx-0.5 text-[#C4A484]">/</span>
+                        <strong className={getToneTextClass(cs.redeployTime.tone)}>{cs.redeployTime.final}s</strong>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex justify-end">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.currentTarget.blur();
                         setShowStatBreakdown((prev) => !prev);
                       }}
-                      className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[9px] font-black transition ${
+                      className={`dessert-chip-pill cursor-pointer rounded-lg border px-2 py-0.5 text-[10px] font-black ${
                         showStatBreakdown
                           ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
                           : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#9A5B25] hover:border-[#F59E0B]'
                       }`}
                     >
-                      {showStatBreakdown ? '收起明细' : '属性明细'}
+                      {showStatBreakdown ? '收起加成明细' : '查看属性加成明细'}
                     </button>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[9px] font-semibold text-[#8C6D56]">
-                    <span>
-                      再部署 <strong className={getToneTextClass(cs.redeployTime.tone)}>{cs.redeployTime.final}s</strong>
-                    </span>
-                    <span>{DIRECTION_LABELS[selectedOperator.direction]}</span>
-                    <span>部署顺位 #{selectedOperator.deployOrder}</span>
                   </div>
                 </div>
 
                 {showStatBreakdown && (
-                  <div className="mb-2 max-h-36 overflow-y-auto pr-0.5">
+                  <div className="dessert-scroll-subtle max-h-32 overflow-y-auto rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/92 p-1.5">
                     <StatBreakdownList
                       compact
                       details={[
@@ -1026,14 +1082,14 @@ export function BattleView({
 
                 {/* Active Buff Badges */}
                 {selectedOperator.buffs.length > 0 && (
-                  <div className="mb-2 flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1">
                     {selectedOperator.buffs.map((buff) => (
                       <span
                         key={buff.id}
                         className="tabular-nums inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold text-[#4A3728]"
                         style={{
                           borderColor: buff.color,
-                          backgroundColor: `${buff.color}22`,
+                          backgroundColor: `${buff.color}28`,
                         }}
                       >
                         <span
@@ -1046,8 +1102,8 @@ export function BattleView({
                   </div>
                 )}
 
-                {/* Multi-skill Action Buttons */}
-                <div className="space-y-1.5">
+                {/* Multi-Skill Control Cards (Anchored cleanly at lower column) */}
+                <div className="mt-auto space-y-2 pt-1">
                   {selectedOperator.skills.map((skill, index) => {
                     const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
                     const progressPct = skill.isActive
@@ -1062,16 +1118,16 @@ export function BattleView({
                           e.currentTarget.blur();
                           handleActivateSkill(selectedOperator.instanceId, index);
                         }}
-                        className={`w-full rounded-2xl border-2 p-2 text-left transition ${
+                        className={`w-full rounded-2xl border-2 p-2.5 text-left backdrop-blur-xs transition ${
                           ready
                             ? 'dessert-btn-jelly dessert-btn-shine dessert-skill-ready cursor-pointer border-[#D97706] bg-[#FEF08A]/95 hover:bg-[#FDE047]'
                             : skill.isActive
-                              ? 'cursor-default border-[#FB7185]/80 bg-[#FFF1F2]/90'
-                              : 'cursor-not-allowed border-[#EEDCC5]/85 bg-[#FFF8EE]/85'
+                              ? 'cursor-default border-[#FB7185]/85 bg-[#FFF1F2]/92'
+                              : 'cursor-not-allowed border-[#EEDCC5]/90 bg-[#FFFDF9]/90'
                         }`}
                       >
                         <div className="mb-1 flex items-center justify-between gap-1.5">
-                          <span className="flex items-center gap-1.5 text-[11px] font-extrabold text-[#4A3728]">
+                          <span className="flex items-center gap-1.5 text-xs font-black text-[#4A3728]">
                             {skill.def.iconUrl ? (
                               <img
                                 src={skill.def.iconUrl}
@@ -1081,13 +1137,13 @@ export function BattleView({
                               />
                             ) : (
                               <Sparkles
-                                className={`h-3.5 w-3.5 ${ready ? 'text-[#D97706]' : 'text-[#F59E0B]'}`}
+                                className={`h-4 w-4 ${ready ? 'text-[#D97706]' : 'text-[#F59E0B]'}`}
                               />
                             )}
                             {skill.def.name}
                           </span>
                           <span
-                            className={`text-[10px] font-extrabold ${
+                            className={`text-[10px] font-black ${
                               ready
                                 ? 'text-[#B45309]'
                                 : skill.isActive
@@ -1102,10 +1158,10 @@ export function BattleView({
                                 : `${Math.floor(skill.sp)}/${skill.def.maxSp}`}
                           </span>
                         </div>
-                        <p className="mb-1.5 text-[10px] leading-tight text-[#785A43]">
+                        <p className="mb-1.5 text-[10px] leading-snug text-[#785A43]">
                           {skill.def.description}
                         </p>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]/80">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]/85">
                           <div
                             className="h-full rounded-full transition-all"
                             style={{
@@ -1122,11 +1178,10 @@ export function BattleView({
                     );
                   })}
                 </div>
-              </aside>
-              );
-            })()}
-          </div>
-        </div>
+              </div>
+            </aside>
+          );
+        })()}
 
         {/* Sandbox Debug Panel (left side drawer) */}
         {showDebugPanel && (

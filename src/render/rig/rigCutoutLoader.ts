@@ -1,6 +1,16 @@
-import { Texture } from 'pixi.js';
+import { ImageSource, Texture } from 'pixi.js';
 import type { RigPartAssetEntry } from './croissantPlaceholderTextures';
 import type { ExpressionMood } from './types';
+
+function createCrispTexture(img: HTMLImageElement): Texture {
+  return new Texture({
+    source: new ImageSource({
+      resource: img,
+      autoGenerateMipmaps: true,
+      scaleMode: 'linear',
+    }),
+  });
+}
 
 export type RigAssetImporter = () => Promise<{ default: string }>;
 
@@ -52,7 +62,7 @@ export async function loadCharacterRigBundle(
       partSpecs.map(async ([partId, importUrl]) => {
         const mod = await importUrl();
         const img = await loadImageElement(mod.default);
-        const texture = Texture.from(img);
+        const texture = createCrispTexture(img);
         return [
           partId,
           {
@@ -68,7 +78,7 @@ export async function loadCharacterRigBundle(
       exprSpecs.map(async ([mood, importUrl]) => {
         const mod = await importUrl();
         const img = await loadImageElement(mod.default);
-        return [mood, Texture.from(img)] as const;
+        return [mood, createCrispTexture(img)] as const;
       }),
     ),
   ]);
