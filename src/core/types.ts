@@ -44,6 +44,8 @@ export interface BattleSquadMember {
   operatorId: string;
   overrides?: OperatorRentalOverride;
   modifiers?: StatModifier[];
+  /** Equipped skill definitions in deployment order, with progression already applied. */
+  equippedSkills?: SkillDef[];
   /** Whether deploying this unit counts toward global deploymentLimit (false reserved for summons) */
   countsTowardDeployLimit?: boolean;
 }

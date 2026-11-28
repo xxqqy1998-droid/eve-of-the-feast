@@ -1,0 +1,191 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BattleEngine } from '../../core/BattleEngine';
+import { computeOperatorStats } from '../../core/StatPipeline';
+import { ARCHETYPES, BASE_CLASSES, getArchetype, getArchetypesByBaseClass, getBaseClass } from '../archetypes';
+import { createContentRegistry, defaultContentRegistry } from '../contentRegistry';
+import { getMaterial, getMaterialsByRank, MATERIALS } from '../materials';
+import { OPERATORS, OPERATOR_MAP } from '../operators';
+import {
+  buildBattleSquadMember,
+  buildGrowthModifiers,
+  createDefaultOperatorGrowth,
+  equipSkills,
+  gainTrust,
+  getLevelCap,
+  giveTrustGift,
+  levelUpOperator,
+  promoteOperator,
+  rankUpSkill,
+  upgradeMastery,
+  upgradeModule,
+} from '../progression';
+import { clearSaveData, CURRENT_SAVE_VERSION, loadSaveData, writeSaveData } from '../saveStore';
+import { SANDBOX_STAGE, STAGES } from '../stages';
+
+const croissant = OPERATOR_MAP['op-croissant'];
+
+describe('content registry', () => {
+  it('links built-in operators to archetypes and base classes', () => {
+    expect(BASE_CLASSES).toHaveLength(8);
+    expect(getBaseClass('specialist')?.englishName).toBe('Specialist');
+    expect(getArchetypesByBaseClass('specialist').map(({ id }) => id)).toEqual([
+      'specialist-pusher', 'specialist-executor',
+    ]);
+    for (const archetype of ARCHETYPES) {
+      expect(getBaseClass(archetype.baseClassId)).toBeDefined();
+    }
+    for (const operator of OPERATORS) {
+      const archetype = getArchetype(operator.archetypeId!);
+      expect(archetype?.baseClassId).toBe(operator.role);
+      expect(archetype?.deployType).toBe(operator.deployType);
+      expect(operator.eliteMax).toBe(2);
+      expect(operator.growth?.hpPerLevel).toBeGreaterThan(0);
+      expect(defaultContentRegistry.getOperator(operator.id)).toBe(operator);
+      expect(defaultContentRegistry.getOperatorsByRole(operator.role)).toContain(operator);
+      expect(defaultContentRegistry.getOperatorsByArchetype(archetype!.id)).toContain(operator);
+    }
+    expect(defaultContentRegistry.list('stage')).toEqual(STAGES);
+    expect(defaultContentRegistry.list('material')).toEqual(MATERIALS);
+    for (const rank of [1, 2, 3, 4] as const) {
+      expect(getMaterialsByRank(rank).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('registers mod metadata and records conflicts without replacing registrants', () => {
+    const registry = createContentRegistry();
+    const baseClass = { ...getBaseClass('specialist')!, id: 'test-mod:trickster' };
+    const archetype = { ...getArchetype('specialist-pusher')!, id: 'test-mod:push', baseClassId: baseClass.id };
+    const operator = { ...croissant, id: 'test-mod:croissant', archetypeId: archetype.id };
+    const stage = { ...SANDBOX_STAGE, id: 'test-mod:stage' };
+    const material = { ...getMaterial('trust-gift')!, id: 'test-mod:gift' };
+
+    expect(() => registry.registerArchetype(archetype, 'test-mod')).toThrow(/Unknown base class/);
+    expect(registry.registerBaseClass(baseClass, 'test-mod')).toBe(true);
+    expect(registry.registerArchetype(archetype, 'test-mod')).toBe(true);
+    expect(registry.registerOperator(operator, 'test-mod')).toBe(true);
+    expect(registry.registerStage(stage, 'test-mod')).toBe(true);
+    expect(registry.registerMaterial(material, 'test-mod')).toBe(true);
+    expect(registry.getBaseClass(baseClass.id)).toBe(baseClass);
+    expect(registry.getArchetype(archetype.id)).toBe(archetype);
+    expect(registry.getOperatorsByRole(baseClass.id)).toEqual([operator]);
+    expect(registry.getOperatorsByArchetype(archetype.id)).toEqual([operator]);
+    expect(registry.getStage(stage.id)).toBe(stage);
+    expect(registry.getMaterial(material.id)).toBe(material);
+    expect(defaultContentRegistry.getOperator(operator.id)).toBeUndefined();
+
+    expect(registry.registerOperator({ ...operator, id: croissant.id }, 'test-mod')).toBe(false);
+    expect(registry.getOperator(croissant.id)).toBe(croissant);
+    expect(registry.listConflicts()).toEqual([{
+      kind: 'operator', id: croissant.id, registeredSource: 'builtin', attemptedSource: 'test-mod',
+    }]);
+  });
+});
+
+describe('operator progression', () => {
+  it('enforces level, elite, skill, mastery, module, trust, and equipment limits', () => {
+    const e0 = createDefaultOperatorGrowth(croissant);
+    expect([0, 1, 2].map((elite) => getLevelCap(croissant, elite as 0 | 1 | 2))).toEqual([50, 80, 90]);
+    expect(levelUpOperator(croissant, e0, 50)).toBeNull();
+    expect(levelUpOperator(croissant, e0, 1.5)).toBeNull();
+    expect(promoteOperator(croissant, e0)).toBeNull();
+    expect(upgradeMastery(croissant, e0, 0)).toBeNull();
+    expect(upgradeModule(e0)).toBeNull();
+    expect(equipSkills(croissant, e0, [0, 1])).toBeNull();
+
+    const e1 = promoteOperator(croissant, levelUpOperator(croissant, e0, 49)!)!;
+    expect(e1).toMatchObject({ level: 1, elite: 1 });
+    expect(equipSkills(croissant, e1, [0, 1])).toBeNull();
+    const e1Max = levelUpOperator(croissant, e1, 79)!;
+    expect(promoteOperator({ ...croissant, eliteMax: 1 }, e1Max)).toBeNull();
+    const e2 = promoteOperator(croissant, e1Max)!;
+    expect(e2).toMatchObject({ level: 1, elite: 2 });
+    expect(levelUpOperator(croissant, e2, 90)).toBeNull();
+    expect(equipSkills(croissant, e2, [1, 0])?.equippedSkillIndices).toEqual([1, 0]);
+    expect(equipSkills(croissant, e2, [1, 1])).toBeNull();
+    expect(equipSkills(croissant, e2, [2])).toBeNull();
+    expect(rankUpSkill(croissant, e2, 1)?.skillLevels).toEqual([1, 2]);
+    expect(rankUpSkill(croissant, { ...e2, skillLevels: [1, 7] }, 1)).toBeNull();
+    expect(upgradeMastery(croissant, e2, 0)?.masteries).toEqual([1, 0]);
+    expect(upgradeMastery(croissant, { ...e2, masteries: [3, 0] }, 0)).toBeNull();
+    expect(upgradeModule(e2)?.moduleLevel).toBe(1);
+    expect(upgradeModule({ ...e2, moduleLevel: 3 })).toBeNull();
+    expect(gainTrust(e0, -1)).toBeNull();
+    expect(giveTrustGift(e0, 'skill-book-basic')).toBeNull();
+    expect(giveTrustGift(gainTrust(e0, 195)!, 'trust-gift')?.trust).toBe(200);
+    expect(e0).toEqual(createDefaultOperatorGrowth(croissant));
+  });
+
+  it('passes scaled stats and the selected skill order through battle deployment', () => {
+    const initial = createDefaultOperatorGrowth(croissant);
+    expect(buildGrowthModifiers(croissant, initial)).toEqual([]);
+    const growth = {
+      ...initial,
+      elite: 2 as const,
+      level: 10,
+      potential: 2,
+      trust: 100,
+      skillLevels: [1, 7],
+      masteries: [0, 3],
+      moduleLevel: 2,
+      equippedSkillIndices: [1, 0],
+    };
+    const member = buildBattleSquadMember(croissant, growth);
+    expect(member.overrides).toEqual({ elite: 2, level: 10, unlockedSkillSlots: 2 });
+    expect(member.equippedSkills?.map(({ id }) => id)).toEqual(croissant.skills.map(({ id }) => id).reverse());
+    expect(member.equippedSkills?.[0].maxSp).toBeLessThan(croissant.skills[1].maxSp);
+    expect(member.equippedSkills?.[1]).toEqual(croissant.skills[0]);
+    expect(member.equippedSkills?.[0].effects).not.toBe(croissant.skills[1].effects);
+    const stats = computeOperatorStats(croissant, member.modifiers!);
+    expect(stats.maxHp.final).toBeGreaterThan(croissant.maxHp);
+    expect(stats.atk.sources.map(({ sourceLabel }) => sourceLabel)).toEqual(['等级', '信赖', '模组']);
+    expect(stats.cost.final).toBe(croissant.cost + 1);
+    expect(stats.redeployTime.final).toBeLessThan(croissant.redeployTime);
+
+    const engine = new BattleEngine({ ...SANDBOX_STAGE, initialCost: 50 }, [member]);
+    const deployed = engine.deployOperator(croissant.id, 2, 2, 'LEFT')!;
+    expect(deployed.maxHp).toBe(stats.maxHp.final);
+    expect(deployed.skills.map(({ def }) => def)).toEqual(member.equippedSkills);
+  });
+});
+
+describe('progression persistence', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('migrates legacy saves, persists growth, and resets progression while retaining settings', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    store.set('dessert_defense_save_v1', JSON.stringify({
+      saveVersion: 2,
+      stageProgress: { sandbox: { stars: 3, clears: 2 } },
+      voiceLanguage: 'ja',
+      soundMuted: true,
+    }));
+    const migrated = loadSaveData();
+    expect(migrated.saveVersion).toBe(CURRENT_SAVE_VERSION);
+    expect(migrated.stageProgress.sandbox.stars).toBe(3);
+    expect(migrated.operatorGrowth[croissant.id]).toEqual(createDefaultOperatorGrowth(croissant));
+    expect(migrated.materialInventory).toEqual({});
+    expect(migrated.progressionTokens).toBe(0);
+
+    const updated = {
+      ...migrated,
+      operatorGrowth: { ...migrated.operatorGrowth, [croissant.id]: { ...migrated.operatorGrowth[croissant.id], level: 12 } },
+      materialInventory: { 'trust-gift': 5 },
+      progressionTokens: 30,
+    };
+    writeSaveData(updated);
+    expect(loadSaveData()).toEqual(updated);
+    expect(clearSaveData()).toMatchObject({
+      operatorGrowth: { [croissant.id]: createDefaultOperatorGrowth(croissant) },
+      materialInventory: {},
+      progressionTokens: 0,
+      stageProgress: {},
+      voiceLanguage: 'ja',
+      soundMuted: true,
+    });
+    expect(loadSaveData().progressionTokens).toBe(0);
+  });
+});

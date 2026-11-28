@@ -11,7 +11,8 @@ import {
   SHIELD_TRIAL_STAGE,
   WORKSHOP_FINALE_STAGE,
 } from '../../data/stages';
-import type { StageDef } from '../../data/types';
+import type { SkillDef, StageDef } from '../../data/types';
+import type { BattleSquadMember } from '../types';
 import { BattleEngine } from '../BattleEngine';
 
 function createCustomStage(overrides: Partial<StageDef> = {}): StageDef {
@@ -159,6 +160,7 @@ describe('BattleEngine core rules & regression simulations', () => {
     const activeOp = afterS2.operators[0];
     expect(activeOp.skills[1].isActive).toBe(true);
     expect(activeOp.skills[0].isActive).toBe(false);
+    expect(activeOp.skills[0].sp).toBe(0);
     expect(activeOp.buffs.some((b) => b.id === 'buff-butter-guard')).toBe(true);
 
     // Advance 2 seconds against fewer/no hits (or verify HOT ticks upward after clearing remaining enemies)
@@ -167,11 +169,102 @@ describe('BattleEngine core rules & regression simulations', () => {
     advanceEngine(engine, 2.0);
     expect(engine.getSnapshot().operators[0].hp).toBeGreaterThan(hpAfterClear);
 
-    // Continue advancing until S1 also becomes ready while S2 runs independently
+    // The alternate active skill still recharges after the wipe.
     advanceEngine(engine, 6.0);
     const lateOp = engine.getSnapshot().operators[0];
-    expect(lateOp.skills[0].sp).toBe(lateOp.skills[0].def.maxSp);
+    expect(lateOp.skills[0].sp).toBeGreaterThan(0);
+    expect(lateOp.skills[1].isActive).toBe(false);
+    engine.healAndChargeAllOperators();
     expect(engine.activateSkill(lateOp.instanceId, 0)).toBe(true);
+  });
+
+  it.each([
+    [{ elite: 0 }, 1],
+    [{ elite: 1 }, 1],
+    [{ elite: 2 }, 2],
+    [{ elite: 2, unlockedSkillSlots: 1 }, 1],
+    [{ unlockedSkillSlots: 2 }, 2],
+    [{ unlockedSkillSlots: 0 }, 0],
+    [{ level: 1 }, 2],
+  ] satisfies [BattleSquadMember['overrides'], number][])(
+    'deploys the unlocked skill slots for %j',
+    (overrides, slots) => {
+      const engine = new BattleEngine(createCustomStage(), [{ operatorId: 'op-croissant', overrides }]);
+      const deployed = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+      expect(deployed.skills).toHaveLength(slots);
+    },
+  );
+
+  it('rejects a second manual activation during the first and wipes SP only on success', () => {
+    const engine = new BattleEngine(createCustomStage({ initialCost: 50 }), ['op-croissant', 'op-pudding']);
+    const croissant = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+    const pudding = engine.deployOperator('op-pudding', 3, 1, 'LEFT')!;
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(croissant.instanceId, 0)).toBe(true);
+    expect(croissant.skills[1].sp).toBe(0);
+    expect(pudding.skills[0].sp).toBe(pudding.skills[0].def.maxSp);
+    expect(engine.activateSkill(pudding.instanceId, 0)).toBe(true);
+
+    engine.healAndChargeAllOperators();
+    expect(croissant.skills[1].sp).toBe(croissant.skills[1].def.maxSp);
+    expect(engine.activateSkill(croissant.instanceId, 1)).toBe(false);
+    expect(croissant.skills[1].sp).toBe(croissant.skills[1].def.maxSp);
+    advanceEngine(engine, 8.1);
+    expect(engine.activateSkill(croissant.instanceId, 1)).toBe(true);
+    expect(croissant.skills[0].sp).toBe(0);
+  });
+
+  it.each(['auto', 'attack', 'hit'] as const)(
+    'pauses %s SP recovery for an automatic skill and resumes without wiping its SP',
+    (spType) => {
+      const [first, second] = OPERATOR_MAP['op-croissant'].skills;
+      const manual: SkillDef = { ...first, initSp: first.maxSp, duration: 5, effects: {} };
+      const automatic: SkillDef = {
+        ...second, spType, triggerType: 'auto', initSp: 2, maxSp: 40, duration: 0, effects: {},
+      };
+      const stage = createCustomStage({
+        spawns: [
+          { id: 's1', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0.1, count: 5, interval: 6 },
+        ],
+      });
+      const engine = new BattleEngine(stage, [{
+        operatorId: 'op-croissant',
+        overrides: { elite: 2, atkBonus: -385 },
+        equippedSkills: [automatic, manual],
+      }]);
+      const op = engine.deployOperator('op-croissant', 1, 1, 'LEFT')!;
+      expect(engine.activateSkill(op.instanceId, 1)).toBe(true);
+      expect(op.skills[0].sp).toBe(2);
+      advanceEngine(engine, 4.9);
+      expect(op.hp).toBeLessThan(op.maxHp);
+      expect(op.skills[0].sp).toBe(2);
+      advanceEngine(engine, 3);
+      expect(op.skills[1].isActive).toBe(false);
+      expect(op.skills[0].sp).toBeGreaterThan(2);
+    },
+  );
+
+  it('suppresses a ready automatic skill until the manual duration ends', () => {
+    const [first, second] = OPERATOR_MAP['op-croissant'].skills;
+    const manual: SkillDef = { ...first, initSp: first.maxSp, duration: 1, effects: {} };
+    const automatic: SkillDef = {
+      ...second, triggerType: 'auto', initSp: second.maxSp, duration: 2, effects: {},
+    };
+    const engine = new BattleEngine(createCustomStage(), [{
+      operatorId: 'op-croissant',
+      overrides: { elite: 2 },
+      equippedSkills: [automatic, manual],
+    }]);
+    const op = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+    expect(engine.activateSkill(op.instanceId, 1)).toBe(true);
+    advanceEngine(engine, 0.5);
+    expect(op.skills[0].sp).toBe(automatic.maxSp);
+    expect(op.skills[0].isActive).toBe(false);
+    advanceEngine(engine, 0.65);
+    expect(op.skills[1].isActive).toBe(false);
+    expect(op.skills[0].isActive).toBe(true);
+    expect(op.skills[0].sp).toBe(0);
+    expect(op.skills[1].sp).toBeGreaterThan(0);
   });
 
   it('applies slow, splash AOE, and boss stun buffs accurately', () => {

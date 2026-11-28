@@ -1,5 +1,7 @@
 import { ENEMY_MAP } from '../data/enemies';
+import { defaultContentRegistry } from '../data/contentRegistry';
 import { OPERATOR_MAP } from '../data/operators';
+import { getUnlockedSkillSlots } from '../data/progression';
 import type {
   BuffDef,
   DamageType,
@@ -515,7 +517,8 @@ export class BattleEngine {
 
     this.cards = [];
     for (const member of this.squadMembers) {
-      const def = OPERATOR_MAP[member.operatorId];
+      const def = (Object.hasOwn(OPERATOR_MAP, member.operatorId) ? OPERATOR_MAP[member.operatorId] : undefined)
+        ?? defaultContentRegistry.getOperator(member.operatorId);
       if (!def) continue;
       this.memberMap.set(def.id, member);
       const staticStats = computeOperatorStats(def, this.getMemberStaticModifiers(member));
@@ -782,9 +785,13 @@ export class BattleEngine {
     card.isDeployed = true;
     card.redeployRemaining = 0;
 
-    const slotLimit = member?.overrides?.unlockedSkillSlots;
-    const rawSkills =
-      slotLimit !== undefined ? card.def.skills.slice(0, Math.max(1, slotLimit)) : card.def.skills;
+    const overrides = member?.overrides;
+    const slotLimit = overrides?.unlockedSkillSlots ??
+      (overrides?.elite === undefined ? undefined : getUnlockedSkillSlots(overrides.elite));
+    const availableSkills = member?.equippedSkills ?? card.def.skills;
+    const rawSkills = slotLimit === undefined
+      ? availableSkills
+      : availableSkills.slice(0, Math.max(0, slotLimit));
 
     const skills: SkillInstance[] = rawSkills.map((skillDef) => ({
       def: skillDef,
@@ -881,8 +888,14 @@ export class BattleEngine {
     const skill = op.skills[skillIndex];
     if (!skill) return false;
     if (skill.isActive || skill.sp < skill.def.maxSp) return false;
+    if (this.hasActiveNonAutoSkill(op)) return false;
 
     skill.sp = 0;
+    if (skill.def.triggerType !== 'auto') {
+      for (const other of op.skills) {
+        if (other !== skill && other.def.triggerType !== 'auto') other.sp = 0;
+      }
+    }
 
     if (skill.def.effects.instantCostGain) {
       const gain = skill.def.effects.instantCostGain;
@@ -1096,7 +1109,7 @@ export class BattleEngine {
         if (distanceBetween(dev.gridX, dev.gridY, op.gridX, op.gridY) <= radius) {
           op.hp = Math.min(op.maxHp, op.hp + 400);
           for (const sk of op.skills) {
-            if (!sk.isActive && sk.sp < sk.def.maxSp) {
+            if (this.canRechargeSkill(op, sk) && sk.sp < sk.def.maxSp) {
               sk.sp = Math.min(sk.def.maxSp, sk.sp + spGain);
             }
           }
@@ -1260,7 +1273,7 @@ export class BattleEngine {
                 op.hp = Math.min(op.maxHp, op.hp + 40);
               }
               for (const sk of op.skills) {
-                if (!sk.isActive && sk.sp < sk.def.maxSp) {
+                if (this.canRechargeSkill(op, sk) && sk.sp < sk.def.maxSp) {
                   sk.sp = Math.min(sk.def.maxSp, sk.sp + 0.5);
                 }
               }
@@ -1520,6 +1533,7 @@ export class BattleEngine {
       op.attackCooldown = Math.max(0, op.attackCooldown - dt);
       this.tickBuffList(op, { x: op.gridX, y: op.gridY }, dt);
 
+      const autoPaused = this.hasActiveNonAutoSkill(op);
       for (let i = 0; i < op.skills.length; i++) {
         const skill = op.skills[i];
         if (skill.isActive) {
@@ -1528,11 +1542,14 @@ export class BattleEngine {
             skill.isActive = false;
             skill.activeRemaining = 0;
           }
-        } else if (skill.def.spType === 'auto' && skill.sp < skill.def.maxSp) {
+          continue;
+        }
+        if (skill.def.triggerType === 'auto' && autoPaused) continue;
+        if (skill.def.spType === 'auto') {
           skill.sp = Math.min(skill.def.maxSp, skill.sp + dt);
-          if (skill.def.triggerType === 'auto' && skill.sp >= skill.def.maxSp) {
-            this.activateSkill(op.instanceId, i);
-          }
+        }
+        if (skill.def.triggerType === 'auto' && skill.sp >= skill.def.maxSp) {
+          this.activateSkill(op.instanceId, i);
         }
       }
 
@@ -2021,13 +2038,7 @@ export class BattleEngine {
       this.refreshOperatorStats(target);
     }
 
-    // Charge hit-recovery SP on target operator if any skill uses 'hit'
-    for (let i = 0; i < target.skills.length; i++) {
-      const sk = target.skills[i];
-      if (!sk.isActive && sk.def.spType === 'hit' && sk.sp < sk.def.maxSp) {
-        sk.sp = Math.min(sk.def.maxSp, sk.sp + 1);
-      }
-    }
+    this.grantSkillSp(target, 'hit');
 
     this.pendingEvents.push({
       type: 'hit',
@@ -2313,7 +2324,7 @@ export class BattleEngine {
           const windupDur = op.windupDuration;
           this.clearOperatorWindup(op);
           op.attackCooldown = Math.max(0.02, stats.attackInterval - windupDur + overshoot);
-          this.grantAttackSp(op);
+          this.grantSkillSp(op, 'attack');
 
           const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
           for (const ally of validAllies) {
@@ -2362,7 +2373,7 @@ export class BattleEngine {
         const windupDur = op.windupDuration;
         this.clearOperatorWindup(op);
         op.attackCooldown = Math.max(0.02, stats.attackInterval - windupDur + overshoot);
-        this.grantAttackSp(op);
+        this.grantSkillSp(op, 'attack');
 
         const isRanged = this.isOperatorRangedProjectile(op.def);
         const damageType = stats.damageType as 'physical' | 'arts' | 'true';
@@ -2680,14 +2691,21 @@ export class BattleEngine {
     }
   }
 
-  private grantAttackSp(op: OperatorInstance): void {
+  private hasActiveNonAutoSkill(op: OperatorInstance): boolean {
+    return op.skills.some((skill) => skill.isActive && skill.def.triggerType !== 'auto');
+  }
+
+  private canRechargeSkill(op: OperatorInstance, skill: SkillInstance): boolean {
+    return !skill.isActive && (skill.def.triggerType !== 'auto' || !this.hasActiveNonAutoSkill(op));
+  }
+
+  private grantSkillSp(op: OperatorInstance, recovery: 'attack' | 'hit'): void {
     for (let i = 0; i < op.skills.length; i++) {
-      const sk = op.skills[i];
-      if (!sk.isActive && sk.def.spType === 'attack' && sk.sp < sk.def.maxSp) {
-        sk.sp = Math.min(sk.def.maxSp, sk.sp + 1);
-        if (sk.def.triggerType === 'auto' && sk.sp >= sk.def.maxSp) {
-          this.activateSkill(op.instanceId, i);
-        }
+      const skill = op.skills[i];
+      if (skill.def.spType !== recovery || !this.canRechargeSkill(op, skill)) continue;
+      skill.sp = Math.min(skill.def.maxSp, skill.sp + 1);
+      if (skill.def.triggerType === 'auto' && skill.sp >= skill.def.maxSp) {
+        this.activateSkill(op.instanceId, i);
       }
     }
   }
