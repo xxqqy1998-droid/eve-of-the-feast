@@ -2,9 +2,11 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
+import { TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
 import type {
   BattleEvent,
+  BattlefieldDeviceInstance,
   BattleSnapshot,
   CrateInstance,
   EnemyInstance,
@@ -87,6 +89,7 @@ export class DessertBoardRenderer {
   private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
   private crateViews = new Map<string, Graphics>();
+  private deviceViews = new Map<string, Container>();
   private impactFlashTimers = new Map<string, number>();
   private projectileViews = new Map<string, Graphics>();
   private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
@@ -219,6 +222,10 @@ export class DessertBoardRenderer {
       cgfx.destroy();
     }
     this.crateViews.clear();
+    for (const dview of this.deviceViews.values()) {
+      dview.destroy({ children: true });
+    }
+    this.deviceViews.clear();
     this.popups = [];
     this.particles = [];
   }
@@ -350,6 +357,38 @@ export class DessertBoardRenderer {
 
     this.mapLayer.addChild(g);
 
+    // Terrain trait overlays (separate from base tile passability - Module A §8)
+    if (this.stageDef.terrainTraits && this.stageDef.terrainTraits.length > 0) {
+      const traitGfx = new Graphics();
+      for (const tt of this.stageDef.terrainTraits) {
+        const meta = TERRAIN_TRAIT_META[tt.trait];
+        const tileType = this.stageDef.tiles[tt.y]?.[tt.x];
+        if (!meta || !tileType) continue;
+        const px = BOARD_PAD_X + tt.x * TILE_SIZE + 5;
+        const py = BOARD_PAD_Y + tt.y * TILE_SIZE + (tileType === 'high' ? -3 : 2);
+        const w = TILE_SIZE - 10;
+        traitGfx
+          .roundRect(px, py, w, w - 4, 12)
+          .fill({ color: meta.fillColor, alpha: 0.42 })
+          .stroke({ width: 2.2, color: meta.strokeColor, alpha: 0.85 });
+
+        const center = this.tileToPixel(tt.x, tt.y);
+        const tag = new Text({
+          text: meta.shortTag,
+          style: {
+            fontSize: 9,
+            fontWeight: '900',
+            fill: meta.strokeColor,
+            stroke: { color: 0xffffff, width: 2.5 },
+          },
+        });
+        tag.anchor.set(0.5);
+        tag.position.set(center.x, center.y + (tileType === 'high' ? 16 : 20));
+        this.mapLayer.addChild(tag);
+      }
+      this.mapLayer.addChildAt(traitGfx, this.mapLayer.children.length);
+    }
+
     // Gate labels
     for (let y = 0; y < this.stageDef.rows; y++) {
       for (let x = 0; x < this.stageDef.cols; x++) {
@@ -383,6 +422,7 @@ export class DessertBoardRenderer {
       onHitImpact?: (damageType: DamageType) => void;
       cratePreview?: CratePreviewState | null;
       selectedCrateId?: string | null;
+      selectedDeviceId?: string | null;
     },
   ): void {
     if (!this.initialized || this.destroyed) return;
@@ -412,8 +452,10 @@ export class DessertBoardRenderer {
       Boolean(options?.showEnemyRanges),
       options?.cratePreview ?? null,
       options?.selectedCrateId ?? null,
+      options?.selectedDeviceId ?? null,
     );
     this.syncCrates(snapshot.crates);
+    this.syncDevices(snapshot.devices);
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies);
@@ -479,6 +521,7 @@ export class DessertBoardRenderer {
     showEnemyRanges: boolean,
     cratePreview: CratePreviewState | null = null,
     selectedCrateId: string | null = null,
+    selectedDeviceId: string | null = null,
   ): void {
     const g = this.highlightGraphics;
     g.clear();
@@ -512,7 +555,8 @@ export class DessertBoardRenderer {
             const tile = this.stageDef.tiles[y][x];
             const occupied =
               snapshot.operators.some((o) => o.gridX === x && o.gridY === y) ||
-              snapshot.crates.some((c) => c.gridX === x && c.gridY === y);
+              snapshot.crates.some((c) => c.gridX === x && c.gridY === y) ||
+              snapshot.devices.some((d) => !d.consumed && d.gridX === x && d.gridY === y);
             if (!occupied && canDeployOnTile(opDef.deployType, tile)) {
               const px = BOARD_PAD_X + x * TILE_SIZE + 5;
               const py = BOARD_PAD_Y + y * TILE_SIZE + (tile === 'high' ? -3 : 2);
@@ -609,7 +653,7 @@ export class DessertBoardRenderer {
       }
     }
 
-    // 4. Selected crate highlight ring
+    // 4. Selected crate or neutral device highlight ring & effect radius
     if (selectedCrateId) {
       const selCrate = snapshot.crates.find((c) => c.id === selectedCrateId);
       if (selCrate) {
@@ -619,6 +663,17 @@ export class DessertBoardRenderer {
           color: 0xf59e0b,
           alpha: 0.92,
         });
+      }
+    }
+    if (selectedDeviceId) {
+      const dev = snapshot.devices.find((d) => d.id === selectedDeviceId && !d.consumed);
+      if (dev) {
+        const pos = this.tileToPixel(dev.gridX, dev.gridY);
+        const rPx = (dev.def.radius ?? 1.8) * TILE_SIZE;
+        g.circle(pos.x, pos.y, rPx)
+          .fill({ color: 0xfb7185, alpha: 0.08 })
+          .stroke({ width: 2.2, color: 0xf59e0b, alpha: 0.72 });
+        g.circle(pos.x, pos.y, 28).stroke({ width: 3, color: 0xf59e0b, alpha: 0.95 });
       }
     }
   }
@@ -1099,6 +1154,74 @@ export class DessertBoardRenderer {
     }
   }
 
+  private syncDevices(devices: BattlefieldDeviceInstance[]): void {
+    const aliveIds = new Set(devices.filter((d) => !d.consumed).map((d) => d.id));
+    for (const [id, view] of this.deviceViews.entries()) {
+      if (!aliveIds.has(id)) {
+        this.entityLayer.removeChild(view);
+        view.destroy({ children: true });
+        this.deviceViews.delete(id);
+      }
+    }
+
+    for (const dev of devices) {
+      if (dev.consumed) continue;
+      let view = this.deviceViews.get(dev.id);
+      if (!view) {
+        view = new Container();
+        const body = new Graphics();
+        body.label = 'body';
+        const hud = new Graphics();
+        hud.label = 'hud';
+
+        if (dev.def.type === 'candy_bomb') {
+          body.circle(0, 2, 16)
+            .fill({ color: 0xfb7185 })
+            .stroke({ width: 2.6, color: 0x881337 });
+          body.circle(-4, -3, 5).fill({ color: 0xffe4e6, alpha: 0.75 });
+          body.moveTo(4, -12).lineTo(10, -21).stroke({ width: 2.5, color: 0x78350f });
+          body.circle(11, -22, 4).fill({ color: 0xfacc15 });
+        } else if (dev.def.type === 'gramophone') {
+          body.roundRect(-16, -6, 32, 22, 6)
+            .fill({ color: 0x78350f })
+            .stroke({ width: 2.2, color: 0x451a03 });
+          body.circle(0, -14, 13)
+            .fill({ color: 0xfde047 })
+            .stroke({ width: 2.4, color: 0xb45309 });
+          body.circle(0, -14, 5).fill({ color: 0xfef9c3 });
+        } else {
+          // supply_station
+          body.roundRect(-17, -14, 34, 30, 10)
+            .fill({ color: 0xd1fae5 })
+            .stroke({ width: 2.4, color: 0x059669 });
+          body.roundRect(-3, -8, 6, 18, 2).fill({ color: 0x059669 });
+          body.roundRect(-9, -2, 18, 6, 2).fill({ color: 0x059669 });
+        }
+
+        view.addChild(body, hud);
+        this.entityLayer.addChild(view);
+        this.deviceViews.set(dev.id, view);
+      }
+
+      const pos = this.tileToPixel(dev.gridX, dev.gridY);
+      const tileType = this.stageDef.tiles[dev.gridY]?.[dev.gridX];
+      view.position.set(pos.x, pos.y + (tileType === 'high' ? -6 : 0));
+
+      const hud = view.getChildByLabel('hud') as Graphics;
+      hud.clear();
+      if (dev.def.type === 'gramophone') {
+        const ratio = Math.max(0, Math.min(1, dev.charge / 100));
+        hud.roundRect(-17, -33, 34, 5, 2.5).fill({ color: 0x1e293b, alpha: 0.85 });
+        hud.roundRect(-16, -32.2, 32 * ratio, 3.4, 2).fill({
+          color: dev.owner === 'friendly' ? 0x38bdf8 : 0xfacc15,
+        });
+      } else if (dev.def.type === 'supply_station' && dev.cooldownRemaining > 0) {
+        const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? 10)));
+        hud.roundRect(-16, -26, 32 * cdRatio, 3, 1.5).fill({ color: 0x94a3b8 });
+      }
+    }
+  }
+
   private syncEnemies(enemies: EnemyInstance[]): void {
     const aliveIds = new Set(enemies.map((e) => e.instanceId));
 
@@ -1481,6 +1604,22 @@ export class DessertBoardRenderer {
         txt.position.set(pos.x, pos.y - 24);
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -34, life: 0.95, maxLife: 0.95 });
+      } else if (ev.type === 'device_trigger') {
+        this.spawnDeathBurst(ev.x, ev.y, '#F43F5E');
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const txt = new Text({
+          text: ev.label,
+          style: {
+            fontSize: 14,
+            fontWeight: '900',
+            fill: ev.deviceType === 'candy_bomb' ? 0xf43f5e : 0x059669,
+            stroke: { color: 0xfffbeb, width: 3.5 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 30);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -32, life: 0.9, maxLife: 0.9 });
       } else if (ev.type === 'crate_place' || ev.type === 'crate_remove') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const placed = ev.type === 'crate_place';

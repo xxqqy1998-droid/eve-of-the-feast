@@ -15,6 +15,7 @@ import {
   computeDisplacementImpulse,
   resolveDisplacementVector,
 } from './DisplacementPhysics';
+import { HookBus, type BattleHookListener } from './HookBus';
 import {
   buildReroutedWaypoints,
   computeCheckpointPath,
@@ -23,6 +24,11 @@ import {
   validateCratePlacement,
   type CratePlaceValidation,
 } from './Pathfinding';
+import {
+  buildEnemyTerrainModifiers,
+  buildOperatorTerrainModifiers,
+  findTerrainTraitAt,
+} from './TerrainAndDevices';
 import {
   absorbDamageWithShield,
   calculateMitigatedDamage,
@@ -68,6 +74,7 @@ import {
 import type {
   BattleEngineOptions,
   BattleEvent,
+  BattlefieldDeviceInstance,
   BattlePhase,
   BattleSnapshot,
   BattleSquadMember,
@@ -114,7 +121,15 @@ export class BattleEngine {
   private crates: CrateInstance[] = [];
   private crateStock = 0;
   private crateCost = 5;
+  private devices: BattlefieldDeviceInstance[] = [];
   private dynamicRoutes: EnemyRoute[] = [];
+  private hookBus = new HookBus();
+  private externalHookListeners: BattleHookListener[] = [];
+  private terrainTickTimer = 0;
+  private killAttribution = new Map<
+    string,
+    { sourceOperatorId?: string; cause: 'damage' | 'pit' | 'device' | 'burn' }
+  >();
   private projectiles: ProjectileEntity[] = [];
   private revealedEnemyIds = new Set<string>();
   private scheduledSpawns: ScheduledSpawn[] = [];
@@ -132,11 +147,20 @@ export class BattleEngine {
     );
     this.externalModifiers = options.externalModifiers ?? [];
     this.stageModifiers = options.stageModifiers ?? [];
+    this.externalHookListeners = options.externalHooks ?? [];
     this.deploymentLimit = options.deploymentLimit ?? stage.deploymentLimit ?? 8;
     this.rng = options.rng ?? Math.random;
     this.cost = stage.initialCost;
     this.life = stage.initialLife;
     this.initBattle();
+  }
+
+  public registerHook(listener: BattleHookListener): () => void {
+    return this.hookBus.register(listener);
+  }
+
+  public unregisterHook(id: string): boolean {
+    return this.hookBus.unregister(id);
   }
 
   private getMemberStaticModifiers(member?: BattleSquadMember): StatModifier[] {
@@ -306,6 +330,11 @@ export class BattleEngine {
       }
     }
 
+    const terrainTrait = findTerrainTraitAt(this.stage.terrainTraits, op.gridX, op.gridY);
+    if (terrainTrait) {
+      mods.push(...buildOperatorTerrainModifiers(terrainTrait));
+    }
+
     return mods;
   }
 
@@ -393,6 +422,15 @@ export class BattleEngine {
       });
     }
 
+    const enemyTerrain = findTerrainTraitAt(
+      this.stage.terrainTraits,
+      Math.round(enemy.x),
+      Math.round(enemy.y),
+    );
+    if (enemyTerrain) {
+      mods.push(...buildEnemyTerrainModifiers(enemyTerrain));
+    }
+
     return mods;
   }
 
@@ -420,13 +458,59 @@ export class BattleEngine {
     this.operators = [];
     this.enemies = [];
     this.crates = [];
+    this.devices = [];
     this.crateStock = Math.max(0, this.stage.initialCrateStock ?? 0);
     this.crateCost = Math.max(0, this.stage.crateCost ?? 5);
+    this.terrainTickTimer = 0;
+    this.killAttribution.clear();
     this.projectiles = [];
     this.revealedEnemyIds.clear();
     this.defeatedOrLeakedEnemies = 0;
     this.pendingEvents = [];
     this.memberMap.clear();
+
+    this.hookBus.clear();
+    this.hookBus.register({
+      id: 'builtin:terrain:aa_rune',
+      priority: -10,
+      onBeforeAttack: (ctx) => {
+        const trait = findTerrainTraitAt(
+          this.stage.terrainTraits,
+          ctx.operator.gridX,
+          ctx.operator.gridY,
+        );
+        if (trait === 'aa_rune' && isEnemyAirborne(ctx.target)) {
+          ctx.atk = Math.round(ctx.atk * 1.35);
+        }
+      },
+    });
+    for (const ext of this.externalHookListeners) {
+      this.hookBus.register(ext);
+    }
+
+    for (const devDef of this.stage.initialDevices ?? []) {
+      if (devDef.type === 'preset_crate') {
+        this.crates.push({
+          id: devDef.id,
+          gridX: devDef.gridX,
+          gridY: devDef.gridY,
+          source: 'preset',
+        });
+      } else {
+        this.devices.push({
+          id: devDef.id,
+          def: devDef,
+          gridX: devDef.gridX,
+          gridY: devDef.gridY,
+          owner: 'neutral',
+          charge: 0,
+          cooldownRemaining: 0,
+          consumed: false,
+          tickTimer: devDef.type === 'supply_station' ? 1.0 : 1.8,
+        });
+      }
+    }
+
     this.rebuildDynamicRoutes();
 
     this.cards = [];
@@ -561,6 +645,10 @@ export class BattleEngine {
       return false;
     }
 
+    if (this.devices.some((d) => !d.consumed && d.gridX === gridX && d.gridY === gridY)) {
+      return false;
+    }
+
     const occupied = this.operators.some((op) => op.gridX === gridX && op.gridY === gridY);
     return !occupied;
   }
@@ -581,7 +669,9 @@ export class BattleEngine {
       gridX,
       gridY,
       blockedKeys: this.getBlockedGridKeys(),
-      occupiedByUnitOrDevice: (x, y) => this.operators.some((o) => o.gridX === x && o.gridY === y),
+      occupiedByUnitOrDevice: (x, y) =>
+        this.operators.some((o) => o.gridX === x && o.gridY === y) ||
+        this.devices.some((d) => !d.consumed && d.gridX === x && d.gridY === y),
       liveGroundEnemies: this.enemies
         .filter((e) => e.hp > 0 && !e.def.isFlying)
         .map((e) => ({
@@ -740,7 +830,10 @@ export class BattleEngine {
     };
 
     this.operators.push(instance);
+    this.refreshOperatorStats(instance);
+    instance.hp = instance.maxHp;
     this.updateStealthAndCamouflageState();
+    this.hookBus.emit('onDeploy', { operator: instance });
     this.pendingEvents.push({
       type: 'deploy',
       x: gridX,
@@ -776,6 +869,7 @@ export class BattleEngine {
     }
 
     this.updateStealthAndCamouflageState();
+    this.hookBus.emit('onRetreat', { operator: op, refundCost: refund });
     return true;
   }
 
@@ -859,6 +953,7 @@ export class BattleEngine {
       skillName: skill.def.name,
       color: skill.def.accentColor,
     });
+    this.hookBus.emit('onSkillStart', { operator: op, skill: skill.def, skillIndex });
 
     return true;
   }
@@ -898,8 +993,10 @@ export class BattleEngine {
       }
     }
 
-    // 3. Update operator timers, skills, blocking, and stealth/reveal zones
+    // 3. Update operator timers, skills, blocking, terrain traits, devices & stealth zones
     this.updateOperatorsTimersAndSkills(dt);
+    this.updateTerrainTraits(dt);
+    this.updateDevices(dt);
     this.resolveBlocking();
     this.updateStealthAndCamouflageState();
 
@@ -912,8 +1009,270 @@ export class BattleEngine {
     // 6. Advance logical physical projectiles & resolve impacts
     this.updateProjectiles(dt);
 
-    // 7. Clean up dead operators/enemies and evaluate stage outcome
+    // 7. Dispatch frame tick hook, clean up units, and evaluate stage outcome
+    this.hookBus.emit('onTick', { dt, elapsedTime: this.elapsedTime, cost: this.cost });
     this.cleanupAndEvaluate();
+  }
+
+  public triggerDevice(deviceId: string): boolean {
+    if (this.phase !== 'playing') return false;
+    const dev = this.devices.find((d) => d.id === deviceId);
+    if (!dev || dev.consumed || dev.cooldownRemaining > 0) return false;
+    const cost = dev.def.triggerCost ?? 0;
+    if (this.cost < cost) return false;
+
+    if (dev.def.type === 'candy_bomb') {
+      this.cost -= cost;
+      dev.consumed = true;
+      const radius = dev.def.radius ?? 1.9;
+      const dmg = dev.def.power ?? 1000;
+      const stunDur = dev.def.cooldown ?? 3.0;
+
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0 || isUnitSleeping(enemy.buffs)) continue;
+        if (distanceBetween(dev.gridX, dev.gridY, enemy.x, enemy.y) <= radius) {
+          const prevHp = enemy.hp;
+          const dmgCtx = {
+            side: 'enemy' as const,
+            targetEnemy: enemy,
+            amount: dmg,
+            damageType: 'true' as const,
+            cancel: false,
+          };
+          this.hookBus.emit('onTakeDamage', dmgCtx);
+          if (!dmgCtx.cancel && dmgCtx.amount > 0) {
+            const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmgCtx.amount);
+            if (prevHp > 0 && enemy.hp <= 0) {
+              this.markEnemyKill(enemy.instanceId, undefined, 'device');
+            }
+            this.pendingEvents.push({
+              type: 'hit',
+              x: enemy.x,
+              y: enemy.y,
+              amount: dmgCtx.amount,
+              damageType: 'true',
+              isCrit: true,
+              shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+              targetId: enemy.instanceId,
+            });
+          }
+          if (enemy.hp > 0 && stunDur > 0) {
+            this.applyBuffToUnit(
+              enemy,
+              {
+                id: `dev-bomb-stun-${dev.id}`,
+                label: '糖霜震晕',
+                duration: stunDur,
+                color: '#FB7185',
+                effects: { stun: true },
+              },
+              enemy.def,
+              { x: enemy.x, y: enemy.y },
+            );
+          }
+        }
+      }
+
+      this.pendingEvents.push({
+        type: 'device_trigger',
+        deviceId: dev.id,
+        deviceType: 'candy_bomb',
+        x: dev.gridX,
+        y: dev.gridY,
+        label: '糖霜爆破!',
+      });
+      return true;
+    }
+
+    if (dev.def.type === 'supply_station') {
+      this.cost -= cost;
+      dev.cooldownRemaining = dev.def.cooldown ?? 10;
+      const radius = dev.def.radius ?? 1.6;
+      const spGain = dev.def.power ?? 4;
+
+      for (const op of this.operators) {
+        if (op.hp <= 0) continue;
+        if (distanceBetween(dev.gridX, dev.gridY, op.gridX, op.gridY) <= radius) {
+          op.hp = Math.min(op.maxHp, op.hp + 400);
+          for (const sk of op.skills) {
+            if (!sk.isActive && sk.sp < sk.def.maxSp) {
+              sk.sp = Math.min(sk.def.maxSp, sk.sp + spGain);
+            }
+          }
+        }
+      }
+
+      this.pendingEvents.push({
+        type: 'device_trigger',
+        deviceId: dev.id,
+        deviceType: 'supply_station',
+        x: dev.gridX,
+        y: dev.gridY,
+        label: '紧急补给!',
+      });
+      return true;
+    }
+
+    return false;
+  }
+
+  private markEnemyKill(
+    enemyId: string,
+    sourceOperatorId: string | undefined,
+    cause: 'damage' | 'pit' | 'device' | 'burn',
+  ): void {
+    if (!this.killAttribution.has(enemyId)) {
+      this.killAttribution.set(enemyId, { sourceOperatorId, cause });
+    }
+  }
+
+  private updateTerrainTraits(dt: number): void {
+    if (!this.stage.terrainTraits || this.stage.terrainTraits.length === 0) return;
+    this.terrainTickTimer += dt;
+    while (this.terrainTickTimer >= 0.5) {
+      this.terrainTickTimer -= 0.5;
+
+      for (const op of this.operators) {
+        if (op.hp <= 0 || op.hp >= op.maxHp) continue;
+        const trait = findTerrainTraitAt(this.stage.terrainTraits, op.gridX, op.gridY);
+        if (trait === 'heal_cream') {
+          const heal = 35;
+          op.hp = Math.min(op.maxHp, op.hp + heal);
+          this.pendingEvents.push({
+            type: 'hit',
+            x: op.gridX,
+            y: op.gridY,
+            amount: heal,
+            damageType: 'heal',
+            targetId: op.instanceId,
+          });
+        }
+      }
+
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0 || enemy.def.isFlying || isUnitSleeping(enemy.buffs)) continue;
+        const trait = findTerrainTraitAt(
+          this.stage.terrainTraits,
+          Math.round(enemy.x),
+          Math.round(enemy.y),
+        );
+        if (trait === 'burn_caramel') {
+          const prevHp = enemy.hp;
+          const dmgCtx = {
+            side: 'enemy' as const,
+            targetEnemy: enemy,
+            amount: 60,
+            damageType: 'true' as const,
+            cancel: false,
+          };
+          this.hookBus.emit('onTakeDamage', dmgCtx);
+          if (!dmgCtx.cancel && dmgCtx.amount > 0) {
+            const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmgCtx.amount);
+            if (prevHp > 0 && enemy.hp <= 0) {
+              this.markEnemyKill(enemy.instanceId, undefined, 'burn');
+            }
+            this.pendingEvents.push({
+              type: 'hit',
+              x: enemy.x,
+              y: enemy.y,
+              amount: dmgCtx.amount,
+              damageType: 'true',
+              shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+              targetId: enemy.instanceId,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  private updateDevices(dt: number): void {
+    for (const dev of this.devices) {
+      if (dev.consumed) continue;
+      dev.cooldownRemaining = Math.max(0, dev.cooldownRemaining - dt);
+
+      if (dev.def.type === 'gramophone') {
+        if (dev.owner === 'neutral') {
+          const chargingOps = this.operators.filter(
+            (o) =>
+              o.hp > 0 &&
+              Math.abs(o.gridX - dev.gridX) + Math.abs(o.gridY - dev.gridY) <= 1,
+          );
+          if (chargingOps.length > 0) {
+            dev.charge = Math.min(100, dev.charge + chargingOps.length * 25 * dt);
+            if (dev.charge >= 100) {
+              dev.owner = 'friendly';
+              dev.tickTimer = 0.25;
+              this.pendingEvents.push({
+                type: 'device_trigger',
+                deviceId: dev.id,
+                deviceType: 'gramophone',
+                x: dev.gridX,
+                y: dev.gridY,
+                label: '留声机激活!',
+              });
+            }
+          }
+        } else {
+          dev.tickTimer -= dt;
+          if (dev.tickTimer <= 0) {
+            dev.tickTimer = 1.8;
+            const radius = dev.def.radius ?? 2.6;
+            const target = this.enemies
+              .filter(
+                (e) =>
+                  e.hp > 0 &&
+                  !isUnitSleeping(e.buffs) &&
+                  distanceBetween(dev.gridX, dev.gridY, e.x, e.y) <= radius,
+              )
+              .sort((a, b) => a.remainingDistance - b.remainingDistance)[0];
+
+            if (target) {
+              const raw = dev.def.power ?? 360;
+              const dmg = calculateMitigatedDamage({
+                atk: raw,
+                damageType: 'arts',
+                targetDef: target.computedStats.def.final,
+                targetRes: target.computedStats.res.final,
+              });
+              const prevHp = target.hp;
+              const { shieldAbsorbed } = this.applyShieldAndHpDamage(target, dmg);
+              if (prevHp > 0 && target.hp <= 0) {
+                this.markEnemyKill(target.instanceId, undefined, 'device');
+              }
+              this.pendingEvents.push({
+                type: 'hit',
+                x: target.x,
+                y: target.y,
+                amount: dmg,
+                damageType: 'arts',
+                shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+                targetId: target.instanceId,
+              });
+            }
+          }
+        }
+      } else if (dev.def.type === 'supply_station') {
+        dev.tickTimer -= dt;
+        if (dev.tickTimer <= 0) {
+          dev.tickTimer = 1.0;
+          const radius = dev.def.radius ?? 1.6;
+          for (const op of this.operators) {
+            if (op.hp <= 0) continue;
+            if (distanceBetween(dev.gridX, dev.gridY, op.gridX, op.gridY) <= radius) {
+              if (op.hp < op.maxHp) {
+                op.hp = Math.min(op.maxHp, op.hp + 40);
+              }
+              for (const sk of op.skills) {
+                if (!sk.isActive && sk.sp < sk.def.maxSp) {
+                  sk.sp = Math.min(sk.def.maxSp, sk.sp + 0.5);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   private spawnEnemy(enemyId: string, routeId: string): void {
@@ -1396,6 +1755,7 @@ export class BattleEngine {
           enemy.hp = 0;
           enemy.shield = 0;
           enemy.baseShield = 0;
+          this.markEnemyKill(enemy.instanceId, undefined, 'pit');
           this.pendingEvents.push({
             type: 'pit_kill',
             enemyId: enemy.instanceId,
@@ -1633,7 +1993,7 @@ export class BattleEngine {
     }
 
     const fragile = getMaxFragileFromBuffs(target.buffs);
-    const damage = calculateMitigatedDamage({
+    const baseDamage = calculateMitigatedDamage({
       atk: rawAtk,
       damageType,
       targetDef: target.computedStats.def.final,
@@ -1641,7 +2001,17 @@ export class BattleEngine {
       penetration,
       fragile,
     });
+    const dmgCtx = {
+      side: 'operator' as const,
+      targetOperator: target,
+      amount: baseDamage,
+      damageType,
+      cancel: false,
+    };
+    this.hookBus.emit('onTakeDamage', dmgCtx);
+    if (dmgCtx.cancel || dmgCtx.amount <= 0) return;
 
+    const damage = dmgCtx.amount;
     const { shieldAbsorbed } = this.applyShieldAndHpDamage(target, damage);
     target.hitFlashTimer = 0.14;
 
@@ -1832,7 +2202,7 @@ export class BattleEngine {
     }
 
     const fragile = getMaxFragileFromBuffs(enemy.buffs);
-    const dmg = calculateMitigatedDamage({
+    const rawDmg = calculateMitigatedDamage({
       atk,
       damageType,
       targetDef: enemy.computedStats.def.final,
@@ -1840,7 +2210,22 @@ export class BattleEngine {
       penetration,
       fragile,
     });
+    const takeCtx = {
+      side: 'enemy' as const,
+      targetEnemy: enemy,
+      amount: rawDmg,
+      damageType,
+      cancel: false,
+    };
+    this.hookBus.emit('onTakeDamage', takeCtx);
+    if (takeCtx.cancel || takeCtx.amount <= 0) return;
+
+    const dmg = takeCtx.amount;
+    const prevHp = enemy.hp;
     const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmg);
+    if (prevHp > 0 && enemy.hp <= 0) {
+      this.markEnemyKill(enemy.instanceId, sourceInstanceId, 'damage');
+    }
     enemy.hitFlashTimer = 0.14;
     for (const buff of onHitBuffs) {
       this.applyBuffToUnit(enemy, buff, enemy.def, { x: enemy.x, y: enemy.y });
@@ -1848,14 +2233,21 @@ export class BattleEngine {
     if (onHitBuffs.length > 0) {
       this.refreshEnemyStats(enemy);
     }
+    const sourceOp = this.operators.find((o) => o.instanceId === sourceInstanceId);
     if (onHitDisplacements && onHitDisplacements.length > 0 && enemy.hp > 0) {
-      const sourceOp = this.operators.find((o) => o.instanceId === sourceInstanceId);
       const sx = sourceOp ? sourceOp.gridX : enemy.x;
       const sy = sourceOp ? sourceOp.gridY : enemy.y;
       for (const spec of onHitDisplacements) {
         this.applyEnemyDisplacement(enemy, spec, sx, sy, sourceOp?.direction ?? 'RIGHT');
       }
     }
+    this.hookBus.emit('onHit', {
+      sourceOperator: sourceOp,
+      targetEnemy: enemy,
+      damage: dmg,
+      damageType,
+      isSplash,
+    });
     this.pendingEvents.push({
       type: 'hit',
       x: enemy.x,
@@ -1981,6 +2373,16 @@ export class BattleEngine {
         if (isRanged) {
           const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
           for (const enemy of validEnemies) {
+            const beforeCtx = {
+              operator: op,
+              target: enemy,
+              atk: stats.atk,
+              damageType,
+              cancel: false,
+            };
+            this.hookBus.emit('onBeforeAttack', beforeCtx);
+            if (beforeCtx.cancel) continue;
+
             this.spawnProjectile({
               kind: 'operator_attack',
               sourceInstanceId: op.instanceId,
@@ -1992,10 +2394,10 @@ export class BattleEngine {
               targetX: enemy.x,
               targetY: enemy.y,
               speed: projSpeed,
-              damage: stats.atk,
-              damageType,
+              damage: beforeCtx.atk,
+              damageType: beforeCtx.damageType,
               color: op.def.visual.secondaryColor,
-              isCrit: stats.atk > op.def.atk * 1.15,
+              isCrit: beforeCtx.atk > op.def.atk * 1.15,
               splashRadius: stats.splashRadius,
               canTargetAir: op.def.canTargetAir,
               defPenFlat: stats.penetration.defPenFlat,
@@ -2009,13 +2411,23 @@ export class BattleEngine {
         } else {
           const hitEnemyIds = new Set<string>();
           for (const enemy of validEnemies) {
+            const beforeCtx = {
+              operator: op,
+              target: enemy,
+              atk: stats.atk,
+              damageType,
+              cancel: false,
+            };
+            this.hookBus.emit('onBeforeAttack', beforeCtx);
+            if (beforeCtx.cancel) continue;
+
             hitEnemyIds.add(enemy.instanceId);
             this.applyOperatorHit(
               op.instanceId,
               op.def.atk,
-              damageType,
+              beforeCtx.damageType,
               enemy,
-              stats.atk,
+              beforeCtx.atk,
               stats.onHitBuffs,
               false,
               false,
@@ -2034,9 +2446,9 @@ export class BattleEngine {
                   this.applyOperatorHit(
                     op.instanceId,
                     op.def.atk,
-                    damageType,
+                    beforeCtx.damageType,
                     nearby,
-                    stats.atk,
+                    beforeCtx.atk,
                     stats.onHitBuffs,
                     true,
                     false,
@@ -2267,6 +2679,13 @@ export class BattleEngine {
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) {
         this.defeatedOrLeakedEnemies += 1;
+        const attr = this.killAttribution.get(enemy.instanceId) ?? { cause: 'damage' as const };
+        this.killAttribution.delete(enemy.instanceId);
+        this.hookBus.emit('onKill', {
+          enemy,
+          sourceOperatorId: attr.sourceOperatorId,
+          cause: attr.cause,
+        });
         this.pendingEvents.push({
           type: 'enemy_die',
           enemyId: enemy.instanceId,
@@ -2353,6 +2772,7 @@ export class BattleEngine {
       crates: this.crates.map((c) => ({ ...c })),
       crateStock: this.crateStock,
       crateCost: this.crateCost,
+      devices: this.devices.map((d) => ({ ...d })),
       dynamicRoutes: this.dynamicRoutes,
       cards: this.cards.map((c) => ({ ...c })),
       operators: this.operators.map((op) => ({

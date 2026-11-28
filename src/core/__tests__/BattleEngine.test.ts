@@ -9,6 +9,7 @@ import {
   SANDBOX_STAGE,
   SHADOW_MAZE_STAGE,
   SHIELD_TRIAL_STAGE,
+  WORKSHOP_FINALE_STAGE,
 } from '../../data/stages';
 import type { StageDef } from '../../data/types';
 import { BattleEngine } from '../BattleEngine';
@@ -1107,5 +1108,223 @@ describe('BattleEngine core rules & regression simulations', () => {
     const finalSnap = engine.getSnapshot();
     expect(finalSnap.phase).toBe('victory');
     expect(finalSnap.life).toBeGreaterThan(0);
+  });
+
+  it('integrates Stage 15 terrain traits, neutral devices (bomb/gramophone/supply), all 8 HookBus events, and SB-08 victory', () => {
+    // 1. HookBus captures all 8 lifecycle events + cancellation/mutation + terrain traits + devices
+    const seenHooks = new Set<string>();
+    const killCauses: string[] = [];
+
+    const stage = createCustomStage({
+      cols: 6,
+      rows: 4,
+      initialCost: 90,
+      tiles: [
+        ['wall', 'high', 'high', 'high', 'high', 'wall'],
+        ['spawn', 'ground', 'ground', 'ground', 'ground', 'goal'],
+        ['wall', 'high', 'high', 'high', 'high', 'wall'],
+        ['wall', 'wall', 'wall', 'wall', 'wall', 'wall'],
+      ],
+      routes: [
+        {
+          id: 'r-g',
+          label: 'Ground',
+          isAirRoute: false,
+          waypoints: [
+            { x: 0, y: 1 },
+            { x: 5, y: 1 },
+          ],
+        },
+        {
+          id: 'r-air',
+          label: 'Air',
+          isAirRoute: true,
+          waypoints: [
+            { x: 0, y: 1 },
+            { x: 5, y: 1 },
+          ],
+        },
+      ],
+      terrainTraits: [
+        { x: 2, y: 0, trait: 'atk_icing' },
+        { x: 3, y: 0, trait: 'aa_rune' },
+        { x: 3, y: 1, trait: 'heal_cream' },
+        { x: 1, y: 1, trait: 'burn_caramel' },
+      ],
+      initialDevices: [
+        {
+          id: 'd-bomb',
+          type: 'candy_bomb',
+          name: 'Bomb',
+          description: '',
+          gridX: 2,
+          gridY: 1,
+          triggerCost: 3,
+          radius: 1.9,
+          power: 1000,
+          cooldown: 2.0,
+        },
+        {
+          id: 'd-gram',
+          type: 'gramophone',
+          name: 'Gramophone',
+          description: '',
+          gridX: 4,
+          gridY: 0,
+          radius: 3.0,
+          power: 400,
+        },
+        {
+          id: 'd-supply',
+          type: 'supply_station',
+          name: 'Supply',
+          description: '',
+          gridX: 2,
+          gridY: 2,
+          triggerCost: 4,
+          radius: 1.8,
+          power: 5,
+          cooldown: 8,
+        },
+      ],
+      spawns: [
+        { id: 's-g1', enemyId: 'enemy-gingerbread', routeId: 'r-g', startTime: 0.05, count: 1, interval: 1 },
+        { id: 's-air1', enemyId: 'enemy-drone', routeId: 'r-air', startTime: 0.1, count: 1, interval: 1 },
+        { id: 's-late', enemyId: 'enemy-knight', routeId: 'r-g', startTime: 4.8, count: 1, interval: 1 },
+      ],
+    });
+
+    const engine = new BattleEngine(stage, ['op-blueberry', 'op-macaron', 'op-croissant'], {
+      externalHooks: [
+        {
+          id: 'test-audit-hook',
+          onDeploy: () => seenHooks.add('onDeploy'),
+          onRetreat: () => seenHooks.add('onRetreat'),
+          onKill: (ctx) => {
+            seenHooks.add('onKill');
+            killCauses.push(ctx.cause);
+          },
+          onBeforeAttack: () => seenHooks.add('onBeforeAttack'),
+          onHit: () => seenHooks.add('onHit'),
+          onTakeDamage: () => seenHooks.add('onTakeDamage'),
+          onSkillStart: () => seenHooks.add('onSkillStart'),
+          onTick: () => seenHooks.add('onTick'),
+        },
+      ],
+    });
+
+    // Cannot deploy on non-consumed device tile (2, 1)
+    expect(engine.canDeployAt('op-croissant', 2, 1)).toBe(false);
+
+    // Deploy Blueberry on atk_icing (2, 0): ATK boosted +30% via terrain StatModifier!
+    const blueberry = engine.deployOperator('op-blueberry', 2, 0, 'DOWN')!;
+    expect(blueberry.computedStats.atk.final).toBe(Math.round(OPERATOR_MAP['op-blueberry'].atk * 1.3));
+    expect(blueberry.computedStats.atk.sources.some((s) => s.sourceKind === 'terrain')).toBe(true);
+
+    // Deploy Macaron on aa_rune (3, 0) adjacent to gramophone (4, 0): charges gramophone & hits air +35%!
+    const macaron = engine.deployOperator('op-macaron', 3, 0, 'DOWN')!;
+    const tank = engine.deployOperator('op-croissant', 3, 1, 'LEFT')!; // On heal_cream & inside supply_station radius!
+    tank.hp = 1000;
+
+    // Step 0.6s: gingerbread enters burn_caramel (1,1) and takes burn damage + aa_rune macaron hits drone
+    advanceEngine(engine, 1.5);
+    expect(seenHooks.has('onDeploy')).toBe(true);
+    expect(seenHooks.has('onTick')).toBe(true);
+    expect(seenHooks.has('onBeforeAttack')).toBe(true);
+    expect(seenHooks.has('onHit')).toBe(true);
+    expect(seenHooks.has('onTakeDamage')).toBe(true);
+    // Tank on heal_cream + supply station healed up
+    expect(engine.getSnapshot().operators.find((o) => o.instanceId === tank.instanceId)!.hp).toBeGreaterThan(1000);
+
+    // Trigger bomb & supply station & skill, then advance to occupy gramophone (phase remains 'playing' until s-late arrives at 4.8s!)
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(blueberry.instanceId, 0)).toBe(true);
+    expect(seenHooks.has('onSkillStart')).toBe(true);
+    expect(engine.triggerDevice('d-supply')).toBe(true);
+    expect(engine.triggerDevice('d-bomb')).toBe(true);
+    expect(engine.getSnapshot().devices.find((d) => d.id === 'd-bomb')!.consumed).toBe(true);
+
+    // Advance 3s so gramophone at (4,0) next to Macaron (3,0) reaches 100% -> friendly!
+    advanceEngine(engine, 3.0);
+    expect(engine.getSnapshot().devices.find((d) => d.id === 'd-gram')!.owner).toBe('friendly');
+
+    expect(engine.retreatOperator(macaron.instanceId)).toBe(true);
+    expect(seenHooks.has('onRetreat')).toBe(true);
+    advanceEngine(engine, 12.0);
+    expect(seenHooks.has('onKill')).toBe(true);
+    expect(killCauses.length).toBeGreaterThan(0);
+
+    // Test HookBus onBeforeAttack cancellation blocks damage completely
+    const cancelEngine = new BattleEngine(
+      createCustomStage({
+        initialCost: 60,
+        spawns: [{ id: 's1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 }],
+      }),
+      ['op-croissant'],
+      {
+        externalHooks: [
+          {
+            id: 'pacifist',
+            onBeforeAttack: (ctx) => {
+              ctx.cancel = true;
+            },
+          },
+        ],
+      },
+    );
+    cancelEngine.deployOperator('op-croissant', 2, 1, 'LEFT');
+    advanceEngine(cancelEngine, 5.5);
+    expect(cancelEngine.getSnapshot().enemies[0].hp).toBe(ENEMY_MAP['enemy-knight'].maxHp);
+
+    // 2. Full SB-08 (糖霜工坊终极试炼) sandbox victory simulation
+    const sb8Engine = new BattleEngine(WORKSHOP_FINALE_STAGE, [
+      'op-croissant',
+      'op-macaron',
+      'op-blueberry',
+      'op-mint',
+      'op-pudding',
+      'op-strawberry',
+    ]);
+    // Also test preset_crate is unremovable while player crate works normally
+    expect(sb8Engine.removeCrate('dev-preset-crate-1')).toBe(false);
+    const sb8Plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
+      { id: 'op-croissant', x: 6, y: 3, dir: 'LEFT', done: false }, // heal_cream + next to pit (6,4)
+      { id: 'op-macaron', x: 3, y: 2, dir: 'UP', done: false }, // aa_rune!
+      { id: 'op-blueberry', x: 5, y: 2, dir: 'DOWN', done: false }, // atk_icing + next to gramophone (4,2) & supply (6,2)!
+      { id: 'op-mint', x: 4, y: 4, dir: 'UP', done: false }, // taunt_down overlooking (4..6, 2..4)!
+      { id: 'op-pudding', x: 7, y: 1, dir: 'LEFT', done: false },
+      { id: 'op-strawberry', x: 5, y: 4, dir: 'UP', done: false }, // heals frontline (5..6, 3..4)!
+    ];
+    let bombTriggered = false;
+
+    for (let t = 0; t < 160; t += 0.05) {
+      sb8Engine.step(0.05);
+      const snap = sb8Engine.getSnapshot();
+      for (const step of sb8Plan) {
+        if (!step.done && snap.cost >= OPERATOR_MAP[step.id].cost) {
+          if (sb8Engine.deployOperator(step.id, step.x, step.y, step.dir)) {
+            step.done = true;
+          }
+        }
+      }
+      if (!bombTriggered && snap.elapsedTime >= 15 && snap.cost >= 3) {
+        if (sb8Engine.triggerDevice('dev-candy-bomb-1')) {
+          bombTriggered = true;
+        }
+      }
+      for (const op of snap.operators) {
+        for (let i = 0; i < op.skills.length; i++) {
+          const sk = op.skills[i];
+          if (!sk.isActive && sk.sp >= sk.def.maxSp) {
+            sb8Engine.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+      if (snap.phase !== 'playing') break;
+    }
+
+    const sb8Final = sb8Engine.getSnapshot();
+    expect(sb8Final.phase).toBe('victory');
+    expect(sb8Final.life).toBeGreaterThan(0);
   });
 });

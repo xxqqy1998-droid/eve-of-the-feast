@@ -364,6 +364,40 @@ export interface EnemyRoute {
   checkpoints?: GridPos[];
 }
 
+export type TerrainTraitType =
+  | 'atk_icing'
+  | 'heal_cream'
+  | 'burn_caramel'
+  | 'haste_belt'
+  | 'aa_rune'
+  | 'taunt_up'
+  | 'taunt_down';
+
+export interface TerrainTraitPlacement {
+  x: number;
+  y: number;
+  trait: TerrainTraitType;
+}
+
+export type BattlefieldDeviceType =
+  | 'preset_crate'
+  | 'candy_bomb'
+  | 'gramophone'
+  | 'supply_station';
+
+export interface BattlefieldDeviceDef {
+  id: string;
+  type: BattlefieldDeviceType;
+  name: string;
+  description: string;
+  gridX: number;
+  gridY: number;
+  triggerCost?: number;
+  radius?: number;
+  power?: number;
+  cooldown?: number;
+}
+
 export interface StageDef {
   id: string;
   code: string;
@@ -384,6 +418,10 @@ export interface StageDef {
   initialCrateStock?: number;
   /** DP cost to place one roadblock crate (defaults to 5) */
   crateCost?: number;
+  /** Terrain trait overlays separated from base tile passability (Module A §8) */
+  terrainTraits?: TerrainTraitPlacement[];
+  /** Neutral interactive devices & preset obstacles placed at stage start */
+  initialDevices?: BattlefieldDeviceDef[];
   /** Row-major grid of TileType strings */
   tiles: TileType[][];
   routes: EnemyRoute[];

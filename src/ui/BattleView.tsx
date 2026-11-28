@@ -23,6 +23,7 @@ import { UI_DECORS, UI_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
+import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import type { BattleSnapshot } from '../core/types';
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATOR_MAP } from '../data/operators';
@@ -164,6 +165,7 @@ export function BattleView({
     reason?: string;
   } | null>(null);
   const [selectedCrateId, setSelectedCrateId] = useState<string | null>(null);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
 
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const deployPreviewRef = useRef<DeployPreviewState | null>(null);
@@ -171,6 +173,7 @@ export function BattleView({
   const showEnemyRangesRef = useRef<boolean>(false);
   const cratePreviewRef = useRef<CratePreviewState | null>(null);
   const selectedCrateIdRef = useRef<string | null>(null);
+  const selectedDeviceIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     deployPreviewRef.current = deployPreview;
@@ -196,6 +199,10 @@ export function BattleView({
   useEffect(() => {
     selectedCrateIdRef.current = selectedCrateId;
   }, [selectedCrateId]);
+
+  useEffect(() => {
+    selectedDeviceIdRef.current = selectedDeviceId;
+  }, [selectedDeviceId]);
 
   useEffect(() => {
     engineRef.current?.setPreviewSlowMo(Boolean(deployPreview));
@@ -228,9 +235,10 @@ export function BattleView({
         } else if (cratePreviewRef.current) {
           setCrateArmed(false);
           setCrateHover(null);
-        } else if (selectedOpIdRef.current || selectedCrateIdRef.current) {
+        } else if (selectedOpIdRef.current || selectedCrateIdRef.current || selectedDeviceIdRef.current) {
           setSelectedOpId(null);
           setSelectedCrateId(null);
+          setSelectedDeviceId(null);
         }
         return;
       }
@@ -295,6 +303,7 @@ export function BattleView({
             onHitImpact: (damageType) => soundManager.playHit(damageType),
             cratePreview: cratePreviewRef.current,
             selectedCrateId: selectedCrateIdRef.current,
+            selectedDeviceId: selectedDeviceIdRef.current,
           },
         );
 
@@ -459,6 +468,7 @@ export function BattleView({
     e.preventDefault();
     setSelectedOpId(null);
     setSelectedCrateId(null);
+    setSelectedDeviceId(null);
     setCrateArmed(false);
     setCrateHover(null);
 
@@ -495,6 +505,7 @@ export function BattleView({
       setDeployPreview(null);
       setSelectedOpId(null);
       setSelectedCrateId(null);
+      setSelectedDeviceId(null);
       setCrateArmed(false);
       setCrateHover(null);
       return;
@@ -540,7 +551,18 @@ export function BattleView({
     }
     if (clickedOp) {
       setSelectedCrateId(null);
+      setSelectedDeviceId(null);
       setSelectedOpId(clickedOp.instanceId);
+      return;
+    }
+
+    const clickedDevice = snapshot.devices.find(
+      (d) => !d.consumed && d.gridX === gridPos.x && d.gridY === gridPos.y,
+    );
+    if (clickedDevice) {
+      setSelectedOpId(null);
+      setSelectedCrateId(null);
+      setSelectedDeviceId(clickedDevice.id);
       return;
     }
 
@@ -548,6 +570,7 @@ export function BattleView({
       (c) => c.gridX === gridPos.x && c.gridY === gridPos.y,
     );
     setSelectedOpId(null);
+    setSelectedDeviceId(null);
     setSelectedCrateId(clickedCrate ? clickedCrate.id : null);
   };
 
@@ -614,6 +637,7 @@ export function BattleView({
     engineRef.current?.reset();
     setSelectedOpId(null);
     setSelectedCrateId(null);
+    setSelectedDeviceId(null);
     setCrateArmed(false);
     setCrateHover(null);
     cancelDeploy();
@@ -1264,24 +1288,41 @@ export function BattleView({
                   </div>
                 )}
 
-                {/* Active Buff Badges */}
-                {selectedOperator.buffs.length > 0 && (
-                  <div className="flex w-[54%] flex-wrap gap-1">
-                    {selectedOperator.buffs.map((buff) => (
-                      <span
-                        key={buff.id}
-                        className="tabular-nums inline-flex items-center gap-1 rounded-full border bg-[#FFFDF9]/78 px-2 py-0.5 text-[10px] font-extrabold text-[#4A3728] backdrop-blur-xs"
-                        style={{ borderColor: buff.color }}
-                      >
+                {/* Terrain Trait Badge + Active Buff Badges */}
+                {(() => {
+                  const tTrait = findTerrainTraitAt(
+                    stage.terrainTraits,
+                    selectedOperator.gridX,
+                    selectedOperator.gridY,
+                  );
+                  const meta = tTrait ? TERRAIN_TRAIT_META[tTrait] : null;
+                  if (!meta && selectedOperator.buffs.length === 0) return null;
+                  return (
+                    <div className="flex w-[54%] flex-wrap gap-1">
+                      {meta && (
                         <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: buff.color }}
-                        />
-                        {buff.label} {buff.remaining.toFixed(1)}s
-                      </span>
-                    ))}
-                  </div>
-                )}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black backdrop-blur-xs ${meta.uiBadgeClass}`}
+                          title={meta.description}
+                        >
+                          地形 · {meta.label}
+                        </span>
+                      )}
+                      {selectedOperator.buffs.map((buff) => (
+                        <span
+                          key={buff.id}
+                          className="tabular-nums inline-flex items-center gap-1 rounded-full border bg-[#FFFDF9]/78 px-2 py-0.5 text-[10px] font-extrabold text-[#4A3728] backdrop-blur-xs"
+                          style={{ borderColor: buff.color }}
+                        >
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: buff.color }}
+                          />
+                          {buff.label} {buff.remaining.toFixed(1)}s
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Bottom-Left Read-Only Skill Detail Cards (Unobstructed Portrait Showcase on Right!) */}
                 <div className="mt-auto w-[49%] space-y-2 pt-1">
@@ -1585,6 +1626,64 @@ export function BattleView({
                 type="button"
                 onClick={() => setSelectedCrateId(null)}
                 className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F3E1CC]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })()}
+        {selectedDeviceId && (() => {
+          const dev = snapshot.devices.find((d) => d.id === selectedDeviceId && !d.consumed);
+          if (!dev) return null;
+          const canTrigger =
+            (dev.def.type === 'candy_bomb' || dev.def.type === 'supply_station') &&
+            dev.cooldownRemaining <= 0 &&
+            snapshot.cost >= (dev.def.triggerCost ?? 0);
+          return (
+            <div className="absolute top-14 left-1/2 z-30 flex max-w-md -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-[#059669] bg-[#FFFDF9]/95 px-4 py-2 text-xs font-extrabold text-[#4A3728] shadow-lg backdrop-blur-xs">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span>{dev.def.name}</span>
+                  {dev.def.type === 'gramophone' && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-black ${
+                        dev.owner === 'friendly'
+                          ? 'bg-[#E0F2FE] text-[#0369A1]'
+                          : 'bg-[#FEF3C7] text-[#92400E]'
+                      }`}
+                    >
+                      {dev.owner === 'friendly'
+                        ? '已占领 · 友军'
+                        : `充能 ${Math.floor(dev.charge)}%`}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[10px] font-medium text-[#6B4F3B]">
+                  {dev.def.description}
+                </p>
+              </div>
+              {(dev.def.type === 'candy_bomb' || dev.def.type === 'supply_station') && (
+                <button
+                  type="button"
+                  disabled={!canTrigger}
+                  onClick={() => {
+                    if (engineRef.current?.triggerDevice(dev.id)) {
+                      soundManager.playSkill();
+                      if (dev.def.type === 'candy_bomb') setSelectedDeviceId(null);
+                      setSnapshot(engineRef.current.getSnapshot());
+                    }
+                  }}
+                  className="shrink-0 cursor-pointer rounded-xl border border-[#F59E0B] bg-[#FEF08A] px-2.5 py-1.5 text-[11px] font-black text-[#78350F] hover:bg-[#FDE047] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {dev.cooldownRemaining > 0
+                    ? `冷却 ${dev.cooldownRemaining.toFixed(1)}s`
+                    : `${dev.def.type === 'candy_bomb' ? '引爆' : '补给'} (${dev.def.triggerCost ?? 0} DP)`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedDeviceId(null)}
+                className="shrink-0 cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F3E1CC]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

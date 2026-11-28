@@ -212,6 +212,16 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                       糖霜路障箱 ×{selectedStage.initialCrateStock}
                     </span>
                   )}
+                  {(selectedStage.terrainTraits?.length ?? 0) > 0 && (
+                    <span className="tabular-nums rounded-lg bg-[#EDE9FE] px-2.5 py-1 text-[#5B21B6]">
+                      特殊地形 ×{selectedStage.terrainTraits!.length}
+                    </span>
+                  )}
+                  {(selectedStage.initialDevices?.length ?? 0) > 0 && (
+                    <span className="tabular-nums rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-[#166534]">
+                      战场装置 ×{selectedStage.initialDevices!.length}
+                    </span>
+                  )}
                   {progress && (
                     <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
                       最佳纪录：{progress.stars} 星

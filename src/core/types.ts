@@ -1,4 +1,6 @@
 import type {
+  BattlefieldDeviceDef,
+  BattlefieldDeviceType,
   BuffDef,
   BuffEffect,
   DamageType,
@@ -12,6 +14,7 @@ import type {
   SkillDef,
   StageDef,
 } from '../data/types';
+import type { BattleHookListener } from './HookBus';
 import type {
   ComputedStatDetail,
   EnemyComputedStats,
@@ -50,8 +53,8 @@ export interface BattleEngineOptions {
   externalModifiers?: StatModifier[];
   /** Optional stage-level modifiers (e.g. redeploy +50% / cost tweaks) */
   stageModifiers?: StatModifier[];
-  /** Reserved external HookBus listeners (Module A-7 / Module D) */
-  externalHooks?: unknown[];
+  /** External HookBus listeners (Module A-7 / Module D) */
+  externalHooks?: BattleHookListener[];
   /** Optional deployment limit override */
   deploymentLimit?: number;
   /** Optional RNG override for deterministic dodge/random checks in tests */
@@ -196,6 +199,19 @@ export interface CrateInstance {
   source: 'player' | 'preset';
 }
 
+export interface BattlefieldDeviceInstance {
+  id: string;
+  def: BattlefieldDeviceDef;
+  gridX: number;
+  gridY: number;
+  owner: 'neutral' | 'friendly';
+  /** Charge percentage 0..100 (e.g. Gramophone capture progress) */
+  charge: number;
+  cooldownRemaining: number;
+  consumed: boolean;
+  tickTimer: number;
+}
+
 export interface DeployCardState {
   operatorId: string;
   def: OperatorDef;
@@ -269,6 +285,14 @@ export type BattleEvent =
       y: number;
     }
   | {
+      type: 'device_trigger';
+      deviceId: string;
+      deviceType: BattlefieldDeviceType;
+      x: number;
+      y: number;
+      label: string;
+    }
+  | {
       type: 'skill_activate';
       operatorInstanceId: string;
       skillId: string;
@@ -326,6 +350,7 @@ export interface BattleSnapshot {
   crates: CrateInstance[];
   crateStock: number;
   crateCost: number;
+  devices: BattlefieldDeviceInstance[];
   dynamicRoutes: EnemyRoute[];
   cards: DeployCardState[];
   operators: OperatorInstance[];
