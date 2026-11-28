@@ -88,16 +88,16 @@ function getSkillButtonsAnchorStyle(
 ): React.CSSProperties {
   const logicalW = stage.cols * TILE_SIZE + BOARD_PAD_X * 2;
   const logicalH = stage.rows * TILE_SIZE + BOARD_PAD_Y * 2;
-  // Appear right next to the operator's tile; flip left if near right drawer
+  // Snugly hug the operator's tile edge; flip left when near right showcase drawer
   const placeLeft = gridX >= stage.cols - 3;
-  const targetColCenter = placeLeft ? gridX - 0.55 : gridX + 1.55;
-  const leftPct = ((BOARD_PAD_X + targetColCenter * TILE_SIZE) / logicalW) * 100;
-  const cyPct = ((BOARD_PAD_Y + (gridY + 0.5) * TILE_SIZE) / logicalH) * 100;
+  const anchorCol = placeLeft ? gridX + 0.06 : gridX + 0.94;
+  const leftPct = ((BOARD_PAD_X + anchorCol * TILE_SIZE) / logicalW) * 100;
+  const cyPct = ((BOARD_PAD_Y + (gridY + 0.56) * TILE_SIZE) / logicalH) * 100;
 
   return {
     left: `${leftPct}%`,
     top: `${cyPct}%`,
-    transform: 'translate(-50%, -50%)',
+    transform: placeLeft ? 'translate(-100%, -50%)' : 'translate(0, -50%)',
   };
 }
 
