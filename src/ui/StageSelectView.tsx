@@ -1,20 +1,38 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Check, MapPin, Star, Users } from 'lucide-react';
-import { UI_DECORS, UI_ICONS } from '../assets/uiAssets';
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Flame,
+  Lock,
+  MapPin,
+  Star,
+  Users,
+  Wrench,
+} from 'lucide-react';
+import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
+import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from '../data/chapter1Stages';
 import { ENEMY_MAP } from '../data/enemies';
 import { ROLE_SHORT_LABELS } from '../data/labels';
-import { OPERATORS } from '../data/operators';
+import { getMaterial } from '../data/materials';
+import { OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
-import { STAGES } from '../data/stages';
+import { applyChallengeModifier } from '../data/stageEditor';
+import { SANDBOX_STAGES, STAGES } from '../data/stages';
+import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
 import type { StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 import { OperatorAvatar } from './OperatorAvatar';
+import { TheaterDialogPlayer } from './TheaterDialogPlayer';
+
+type StageCategoryTab = 'main' | 'trial' | 'sandbox' | 'custom';
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
   onBack: () => void;
   onStartBattle: (stage: StageDef, squadIds: string[]) => void;
+  onOpenWorkbench?: () => void;
 }
 
 const TILE_MINI_CLASS: Record<TileType, string> = {
@@ -61,21 +79,62 @@ function StageMiniMap({ stage }: { stage: StageDef }) {
   );
 }
 
-export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelectViewProps) {
-  const [selectedStageId, setSelectedStageId] = useState<string>(STAGES[0].id);
+export function StageSelectView({
+  saveData,
+  onBack,
+  onStartBattle,
+  onOpenWorkbench,
+}: StageSelectViewProps) {
+  const [category, setCategory] = useState<StageCategoryTab>('main');
+  const [selectedStageId, setSelectedStageId] = useState<string>(CHAPTER1_STAGES[0]?.id ?? STAGES[0].id);
+  const [isChallengeMode, setIsChallengeMode] = useState(false);
+  const [activeScriptId, setActiveScriptId] = useState<string | null>(null);
   const [squadIds, setSquadIds] = useState<string[]>(() =>
     saveData.lastSquadIds.length > 0 ? saveData.lastSquadIds : OPERATORS.map((o) => o.id),
   );
 
-  const selectedStage = STAGES.find((s) => s.id === selectedStageId) ?? STAGES[0];
+  const stageGroups: Record<StageCategoryTab, StageDef[]> = {
+    main: CHAPTER1_STAGES,
+    trial: CHAPTER1_TRIAL_STAGES,
+    sandbox: SANDBOX_STAGES,
+    custom: saveData.customStages,
+  };
+  const visibleStages = stageGroups[category];
+  const selectedStage =
+    visibleStages.find((s) => s.id === selectedStageId) ?? visibleStages[0] ?? STAGES[0];
   const progress = saveData.stageProgress[selectedStage.id];
+  const challengeCleared = Boolean(saveData.clearedChallengeIds[selectedStage.id]);
+  const hasChallenge = Boolean(selectedStage.challengeRule);
+  const effectiveStage =
+    isChallengeMode && hasChallenge ? applyChallengeModifier(selectedStage) : selectedStage;
+  const isTrialStage = selectedStage.stageKind === 'trial';
+  const beforeScript = selectedStage.beforeScriptId
+    ? THEATER_SCRIPT_MAP[selectedStage.beforeScriptId]
+    : undefined;
+  const afterScript = selectedStage.afterScriptId
+    ? THEATER_SCRIPT_MAP[selectedStage.afterScriptId]
+    : undefined;
 
-  const stageEnemies = useMemo(() => {
-    const ids = Array.from(new Set(selectedStage.spawns.map((s) => s.enemyId)));
-    return ids.map((id) => ENEMY_MAP[id]).filter(Boolean);
-  }, [selectedStage]);
+  const selectableOperators = useMemo(
+    () => (isTrialStage ? OPERATORS : OPERATORS.filter((op) => saveData.ownedOperators[op.id])),
+    [isTrialStage, saveData.ownedOperators],
+  );
+
+  const activeSquadIds = useMemo(() => {
+    const allowedSet = new Set(selectableOperators.map((op) => op.id));
+    const filtered = squadIds.filter((id) => allowedSet.has(id));
+    if (filtered.length > 0) return filtered;
+    return selectableOperators.slice(0, 6).map((op) => op.id);
+  }, [squadIds, selectableOperators]);
+
+  const stageEnemies = effectiveStage.spawns
+    .map((s) => s.enemyId)
+    .filter((id, index, arr) => arr.indexOf(id) === index)
+    .map((id) => ENEMY_MAP[id])
+    .filter(Boolean);
 
   const toggleSquadMember = (opId: string) => {
+    if (!isTrialStage && !saveData.ownedOperators[opId]) return;
     setSquadIds((prev) => {
       if (prev.includes(opId)) {
         if (prev.length <= 1) return prev;
@@ -108,17 +167,67 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
             </p>
           </div>
         </div>
-        <span className="flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
-          <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
-          共 {STAGES.length} 个战区
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'main', label: `第一章主线 (${CHAPTER1_STAGES.length})` },
+              { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
+              { id: 'sandbox', label: `机制沙盒 (${SANDBOX_STAGES.length})` },
+              { id: 'custom', label: `工坊自制 (${saveData.customStages.length})` },
+            ] as { id: StageCategoryTab; label: string }[]
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                soundManager.playUiClick();
+                setCategory(tab.id);
+                setIsChallengeMode(false);
+                const firstStage = stageGroups[tab.id][0];
+                if (firstStage) setSelectedStageId(firstStage.id);
+              }}
+              className={`dessert-chip-pill cursor-pointer rounded-2xl border-2 px-3 py-1 text-xs font-black ${
+                category === tab.id
+                  ? 'border-[#D97706] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] text-[#5C3D2E] shadow-xs'
+                  : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#E59856]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+          <span className="flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
+            <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
+            共 {STAGES.length + saveData.customStages.length} 关
+          </span>
+        </div>
       </header>
 
       {/* Content */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
         {/* Left Stage Cards */}
         <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1.5">
-          {STAGES.map((stage) => {
+          {visibleStages.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-3xl border-3 border-dashed border-[#E2C7A8] bg-[#FFFBF5]/85 p-6 text-center">
+              <Wrench className="h-7 w-7 text-[#D97706]" />
+              <div className="text-sm font-black text-[#4A3728]">工坊尚未保存自制关卡</div>
+              <p className="text-xs font-medium text-[#8C6D56]">
+                可在甜品工坊绘制地形、布置波次与装置后直接保存到此试玩。
+              </p>
+              {onOpenWorkbench && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    onOpenWorkbench();
+                  }}
+                  className="dessert-chip-pill cursor-pointer rounded-2xl border-2 border-[#D97706] bg-[#FEF08A] px-4 py-1.5 text-xs font-black text-[#5C3D2E]"
+                >
+                  打开甜品工坊
+                </button>
+              )}
+            </div>
+          ) : (
+            visibleStages.map((stage) => {
             const active = stage.id === selectedStage.id;
             const stProg = saveData.stageProgress[stage.id];
             const earnedStars = stProg?.stars ?? 0;
@@ -130,6 +239,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                 onClick={() => {
                   soundManager.playUiClick();
                   setSelectedStageId(stage.id);
+                  setIsChallengeMode(false);
                 }}
                 className={`dessert-btn-jelly flex cursor-pointer flex-col gap-2 rounded-3xl border-3 p-4 text-left ${
                   active
@@ -148,6 +258,11 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                       />
                     )}
                     {stage.code}
+                    {stage.isBossStage && (
+                      <span className="rounded bg-[#FFE4E6] px-1 text-[9px] font-black text-[#BE123C]">
+                        头目
+                      </span>
+                    )}
                   </span>
                   <div className="flex items-center gap-0.5">
                     {[1, 2, 3].map((i) => (
@@ -170,6 +285,12 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                   <span>初始费用 {stage.initialCost}</span>
                   <span>·</span>
                   <span>防线 {stage.initialLife}</span>
+                  {saveData.clearedChallengeIds[stage.id] && (
+                    <>
+                      <span>·</span>
+                      <span className="text-[#BE123C]">突袭✓</span>
+                    </>
+                  )}
                   {stProg && (
                     <>
                       <span>·</span>
@@ -179,7 +300,8 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                 </div>
               </button>
             );
-          })}
+          })
+          )}
         </section>
 
         {/* Right Stage Briefing & Squad Check */}
@@ -188,38 +310,106 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
             {/* Title + MiniMap */}
             <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#F3E1CC] pb-4">
               <div className="max-w-md">
-                <div className="mb-1 flex items-center gap-2">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
                   <span className="rounded-xl bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#5C3D2E]">
-                    {selectedStage.code}
+                    {effectiveStage.code}
                   </span>
-                  <h2 className="text-2xl font-black text-[#4A3728]">{selectedStage.name}</h2>
+                  <h2 className="text-2xl font-black text-[#4A3728]">{effectiveStage.name}</h2>
+                  {selectedStage.recommendedLevel && (
+                    <span className="rounded-full bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                      推荐 {selectedStage.recommendedLevel}
+                    </span>
+                  )}
                 </div>
-                <p className="text-xs font-medium leading-relaxed text-[#6B4F3B]">
-                  {selectedStage.description}
+                <p className="whitespace-pre-line text-xs font-medium leading-relaxed text-[#6B4F3B]">
+                  {effectiveStage.description}
                 </p>
+
+                {/* Challenge Mode & Theater Anchors */}
+                {(hasChallenge || beforeScript || afterScript) && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {hasChallenge && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playUiClick();
+                          setIsChallengeMode((prev) => !prev);
+                        }}
+                        className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-[11px] font-black ${
+                          isChallengeMode
+                            ? 'border-[#E11D48] bg-[#FFE4E6] text-[#9F1239] shadow-xs'
+                            : 'border-[#E6CDB2] bg-[#FFF8EE] text-[#785A43] hover:border-[#FB7185]'
+                        }`}
+                      >
+                        <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
+                        <span>{isChallengeMode ? '已开启突袭挑战' : '切换突袭挑战'}</span>
+                        {challengeCleared && <span className="rounded bg-white/80 px-1 text-[9px] text-[#059669]">已首通</span>}
+                      </button>
+                    )}
+                    {beforeScript && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playUiClick();
+                          setActiveScriptId(beforeScript.id);
+                        }}
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#C084FC] bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-black text-[#6B21A8]"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        战前剧场
+                      </button>
+                    )}
+                    {afterScript && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playUiClick();
+                          setActiveScriptId(afterScript.id);
+                        }}
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#F472B6] bg-[#FDF2F8] px-2.5 py-1 text-[11px] font-black text-[#9D174D]"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        战后剧场
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {isChallengeMode && selectedStage.challengeRule && (
+                  <div className="mt-2 rounded-2xl border-2 border-[#FDA4AF] bg-[#FFF1F2]/90 px-3 py-2 text-[11px] font-semibold text-[#9F1239]">
+                    <span className="font-black">突袭词条【{selectedStage.challengeRule.title}】：</span>
+                    {selectedStage.challengeRule.description}
+                    {selectedStage.challengeRule.banRoles && selectedStage.challengeRule.banRoles.length > 0 && (
+                      <span className="ml-1.5 font-black">
+                        （禁用职业：{selectedStage.challengeRule.banRoles.map((r) => ROLE_SHORT_LABELS[r]).join('、')}）
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
                   <span className="rounded-lg bg-[#FFF1F2] px-2.5 py-1 text-[#BE123C]">
-                    红门出怪 · 蓝门守备 {selectedStage.initialLife}
+                    红门出怪 · 蓝门守备 {effectiveStage.initialLife}
                   </span>
                   <span className="tabular-nums rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
-                    初始费用 {selectedStage.initialCost} (+{selectedStage.costRegenPerSec}/s)
+                    初始费用 {effectiveStage.initialCost} (+{effectiveStage.costRegenPerSec.toFixed(1)}/s)
                   </span>
                   <span className="tabular-nums rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[#0369A1]">
-                    部署上限 {selectedStage.deploymentLimit ?? 8}
+                    部署上限 {effectiveStage.deploymentLimit ?? 8}
                   </span>
-                  {(selectedStage.initialCrateStock ?? 0) > 0 && (
+                  {(effectiveStage.initialCrateStock ?? 0) > 0 && (
                     <span className="tabular-nums rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[#92400E]">
-                      糖霜路障箱 ×{selectedStage.initialCrateStock}
+                      糖霜路障箱 ×{effectiveStage.initialCrateStock}
                     </span>
                   )}
-                  {(selectedStage.terrainTraits?.length ?? 0) > 0 && (
+                  {(effectiveStage.terrainTraits?.length ?? 0) > 0 && (
                     <span className="tabular-nums rounded-lg bg-[#EDE9FE] px-2.5 py-1 text-[#5B21B6]">
-                      特殊地形 ×{selectedStage.terrainTraits!.length}
+                      特殊地形 ×{effectiveStage.terrainTraits!.length}
                     </span>
                   )}
-                  {(selectedStage.initialDevices?.length ?? 0) > 0 && (
+                  {(effectiveStage.initialDevices?.length ?? 0) > 0 && (
                     <span className="tabular-nums rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-[#166534]">
-                      战场装置 ×{selectedStage.initialDevices!.length}
+                      战场装置 ×{effectiveStage.initialDevices!.length}
                     </span>
                   )}
                   {progress && (
@@ -228,6 +418,39 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                     </span>
                   )}
                 </div>
+
+                {selectedStage.firstClearRewards && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold text-[#6B4F3B]">
+                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[#92400E]">
+                      {((isChallengeMode ? challengeCleared : Boolean(progress)) ? '已领取首通 ✓' : '首通赏格')}
+                    </span>
+                    <span className="flex items-center gap-1 rounded bg-[#FFF8EE] px-1.5 py-0.5 border border-[#E6CDB2]">
+                      <img src={UI_MATERIAL_ICONS['progression-token']} alt="" className="h-3.5 w-3.5" />
+                      {selectedStage.firstClearRewards.tokens}
+                    </span>
+                    {(selectedStage.firstClearRewards.unlockTickets ?? 0) > 0 && (
+                      <span className="rounded bg-[#E0F2FE] px-1.5 py-0.5 text-[#0369A1]">
+                        解锁券 ×{selectedStage.firstClearRewards.unlockTickets}
+                      </span>
+                    )}
+                    {selectedStage.firstClearRewards.unlocksOperatorId && (
+                      <span className="rounded bg-[#DCFCE7] px-1.5 py-0.5 text-[#15803D]">
+                        赠予：{OPERATOR_MAP[selectedStage.firstClearRewards.unlocksOperatorId]?.name ?? selectedStage.firstClearRewards.unlocksOperatorId}
+                      </span>
+                    )}
+                    {Object.entries(selectedStage.firstClearRewards.materials ?? {}).map(([matId, cnt]) => (
+                      <span
+                        key={matId}
+                        className="flex items-center gap-1 rounded border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5"
+                      >
+                        {UI_MATERIAL_ICONS[matId] && (
+                          <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-3.5 w-3.5 object-contain" />
+                        )}
+                        {getMaterial(matId)?.name ?? matId} ×{cnt}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col items-end gap-1.5">
@@ -235,7 +458,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                   <MapPin className="h-3.5 w-3.5 text-[#FB7185]" />
                   战场地形预览
                 </span>
-                <StageMiniMap stage={selectedStage} />
+                <StageMiniMap stage={effectiveStage} />
               </div>
             </div>
 
@@ -316,14 +539,18 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#8C6D56]">
                   <Users className="h-4 w-4 text-[#D97706]" />
-                  出击编队（点击勾选上场干员，已选 {squadIds.length}/{OPERATORS.length} 人）
+                  <span>
+                    {isTrialStage
+                      ? `试炼全员自由体验（已选 ${activeSquadIds.length}/${selectableOperators.length} 人）`
+                      : `出击编队（已选 ${activeSquadIds.length}/${selectableOperators.length} 名已招募干员）`}
+                  </span>
                 </h3>
-                {squadIds.length < OPERATORS.length && (
+                {activeSquadIds.length < selectableOperators.length && (
                   <button
                     type="button"
                     onClick={() => {
                       soundManager.playUiClick();
-                      setSquadIds(OPERATORS.map((o) => o.id));
+                      setSquadIds(selectableOperators.map((o) => o.id));
                     }}
                     className="dessert-chip-pill cursor-pointer rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25] hover:bg-[#FAD6A5]"
                   >
@@ -333,19 +560,23 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
               </div>
               <div className="flex flex-wrap gap-2.5">
                 {OPERATORS.map((op) => {
-                  const selected = squadIds.includes(op.id);
+                  const unlockedForStage = isTrialStage || Boolean(saveData.ownedOperators[op.id]);
+                  const selected = unlockedForStage && activeSquadIds.includes(op.id);
                   return (
                     <button
                       key={op.id}
                       type="button"
+                      disabled={!unlockedForStage}
                       onClick={() => {
                         soundManager.playUiClick();
                         toggleSquadMember(op.id);
                       }}
-                      className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-3 py-2 text-left ${
-                        selected
-                          ? 'border-[#10B981] bg-[#ECFDF5] shadow-xs'
-                          : 'border-[#E6CDB2] bg-[#FFF8EE] opacity-65 hover:opacity-100'
+                      className={`dessert-chip-pill flex items-center gap-2 rounded-2xl border-2 px-3 py-2 text-left ${
+                        !unlockedForStage
+                          ? 'cursor-not-allowed border-[#E6CDB2] bg-[#F5ECE0] opacity-50 grayscale-[40%]'
+                          : selected
+                            ? 'cursor-pointer border-[#10B981] bg-[#ECFDF5] shadow-xs'
+                            : 'cursor-pointer border-[#E6CDB2] bg-[#FFF8EE] opacity-70 hover:opacity-100'
                       }`}
                     >
                       <OperatorAvatar visual={op.visual} name={op.name} size={34} />
@@ -367,12 +598,14 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                       </div>
                       <div
                         className={`ml-1 flex h-5 w-5 items-center justify-center rounded-full border ${
-                          selected
-                            ? 'border-[#059669] bg-[#10B981] text-white'
-                            : 'border-[#D6BFA8] bg-white text-transparent'
+                          !unlockedForStage
+                            ? 'border-[#CBD5E1] bg-[#E2E8F0] text-[#64748B]'
+                            : selected
+                              ? 'border-[#059669] bg-[#10B981] text-white'
+                              : 'border-[#D6BFA8] bg-white text-transparent'
                         }`}
                       >
-                        <Check className="h-3 w-3" />
+                        {unlockedForStage ? <Check className="h-3 w-3" /> : <Lock className="h-2.5 w-2.5" />}
                       </div>
                     </button>
                   );
@@ -393,7 +626,7 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
               type="button"
               onClick={() => {
                 soundManager.playUiClick();
-                onStartBattle(selectedStage, squadIds);
+                onStartBattle(effectiveStage, activeSquadIds);
               }}
               className="dessert-btn-jelly dessert-btn-shine dessert-btn-shine-auto group flex cursor-pointer items-center gap-2.5 rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] px-7 py-2.5 text-base font-black text-[#5C3D2E] shadow-md hover:shadow-lg"
             >
@@ -403,11 +636,19 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                 className="h-7 w-7 object-contain drop-shadow-2xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
                 draggable={false}
               />
-              <span>开始作战 · {selectedStage.code}</span>
+              <span>开始作战 · {effectiveStage.code}</span>
             </button>
           </div>
         </section>
       </main>
+
+      {activeScriptId && THEATER_SCRIPT_MAP[activeScriptId] && (
+        <TheaterDialogPlayer
+          isOpen
+          script={THEATER_SCRIPT_MAP[activeScriptId]}
+          onClose={() => setActiveScriptId(null)}
+        />
+      )}
     </div>
   );
 }

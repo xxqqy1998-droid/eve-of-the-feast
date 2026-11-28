@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
-import { UI_DECORS, UI_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
+import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import type { BattleKeybindings } from '../data/keybindings';
 import { HOME_VOICE_SLOTS, OPERATOR_MAP, OPERATORS } from '../data/operators';
@@ -22,6 +22,8 @@ interface HomeViewProps {
   onGoStages: () => void;
   onGoOperators: () => void;
   onGoRigLab: () => void;
+  onGoShop: () => void;
+  onGoWorkbench: () => void;
   onChangeAssistant: (operatorId: string) => void;
   onChangeWallpaper: (wallpaperId: HomeWallpaperId) => void;
   onToggleMute: () => void;
@@ -63,6 +65,14 @@ const ASSISTANT_LINES: Record<string, string[]> = {
     '慢下来之后，甜品屋的大家就能从容喝着下午茶防守啦。',
     '来一杯加双份薄荷碎冰的圣代吗？能让整个甜品屋茶室都清醒过来哦！',
   ],
+  'op-sera': [
+    '别碰我账本，店长。少记半枚银盐币的工时我可要算清的。',
+    '外头那些铁皮罐要是敢靠近小店门口，我这口铁锅铲自会把它们掀翻。',
+  ],
+  'op-cayenne': [
+    '店长你的脉搏烫得好听……打烊后先试我的新辣酱，还是先尝尝我的温度？',
+    '这世上大概也只有你这家小店敢收留我的辣甜“异端手艺”了呢~',
+  ],
 };
 
 export function HomeView({
@@ -70,6 +80,8 @@ export function HomeView({
   onGoStages,
   onGoOperators,
   onGoRigLab,
+  onGoShop,
+  onGoWorkbench,
   onChangeAssistant,
   onChangeWallpaper,
   onToggleMute,
@@ -149,8 +161,10 @@ export function HomeView({
   const starProgressPct = totalStarsMax > 0 ? Math.round((totalStarsEarned / totalStarsMax) * 100) : 0;
 
   const handleCycleAssistant = () => {
-    const idx = OPERATORS.findIndex((o) => o.id === assistant.id);
-    const next = OPERATORS[(idx + 1) % OPERATORS.length];
+    const ownedPool = OPERATORS.filter((o) => saveData.ownedOperators[o.id]);
+    const pool = ownedPool.length > 0 ? ownedPool : OPERATORS;
+    const idx = pool.findIndex((o) => o.id === assistant.id);
+    const next = pool[(idx + 1) % pool.length];
     soundManager.playUiClick();
     onChangeAssistant(next.id);
     setLineIndex(0);
@@ -249,6 +263,14 @@ export function HomeView({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Currency Quick Pills */}
+          <div className="hidden items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/90 px-2.5 py-1 text-xs font-black text-[#78350F] shadow-2xs lg:flex">
+            <img src={UI_MATERIAL_ICONS['progression-token']} alt="代币" className="h-4.5 w-4.5 object-contain" />
+            <span className="tabular-nums">{saveData.progressionTokens}</span>
+            <span className="text-[#D6BFA8]">|</span>
+            <Ticket className="h-3.5 w-3.5 text-[#0284C7]" />
+            <span className="tabular-nums text-[#0369A1]">{saveData.gachaUnlockTickets}</span>
+          </div>
           {/* Star Count Badge */}
           <div className="flex items-center gap-1.5 rounded-2xl border-2 border-[#F59E0B]/60 bg-gradient-to-b from-[#FFFDF9] to-[#FEF3C7]/85 px-3.5 py-1 shadow-[0_3px_8px_rgba(217,119,6,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]">
             <img
@@ -676,6 +698,47 @@ export function HomeView({
                 />
               </div>
             </button>
+
+            {/* Quick Duo Row: Shop/Gacha & Map Workbench */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  onGoShop();
+                }}
+                className="dessert-btn-jelly dessert-banner-card group flex cursor-pointer items-center gap-2 rounded-3xl border-3 border-[#F59E0B]/80 bg-gradient-to-br from-[#FEF3C7]/96 via-[#FFFBEB]/96 to-[#FDE68A]/90 p-3 text-left backdrop-blur-md hover:border-[#D97706]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white bg-[#FFFDF9] text-[#D97706] shadow-xs">
+                  <Store className="h-5 w-5 transition-transform duration-300 group-hover:scale-110" />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-black text-[#4A3728]">招募与商店</div>
+                  <div className="truncate text-[10px] font-bold text-[#9A5B25]">
+                    代币 {saveData.progressionTokens} · 券 {saveData.gachaUnlockTickets}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  onGoWorkbench();
+                }}
+                className="dessert-btn-jelly dessert-banner-card group flex cursor-pointer items-center gap-2 rounded-3xl border-3 border-[#A78BFA]/80 bg-gradient-to-br from-[#F3E8FF]/96 via-[#FAF5FF]/96 to-[#FCE7F3]/90 p-3 text-left backdrop-blur-md hover:border-[#8B5CF6]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white bg-[#FFFDF9] text-[#7E22CE] shadow-xs">
+                  <Wrench className="h-5 w-5 transition-transform duration-300 group-hover:scale-110" />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-black text-[#4A3728]">甜品工坊</div>
+                  <div className="truncate text-[10px] font-bold text-[#6B21A8]">
+                    地图设计 · 自制 {saveData.customStages.length} 关
+                  </div>
+                </div>
+              </button>
+            </div>
 
             {/* Secondary Banner 3: Briefing / Progress Card (Harmonized Honey-Cream Biscuit Style) */}
             <div className="dessert-banner-card relative overflow-hidden rounded-3xl border-3 border-[#E59856]/85 bg-gradient-to-r from-[#FEF3C7]/94 via-[#FFFBF4]/95 to-[#FDEBD2]/94 p-4 text-xs backdrop-blur-md">

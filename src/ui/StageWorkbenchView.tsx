@@ -53,13 +53,13 @@ const BASE_TILES: { type: TileType; label: string; hint: string; className: stri
 ];
 
 const TERRAIN_TRAITS: { type: TerrainTraitType | 'clear'; label: string; badge: string }[] = [
-  { type: 'atk_icing', label: '攻击冰霜', badge: '冰' },
-  { type: 'heal_cream', label: '治疗奶油', badge: '奶' },
+  { type: 'atk_icing', label: '糖霜加攻', badge: '攻' },
+  { type: 'heal_cream', label: '回复奶油', badge: '奶' },
   { type: 'burn_caramel', label: '灼烧焦糖', badge: '焦' },
-  { type: 'haste_belt', label: '加速传送带', badge: '速' },
+  { type: 'haste_belt', label: '糖霜加速带', badge: '速' },
   { type: 'aa_rune', label: '防空符文', badge: '空' },
-  { type: 'taunt_up', label: '嘲讽提升', badge: '嘲' },
-  { type: 'taunt_down', label: '嘲讽降低', badge: '怯' },
+  { type: 'taunt_up', label: '聚光嘲讽+', badge: '嘲' },
+  { type: 'taunt_down', label: '隐匿嘲讽-', badge: '怯' },
   { type: 'clear', label: '清除特性', badge: '×' },
 ];
 
@@ -72,10 +72,10 @@ const DEVICES: { type: BattlefieldDeviceType | 'remove'; label: string; badge: s
 ];
 
 const DEVICE_DEFS: Record<BattlefieldDeviceType, { name: string; description: string }> = {
-  preset_crate: { name: '预设路障箱', description: '阻断地面路线的可破坏障碍。' },
-  candy_bomb: { name: '糖果炸弹', description: '触发后对附近敌人造成爆炸伤害。' },
-  gramophone: { name: '留声机', description: '播放旋律为周围干员提供增益。' },
-  supply_station: { name: '补给站', description: '周期性提供额外费用补给。' },
+  preset_crate: { name: '预设路障箱', description: '改道或阻隔敌人行进的障碍物，需保持路线连通。' },
+  candy_bomb: { name: '糖果炸弹', description: '消耗费用主动引爆，对半径内敌人造成真实伤害并眩晕。' },
+  gramophone: { name: '留声机', description: '相邻干员持续充能接管后，可自动向敌人发射法术音波。' },
+  supply_station: { name: '甜点补给站', description: '周期性为周围干员回血并回复技能 SP。' },
 };
 
 const TILE_CELL_CLASS: Record<TileType, string> = {

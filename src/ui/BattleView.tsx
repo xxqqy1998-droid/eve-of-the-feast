@@ -20,12 +20,12 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { UI_DECORS, UI_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
+import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
-import type { BattleSnapshot } from '../core/types';
+import type { BattleSnapshot, BattleSquadMember } from '../core/types';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
   formatKeyCodeLabel,
@@ -33,6 +33,7 @@ import {
   type BattleKeybindings,
 } from '../data/keybindings';
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
+import { getMaterial } from '../data/materials';
 import { OPERATOR_MAP } from '../data/operators';
 import { calculateClearStars } from '../data/saveStore';
 import type { Direction, StageDef, VoiceLanguage } from '../data/types';
@@ -50,9 +51,21 @@ import { OperatorPortrait } from './OperatorPortrait';
 import { getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
 
+export interface StageVictoryRewardSummary {
+  firstClear: boolean;
+  gainedTokens: number;
+  gainedTickets: number;
+  unlockedOperatorId?: string;
+  gainedMaterials: Record<string, number>;
+}
+
 interface BattleViewProps {
   stage: StageDef;
   squadIds: string[];
+  squadMembers?: BattleSquadMember[];
+  victoryRewards?: StageVictoryRewardSummary | null;
+  hasAfterScript?: boolean;
+  onWatchAfterScript?: () => void;
   soundMuted?: boolean;
   onToggleMute?: () => void;
   bgmMuted?: boolean;
@@ -122,6 +135,10 @@ function getSkillButtonsAnchorStyle(
 export function BattleView({
   stage,
   squadIds,
+  squadMembers,
+  victoryRewards,
+  hasAfterScript = false,
+  onWatchAfterScript,
   soundMuted = false,
   onToggleMute,
   bgmMuted,
@@ -134,7 +151,9 @@ export function BattleView({
   onExit,
   onVictory,
 }: BattleViewProps) {
-  const [engine] = useState(() => new BattleEngine(stage, squadIds));
+  const [engine] = useState(
+    () => new BattleEngine(stage, squadMembers && squadMembers.length > 0 ? squadMembers : squadIds),
+  );
   const engineRef = useRef<BattleEngine>(engine);
   const victoryReportedRef = useRef(false);
   const defeatSoundPlayedRef = useRef(false);
@@ -835,6 +854,11 @@ export function BattleView({
           <span className="rounded-xl border-2 border-[#E59856] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] px-3 py-1 text-xs font-black tracking-wide text-[#5C3D2E] shadow-2xs">
             {stage.code}
           </span>
+          {stage.stageKind === 'challenge' && (
+            <span className="rounded-xl border border-[#FB7185] bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#BE123C]">
+              突袭
+            </span>
+          )}
           <div>
             <h1 className="text-base font-extrabold leading-tight text-[#4A3728]">{stage.name}</h1>
             <p className="text-[11px] font-medium text-[#8C6D56]">{stage.subtitle}</p>
@@ -1922,6 +1946,45 @@ export function BattleView({
                   ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
                   : '重新调整一下高台与前厅侍者站位试试看吧~'}
               </p>
+              {snapshot.phase === 'victory' && victoryRewards && (
+                <div className="mb-3 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE]/90 p-3 text-left">
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-[#9A5B25]">
+                    <span>{victoryRewards.firstClear ? '首次通关奖赏' : '重复作战掉落'}</span>
+                    {victoryRewards.unlockedOperatorId && (
+                      <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] text-[#15803D]">
+                        新伙伴入队：{OPERATOR_MAP[victoryRewards.unlockedOperatorId]?.name ?? victoryRewards.unlockedOperatorId}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[#4A3728]">
+                    {victoryRewards.gainedTokens > 0 && (
+                      <span className="flex items-center gap-1 rounded-xl border border-[#F59E0B]/60 bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
+                        <img src={UI_MATERIAL_ICONS['progression-token']} alt="" className="h-4 w-4 object-contain" />
+                        +{victoryRewards.gainedTokens} 代币
+                      </span>
+                    )}
+                    {victoryRewards.gainedTickets > 0 && (
+                      <span className="rounded-xl border border-[#38BDF8] bg-[#E0F2FE] px-2 py-0.5 text-[#0369A1]">
+                        +{victoryRewards.gainedTickets} 卡池解锁券
+                      </span>
+                    )}
+                    {Object.entries(victoryRewards.gainedMaterials).map(([matId, count]) => {
+                      const mat = getMaterial(matId);
+                      return (
+                        <span
+                          key={matId}
+                          className="flex items-center gap-1 rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-2 py-0.5 text-[#5C3D2E]"
+                        >
+                          {UI_MATERIAL_ICONS[matId] && (
+                            <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-4 w-4 object-contain" />
+                          )}
+                          <span>{mat?.name ?? matId} ×{count}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="mb-4 flex justify-center">
                 <img
                   src={UI_DECORS.creamDivider}
@@ -1930,7 +1993,7 @@ export function BattleView({
                   draggable={false}
                 />
               </div>
-              <div className="flex gap-2.5">
+              <div className="flex flex-wrap gap-2.5">
                 {onExit && (
                   <button
                     type="button"
@@ -1939,6 +2002,16 @@ export function BattleView({
                   >
                     <ArrowLeft className="h-4 w-4" />
                     返回选关
+                  </button>
+                )}
+                {snapshot.phase === 'victory' && hasAfterScript && onWatchAfterScript && (
+                  <button
+                    type="button"
+                    onClick={onWatchAfterScript}
+                    className="dessert-btn-jelly flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] to-[#FBCFE8] py-2.5 text-sm font-black text-[#5B21B6] shadow-sm"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    观看战后剧场
                   </button>
                 )}
                 <button
@@ -2029,17 +2102,25 @@ export function BattleView({
             </button>
           )}
           {snapshot.cards.map((card) => {
+            const roleBanned =
+              stage.stageKind === 'challenge' &&
+              Boolean(stage.challengeRule?.banRoles?.includes(card.def.role));
             const limitReached =
               card.countsTowardDeployLimit &&
               snapshot.deploymentCount >= snapshot.deploymentLimit;
             const affordable = snapshot.cost >= card.effectiveCost;
             const onCooldown = card.redeployRemaining > 0;
-            const disabled = card.isDeployed || onCooldown || !affordable || limitReached;
+            const disabled = card.isDeployed || onCooldown || !affordable || limitReached || roleBanned;
             const isArmed =
               deployPreview &&
               !deployPreview.lockedTile &&
               deployPreview.operatorId === card.operatorId;
-            const deployLabel = card.def.deployType === 'ground' ? '地面' : '高台';
+            const deployLabel =
+              card.def.deployType === 'ground'
+                ? '地面'
+                : card.def.deployType === 'all'
+                  ? '双栖'
+                  : '高台';
 
             return (
               <div
@@ -2096,9 +2177,11 @@ export function BattleView({
                   </div>
                 </div>
 
-                {(card.isDeployed || onCooldown) && (
+                {(card.isDeployed || onCooldown || roleBanned) && (
                   <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#3B261A]/65 text-xs font-black text-white backdrop-blur-[1.5px]">
-                    <span>{card.isDeployed ? '部署中' : `${card.redeployRemaining.toFixed(1)}s`}</span>
+                    <span>
+                      {roleBanned ? '突袭禁用' : card.isDeployed ? '部署中' : `${card.redeployRemaining.toFixed(1)}s`}
+                    </span>
                   </div>
                 )}
               </div>

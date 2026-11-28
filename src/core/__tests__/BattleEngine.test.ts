@@ -1547,7 +1547,8 @@ describe('BattleEngine core rules & regression simulations', () => {
   });
 
   it('applies challengeRule enemy stat multipliers and role bans inside BattleEngine', () => {
-    const challengeStage = createTestStage({
+    const challengeStage = createCustomStage({
+      initialCost: 60,
       stageKind: 'challenge',
       challengeRule: {
         title: '钢铁突袭',

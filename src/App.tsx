@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { registerDefaultBgmPack } from './audio/defaultBgmPack';
 import { registerDefaultSfxPack } from './audio/defaultSfxPack';
 import { soundManager } from './audio/SoundManager';
+import type { BattleSquadMember } from './core/types';
 
 registerDefaultSfxPack(soundManager);
 registerDefaultBgmPack(soundManager);
@@ -9,29 +10,41 @@ import {
   DEFAULT_BATTLE_KEYBINDINGS,
   type BattleKeybindings,
 } from './data/keybindings';
+import { OPERATOR_MAP, OPERATORS } from './data/operators';
+import { buildBattleSquadMember, createDefaultOperatorGrowth } from './data/progression';
 import {
+  applyStageRewards,
   clearSaveData,
+  deleteCustomStageSave,
   loadSaveData,
-  recordStageClear,
+  upsertCustomStageSave,
   writeSaveData,
   type GameSaveData,
 } from './data/saveStore';
 import { SANDBOX_STAGE } from './data/stages';
+import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
-import { BattleView } from './ui/BattleView';
+import { BattleView, type StageVictoryRewardSummary } from './ui/BattleView';
 import { HomeView } from './ui/HomeView';
 import { OperatorRosterView } from './ui/OperatorRosterView';
 import { RigLabView } from './ui/RigLabView';
+import { ShopAndGachaView } from './ui/ShopAndGachaView';
 import { StageSelectView } from './ui/StageSelectView';
+import { StageWorkbenchView } from './ui/StageWorkbenchView';
+import { TheaterDialogPlayer } from './ui/TheaterDialogPlayer';
 
-type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab';
+type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab' | 'shop' | 'workbench';
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [saveData, setSaveData] = useState<GameSaveData>(() => loadSaveData());
   const [activeStage, setActiveStage] = useState<StageDef>(SANDBOX_STAGE);
   const [activeSquadIds, setActiveSquadIds] = useState<string[]>(() => loadSaveData().lastSquadIds);
+  const [activeSquadMembers, setActiveSquadMembers] = useState<BattleSquadMember[]>([]);
+  const [battleRewards, setBattleRewards] = useState<StageVictoryRewardSummary | null>(null);
+  const [battleReturnScreen, setBattleReturnScreen] = useState<'stages' | 'workbench'>('stages');
+  const [activePostScriptId, setActivePostScriptId] = useState<string | null>(null);
 
   useEffect(() => {
     soundManager.setMuted(saveData.soundMuted);
@@ -49,7 +62,9 @@ export function App() {
     if (screen === 'home') {
       soundManager.setBgmScene('home');
     } else if (screen === 'battle') {
-      const hasBoss = activeStage.spawns.some((s) => s.enemyId.includes('boss'));
+      const hasBoss =
+        Boolean(activeStage.isBossStage) ||
+        activeStage.spawns.some((s) => s.enemyId.includes('boss'));
       soundManager.setBgmScene(hasBoss ? 'boss' : 'battle');
     } else {
       soundManager.setBgmScene('stages');
@@ -83,19 +98,93 @@ export function App() {
     });
   }, []);
 
-  const handleStartBattle = useCallback((stage: StageDef, squadIds: string[]) => {
-    setSaveData((prev) => {
-      const updated = { ...prev, lastSquadIds: squadIds };
-      writeSaveData(updated);
-      return updated;
-    });
-    setActiveStage(stage);
-    setActiveSquadIds(squadIds);
-    setScreen('battle');
+  const handleUpdateSave = useCallback((nextSave: GameSaveData) => {
+    writeSaveData(nextSave);
+    setSaveData(nextSave);
   }, []);
 
-  const handleVictory = useCallback((stageId: string, stars: number) => {
-    setSaveData(recordStageClear(stageId, stars));
+  const launchStageBattle = useCallback(
+    (stage: StageDef, squadIds: string[], returnTo: 'stages' | 'workbench' = 'stages') => {
+      const members: BattleSquadMember[] = squadIds
+        .map((opId) => {
+          const op = OPERATOR_MAP[opId];
+          if (!op) return null;
+          const isOwned = Boolean(saveData.ownedOperators[opId]);
+          const growth = isOwned
+            ? (saveData.operatorGrowth[opId] ?? createDefaultOperatorGrowth(op))
+            : stage.stageKind === 'trial'
+              ? {
+                  ...createDefaultOperatorGrowth(op),
+                  level: 40,
+                  elite: 2 as const,
+                  trust: 100,
+                  skillLevels: op.skills.map(() => 7),
+                  moduleLevel: 1,
+                  equippedSkillIndices: op.skills.map((_, i) => i).slice(0, 2),
+                }
+              : createDefaultOperatorGrowth(op);
+          return buildBattleSquadMember(op, growth);
+        })
+        .filter((member): member is BattleSquadMember => member !== null);
+
+      setBattleRewards(null);
+      setActivePostScriptId(null);
+      setBattleReturnScreen(returnTo);
+      setActiveStage(stage);
+      setActiveSquadIds(squadIds);
+      setActiveSquadMembers(members);
+      setScreen('battle');
+    },
+    [saveData.operatorGrowth, saveData.ownedOperators],
+  );
+
+  const handleStartBattle = useCallback(
+    (stage: StageDef, squadIds: string[]) => {
+      if (stage.stageKind !== 'trial' && stage.stageKind !== 'custom') {
+        setSaveData((prev) => {
+          const updated = { ...prev, lastSquadIds: squadIds };
+          writeSaveData(updated);
+          return updated;
+        });
+      }
+      launchStageBattle(stage, squadIds, 'stages');
+    },
+    [launchStageBattle],
+  );
+
+  const handlePlaytestCustomStage = useCallback(
+    (stage: StageDef) => {
+      const owned = OPERATORS.filter((op) => saveData.ownedOperators[op.id]).map((op) => op.id);
+      const squad = owned.length > 0 ? owned : OPERATORS.slice(0, 6).map((op) => op.id);
+      launchStageBattle(stage, squad, 'workbench');
+    },
+    [launchStageBattle, saveData.ownedOperators],
+  );
+
+  const handleVictory = useCallback(
+    (_stageId: string, stars: number) => {
+      const res = applyStageRewards(activeStage, stars, {
+        isChallenge: activeStage.stageKind === 'challenge',
+        operatorCatalog: OPERATORS,
+      });
+      setSaveData(res.save);
+      setBattleRewards({
+        firstClear: res.firstClear,
+        gainedTokens: res.gainedTokens,
+        gainedTickets: res.gainedTickets,
+        unlockedOperatorId: res.unlockedOperatorId,
+        gainedMaterials: res.gainedMaterials,
+      });
+    },
+    [activeStage],
+  );
+
+  const handleSaveCustomStage = useCallback((stage: StageDef) => {
+    setSaveData(upsertCustomStageSave(stage));
+  }, []);
+
+  const handleDeleteCustomStage = useCallback((stageId: string) => {
+    setSaveData(deleteCustomStageSave(stageId));
   }, []);
 
   const handleChangeAssistant = useCallback((operatorId: string) => {
@@ -133,23 +222,45 @@ export function App() {
   }, [handleChangeKeybindings]);
 
   if (screen === 'battle') {
+    const postScript = activeStage.afterScriptId
+      ? THEATER_SCRIPT_MAP[activeStage.afterScriptId]
+      : undefined;
     return (
-      <BattleView
-        key={activeStage.id}
-        stage={activeStage}
-        squadIds={activeSquadIds}
-        soundMuted={saveData.soundMuted}
-        onToggleMute={handleToggleMute}
-        bgmMuted={saveData.bgmMuted}
-        onToggleBgmMute={handleToggleBgmMute}
-        voiceLanguage={saveData.voiceLanguage}
-        onToggleVoiceLanguage={handleToggleVoiceLanguage}
-        keybindings={saveData.battleKeybindings}
-        onChangeKeybindings={handleChangeKeybindings}
-        onResetKeybindings={handleResetKeybindings}
-        onExit={() => setScreen('stages')}
-        onVictory={handleVictory}
-      />
+      <>
+        <BattleView
+          key={`${activeStage.id}:${activeStage.stageKind ?? 'std'}`}
+          stage={activeStage}
+          squadIds={activeSquadIds}
+          squadMembers={activeSquadMembers}
+          victoryRewards={battleRewards}
+          hasAfterScript={Boolean(postScript)}
+          onWatchAfterScript={() => {
+            if (postScript) setActivePostScriptId(postScript.id);
+          }}
+          soundMuted={saveData.soundMuted}
+          onToggleMute={handleToggleMute}
+          bgmMuted={saveData.bgmMuted}
+          onToggleBgmMute={handleToggleBgmMute}
+          voiceLanguage={saveData.voiceLanguage}
+          onToggleVoiceLanguage={handleToggleVoiceLanguage}
+          keybindings={saveData.battleKeybindings}
+          onChangeKeybindings={handleChangeKeybindings}
+          onResetKeybindings={handleResetKeybindings}
+          onExit={() => setScreen(battleReturnScreen)}
+          onVictory={handleVictory}
+        />
+        {activePostScriptId && THEATER_SCRIPT_MAP[activePostScriptId] && (
+          <TheaterDialogPlayer
+            isOpen
+            script={THEATER_SCRIPT_MAP[activePostScriptId]}
+            onClose={() => setActivePostScriptId(null)}
+            onComplete={() => {
+              setActivePostScriptId(null);
+              setScreen(battleReturnScreen);
+            }}
+          />
+        )}
+      </>
     );
   }
 
@@ -159,6 +270,7 @@ export function App() {
         saveData={saveData}
         onBack={() => setScreen('home')}
         onStartBattle={handleStartBattle}
+        onOpenWorkbench={() => setScreen('workbench')}
       />
     );
   }
@@ -166,6 +278,8 @@ export function App() {
   if (screen === 'operators') {
     return (
       <OperatorRosterView
+        saveData={saveData}
+        onUpdateSave={handleUpdateSave}
         voiceLanguage={saveData.voiceLanguage}
         onToggleVoiceLanguage={handleToggleVoiceLanguage}
         onBack={() => setScreen('home')}
@@ -177,12 +291,36 @@ export function App() {
     return <RigLabView onBack={() => setScreen('home')} />;
   }
 
+  if (screen === 'shop') {
+    return (
+      <ShopAndGachaView
+        saveData={saveData}
+        onUpdateSave={handleUpdateSave}
+        onBack={() => setScreen('home')}
+      />
+    );
+  }
+
+  if (screen === 'workbench') {
+    return (
+      <StageWorkbenchView
+        saveData={saveData}
+        onSaveCustomStage={handleSaveCustomStage}
+        onDeleteCustomStage={handleDeleteCustomStage}
+        onPlaytestStage={handlePlaytestCustomStage}
+        onBack={() => setScreen('home')}
+      />
+    );
+  }
+
   return (
     <HomeView
       saveData={saveData}
       onGoStages={() => setScreen('stages')}
       onGoOperators={() => setScreen('operators')}
       onGoRigLab={() => setScreen('riglab')}
+      onGoShop={() => setScreen('shop')}
+      onGoWorkbench={() => setScreen('workbench')}
       onChangeAssistant={handleChangeAssistant}
       onChangeWallpaper={handleChangeWallpaper}
       onToggleMute={handleToggleMute}

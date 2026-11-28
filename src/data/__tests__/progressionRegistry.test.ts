@@ -15,12 +15,19 @@ import {
   getLevelCap,
   giveTrustGift,
   levelUpOperator,
+  performEquipSkills,
+  performLevelUp,
+  performModuleUpgrade,
+  performPromote,
+  performSkillMastery,
+  performSkillRankUp,
+  performTrustGift,
   promoteOperator,
   rankUpSkill,
   upgradeMastery,
   upgradeModule,
 } from '../progression';
-import { clearSaveData, CURRENT_SAVE_VERSION, loadSaveData, writeSaveData } from '../saveStore';
+import { clearSaveData, CURRENT_SAVE_VERSION, type GameSaveData, loadSaveData, writeSaveData } from '../saveStore';
 import { SANDBOX_STAGE, STAGES } from '../stages';
 import type { OperatorRole } from '../types';
 
@@ -236,5 +243,64 @@ describe('progression persistence', () => {
       soundMuted: true,
     });
     expect(loadSaveData().progressionTokens).toBe(0);
+  });
+
+  it('executes transactional material consumption for roster progression controls', () => {
+    const base = loadSaveData();
+    expect(performLevelUp(base, croissant).ok).toBe(false);
+
+    let save: GameSaveData = {
+      ...base,
+      materialInventory: {
+        'exp-sweet': 2,
+        'skill-book-basic': 1,
+        'elite-badge-1': 1,
+        'skill-book-mastery': 1,
+        'module-block': 1,
+        'trust-gift': 1,
+      },
+    };
+    const lvRes = performLevelUp(save, croissant);
+    expect(lvRes.ok).toBe(true);
+    if (lvRes.ok) {
+      save = lvRes.nextSave;
+      expect(save.operatorGrowth[croissant.id].level).toBe(2);
+      expect(save.materialInventory['exp-sweet']).toBe(1);
+    }
+
+    const skRes = performSkillRankUp(save, croissant, 0);
+    expect(skRes.ok).toBe(true);
+    if (skRes.ok) {
+      save = skRes.nextSave;
+      expect(skRes.nextSave.operatorGrowth[croissant.id].skillLevels[0]).toBe(2);
+      expect(save.materialInventory['skill-book-basic']).toBe(0);
+    }
+
+    const giftRes = performTrustGift(save, croissant, 'trust-gift');
+    expect(giftRes.ok).toBe(true);
+    if (giftRes.ok) {
+      save = giftRes.nextSave;
+      expect(save.operatorGrowth[croissant.id].trust).toBe(10);
+    }
+
+    // E2 max promotion unlocks module, mastery, and dual skill slot equip
+    const readyForPromote = {
+      ...save,
+      materialInventory: { ...save.materialInventory, 'elite-badge-2': 1 },
+      operatorGrowth: {
+        ...save.operatorGrowth,
+        [croissant.id]: { ...save.operatorGrowth[croissant.id], elite: 1 as const, level: 80 },
+      },
+    };
+    const promoRes = performPromote(readyForPromote, croissant);
+    expect(promoRes.ok).toBe(true);
+    if (promoRes.ok) {
+      const modRes = performModuleUpgrade(promoRes.nextSave, croissant);
+      const mastRes = performSkillMastery(promoRes.nextSave, croissant, 1);
+      const eqRes = performEquipSkills(promoRes.nextSave, croissant, [0, 1]);
+      expect(modRes.ok).toBe(true);
+      expect(mastRes.ok).toBe(true);
+      expect(eqRes.ok).toBe(true);
+    }
   });
 });

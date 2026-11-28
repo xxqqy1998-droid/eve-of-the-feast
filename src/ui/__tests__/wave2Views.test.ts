@@ -14,6 +14,9 @@ import {
 } from '../../data/stageEditor';
 import { ShopAndGachaView } from '../ShopAndGachaView';
 import { StageWorkbenchView } from '../StageWorkbenchView';
+import { HomeView } from '../HomeView';
+import { OperatorRosterView } from '../OperatorRosterView';
+import { StageSelectView } from '../StageSelectView';
 
 const SAVE_KEY = 'dessert_defense_save_v1';
 const KNOWN_ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
@@ -114,7 +117,7 @@ describe('StageWorkbenchView', () => {
     expect(html).toContain('禁部署地面');
     expect(html).toContain('清除特性');
     expect(html).toContain('移除装置');
-    expect(html).toContain('攻击冰霜');
+    expect(html).toContain('糖霜加攻');
     expect(html).toContain('预设路障箱');
 
     expect(html).toContain('基本参数');
@@ -180,5 +183,53 @@ describe('save storage fixture', () => {
     expect(Array.isArray(save.gachaHistory)).toBe(true);
     expect(Array.isArray(save.customStages)).toBe(true);
     expect(storage.has(SAVE_KEY)).toBe(false);
+  });
+
+  it('renders HomeView, StageSelectView, and OperatorRosterView cleanly with Wave 2 save data', () => {
+    const saveData = fundedSave();
+    const homeHtml = renderToStaticMarkup(
+      createElement(HomeView, {
+        saveData,
+        onGoStages: noop,
+        onGoOperators: noop,
+        onGoRigLab: noop,
+        onGoShop: noop,
+        onGoWorkbench: noop,
+        onChangeAssistant: noop,
+        onChangeWallpaper: noop,
+        onToggleMute: noop,
+        onToggleBgmMute: noop,
+        onToggleVoiceLanguage: noop,
+        onChangeKeybindings: noop,
+        onResetKeybindings: noop,
+        onResetSave: noop,
+      }),
+    );
+    expect(homeHtml).toContain('招募与商店');
+    expect(homeHtml).toContain('甜品工坊');
+
+    const stagesHtml = renderToStaticMarkup(
+      createElement(StageSelectView, {
+        saveData,
+        onBack: noop,
+        onStartBattle: noop,
+      }),
+    );
+    expect(stagesHtml).toContain('第一章主线');
+    expect(stagesHtml).toContain('个人试炼');
+    expect(stagesHtml).toContain('1-1');
+
+    const rosterHtml = renderToStaticMarkup(
+      createElement(OperatorRosterView, {
+        saveData,
+        onUpdateSave: noop,
+        voiceLanguage: 'zh',
+        onToggleVoiceLanguage: noop,
+        onBack: noop,
+      }),
+    );
+    expect(rosterHtml).toContain('后厨养成与信赖');
+    expect(rosterHtml).toContain('汐盐·焦浪');
+    expect(rosterHtml).toContain('绯椒·炙刃');
   });
 });
