@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
 import {
+  ABYSS_PUSH_STAGE,
   DUAL_LANE_STAGE,
   FORTRESS_STAGE,
   SANDBOX_STAGE,
@@ -918,5 +919,114 @@ describe('BattleEngine core rules & regression simulations', () => {
     const sb5Final = sb5Engine.getSnapshot();
     expect(sb5Final.phase).toBe('victory');
     expect(sb5Final.life).toBeGreaterThan(0);
+  });
+
+  it('integrates Stage 13 weight/force push-pull physics, pit terrain kills, and SB-06 victory', () => {
+    // 1. Direct pit kill via Croissant S2 push (force 2) on weight-0 puff
+    const rightPitStage = createCustomStage({
+      initialCost: 60,
+      cols: 6,
+      rows: 4,
+      tiles: [
+        ['wall', 'high', 'high', 'pit', 'high', 'wall'],
+        ['wall', 'ground', 'ground', 'pit', 'ground', 'wall'],
+        ['spawn', 'ground', 'ground', 'ground', 'ground', 'goal'],
+        ['wall', 'high', 'high', 'ground', 'high', 'wall'],
+      ],
+      routes: [
+        {
+          id: 'r-main',
+          label: 'Test Route',
+          isAirRoute: false,
+          waypoints: [
+            { x: 0, y: 2 },
+            { x: 5, y: 2 },
+          ],
+        },
+      ],
+      spawns: [
+        { id: 's-puff', enemyId: 'enemy-marshmallow-puff', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+
+    const pushEngine = new BattleEngine(rightPitStage, ['op-croissant']);
+    const pusher = pushEngine.deployOperator('op-croissant', 3, 3, 'UP')!;
+    // Advance until marshmallow puff crosses (3, 2) directly in front of Croissant (t ~ 3.9s)
+    advanceEngine(pushEngine, 3.9);
+    expect(pushEngine.getSnapshot().enemies.length).toBe(1);
+    pushEngine.healAndChargeAllOperators();
+    expect(pushEngine.activateSkill(pusher.instanceId, 1)).toBe(true); // S2: force 2 pushes UP into (3,1) pit!
+    advanceEngine(pushEngine, 0.5);
+    const pushEvents = pushEngine.consumeEvents();
+    expect(pushEvents.some((e) => e.type === 'displacement' && e.kind === 'push')).toBe(true);
+    expect(pushEvents.some((e) => e.type === 'pit_kill')).toBe(true);
+    expect(pushEngine.getSnapshot().phase).toBe('victory');
+
+    // 2. Weight 3 Golem resists Croissant Force 2 (0.25 micro-shove), then Mint S2 drops weight to 2 and pulls 1.0 tile
+    const pullStage = createCustomStage({
+      initialCost: 90,
+      spawns: [
+        { id: 's-golem', enemyId: 'enemy-toffee-golem', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+    const pullEngine = new BattleEngine(pullStage, ['op-croissant', 'op-mint']);
+    expect(pullEngine.deployOperator('op-mint', 3, 1, 'LEFT')).toBeNull(); // High-only cannot go on ground
+    const weightChecker = pullEngine.deployOperator('op-croissant', 3, 1, 'LEFT')!;
+    const mintHigh = pullEngine.deployOperator('op-mint', 3, 0, 'DOWN')!;
+    advanceEngine(pullEngine, 6.2); // Golem reaches (2.55, 1)
+    pullEngine.healAndChargeAllOperators();
+    pullEngine.consumeEvents();
+    expect(pullEngine.activateSkill(weightChecker.instanceId, 1)).toBe(true); // Force 2 vs weight 3 -> 0.25 tremor
+    const heavyPush = pullEngine.consumeEvents().find((e) => e.type === 'displacement');
+    expect(heavyPush && heavyPush.type === 'displacement' ? heavyPush.distance : 9).toBeLessThan(0.5);
+
+    advanceEngine(pullEngine, 0.3);
+    expect(pullEngine.activateSkill(mintHigh.instanceId, 1)).toBe(true); // Applies weightFlat -1 (weight=2) + Force 2 pull -> 1.0 tile!
+    const debuffedPull = pullEngine.consumeEvents().find((e) => e.type === 'displacement');
+    expect(debuffedPull && debuffedPull.type === 'displacement' ? debuffedPull.distance : 0).toBeGreaterThanOrEqual(0.85);
+    expect(pullEngine.getSnapshot().enemies[0].computedStats.weight.final).toBe(2);
+
+    // 3. Full SB-06 (焦糖深渊推拉场) sandbox victory simulation
+    const sb6Engine = new BattleEngine(ABYSS_PUSH_STAGE, [
+      'op-croissant',
+      'op-macaron',
+      'op-mint',
+      'op-pudding',
+      'op-blueberry',
+      'op-strawberry',
+    ]);
+    const sb6Plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
+      { id: 'op-croissant', x: 5, y: 2, dir: 'LEFT', done: false },
+      { id: 'op-macaron', x: 6, y: 0, dir: 'DOWN', done: false },
+      { id: 'op-mint', x: 4, y: 0, dir: 'DOWN', done: false },
+      { id: 'op-pudding', x: 5, y: 3, dir: 'LEFT', done: false },
+      { id: 'op-blueberry', x: 6, y: 4, dir: 'UP', done: false },
+      { id: 'op-strawberry', x: 7, y: 2, dir: 'LEFT', done: false },
+    ];
+
+    for (let t = 0; t < 160; t += 0.05) {
+      sb6Engine.step(0.05);
+      const snap = sb6Engine.getSnapshot();
+      for (const step of sb6Plan) {
+        if (!step.done && snap.cost >= OPERATOR_MAP[step.id].cost) {
+          if (sb6Engine.deployOperator(step.id, step.x, step.y, step.dir)) {
+            step.done = true;
+          }
+        }
+      }
+      for (const op of snap.operators) {
+        for (let i = 0; i < op.skills.length; i++) {
+          const sk = op.skills[i];
+          if (!sk.isActive && sk.sp >= sk.def.maxSp) {
+            sb6Engine.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+      if (snap.phase !== 'playing') break;
+    }
+
+    const sb6Final = sb6Engine.getSnapshot();
+    expect(sb6Final.phase).toBe('victory');
+    expect(sb6Final.life).toBeGreaterThan(0);
   });
 });

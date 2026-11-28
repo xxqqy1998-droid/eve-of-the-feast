@@ -1,6 +1,19 @@
 import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
-import type { BuffDef, DamageType, Direction, EnemyDef, OperatorDef, StageDef } from '../data/types';
+import type {
+  BuffDef,
+  DamageType,
+  Direction,
+  DisplacementSpec,
+  EnemyDef,
+  OperatorDef,
+  StageDef,
+} from '../data/types';
+import {
+  advanceDisplacementStep,
+  computeDisplacementImpulse,
+  resolveDisplacementVector,
+} from './DisplacementPhysics';
 import {
   absorbDamageWithShield,
   calculateMitigatedDamage,
@@ -268,6 +281,15 @@ export class BattleEngine {
           flat: buff.effects.tauntLevelFlat,
         });
       }
+      if (buff.effects.weightFlat) {
+        mods.push({
+          id: `buff:${buff.id}:weight`,
+          stat: 'weight',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          flat: buff.effects.weightFlat,
+        });
+      }
     }
 
     return mods;
@@ -332,6 +354,16 @@ export class BattleEngine {
           sourceLabel: buff.label,
           targetSide: 'enemy',
           flat: buff.effects.tauntLevelFlat,
+        });
+      }
+      if (buff.effects.weightFlat) {
+        mods.push({
+          id: `buff:${buff.id}:weight`,
+          stat: 'weight',
+          sourceKind: 'buff',
+          sourceLabel: buff.label,
+          targetSide: 'enemy',
+          flat: buff.effects.weightFlat,
         });
       }
     }
@@ -662,6 +694,29 @@ export class BattleEngine {
     this.refreshOperatorStats(op);
     this.updateStealthAndCamouflageState();
 
+    if (skill.def.effects.activationDisplacement) {
+      const dispSpec = skill.def.effects.activationDisplacement;
+      const tiles = getOperatorAttackTiles(
+        op.gridX,
+        op.gridY,
+        op.def.range,
+        op.direction,
+        this.stage.cols,
+        this.stage.rows,
+      );
+      for (const enemy of this.enemies) {
+        if (isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds)) {
+          if (skill.def.effects.onHitBuff) {
+            this.applyBuffToUnit(enemy, skill.def.effects.onHitBuff, enemy.def, {
+              x: enemy.x,
+              y: enemy.y,
+            });
+          }
+          this.applyEnemyDisplacement(enemy, dispSpec, op.gridX, op.gridY, op.direction);
+        }
+      }
+    }
+
     this.pendingEvents.push({
       type: 'skill_activate',
       operatorInstanceId: op.instanceId,
@@ -775,6 +830,10 @@ export class BattleEngine {
       isBound: false,
       isSleeping: false,
       isLevitated: false,
+      displacementVx: 0,
+      displacementVy: 0,
+      displacementDistanceRemaining: 0,
+      displacementRemaining: 0,
       buffs: [],
     };
 
@@ -1173,6 +1232,51 @@ export class BattleEngine {
       enemy.isAttackingRanged = false;
       this.tickBuffList(enemy, { x: enemy.x, y: enemy.y }, dt);
       this.refreshEnemyStats(enemy);
+      if (enemy.hp > 0 && enemy.displacementRemaining > 0) {
+        this.clearEnemyWindup(enemy);
+        const stepRes = advanceDisplacementStep({
+          x: enemy.x,
+          y: enemy.y,
+          vx: enemy.displacementVx,
+          vy: enemy.displacementVy,
+          remainingDistance: enemy.displacementDistanceRemaining,
+          remainingTime: enemy.displacementRemaining,
+          dt,
+          isFlying: enemy.def.isFlying,
+          cols: this.stage.cols,
+          rows: this.stage.rows,
+          isTileBlocked: (gx, gy) => this.isGroundMovementBlocked(gx, gy),
+          getTileType: (gx, gy) => this.stage.tiles[gy]?.[gx],
+        });
+        enemy.x = stepRes.x;
+        enemy.y = stepRes.y;
+        enemy.displacementDistanceRemaining = stepRes.remainingDistance;
+        enemy.displacementRemaining = stepRes.remainingTime;
+        if (stepRes.finished) {
+          enemy.displacementVx = 0;
+          enemy.displacementVy = 0;
+        }
+        if (stepRes.enteredPit) {
+          enemy.hp = 0;
+          enemy.shield = 0;
+          enemy.baseShield = 0;
+          this.pendingEvents.push({
+            type: 'pit_kill',
+            enemyId: enemy.instanceId,
+            x: enemy.x,
+            y: enemy.y,
+            color: enemy.def.visual.primaryColor,
+          });
+          continue;
+        }
+        enemy.remainingDistance = computeRemainingRouteDistance(
+          enemy.x,
+          enemy.y,
+          enemy.waypoints,
+          enemy.nextWaypointIndex,
+        );
+        continue;
+      }
       if (enemy.hp <= 0 || !canUnitAttack(enemy.buffs)) {
         this.clearEnemyWindup(enemy);
         continue;
@@ -1425,6 +1529,76 @@ export class BattleEngine {
     });
   }
 
+  private isGroundMovementBlocked(gx: number, gy: number): boolean {
+    const tile = this.stage.tiles[gy]?.[gx];
+    return !tile || tile === 'wall' || tile === 'high';
+  }
+
+  private applyEnemyDisplacement(
+    enemy: EnemyInstance,
+    spec: DisplacementSpec,
+    sourceX: number,
+    sourceY: number,
+    fallbackDirection: Direction = 'RIGHT',
+  ): void {
+    if (enemy.hp <= 0 || isUnitSleeping(enemy.buffs)) return;
+    this.refreshEnemyStats(enemy);
+    const weight = enemy.computedStats.weight.final;
+    const impulse = computeDisplacementImpulse(spec.force, weight);
+
+    if (impulse.distance <= 0) {
+      this.pendingEvents.push({
+        type: 'displacement',
+        x: enemy.x,
+        y: enemy.y,
+        kind: spec.kind,
+        force: spec.force,
+        weight,
+        distance: 0,
+      });
+      return;
+    }
+
+    const { ux, uy, distToSource } = resolveDisplacementVector(
+      spec.kind,
+      sourceX,
+      sourceY,
+      enemy.x,
+      enemy.y,
+      fallbackDirection,
+    );
+
+    const cappedDist =
+      spec.kind === 'pull'
+        ? Math.min(impulse.distance, Math.max(0.25, distToSource - 0.12))
+        : impulse.distance;
+    const duration = cappedDist / impulse.speed;
+
+    enemy.displacementVx = ux * impulse.speed;
+    enemy.displacementVy = uy * impulse.speed;
+    enemy.displacementDistanceRemaining = cappedDist;
+    enemy.displacementRemaining = duration;
+    this.clearEnemyWindup(enemy);
+
+    if (enemy.blockedByOperatorId) {
+      const blocker = this.operators.find((o) => o.instanceId === enemy.blockedByOperatorId);
+      if (blocker) {
+        blocker.blockedEnemyIds = blocker.blockedEnemyIds.filter((id) => id !== enemy.instanceId);
+      }
+      enemy.blockedByOperatorId = null;
+    }
+
+    this.pendingEvents.push({
+      type: 'displacement',
+      x: enemy.x,
+      y: enemy.y,
+      kind: spec.kind,
+      force: spec.force,
+      weight,
+      distance: cappedDist,
+    });
+  }
+
   private getEffectiveOperatorStats(op: OperatorInstance): {
     atk: number;
     def: number;
@@ -1434,14 +1608,19 @@ export class BattleEngine {
     damageType: DamageType;
     penetration: Required<PenetrationSpec>;
     onHitBuffs: BuffDef[];
+    onHitDisplacements: DisplacementSpec[];
   } {
     this.refreshOperatorStats(op);
     let maxTargets = 1;
     let splashRadius = op.def.splashRadius ?? 0;
     let damageType: DamageType = op.def.damageType;
     const onHitBuffs: BuffDef[] = [];
+    const onHitDisplacements: DisplacementSpec[] = [];
     if (op.def.onHitBuff) {
       onHitBuffs.push(op.def.onHitBuff);
+    }
+    if (op.def.onHitDisplacement) {
+      onHitDisplacements.push(op.def.onHitDisplacement);
     }
 
     for (const sk of op.skills) {
@@ -1458,6 +1637,9 @@ export class BattleEngine {
       if (sk.def.effects.onHitBuff) {
         onHitBuffs.push(sk.def.effects.onHitBuff);
       }
+      if (sk.def.effects.onHitDisplacement) {
+        onHitDisplacements.push(sk.def.effects.onHitDisplacement);
+      }
     }
 
     return {
@@ -1469,6 +1651,7 @@ export class BattleEngine {
       damageType,
       penetration: this.getOperatorPenetration(op),
       onHitBuffs,
+      onHitDisplacements,
     };
   }
 
@@ -1483,6 +1666,7 @@ export class BattleEngine {
     viaProjectile = false,
     isCritOverride?: boolean,
     penetration?: PenetrationSpec,
+    onHitDisplacements?: DisplacementSpec[],
   ): void {
     if (isUnitSleeping(enemy.buffs)) return;
     this.refreshEnemyStats(enemy);
@@ -1516,6 +1700,14 @@ export class BattleEngine {
     }
     if (onHitBuffs.length > 0) {
       this.refreshEnemyStats(enemy);
+    }
+    if (onHitDisplacements && onHitDisplacements.length > 0 && enemy.hp > 0) {
+      const sourceOp = this.operators.find((o) => o.instanceId === sourceInstanceId);
+      const sx = sourceOp ? sourceOp.gridX : enemy.x;
+      const sy = sourceOp ? sourceOp.gridY : enemy.y;
+      for (const spec of onHitDisplacements) {
+        this.applyEnemyDisplacement(enemy, spec, sx, sy, sourceOp?.direction ?? 'RIGHT');
+      }
     }
     this.pendingEvents.push({
       type: 'hit',
@@ -1664,6 +1856,7 @@ export class BattleEngine {
               resPenFlat: stats.penetration.resPenFlat,
               resPenPct: stats.penetration.resPenPct,
               onHitBuffs: stats.onHitBuffs,
+              onHitDisplacements: stats.onHitDisplacements,
             });
           }
         } else {
@@ -1681,6 +1874,7 @@ export class BattleEngine {
               false,
               undefined,
               stats.penetration,
+              stats.onHitDisplacements,
             );
 
             if (stats.splashRadius > 0) {
@@ -1701,6 +1895,7 @@ export class BattleEngine {
                     false,
                     undefined,
                     stats.penetration,
+                    stats.onHitDisplacements,
                   );
                 }
               }
@@ -1824,6 +2019,7 @@ export class BattleEngine {
             true,
             p.isCrit,
             projPen,
+            p.onHitDisplacements,
           );
         }
 
@@ -1845,6 +2041,7 @@ export class BattleEngine {
                 true,
                 undefined,
                 projPen,
+                p.onHitDisplacements,
               );
             }
           }

@@ -24,6 +24,14 @@ export type DeployTerrain = 'ground' | 'high' | 'all';
 
 export type DamageType = 'physical' | 'arts' | 'true' | 'heal';
 
+export type DisplacementKind = 'push' | 'pull';
+
+export interface DisplacementSpec {
+  kind: DisplacementKind;
+  /** Push/pull force strength compared against enemy effective weight */
+  force: number;
+}
+
 export type SpRecoveryType = 'auto' | 'attack' | 'hit';
 
 export type SkillTriggerType = 'manual' | 'auto' | 'passive';
@@ -84,6 +92,8 @@ export interface BuffEffect {
   physicalDodge?: number;
   /** Arts dodge rate [0..1] */
   artsDodge?: number;
+  /** Dynamic weight offset (e.g. -1 makes heavy enemies lighter to push/pull) */
+  weightFlat?: number;
 }
 
 export interface BuffDef {
@@ -127,6 +137,10 @@ export interface SkillEffects {
   physicalDodge?: number;
   /** Temporary arts dodge rate while active [0..1] */
   artsDodge?: number;
+  /** Instant push/pull pulse across attack range when skill activates */
+  activationDisplacement?: DisplacementSpec;
+  /** Push/pull applied to targets hit while skill is active */
+  onHitDisplacement?: DisplacementSpec;
 }
 
 export interface SkillDef {
@@ -246,6 +260,8 @@ export interface OperatorDef {
   splashRadius?: number;
   /** Optional base buff applied on every hit */
   onHitBuff?: BuffDef;
+  /** Optional base push/pull applied on every basic attack */
+  onHitDisplacement?: DisplacementSpec;
   /** Initial permanent white shield on deployment */
   initialShield?: number;
   /** Passive armor / RES penetration */
@@ -321,7 +337,7 @@ export interface EnemyDef {
   visual: CharacterVisualDef;
 }
 
-export type TileType = 'ground' | 'high' | 'wall' | 'spawn' | 'goal';
+export type TileType = 'ground' | 'high' | 'wall' | 'spawn' | 'goal' | 'pit';
 
 export interface SpawnWaveItem {
   id: string;

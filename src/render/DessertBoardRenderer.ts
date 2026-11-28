@@ -291,6 +291,19 @@ export class DessertBoardRenderer {
             color: 0xe8bc87,
             alpha: 0.75,
           });
+        } else if (tile === 'pit') {
+          // Deep dark-cocoa abyss pit with warning caramel hazard stripes
+          g.roundRect(px, py, size, size, 14)
+            .fill({ color: 0x3b2116 })
+            .stroke({ width: 2.5, color: 0xf59e0b, alpha: 0.78 });
+          g.roundRect(px + 6, py + 6, size - 12, size - 12, 10)
+            .fill({ color: 0x1e0f0a })
+            .stroke({ width: 1.5, color: 0x92400e, alpha: 0.65 });
+          g.moveTo(px + 12, py + 12)
+            .lineTo(px + size - 12, py + size - 12)
+            .moveTo(px + size - 12, py + 12)
+            .lineTo(px + 12, py + size - 12)
+            .stroke({ width: 1.8, color: 0xd97706, alpha: 0.35 });
         } else if (tile === 'spawn') {
           // Strawberry jam spawn portal
           g.roundRect(px, py, size, size, 16)
@@ -1320,6 +1333,39 @@ export class DessertBoardRenderer {
         txt.position.set(pos.x, pos.y - 36);
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -24, life: 0.75, maxLife: 0.75 });
+      } else if (ev.type === 'displacement') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const label =
+          ev.distance <= 0.05 ? '重量免疫' : ev.kind === 'push' ? '强力击退!' : '漩涡牵引!';
+        const txt = new Text({
+          text: label,
+          style: {
+            fontSize: 12,
+            fontWeight: '900',
+            fill: ev.distance <= 0.05 ? 0x64748b : ev.kind === 'push' ? 0xea580c : 0x0d9488,
+            stroke: { color: 0xffffff, width: 3 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 34);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -28, life: 0.65, maxLife: 0.65 });
+      } else if (ev.type === 'pit_kill') {
+        this.spawnDeathBurst(ev.x, ev.y, '#F59E0B');
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const txt = new Text({
+          text: '深渊击杀!',
+          style: {
+            fontSize: 14,
+            fontWeight: '900',
+            fill: 0xf43f5e,
+            stroke: { color: 0xfffbeb, width: 3.5 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 24);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -34, life: 0.95, maxLife: 0.95 });
       } else if (ev.type === 'cost_gain') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const txt = new Text({

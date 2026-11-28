@@ -552,10 +552,111 @@ export const SHIELD_TRIAL_STAGE: StageDef = {
   ],
 };
 
+export const ABYSS_PUSH_STAGE: StageDef = {
+  id: 'stage-sb-06',
+  code: 'SB-06',
+  name: '焦糖深渊推拉场',
+  subtitle: '阶段13机制沙盒 · 物理重量/推拉力度/地形坑洞击杀验证',
+  description:
+    '道路旁密布深渊焦糖坑洞（Pit）：使用泡芙·可颂 S2 推力将敌人撞入坑洞，或用薄荷·圣代 S2 牵引与失重拉入深渊直接秒杀！',
+  cols: 10,
+  rows: 6,
+  initialCost: 26,
+  maxCost: 99,
+  costRegenPerSec: 1.65,
+  initialLife: 5,
+  deploymentLimit: 8,
+  // prettier-ignore
+  tiles: [
+    ['wall',  'high',  'high',  'high',  'high',  'high',  'high',  'high',  'wall',  'wall'],
+    ['spawn', 'ground','ground','ground','pit',   'ground','ground','ground','ground','goal'],
+    ['wall',  'high',  'pit',   'ground','ground','ground','pit',   'high',  'wall',  'wall'],
+    ['spawn', 'ground','ground','ground','ground','ground','ground','ground','ground','goal'],
+    ['wall',  'high',  'high',  'pit',   'high',  'pit',   'high',  'wall',  'wall',  'wall'],
+    ['wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall'],
+  ],
+  routes: [
+    {
+      id: 'sb6-north',
+      label: '北路断崖通道',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 3, y: 1 },
+        { x: 3, y: 2 },
+        { x: 5, y: 2 },
+        { x: 5, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+    {
+      id: 'sb6-south',
+      label: '南路深坑大道',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 3 },
+        { x: 9, y: 3 },
+      ],
+    },
+    {
+      id: 'sb6-air',
+      label: '高空无人机线（无视坑洞）',
+      isAirRoute: true,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+  ],
+  spawns: [
+    {
+      id: 'sb6-w1-puff',
+      enemyId: 'enemy-marshmallow-puff',
+      routeId: 'sb6-north',
+      startTime: 2.0,
+      count: 3,
+      interval: 4.0,
+    },
+    {
+      id: 'sb6-w1-puff-south',
+      enemyId: 'enemy-marshmallow-puff',
+      routeId: 'sb6-south',
+      startTime: 4.5,
+      count: 3,
+      interval: 4.2,
+    },
+    {
+      id: 'sb6-w2-drone',
+      enemyId: 'enemy-drone',
+      routeId: 'sb6-air',
+      startTime: 14.0,
+      count: 2,
+      interval: 5.0,
+    },
+    {
+      id: 'sb6-w3-toffee',
+      enemyId: 'enemy-toffee-golem',
+      routeId: 'sb6-north',
+      startTime: 20.0,
+      count: 2,
+      interval: 6.5,
+    },
+    {
+      id: 'sb6-w3-knight',
+      enemyId: 'enemy-toffee-golem',
+      routeId: 'sb6-south',
+      startTime: 24.0,
+      count: 2,
+      interval: 7.0,
+    },
+  ],
+};
+
 export const STAGES: StageDef[] = [
   SANDBOX_STAGE,
   DUAL_LANE_STAGE,
   FORTRESS_STAGE,
   SHADOW_MAZE_STAGE,
   SHIELD_TRIAL_STAGE,
+  ABYSS_PUSH_STAGE,
 ];

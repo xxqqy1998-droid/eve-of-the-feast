@@ -114,6 +114,10 @@ function makeEnemy(
     isBound: enemyBuffs.some((b) => b.effects.bind),
     isSleeping: enemyBuffs.some((b) => b.effects.sleep),
     isLevitated: enemyBuffs.some((b) => b.effects.levitate),
+    displacementVx: 0,
+    displacementVy: 0,
+    displacementDistanceRemaining: 0,
+    displacementRemaining: 0,
     buffs: overrides.buffs ?? [],
   };
 }

@@ -3,6 +3,8 @@ import type {
   BuffEffect,
   DamageType,
   Direction,
+  DisplacementKind,
+  DisplacementSpec,
   EnemyDef,
   GridPos,
   OperatorDef,
@@ -103,6 +105,7 @@ export interface ProjectileEntity {
   resPenFlat?: number;
   resPenPct?: number;
   onHitBuffs?: BuffDef[];
+  onHitDisplacements?: DisplacementSpec[];
 }
 
 export interface OperatorInstance {
@@ -175,6 +178,11 @@ export interface EnemyInstance {
   isBound: boolean;
   isSleeping: boolean;
   isLevitated: boolean;
+  /** Forced push/pull physics velocity & remaining travel budget (tiles/sec, tiles, sec) */
+  displacementVx: number;
+  displacementVy: number;
+  displacementDistanceRemaining: number;
+  displacementRemaining: number;
   buffs: BuffInstance[];
 }
 
@@ -223,6 +231,22 @@ export type BattleEvent =
       x: number;
       y: number;
       label: string;
+    }
+  | {
+      type: 'displacement';
+      x: number;
+      y: number;
+      kind: DisplacementKind;
+      force: number;
+      weight: number;
+      distance: number;
+    }
+  | {
+      type: 'pit_kill';
+      enemyId?: string;
+      x: number;
+      y: number;
+      color: string;
     }
   | {
       type: 'skill_activate';

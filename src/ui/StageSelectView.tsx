@@ -23,6 +23,7 @@ const TILE_MINI_CLASS: Record<TileType, string> = {
   high: 'bg-[#F5D3A2] border border-[#C88A55]',
   spawn: 'bg-[#FB7185]',
   goal: 'bg-[#38BDF8]',
+  pit: 'bg-[#3B2116] border border-[#F59E0B]',
 };
 
 function StageMiniMap({ stage }: { stage: StageDef }) {
@@ -274,6 +275,11 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                         {((enemy.physicalDodge ?? 0) > 0 || (enemy.artsDodge ?? 0) > 0) && (
                           <span className="shrink-0 rounded bg-[#E0E7FF] px-1 text-[9px] font-bold text-[#3730A3]">
                             闪避
+                          </span>
+                        )}
+                        {enemy.weight !== undefined && (
+                          <span className="shrink-0 rounded bg-[#FEF3C7] px-1 text-[9px] font-bold text-[#78350F]">
+                            重{enemy.weight}
                           </span>
                         )}
                       </div>

@@ -154,7 +154,8 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-butter-guard',
         name: '黄油旋风护盾',
-        description: '立即获得 5 点费用，并赋予自身 7 秒护盾：420 点白盾、防御 +35%、攻速 +40、每秒恢复 60 点生命。',
+        description:
+          '立即获得 5 点费用并以较大力度（2）推开范围内敌人，同时赋予自身 7 秒护盾：420 点白盾、防御 +35%、攻速 +40、每秒恢复 60 点生命。',
         accentColor: '#FB923C',
         iconUrl: croissantSkill2Url,
         spType: 'attack',
@@ -165,6 +166,10 @@ export const OPERATORS: OperatorDef[] = [
         resetAttackCooldown: true,
         effects: {
           instantCostGain: 5,
+          activationDisplacement: {
+            kind: 'push',
+            force: 2,
+          },
           selfBuff: {
             id: 'buff-butter-guard',
             label: '黄油护盾',
@@ -860,6 +865,34 @@ export const OPERATORS: OperatorDef[] = [
               bind: true,
               moveSpeedMultiplier: 0.4,
               dotPerSec: 90,
+            },
+          },
+        },
+      },
+      {
+        id: 'sk-mint-vortex',
+        name: '薄荷飓风牵引',
+        description: '瞬间将范围内所有敌人以较大力度（2）牵引至身前方向，并附加 4.5 秒失重（重量 -1）与 35% 减速。',
+        accentColor: '#06B6D4',
+        iconUrl: mintSkill1Url,
+        spType: 'auto',
+        triggerType: 'manual',
+        initSp: 6,
+        maxSp: 16,
+        duration: 0,
+        effects: {
+          activationDisplacement: {
+            kind: 'pull',
+            force: 2,
+          },
+          onHitBuff: {
+            id: 'buff-mint-weightless',
+            label: '薄荷失重',
+            duration: 4.5,
+            color: '#38BDF8',
+            effects: {
+              weightFlat: -1,
+              moveSpeedMultiplier: 0.65,
             },
           },
         },
