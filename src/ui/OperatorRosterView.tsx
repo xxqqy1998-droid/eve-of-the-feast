@@ -39,6 +39,7 @@ const ROLE_ACTIVE_RING: Record<OperatorRole, string> = {
   defender: 'border-[#B45309] bg-gradient-to-br from-[#FDE68A] to-[#EEDCC5] ring-[#D97706]/35',
   caster: 'border-[#8B5CF6] bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE] ring-[#8B5CF6]/35',
   supporter: 'border-[#0EA5E9] bg-gradient-to-br from-[#E0F2FE] to-[#CCFBF1] ring-[#0EA5E9]/35',
+  specialist: 'border-[#EC4899] bg-gradient-to-br from-[#FCE7F3] to-[#EDE9FE] ring-[#EC4899]/35',
 };
 
 interface OperatorRosterViewProps {

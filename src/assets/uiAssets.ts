@@ -80,6 +80,8 @@ export function getRoleBadgeIcon(role: OperatorRole): string {
       return UI_ROLE_ICONS.supporter;
     case 'guard':
       return UI_ROLE_ICONS.vanguard;
+    case 'specialist':
+      return UI_ROLE_ICONS.supporter;
   }
 }
 

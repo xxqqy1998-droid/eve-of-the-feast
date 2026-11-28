@@ -18,7 +18,76 @@ export type OperatorRole =
   | 'guard'
   | 'defender'
   | 'caster'
-  | 'supporter';
+  | 'supporter'
+  | 'specialist';
+
+export type BaseClassId = OperatorRole | (string & {});
+
+export type ArchetypeId = string;
+
+export interface BaseClassDef {
+  id: BaseClassId;
+  name: string;
+  englishName: string;
+  description: string;
+  defaultDeployType: DeployTerrain;
+  accentColor: string;
+}
+
+export interface ArchetypeDef {
+  id: ArchetypeId;
+  baseClassId: BaseClassId;
+  name: string;
+  description: string;
+  traitDescription: string;
+  deployType: DeployTerrain;
+  defaultBlockCount: number;
+  defaultRange: OffsetPos[];
+  defaultDamageType: DamageType;
+  defaultCanTargetAir: boolean;
+  defaultTargetPriority?: OperatorTargetPriority;
+  defaultTauntLevel?: number;
+  defaultAttackInterval: number;
+}
+
+export type MaterialRank = 1 | 2 | 3 | 4;
+
+export type MaterialCategory = 'exp' | 'currency' | 'skill' | 'elite' | 'module' | 'gift';
+
+export interface MaterialDef {
+  id: string;
+  name: string;
+  rank: MaterialRank;
+  category: MaterialCategory;
+  description: string;
+  accentColor: string;
+  iconUrl?: string;
+}
+
+export interface OperatorGrowthState {
+  level: number;
+  elite: 0 | 1 | 2;
+  potential: number;
+  trust: number;
+  /** Per-skill level (1..7, default 1) */
+  skillLevels: number[];
+  /** Per-skill mastery tier (0..3) */
+  masteries: number[];
+  /** Equipped module tier (0..3) */
+  moduleLevel: number;
+  /** Indices of equipped skills for deployment (up to 1 at E0/E1, 2 at E2) */
+  equippedSkillIndices: number[];
+  activeSkinId?: string;
+}
+
+export interface OperatorGrowthSpec {
+  hpPerLevel: number;
+  atkPerLevel: number;
+  defPerLevel: number;
+  resPerElite?: number;
+  costByElite?: [number, number, number];
+  maxLevelByElite?: [number, number, number];
+}
 
 export type DeployTerrain = 'ground' | 'high' | 'all';
 
@@ -234,6 +303,14 @@ export interface OperatorDef {
   codename: string;
   title: string;
   role: OperatorRole;
+  /** Optional Stage 16 archetype template ID */
+  archetypeId?: ArchetypeId;
+  /** Optional star rarity (3..6, defaults to 5) */
+  rarity?: 3 | 4 | 5 | 6;
+  /** Optional max promotion tier (1 or 2, defaults to 2) */
+  eliteMax?: 1 | 2;
+  /** Optional level/elite scaling curve for Stage 17 progression */
+  growth?: OperatorGrowthSpec;
   deployType: DeployTerrain;
   cost: number;
   redeployTime: number;
@@ -426,4 +503,50 @@ export interface StageDef {
   tiles: TileType[][];
   routes: EnemyRoute[];
   spawns: SpawnWaveItem[];
+}
+
+export type TheaterSpeakerExpression =
+  | 'normal'
+  | 'happy'
+  | 'focus'
+  | 'hurt'
+  | 'blink'
+  | 'surprised';
+
+export type TheaterSpeakerSide = 'left' | 'right' | 'center';
+
+export interface TheaterLineDef {
+  id: string;
+  speakerId?: string;
+  speakerName: string;
+  side?: TheaterSpeakerSide;
+  expression?: TheaterSpeakerExpression;
+  portraitUrl?: string;
+  text: string;
+  shake?: boolean;
+  highlightTag?: string;
+}
+
+export interface TheaterScriptDef {
+  id: string;
+  title: string;
+  chapter: number;
+  stageId?: string;
+  timing?: 'before' | 'after' | 'interlude';
+  summary: string;
+  backdrop?: string;
+  lines: TheaterLineDef[];
+}
+
+export type GuideCategory = 'basics' | 'combat' | 'displacement' | 'terrain' | 'progression';
+
+export interface GuideEntryDef {
+  id: string;
+  category: GuideCategory;
+  title: string;
+  badge: string;
+  summary: string;
+  tips: string[];
+  counterTips?: string[];
+  accentColor: string;
 }

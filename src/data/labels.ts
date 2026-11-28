@@ -8,6 +8,7 @@ export const ROLE_SHORT_LABELS: Record<OperatorRole, string> = {
   defender: '重装',
   caster: '术师',
   supporter: '辅助',
+  specialist: '特种',
 };
 
 export const ROLE_FULL_LABELS: Record<OperatorRole, string> = {
@@ -18,6 +19,7 @@ export const ROLE_FULL_LABELS: Record<OperatorRole, string> = {
   defender: '重装 · DEFENDER',
   caster: '术师 · CASTER',
   supporter: '辅助 · SUPPORTER',
+  specialist: '特种 · SPECIALIST',
 };
 
 export const DIRECTION_LABELS: Record<Direction, string> = {
