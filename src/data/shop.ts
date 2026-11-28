@@ -14,7 +14,7 @@ function materialItem(id: string, price: number, currency: ShopCurrency = 'progr
 
 function operatorItem(id: string, name: string): ShopItemDef {
   return {
-    id, name, description: 'Exchange for an operator copy.', category: 'operator',
+    id, name, description: '使用满潜溢出的星辉溢彩晶核直接兑换该干员或提升其潜能。', category: 'operator',
     currency: 'sparkTokens', price: 120, rewardOperatorId: id, accentColor: '#F59E0B',
   };
 }
@@ -29,16 +29,16 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   materialItem('trust-gift', 40),
   materialItem('trust-gift-deluxe', 100),
   {
-    id: 'shop-unlock-ticket', name: 'Banner Unlock Ticket', description: 'Unlock a rate-up banner.',
+    id: 'shop-unlock-ticket', name: '卡池解锁券', description: '用于解锁心仪的限时主题 UP 卡池，限购 3 张。',
     category: 'ticket', currency: 'progressionTokens', price: 600, maxPurchases: 3,
     rewardQuantity: 1, accentColor: '#38BDF8',
   },
   materialItem('elite-badge-2', 40, 'sparkTokens'),
   materialItem('module-block-refined', 50, 'sparkTokens'),
-  operatorItem('op-pudding', 'Pudding'),
-  operatorItem('op-blueberry', 'Blueberry'),
-  operatorItem('op-sera', 'Sera'),
-  operatorItem('op-cayenne', 'Cayenne'),
+  operatorItem('op-pudding', '焦糖·布丁'),
+  operatorItem('op-blueberry', '蓝莓·黑巧塔'),
+  operatorItem('op-sera', '汐盐·焦浪'),
+  operatorItem('op-cayenne', '绯椒·炙刃'),
 ];
 
 export function purchaseShopItem(save: GameSaveData, itemId: string, quantity = 1, operatorCatalog?: OperatorDef[]): {

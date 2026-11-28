@@ -5,7 +5,7 @@ import type { GameSaveData } from './saveStore';
 import type { GachaBannerDef, GachaBannerState, GachaPullRecord, GachaPullResult, OperatorDef } from './types';
 
 const STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
-const SPECIAL_NAMES = new Map([['op-sera', 'Sera'], ['op-cayenne', 'Cayenne']]);
+const SPECIAL_NAMES = new Map([['op-sera', '汐盐·焦浪'], ['op-cayenne', '绯椒·炙刃']]);
 const ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
 const HOSTILE_ID = /(?:^|:)(?:enemy|boss|antagonist)[-_:]/i;
 const HOSTILE_MOTIFS = new Set([
@@ -15,28 +15,28 @@ const HOSTILE_MOTIFS = new Set([
 
 export const DEFAULT_BANNERS: GachaBannerDef[] = [
   {
-    id: 'banner-starter', name: 'Starter Welcome Pool', subtitle: 'Bakery Apprentices',
-    description: 'Recruit from the original bakery team at a welcome discount.',
+    id: 'banner-starter', name: '甜品屋新手迎新池', subtitle: '前厅初始主力特惠招募',
+    description: '高性价比新人特惠卡池，集结六位基础守护甜品师，保底助力轻松开荒。',
     poolType: 'starter', unlockTicketCost: 0, singlePullCost: 120, tenPullCost: 1000,
     rateUpOperatorIds: [], featuredRarity5Ids: ['op-croissant', 'op-strawberry'], featuredRarity6Ids: [],
     operatorPoolIds: STARTER_IDS, accentColor: '#F59E0B',
   },
   {
-    id: 'banner-standard', name: 'Standard Bakery Pool', subtitle: 'Open Recruitment',
-    description: 'Recruit bakery operators with a small chance to meet special recruits.',
+    id: 'banner-standard', name: '常驻风味综合池', subtitle: '全陆旅伴常驻招募',
+    description: '甜品屋长期开放的常驻招募池，有较小惊喜概率提前邂逅来自各地的风味特色干员。',
     poolType: 'standard', unlockTicketCost: 0, singlePullCost: 180, tenPullCost: 1800,
     rateUpOperatorIds: [], featuredRarity5Ids: [], featuredRarity6Ids: [], accentColor: '#60A5FA',
   },
   {
-    id: 'banner-sera-up', name: 'Salt-Sea Contract Rate-Up', subtitle: 'Sera',
-    description: 'Sera is the featured recruit on this banner.',
+    id: 'banner-sera-up', name: '潮汐与铁铲的债约', subtitle: '汐盐·焦浪 限时概率提升',
+    description: '可使用卡池解锁券提前开启。盐海商盟大副「汐盐·焦浪」与游厨核心干员占当期 UP 50%。',
     poolType: 'rate_up', unlockTicketCost: 1, singlePullCost: 180, tenPullCost: 1800,
     rateUpOperatorIds: ['op-sera'], featuredRarity5Ids: ['op-sera', 'op-croissant'], featuredRarity6Ids: [],
     accentColor: '#38BDF8',
   },
   {
-    id: 'banner-cayenne-up', name: 'Crimson Spice Kitchen Rate-Up', subtitle: 'Cayenne',
-    description: 'Cayenne is the featured recruit on this banner.',
+    id: 'banner-cayenne-up', name: '赤焰秘酱 · 炽刃试菜', subtitle: '绯椒·炙刃 限时概率提升',
+    description: '可使用卡池解锁券提前开启。香辛炽邦流亡主厨「绯椒·炙刃」占当期 UP 50%，破甲灼烧特化。',
     poolType: 'rate_up', unlockTicketCost: 1, singlePullCost: 180, tenPullCost: 1800,
     rateUpOperatorIds: ['op-cayenne'], featuredRarity5Ids: ['op-cayenne', 'op-blueberry'], featuredRarity6Ids: [],
     accentColor: '#F87171',
