@@ -742,8 +742,8 @@ export const OPERATORS: OperatorDef[] = [
     ],
     voiceLines: {
       homeTap: {
-        text: '遇到厚甲铁厨骑士也别慌，法术蓝莓雨会帮大家融化铁皮厚甲~',
-        textJa: '硬い鉄皮シェフナイトが来ても慌てないで、魔法のブルーベリー雨がその殻を溶かしてあげるわ！',
+        text: '遇到铁皮厚甲骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
+        textJa: '硬い鉄皮ナイトが来ても慌てないで、魔法のブルーベリー雨がその殻を溶かしてあげるわ！',
         audioUrls: {
           zh: blueberryVoZhHomeTapUrl,
           ja: blueberryVoJaHomeTapUrl,

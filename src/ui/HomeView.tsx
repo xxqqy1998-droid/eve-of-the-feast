@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, Check, Croissant, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { Check, Settings, Sparkles, Trash2 } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
@@ -54,7 +54,7 @@ const ASSISTANT_LINES: Record<string, string[]> = {
     '千层酥皮和蛋奶可是一层一层叠起来的，绝对不会轻易晃动哦~',
   ],
   'op-blueberry': [
-    '遇到厚甲骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
+    '遇到铁皮厚甲骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
     '扎堆过来的敌方甜品，刚好一发爆浆溅射全部带走！',
     '黑巧魔导书的午后研读时间到了，今天想看哪种甜点秘术呢？',
   ],
@@ -225,8 +225,13 @@ export function HomeView({
       {/* Sculpted Dimensional Top Navigation Bar */}
       <header className="dessert-topbar relative z-30 flex items-center justify-between px-8 py-3 backdrop-blur-md">
         <div className="flex items-center gap-3.5">
-          <div className="dessert-btn-jelly flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#D97706] bg-gradient-to-br from-[#FEF08A] via-[#FAD6A5] to-[#F59E0B]/40 shadow-[0_4px_10px_rgba(217,119,6,0.22),inset_0_1px_0_rgba(255,255,255,0.85)]">
-            <Croissant className="h-6 w-6 text-[#5C3D2E]" />
+          <div className="dessert-btn-jelly flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#D97706] bg-gradient-to-br from-[#FEF08A] via-[#FFF8EE] to-[#FAD6A5] p-0.5 shadow-[0_4px_10px_rgba(217,119,6,0.22),inset_0_1px_0_rgba(255,255,255,0.85)]">
+            <img
+              src={UI_ICONS.gameLogo}
+              alt="晚宴前夜徽标"
+              className="h-full w-full object-contain drop-shadow-2xs"
+              draggable={false}
+            />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -440,10 +445,15 @@ export function HomeView({
               soundManager.playUiClick();
               setShowGuideModal(true);
             }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3 py-1.5 text-xs font-bold text-[#5C3D2E] shadow-[0_3px_8px_rgba(92,61,46,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#E59856]"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3 py-1 text-xs font-bold text-[#5C3D2E] shadow-[0_3px_8px_rgba(92,61,46,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#E59856]"
             title="打开游戏指南与教学百科"
           >
-            <BookOpen className="h-3.5 w-3.5 text-[#D97706]" />
+            <img
+              src={UI_ICONS.guideBook}
+              alt="指南百科"
+              className="h-5 w-5 shrink-0 object-contain"
+              draggable={false}
+            />
             <span>指南</span>
           </button>
 
