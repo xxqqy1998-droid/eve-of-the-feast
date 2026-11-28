@@ -1,3 +1,4 @@
+import { resolveRecruitableOperator } from './gacha';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
   normalizeKeybindings,
@@ -5,7 +6,7 @@ import {
 } from './keybindings';
 import { OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
-import type { OperatorGrowthState, VoiceLanguage } from './types';
+import type { GachaBannerState, GachaPullRecord, OperatorDef, OperatorGrowthState, StageDef, VoiceLanguage } from './types';
 import {
   DEFAULT_HOME_WALLPAPER_ID,
   normalizeHomeWallpaperId,
@@ -23,6 +24,15 @@ export interface GameSaveData {
   operatorGrowth: Record<string, OperatorGrowthState>;
   materialInventory: Record<string, number>;
   progressionTokens: number;
+  ownedOperators: Record<string, boolean>;
+  gachaUnlockTickets: number;
+  sparkTokens: number;
+  unlockedBannerIds: string[];
+  bannerStates: Record<string, GachaBannerState>;
+  gachaHistory: GachaPullRecord[];
+  shopPurchases: Record<string, number>;
+  customStages: StageDef[];
+  clearedChallengeIds: Record<string, boolean>;
   lastSquadIds: string[];
   assistantOperatorId: string;
   homeWallpaperId: HomeWallpaperId;
@@ -33,7 +43,9 @@ export interface GameSaveData {
 }
 
 const SAVE_KEY = 'dessert_defense_save_v1';
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
+
+const STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 
 function createDefaultSave(): GameSaveData {
   return {
@@ -42,14 +54,16 @@ function createDefaultSave(): GameSaveData {
     operatorGrowth: Object.fromEntries(OPERATORS.map((op) => [op.id, createDefaultOperatorGrowth(op)])),
     materialInventory: {},
     progressionTokens: 0,
-    lastSquadIds: [
-      'op-croissant',
-      'op-strawberry',
-      'op-macaron',
-      'op-pudding',
-      'op-blueberry',
-      'op-mint',
-    ],
+    ownedOperators: Object.fromEntries(STARTER_IDS.map((id) => [id, true])),
+    gachaUnlockTickets: 1,
+    sparkTokens: 0,
+    unlockedBannerIds: ['banner-starter', 'banner-standard'],
+    bannerStates: {},
+    gachaHistory: [],
+    shopPurchases: {},
+    customStages: [],
+    clearedChallengeIds: {},
+    lastSquadIds: [...STARTER_IDS],
     assistantOperatorId: 'op-croissant',
     homeWallpaperId: DEFAULT_HOME_WALLPAPER_ID,
     soundMuted: false,
@@ -65,6 +79,30 @@ function readRecord(value: unknown): Record<string, unknown> {
 
 function isQuantity(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function readTypedRecord<T>(value: unknown, isEntry: (entry: unknown) => entry is T): Record<string, T> {
+  return Object.fromEntries(Object.entries(readRecord(value))
+    .filter((entry): entry is [string, T] => isEntry(entry[1])));
+}
+
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
+function isBannerState(value: unknown): value is GachaBannerState {
+  const state = readRecord(value);
+  return isBoolean(state.unlocked) && isBoolean(state.guaranteedFeaturedNext) &&
+    isQuantity(state.pullsSinceFiveStar) && isQuantity(state.pullsSinceSixStar) && isQuantity(state.totalPulls);
+}
+
+function isPullRecord(value: unknown): value is GachaPullRecord {
+  const record = readRecord(value);
+  return typeof record.id === 'string' && typeof record.bannerId === 'string' && typeof record.operatorId === 'string' &&
+    typeof record.timestamp === 'number' && Number.isFinite(record.timestamp) &&
+    (record.rarity === 3 || record.rarity === 4 || record.rarity === 5 || record.rarity === 6) &&
+    isBoolean(record.isNew) && isBoolean(record.convertedPotential) &&
+    isQuantity(record.refundedTokens) && isQuantity(record.overflowSparkTokens);
 }
 
 function isGrowthState(value: unknown): value is OperatorGrowthState {
@@ -93,16 +131,21 @@ export function loadSaveData(): GameSaveData {
       stageProgress: parsed.stageProgress ?? {},
       operatorGrowth: {
         ...defaults.operatorGrowth,
-        ...Object.fromEntries(Object.entries(readRecord(parsed.operatorGrowth)).filter((entry): entry is [string, OperatorGrowthState] =>
-          isGrowthState(entry[1]),
-        )),
+        ...readTypedRecord(parsed.operatorGrowth, isGrowthState),
       },
-      materialInventory: Object.fromEntries(
-        Object.entries(readRecord(parsed.materialInventory)).filter((entry): entry is [string, number] =>
-          isQuantity(entry[1]),
-        ),
-      ),
-      progressionTokens: isQuantity(parsed.progressionTokens) ? parsed.progressionTokens : 0,
+      materialInventory: readTypedRecord(parsed.materialInventory, isQuantity),
+      progressionTokens: isQuantity(parsed.progressionTokens) ? parsed.progressionTokens : defaults.progressionTokens,
+      ownedOperators: { ...defaults.ownedOperators, ...readTypedRecord(parsed.ownedOperators, isBoolean) },
+      gachaUnlockTickets: isQuantity(parsed.gachaUnlockTickets) ? parsed.gachaUnlockTickets : defaults.gachaUnlockTickets,
+      sparkTokens: isQuantity(parsed.sparkTokens) ? parsed.sparkTokens : defaults.sparkTokens,
+      unlockedBannerIds: Array.isArray(parsed.unlockedBannerIds)
+        ? parsed.unlockedBannerIds.filter((id) => typeof id === 'string') : defaults.unlockedBannerIds,
+      bannerStates: readTypedRecord(parsed.bannerStates, isBannerState),
+      gachaHistory: Array.isArray(parsed.gachaHistory) ? parsed.gachaHistory.filter(isPullRecord).slice(-200) : [],
+      shopPurchases: readTypedRecord(parsed.shopPurchases, isQuantity),
+      customStages: Array.isArray(parsed.customStages)
+        ? parsed.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],
+      clearedChallengeIds: readTypedRecord(parsed.clearedChallengeIds, isBoolean),
       lastSquadIds:
         Array.isArray(parsed.lastSquadIds) && parsed.lastSquadIds.length > 0
           ? parsed.lastSquadIds
@@ -133,10 +176,9 @@ export function calculateClearStars(life: number, maxLife: number): number {
   return 1;
 }
 
-export function recordStageClear(stageId: string, stars: number): GameSaveData {
-  const current = loadSaveData();
-  const prev = current.stageProgress[stageId];
-  const updated: GameSaveData = {
+function withStageClear(current: GameSaveData, stageId: string, stars: number): GameSaveData {
+  const prev = Object.hasOwn(current.stageProgress, stageId) ? current.stageProgress[stageId] : undefined;
+  return {
     ...current,
     stageProgress: {
       ...current.stageProgress,
@@ -146,6 +188,10 @@ export function recordStageClear(stageId: string, stars: number): GameSaveData {
       },
     },
   };
+}
+
+export function recordStageClear(stageId: string, stars: number): GameSaveData {
+  const updated = withStageClear(loadSaveData(), stageId, stars);
   writeSaveData(updated);
   return updated;
 }
@@ -162,4 +208,83 @@ export function clearSaveData(): GameSaveData {
   };
   writeSaveData(fresh);
   return fresh;
+}
+
+export function applyStageRewards(stage: StageDef, stars: number, {
+  isChallenge = stage.stageKind === 'challenge',
+  rng = Math.random,
+  operatorCatalog = OPERATORS,
+}: { isChallenge?: boolean; rng?: () => number; operatorCatalog?: OperatorDef[] } = {}): {
+  save: GameSaveData;
+  firstClear: boolean;
+  gainedTokens: number;
+  gainedTickets: number;
+  unlockedOperatorId?: string;
+  gainedMaterials: Record<string, number>;
+} {
+  const current = loadSaveData();
+  if (!Number.isInteger(stars) || stars < 1 || stars > 3) {
+    return { save: current, firstClear: false, gainedTokens: 0, gainedTickets: 0, gainedMaterials: {} };
+  }
+
+  const firstClear = isChallenge
+    ? !Object.hasOwn(current.clearedChallengeIds, stage.id) || !current.clearedChallengeIds[stage.id]
+    : !Object.hasOwn(current.stageProgress, stage.id) || current.stageProgress[stage.id].clears === 0;
+  const save = isChallenge
+    ? { ...current, clearedChallengeIds: { ...current.clearedChallengeIds, [stage.id]: true } }
+    : withStageClear(current, stage.id, stars);
+  const firstReward = firstClear ? stage.firstClearRewards : undefined;
+  const repeatReward = firstReward ? undefined : stage.repeatRewards;
+  const gainedTokens = firstReward?.tokens ?? repeatReward?.tokens ?? 0;
+  const gainedTickets = firstReward?.unlockTickets ?? 0;
+  const gainedMaterials = new Map(Object.entries(firstReward?.materials ?? {}));
+  for (const drop of repeatReward?.drops ?? []) {
+    if (drop.chance <= 0 || (drop.chance < 1 && rng() >= drop.chance)) continue;
+    const count = drop.minCount === drop.maxCount
+      ? drop.minCount
+      : Math.min(drop.maxCount, drop.minCount + Math.floor(rng() * (drop.maxCount - drop.minCount + 1)));
+    if (count > 0) gainedMaterials.set(drop.materialId, (gainedMaterials.get(drop.materialId) ?? 0) + count);
+  }
+
+  let unlockedOperatorId: string | undefined;
+  const rewardId = firstReward?.unlocksOperatorId;
+  if (rewardId && (!Object.hasOwn(save.ownedOperators, rewardId) || !save.ownedOperators[rewardId])) {
+    const operator = resolveRecruitableOperator(rewardId, operatorCatalog);
+    if (operator) {
+      unlockedOperatorId = rewardId;
+      save.ownedOperators = { ...save.ownedOperators, [rewardId]: true };
+      if (!Object.hasOwn(save.operatorGrowth, rewardId)) {
+        save.operatorGrowth = { ...save.operatorGrowth, [rewardId]: createDefaultOperatorGrowth(operator) };
+      }
+    }
+  }
+
+  save.progressionTokens += gainedTokens;
+  save.gachaUnlockTickets += gainedTickets;
+  save.materialInventory = {
+    ...save.materialInventory,
+    ...Object.fromEntries([...gainedMaterials].map(([id, count]) => [
+      id, count + (Object.hasOwn(save.materialInventory, id) ? save.materialInventory[id] : 0),
+    ])),
+  };
+  writeSaveData(save);
+  return { save, firstClear, gainedTokens, gainedTickets, unlockedOperatorId, gainedMaterials: Object.fromEntries(gainedMaterials) };
+}
+
+export function upsertCustomStageSave(stage: StageDef): GameSaveData {
+  const current = loadSaveData();
+  const customStages = [...current.customStages];
+  const index = customStages.findIndex(({ id }) => id === stage.id);
+  if (index < 0) customStages.push(stage);
+  else customStages[index] = stage;
+  const save = { ...current, customStages };
+  writeSaveData(save);
+  return save;
+}
+
+export function deleteCustomStageSave(stageId: string): GameSaveData {
+  const current = loadSaveData();
+  const save = { ...current, customStages: current.customStages.filter(({ id }) => id !== stageId) };
+  writeSaveData(save);
+  return save;
 }
