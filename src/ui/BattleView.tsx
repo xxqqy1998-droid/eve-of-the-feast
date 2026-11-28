@@ -8,6 +8,7 @@ import {
   Play,
   Radar,
   RotateCcw,
+  Settings,
   Shield,
   ShieldCheck,
   SkipForward,
@@ -25,10 +26,16 @@ import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import type { BattleSnapshot } from '../core/types';
+import {
+  DEFAULT_BATTLE_KEYBINDINGS,
+  formatKeyCodeLabel,
+  matchesKeybinding,
+  type BattleKeybindings,
+} from '../data/keybindings';
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { OPERATOR_MAP } from '../data/operators';
 import { calculateClearStars } from '../data/saveStore';
-import type { Direction, StageDef } from '../data/types';
+import type { Direction, StageDef, VoiceLanguage } from '../data/types';
 import {
   BOARD_PAD_X,
   BOARD_PAD_Y,
@@ -37,6 +44,7 @@ import {
   type CratePreviewState,
   type DeployPreviewState,
 } from '../render/DessertBoardRenderer';
+import { GameSettingsModal } from './GameSettingsModal';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 import { getToneTextClass } from './statFormatters';
@@ -47,6 +55,13 @@ interface BattleViewProps {
   squadIds: string[];
   soundMuted?: boolean;
   onToggleMute?: () => void;
+  bgmMuted?: boolean;
+  onToggleBgmMute?: () => void;
+  voiceLanguage?: VoiceLanguage;
+  onToggleVoiceLanguage?: () => void;
+  keybindings?: BattleKeybindings;
+  onChangeKeybindings?: (next: BattleKeybindings) => void;
+  onResetKeybindings?: () => void;
   onExit?: () => void;
   onVictory?: (stageId: string, stars: number) => void;
 }
@@ -90,8 +105,9 @@ function getSkillButtonsAnchorStyle(
 ): React.CSSProperties {
   const logicalW = stage.cols * TILE_SIZE + BOARD_PAD_X * 2;
   const logicalH = stage.rows * TILE_SIZE + BOARD_PAD_Y * 2;
-  // Snugly hug the operator's tile edge; flip left when near right showcase drawer
-  const placeLeft = gridX >= stage.cols - 3;
+  const drawerOnLeft = gridX >= stage.cols / 2;
+  // Place floating skill icons toward the uncluttered half (only flip left on the rightmost edge column)
+  const placeLeft = drawerOnLeft ? gridX >= stage.cols - 1 : false;
   const anchorCol = placeLeft ? gridX + 0.06 : gridX + 0.94;
   const leftPct = ((BOARD_PAD_X + anchorCol * TILE_SIZE) / logicalW) * 100;
   const cyPct = ((BOARD_PAD_Y + (gridY + 0.56) * TILE_SIZE) / logicalH) * 100;
@@ -108,6 +124,13 @@ export function BattleView({
   squadIds,
   soundMuted = false,
   onToggleMute,
+  bgmMuted,
+  onToggleBgmMute,
+  voiceLanguage,
+  onToggleVoiceLanguage,
+  keybindings = DEFAULT_BATTLE_KEYBINDINGS,
+  onChangeKeybindings,
+  onResetKeybindings,
   onExit,
   onVictory,
 }: BattleViewProps) {
@@ -153,6 +176,18 @@ export function BattleView({
   const [showStatBreakdown, setShowStatBreakdown] = useState(false);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [showEnemyRanges, setShowEnemyRanges] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [localKeybindings, setLocalKeybindings] = useState<BattleKeybindings>(keybindings);
+
+  const activeKeybindings = onChangeKeybindings ? keybindings : localKeybindings;
+  const handleUpdateKeybindings = (next: BattleKeybindings) => {
+    setLocalKeybindings(next);
+    onChangeKeybindings?.(next);
+  };
+  const handleResetAllKeybindings = () => {
+    setLocalKeybindings({ ...DEFAULT_BATTLE_KEYBINDINGS });
+    onResetKeybindings?.();
+  };
 
   const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
   const [isDraggingDirection, setIsDraggingDirection] = useState(false);
@@ -174,6 +209,10 @@ export function BattleView({
   const cratePreviewRef = useRef<CratePreviewState | null>(null);
   const selectedCrateIdRef = useRef<string | null>(null);
   const selectedDeviceIdRef = useRef<string | null>(null);
+  const showSettingsModalRef = useRef<boolean>(false);
+  const keybindingsRef = useRef<BattleKeybindings>(activeKeybindings);
+  const activateSkillRef = useRef<(instanceId: string, skillIndex: number) => void>(() => {});
+  const retreatRef = useRef<(instanceId: string) => void>(() => {});
 
   useEffect(() => {
     deployPreviewRef.current = deployPreview;
@@ -205,28 +244,37 @@ export function BattleView({
   }, [selectedDeviceId]);
 
   useEffect(() => {
+    showSettingsModalRef.current = showSettingsModal;
+  }, [showSettingsModal]);
+
+  useEffect(() => {
+    keybindingsRef.current = activeKeybindings;
+  }, [activeKeybindings]);
+
+  useEffect(() => {
     engineRef.current?.setPreviewSlowMo(Boolean(deployPreview));
   }, [deployPreview]);
 
   // Global keyboard shortcuts (capture phase prevents focused buttons from hijacking Space)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (showSettingsModalRef.current) {
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
         return;
       }
 
-      if (e.code === 'Space') {
-        e.preventDefault();
-        e.stopPropagation();
-        const eng = engineRef.current;
-        if (!eng) return;
-        eng.togglePaused();
-        setSnapshot(eng.getSnapshot());
-        return;
-      }
+      if (e.repeat) return;
 
-      if (e.code === 'Escape') {
+      const kb = keybindingsRef.current;
+
+      if (matchesKeybinding(e, kb.cancel)) {
         if (deployPreviewRef.current) {
           setDeployPreview(null);
           setDraggingCardId(null);
@@ -240,6 +288,52 @@ export function BattleView({
           setSelectedCrateId(null);
           setSelectedDeviceId(null);
         }
+        return;
+      }
+
+      if (matchesKeybinding(e, kb.togglePause)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const eng = engineRef.current;
+        if (!eng) return;
+        eng.togglePaused();
+        setSnapshot(eng.getSnapshot());
+        return;
+      }
+
+      if (matchesKeybinding(e, kb.toggleSpeed)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const eng = engineRef.current;
+        if (!eng) return;
+        const curScale = eng.getSnapshot().timeScale;
+        eng.setTimeScale(curScale === 1 ? 2 : 1);
+        soundManager.playUiClick();
+        setSnapshot(eng.getSnapshot());
+        return;
+      }
+
+      const activeOpId = selectedOpIdRef.current;
+      const hasSelectedDeployedOp = Boolean(activeOpId && !deployPreviewRef.current?.lockedTile);
+
+      if (hasSelectedDeployedOp && activeOpId && matchesKeybinding(e, kb.skill1)) {
+        e.preventDefault();
+        e.stopPropagation();
+        activateSkillRef.current(activeOpId, 0);
+        return;
+      }
+
+      if (hasSelectedDeployedOp && activeOpId && matchesKeybinding(e, kb.skill2)) {
+        e.preventDefault();
+        e.stopPropagation();
+        activateSkillRef.current(activeOpId, 1);
+        return;
+      }
+
+      if (hasSelectedDeployedOp && activeOpId && matchesKeybinding(e, kb.retreat)) {
+        e.preventDefault();
+        e.stopPropagation();
+        retreatRef.current(activeOpId);
         return;
       }
 
@@ -667,6 +761,11 @@ export function BattleView({
   };
 
   useEffect(() => {
+    activateSkillRef.current = handleActivateSkill;
+    retreatRef.current = handleRetreat;
+  });
+
+  useEffect(() => {
     if (snapshot.phase === 'victory' && !victoryReportedRef.current) {
       victoryReportedRef.current = true;
       soundManager.playVictory();
@@ -853,6 +952,7 @@ export function BattleView({
                 ? 'border-[#F59E0B] bg-[#FEF08A] text-[#78350F] shadow-xs'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
             }`}
+            title={`切换倍速 (${formatKeyCodeLabel(activeKeybindings.toggleSpeed)})`}
           >
             <img
               src={UI_ICONS.speed2x}
@@ -862,7 +962,7 @@ export function BattleView({
               }`}
               draggable={false}
             />
-            {snapshot.timeScale}x
+            {snapshot.timeScale}x ({formatKeyCodeLabel(activeKeybindings.toggleSpeed)})
           </button>
 
           <button
@@ -876,10 +976,12 @@ export function BattleView({
                 ? 'border-[#FB7185] bg-[#FFE4E6] text-[#9F1239]'
                 : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
             }`}
-            title="空格键 (Space) 快速暂停/继续"
+            title={`快捷暂停 / 继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
           >
             {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            {snapshot.isPaused ? '继续 (Space)' : '暂停 (Space)'}
+            {snapshot.isPaused
+              ? `继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`
+              : `暂停 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
           </button>
 
           <button
@@ -893,6 +995,20 @@ export function BattleView({
           >
             <RotateCcw className="h-3.5 w-3.5" />
             重开
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              soundManager.playUiClick();
+              setShowSettingsModal(true);
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
+            title="打开游戏菜单与自定义快捷键"
+          >
+            <Settings className="h-3.5 w-3.5 text-[#D97706]" />
+            菜单
           </button>
         </div>
       </header>
@@ -1032,6 +1148,9 @@ export function BattleView({
               >
                 {selectedOperator.skills.map((skill, index) => {
                   const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
+                  const hotkeyCode =
+                    index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
+                  const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
                   const progressPct = skill.isActive
                     ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
                     : (skill.sp / skill.def.maxSp) * 100;
@@ -1048,8 +1167,8 @@ export function BattleView({
                         skill.isActive
                           ? `${skill.def.name} 生效中 (${skill.activeRemaining.toFixed(1)}s)`
                           : ready
-                            ? `点击释放技能：${skill.def.name}`
-                            : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})`
+                            ? `释放技能：${skill.def.name}${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
+                            : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
                       }
                       className={`group relative flex h-13 w-13 flex-col items-center justify-center overflow-hidden rounded-2xl border-3 p-1 shadow-[0_8px_18px_rgba(74,55,40,0.28)] backdrop-blur-xs transition ${
                         ready
@@ -1072,6 +1191,12 @@ export function BattleView({
                         <Sparkles
                           className={`h-6 w-6 ${ready ? 'text-[#D97706]' : 'text-[#A17C5E]'}`}
                         />
+                      )}
+
+                      {hotkeyLabel && (
+                        <span className="pointer-events-none absolute top-0 left-0 rounded-br-lg bg-[#4A3728]/88 px-1 py-0.2 text-[8px] font-black text-[#FEF08A] shadow-2xs">
+                          {hotkeyLabel}
+                        </span>
                       )}
 
                       {/* Status Pill / Bottom Progress Micro-Gauge */}
@@ -1099,8 +1224,9 @@ export function BattleView({
           </div>
         </div>
 
-        {/* Arknights-Style Side Large Operator Showcase Drawer (Translucent Gradient revealing Board + Grand Portrait) */}
+        {/* Arknights-Style Side Large Operator Showcase Drawer (Automatically Mirrors Left/Right by Operator Board Half) */}
         {selectedOperator && !deployPreview?.lockedTile && (() => {
+          const drawerOnLeft = selectedOperator.gridX >= stage.cols / 2;
           const opCard = snapshot.cards.find((c) => c.operatorId === selectedOperator.def.id);
           const baseCost = opCard?.effectiveCost ?? selectedOperator.computedStats.cost.final;
           const refundAmount = Math.floor(
@@ -1116,17 +1242,32 @@ export function BattleView({
               key={selectedOperator.instanceId}
               onPointerDown={(e) => e.stopPropagation()}
               style={{
-                background:
-                  'linear-gradient(135deg, rgba(255, 250, 244, 0.54) 0%, rgba(252, 232, 204, 0.44) 55%, rgba(246, 208, 162, 0.34) 100%)',
+                background: drawerOnLeft
+                  ? 'linear-gradient(225deg, rgba(255, 250, 244, 0.54) 0%, rgba(252, 232, 204, 0.44) 55%, rgba(246, 208, 162, 0.34) 100%)'
+                  : 'linear-gradient(135deg, rgba(255, 250, 244, 0.54) 0%, rgba(252, 232, 204, 0.44) 55%, rgba(246, 208, 162, 0.34) 100%)',
               }}
-              className="animate-dessert-pop pointer-events-auto absolute inset-y-3 right-3 z-35 flex w-[31rem] max-w-[46vw] flex-col overflow-hidden rounded-3xl border-3 border-[#E59856]/85 shadow-[0_18px_48px_rgba(74,55,40,0.25)] backdrop-blur-[6px]"
+              className={`animate-dessert-pop pointer-events-auto absolute inset-y-3 z-35 flex w-[31rem] max-w-[46vw] flex-col overflow-hidden rounded-3xl border-3 border-[#E59856]/85 shadow-[0_18px_48px_rgba(74,55,40,0.25)] backdrop-blur-[6px] ${
+                drawerOnLeft ? 'left-3' : 'right-3'
+              }`}
             >
               {/* Soft Ambient Corner Glow */}
-              <div className="pointer-events-none absolute -top-12 -right-12 h-52 w-52 rounded-full bg-[#FEF08A]/35 blur-3xl" />
+              <div
+                className={`pointer-events-none absolute -top-12 h-52 w-52 rounded-full bg-[#FEF08A]/35 blur-3xl ${
+                  drawerOnLeft ? '-left-12' : '-right-12'
+                }`}
+              />
 
-              {/* Large Standing Portrait Layer (Fills lower-right & rises cleanly behind info cards) */}
-              <div className="pointer-events-none absolute right-[-2%] bottom-0 z-0 flex h-[80%] w-[78%] items-end justify-center overflow-hidden">
-                <div className="absolute right-6 bottom-6 h-72 w-72 rounded-full bg-gradient-to-t from-[#FAD6A5]/45 via-[#FEF08A]/25 to-transparent blur-2xl" />
+              {/* Large Standing Portrait Layer (Symmetrically avoids card column) */}
+              <div
+                className={`pointer-events-none absolute bottom-0 z-0 flex h-[80%] w-[78%] items-end justify-center overflow-hidden ${
+                  drawerOnLeft ? 'left-[-2%]' : 'right-[-2%]'
+                }`}
+              >
+                <div
+                  className={`absolute bottom-6 h-72 w-72 rounded-full bg-gradient-to-t from-[#FAD6A5]/45 via-[#FEF08A]/25 to-transparent blur-2xl ${
+                    drawerOnLeft ? 'left-6' : 'right-6'
+                  }`}
+                />
                 <OperatorPortrait
                   visual={selectedOperator.def.visual}
                   name={selectedOperator.def.name}
@@ -1169,11 +1310,11 @@ export function BattleView({
                         e.currentTarget.blur();
                         handleRetreat(selectedOperator.instanceId);
                       }}
-                      title={`撤退干员（返还 ${refundAmount} 费用 · 再部署 ${cs.redeployTime.final}s）`}
+                      title={`撤退干员（返还 ${refundAmount} 费用 · 再部署 ${cs.redeployTime.final}s · 快捷键 ${formatKeyCodeLabel(activeKeybindings.retreat)}）`}
                       className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#FDA4AF] bg-[#FFF1F2]/92 px-2.5 py-1 text-[11px] font-black text-[#BE123C] shadow-2xs hover:bg-[#FFE4E6]"
                     >
                       <Undo2 className="h-3.5 w-3.5" />
-                      撤退 +{refundAmount}
+                      撤退 +{refundAmount} ({formatKeyCodeLabel(activeKeybindings.retreat)})
                     </button>
                     <button
                       type="button"
@@ -1182,7 +1323,7 @@ export function BattleView({
                         setSelectedOpId(null);
                       }}
                       className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9]/88 text-[#785A43] shadow-2xs hover:border-[#E59856] hover:text-[#4A3728]"
-                      title="关闭信息看板 (Esc)"
+                      title={`关闭信息看板 (${formatKeyCodeLabel(activeKeybindings.cancel)})`}
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1271,7 +1412,11 @@ export function BattleView({
                 </div>
 
                 {showStatBreakdown && (
-                  <div className="dessert-scroll-subtle max-h-32 w-[54%] overflow-y-auto rounded-2xl border border-[#EEDCC5]/90 bg-[#FFFDF9]/82 p-1.5 backdrop-blur-xs">
+                  <div
+                    className={`dessert-scroll-subtle max-h-32 w-[54%] overflow-y-auto rounded-2xl border border-[#EEDCC5]/90 bg-[#FFFDF9]/82 p-1.5 backdrop-blur-xs ${
+                      drawerOnLeft ? 'ml-auto' : ''
+                    }`}
+                  >
                     <StatBreakdownList
                       compact
                       details={[
@@ -1298,7 +1443,11 @@ export function BattleView({
                   const meta = tTrait ? TERRAIN_TRAIT_META[tTrait] : null;
                   if (!meta && selectedOperator.buffs.length === 0) return null;
                   return (
-                    <div className="flex w-[54%] flex-wrap gap-1">
+                    <div
+                      className={`flex w-[54%] flex-wrap gap-1 ${
+                        drawerOnLeft ? 'ml-auto justify-end' : ''
+                      }`}
+                    >
                       {meta && (
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black backdrop-blur-xs ${meta.uiBadgeClass}`}
@@ -1324,10 +1473,13 @@ export function BattleView({
                   );
                 })()}
 
-                {/* Bottom-Left Read-Only Skill Detail Cards (Unobstructed Portrait Showcase on Right!) */}
-                <div className="mt-auto w-[49%] space-y-2 pt-1">
-                  {selectedOperator.skills.map((skill) => {
+                {/* Bottom Read-Only Skill Detail Cards (Opposite Side of Standing Portrait!) */}
+                <div className={`mt-auto w-[49%] space-y-2 pt-1 ${drawerOnLeft ? 'ml-auto' : ''}`}>
+                  {selectedOperator.skills.map((skill, index) => {
                     const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
+                    const hotkeyCode =
+                      index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
+                    const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
                     const progressPct = skill.isActive
                       ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
                       : (skill.sp / skill.def.maxSp) * 100;
@@ -1357,6 +1509,11 @@ export function BattleView({
                               />
                             )}
                             <span className="truncate">{skill.def.name}</span>
+                            {hotkeyLabel && (
+                              <span className="shrink-0 rounded bg-[#4A3728]/85 px-1 py-0.2 text-[9px] font-black text-[#FEF08A]">
+                                {hotkeyLabel}
+                              </span>
+                            )}
                           </span>
                           <span
                             className={`shrink-0 text-[10px] font-black ${
@@ -1950,11 +2107,32 @@ export function BattleView({
         </div>
 
         {/* Compact Quick Control Hint */}
-        <div className="hidden max-w-36 shrink-0 text-right text-[10px] font-semibold leading-relaxed text-[#8C6D56] xl:block">
-          <div>点击或拖拽出战</div>
-          <div>拖动定朝向 · 右键取消</div>
+        <div className="hidden max-w-44 shrink-0 text-right text-[10px] font-semibold leading-relaxed text-[#8C6D56] xl:block">
+          <div>点击或拖拽出战 · 右键取消</div>
+          <div>
+            {formatKeyCodeLabel(activeKeybindings.skill1)}/{formatKeyCodeLabel(activeKeybindings.skill2)} 技能 ·{' '}
+            {formatKeyCodeLabel(activeKeybindings.retreat)} 撤退 · {formatKeyCodeLabel(activeKeybindings.toggleSpeed)}{' '}
+            倍速
+          </div>
         </div>
       </footer>
+
+      <GameSettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        keybindings={activeKeybindings}
+        onChangeKeybindings={handleUpdateKeybindings}
+        onResetKeybindings={handleResetAllKeybindings}
+        soundMuted={soundMuted}
+        onToggleMute={onToggleMute ?? (() => {})}
+        bgmMuted={bgmMuted}
+        onToggleBgmMute={onToggleBgmMute}
+        voiceLanguage={voiceLanguage}
+        onToggleVoiceLanguage={onToggleVoiceLanguage}
+        inBattle
+        onRestartBattle={handleRestart}
+        onExitBattle={onExit}
+      />
     </div>
   );
 }

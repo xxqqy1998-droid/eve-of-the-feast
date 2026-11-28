@@ -155,7 +155,7 @@ export const OPERATORS: OperatorDef[] = [
         id: 'sk-butter-guard',
         name: '黄油旋风护盾',
         description:
-          '立即获得 5 点费用并以较大力度（2）推开范围内敌人，同时赋予自身 7 秒护盾：420 点白盾、防御 +35%、攻速 +40、每秒恢复 60 点生命。',
+          '立即获得 5 点费用并以较大力度（2）推开当前攻击范围内所有地面敌人，同时赋予自身 7 秒护盾：420 点白盾、防御 +35%、攻速 +40、每秒恢复 60 点生命。',
         accentColor: '#FB923C',
         iconUrl: croissantSkill2Url,
         spType: 'attack',

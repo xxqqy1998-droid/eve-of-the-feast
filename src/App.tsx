@@ -6,6 +6,10 @@ import { soundManager } from './audio/SoundManager';
 registerDefaultSfxPack(soundManager);
 registerDefaultBgmPack(soundManager);
 import {
+  DEFAULT_BATTLE_KEYBINDINGS,
+  type BattleKeybindings,
+} from './data/keybindings';
+import {
   clearSaveData,
   loadSaveData,
   recordStageClear,
@@ -116,6 +120,18 @@ export function App() {
     setActiveSquadIds(fresh.lastSquadIds);
   }, []);
 
+  const handleChangeKeybindings = useCallback((next: BattleKeybindings) => {
+    setSaveData((prev) => {
+      const updated: GameSaveData = { ...prev, battleKeybindings: next };
+      writeSaveData(updated);
+      return updated;
+    });
+  }, []);
+
+  const handleResetKeybindings = useCallback(() => {
+    handleChangeKeybindings({ ...DEFAULT_BATTLE_KEYBINDINGS });
+  }, [handleChangeKeybindings]);
+
   if (screen === 'battle') {
     return (
       <BattleView
@@ -124,6 +140,13 @@ export function App() {
         squadIds={activeSquadIds}
         soundMuted={saveData.soundMuted}
         onToggleMute={handleToggleMute}
+        bgmMuted={saveData.bgmMuted}
+        onToggleBgmMute={handleToggleBgmMute}
+        voiceLanguage={saveData.voiceLanguage}
+        onToggleVoiceLanguage={handleToggleVoiceLanguage}
+        keybindings={saveData.battleKeybindings}
+        onChangeKeybindings={handleChangeKeybindings}
+        onResetKeybindings={handleResetKeybindings}
         onExit={() => setScreen('stages')}
         onVictory={handleVictory}
       />
@@ -165,6 +188,8 @@ export function App() {
       onToggleMute={handleToggleMute}
       onToggleBgmMute={handleToggleBgmMute}
       onToggleVoiceLanguage={handleToggleVoiceLanguage}
+      onChangeKeybindings={handleChangeKeybindings}
+      onResetKeybindings={handleResetKeybindings}
       onResetSave={handleResetSave}
     />
   );

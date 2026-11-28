@@ -73,13 +73,14 @@ export function computeRevealedEnemyIds(
  * - hp > 0 and !untargetable
  * - air capability check
  * - stealth uncovered (blocked or inside revealedEnemyIds)
- * - inside attackTiles or actively blocked by the operator
+ * - inside attackTiles or (when includeBlocked) actively blocked by the operator
  */
 export function isEnemyTargetableByOperator(
   op: OperatorInstance,
   enemy: EnemyInstance,
   attackTiles: readonly GridPos[],
   revealedEnemyIds: ReadonlySet<string>,
+  includeBlocked = true,
 ): boolean {
   if (enemy.hp <= 0) return false;
   if (isUnitSleeping(enemy.buffs)) return false;
@@ -92,7 +93,7 @@ export function isEnemyTargetableByOperator(
   ) {
     return false;
   }
-  if (op.blockedEnemyIds.includes(enemy.instanceId)) return true;
+  if (includeBlocked && op.blockedEnemyIds.includes(enemy.instanceId)) return true;
   return isPointInTileSet(enemy.x, enemy.y, attackTiles);
 }
 

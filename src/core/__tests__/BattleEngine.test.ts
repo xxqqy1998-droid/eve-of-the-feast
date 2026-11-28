@@ -1327,4 +1327,129 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(sb8Final.phase).toBe('victory');
     expect(sb8Final.life).toBeGreaterThan(0);
   });
+
+  it('pushes only enemies strictly inside Croissant S2 attack range tiles', () => {
+    const pushRangeStage = createCustomStage({
+      initialCost: 60,
+      routes: [
+        {
+          id: 'r-behind',
+          label: 'Behind',
+          isAirRoute: false,
+          waypoints: [
+            { x: 0, y: 1 },
+            { x: 5, y: 1 },
+          ],
+        },
+        {
+          id: 'r-front',
+          label: 'Front',
+          isAirRoute: false,
+          waypoints: [
+            { x: 5, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      ],
+      spawns: [
+        // Delayed spawn from left edge: remains at tile 1 (behind Croissant at (2,1)) when front enemy reaches tile 3
+        { id: 's-behind', enemyId: 'enemy-knight', routeId: 'r-behind', startTime: 0.5, count: 1, interval: 1 },
+        // Walks from right edge into front attack tile (3,1) unblocked
+        { id: 's-front', enemyId: 'enemy-marshmallow-puff', routeId: 'r-front', startTime: 0.05, count: 1, interval: 1 },
+      ],
+    });
+
+    const engine = new BattleEngine(pushRangeStage, ['op-croissant']);
+    const croissant = engine.deployOperator('op-croissant', 2, 1, 'RIGHT')!;
+    // Advance until marshmallow puff enters front tile (3, 1) unblocked
+    for (let i = 0; i < 60; i++) {
+      engine.step(0.05);
+      const puff = engine.getSnapshot().enemies.find((e) => e.def.id === 'enemy-marshmallow-puff');
+      if (puff && Math.round(puff.x) === 3) break;
+    }
+    engine.healAndChargeAllOperators();
+    engine.consumeEvents();
+
+    const beforeSnap = engine.getSnapshot();
+    const behindBefore = beforeSnap.enemies.find((e) => e.def.id === 'enemy-knight')!;
+    const frontBefore = beforeSnap.enemies.find((e) => e.def.id === 'enemy-marshmallow-puff')!;
+    expect(Math.round(behindBefore.x)).toBeLessThan(2);
+    expect(Math.round(frontBefore.x)).toBe(3);
+
+    expect(engine.activateSkill(croissant.instanceId, 1)).toBe(true);
+    const dispEvents = engine.consumeEvents().filter((e) => e.type === 'displacement');
+    expect(dispEvents.length).toBe(1);
+    expect(Math.abs(dispEvents[0].x - frontBefore.x)).toBeLessThan(0.01);
+
+    advanceEngine(engine, 0.25);
+    const afterSnap = engine.getSnapshot();
+    const behindAfter = afterSnap.enemies.find((e) => e.def.id === 'enemy-knight')!;
+    const frontAfter = afterSnap.enemies.find((e) => e.def.id === 'enemy-marshmallow-puff')!;
+    // Out-of-range enemy continued walking forward right instead of getting pushed left
+    expect(behindAfter.x).toBeGreaterThan(behindBefore.x);
+    // In-range enemy in front tile got pushed rightward back toward x=5
+    expect(frontAfter.x).toBeGreaterThan(frontBefore.x + 0.35);
+  });
+
+  it('spawns visible homing device_attack projectile from captured gramophone before dealing arts damage', () => {
+    const gramStage = createCustomStage({
+      initialCost: 60,
+      tiles: [
+        ['wall', 'high', 'high', 'high', 'high', 'wall'],
+        ['spawn', 'ground', 'ground', 'ground', 'ground', 'goal'],
+        ['wall', 'high', 'high', 'high', 'high', 'wall'],
+      ],
+      initialDevices: [
+        {
+          id: 'dev-gram-proj',
+          type: 'gramophone',
+          name: 'Acoustic Gramophone',
+          description: '',
+          gridX: 2,
+          gridY: 0,
+          radius: 3.2,
+          power: 450,
+        },
+      ],
+      spawns: [
+        { id: 's-target', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 4.15, count: 1, interval: 1 },
+      ],
+    });
+
+    const engine = new BattleEngine(gramStage, ['op-macaron']);
+    // Deploy Macaron adjacent on high ground facing UP so only the gramophone attacks the bottom lane
+    expect(engine.deployOperator('op-macaron', 1, 0, 'UP')).not.toBeNull();
+    advanceEngine(engine, 4.1);
+    expect(engine.getSnapshot().devices[0].owner).toBe('friendly');
+
+    let sawInFlightProjectile = false;
+    let enemyHpWhileInFlight = -1;
+    let sawProjectileHit = false;
+
+    for (let i = 0; i < 60; i++) {
+      engine.step(0.05);
+      const snap = engine.getSnapshot();
+      const events = engine.consumeEvents();
+      const proj = snap.projectiles.find((p) => p.kind === 'device_attack');
+      const target = snap.enemies[0];
+      if (proj && target && !sawInFlightProjectile) {
+        sawInFlightProjectile = true;
+        enemyHpWhileInFlight = target.hp;
+      }
+      if (
+        events.some(
+          (e) => e.type === 'hit' && e.viaProjectile && e.damageType === 'arts' && e.amount > 0,
+        )
+      ) {
+        sawProjectileHit = true;
+        break;
+      }
+    }
+
+    expect(sawInFlightProjectile).toBe(true);
+    // Damage does not occur instantaneously on the launch frame while bolt is still traveling
+    expect(enemyHpWhileInFlight).toBe(ENEMY_MAP['enemy-knight'].maxHp);
+    expect(sawProjectileHit).toBe(true);
+    expect(engine.getSnapshot().enemies[0].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
+  });
 });

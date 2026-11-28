@@ -1441,6 +1441,19 @@ export class DessertBoardRenderer {
       return;
     }
 
+    if (p.kind === 'device_attack') {
+      // Glowing cyan-gold acoustic resonance bolt fired by captured gramophone
+      gfx.moveTo(-15, 0)
+        .lineTo(-3, -4.5)
+        .lineTo(-3, 4.5)
+        .closePath()
+        .fill({ color: 0x38bdf8, alpha: 0.45 });
+      gfx.circle(0, 0, 9.5).fill({ color: 0x38bdf8, alpha: 0.28 });
+      gfx.circle(0, 0, 6.2).fill({ color: 0x0ea5e9 }).stroke({ width: 1.8, color: 0xfef08a });
+      gfx.circle(1.5, -1, 2.3).fill({ color: 0xffffff, alpha: 0.9 });
+      return;
+    }
+
     if (style === 'cream_puff') {
       // Fluffy strawberry whipped-cream puff
       gfx.circle(0, 0, 8.5).fill({ color: 0xfbcfe8, alpha: 0.35 });

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Check, Croissant, Sparkles, Trash2 } from 'lucide-react';
+import { Check, Croissant, Settings, Sparkles, Trash2 } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
+import type { BattleKeybindings } from '../data/keybindings';
 import { HOME_VOICE_SLOTS, OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
@@ -12,6 +13,7 @@ import {
   getHomeWallpaperDef,
   type HomeWallpaperId,
 } from '../data/wallpapers';
+import { GameSettingsModal } from './GameSettingsModal';
 import { OperatorPortrait } from './OperatorPortrait';
 
 interface HomeViewProps {
@@ -24,6 +26,8 @@ interface HomeViewProps {
   onToggleMute: () => void;
   onToggleBgmMute: () => void;
   onToggleVoiceLanguage: () => void;
+  onChangeKeybindings: (next: BattleKeybindings) => void;
+  onResetKeybindings: () => void;
   onResetSave: () => void;
 }
 
@@ -70,11 +74,14 @@ export function HomeView({
   onToggleMute,
   onToggleBgmMute,
   onToggleVoiceLanguage,
+  onChangeKeybindings,
+  onResetKeybindings,
   onResetSave,
 }: HomeViewProps) {
   const [lineIndex, setLineIndex] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showWallpaperMenu, setShowWallpaperMenu] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [loadedWallpaper, setLoadedWallpaper] = useState<{
     id: HomeWallpaperId;
     url: string;
@@ -424,6 +431,20 @@ export function HomeView({
             <span>{saveData.soundMuted ? '已静音' : '音效开'}</span>
           </button>
 
+          {/* Game Settings / Hotkeys Menu */}
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              setShowSettingsModal(true);
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3 py-1.5 text-xs font-bold text-[#5C3D2E] shadow-[0_3px_8px_rgba(92,61,46,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#E59856]"
+            title="打开游戏菜单与战斗快捷键设置"
+          >
+            <Settings className="h-3.5 w-3.5 text-[#D97706]" />
+            <span>设置</span>
+          </button>
+
           {/* Reset Save */}
           {!confirmReset ? (
             <button
@@ -716,6 +737,20 @@ export function HomeView({
           </section>
         </div>
       </main>
+
+      <GameSettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        keybindings={saveData.battleKeybindings}
+        onChangeKeybindings={onChangeKeybindings}
+        onResetKeybindings={onResetKeybindings}
+        soundMuted={saveData.soundMuted}
+        onToggleMute={onToggleMute}
+        bgmMuted={saveData.bgmMuted}
+        onToggleBgmMute={onToggleBgmMute}
+        voiceLanguage={saveData.voiceLanguage}
+        onToggleVoiceLanguage={onToggleVoiceLanguage}
+      />
     </div>
   );
 }

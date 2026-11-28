@@ -81,7 +81,7 @@ export interface BuffInstance {
 
 export type AttackState = 'idle' | 'windup';
 
-export type ProjectileKind = 'operator_attack' | 'operator_heal' | 'enemy_attack';
+export type ProjectileKind = 'operator_attack' | 'operator_heal' | 'enemy_attack' | 'device_attack';
 
 export interface ProjectileEntity {
   id: string;

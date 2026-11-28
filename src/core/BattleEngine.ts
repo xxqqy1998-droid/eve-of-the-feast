@@ -932,7 +932,8 @@ export class BattleEngine {
         this.stage.rows,
       );
       for (const enemy of this.enemies) {
-        if (isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds)) {
+        // Strict attack-range check (do not push blocked enemies standing behind/outside attackTiles)
+        if (isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) {
           if (skill.def.effects.onHitBuff) {
             this.applyBuffToUnit(enemy, skill.def.effects.onHitBuff, enemy.def, {
               x: enemy.x,
@@ -1229,25 +1230,20 @@ export class BattleEngine {
 
             if (target) {
               const raw = dev.def.power ?? 360;
-              const dmg = calculateMitigatedDamage({
-                atk: raw,
+              this.spawnProjectile({
+                kind: 'device_attack',
+                sourceInstanceId: dev.id,
+                targetInstanceId: target.instanceId,
+                x: dev.gridX,
+                y: dev.gridY,
+                startX: dev.gridX,
+                startY: dev.gridY,
+                targetX: target.x,
+                targetY: target.y,
+                speed: 8.5,
+                damage: raw,
                 damageType: 'arts',
-                targetDef: target.computedStats.def.final,
-                targetRes: target.computedStats.res.final,
-              });
-              const prevHp = target.hp;
-              const { shieldAbsorbed } = this.applyShieldAndHpDamage(target, dmg);
-              if (prevHp > 0 && target.hp <= 0) {
-                this.markEnemyKill(target.instanceId, undefined, 'device');
-              }
-              this.pendingEvents.push({
-                type: 'hit',
-                x: target.x,
-                y: target.y,
-                amount: dmg,
-                damageType: 'arts',
-                shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
-                targetId: target.instanceId,
+                color: '#38BDF8',
               });
             }
           }
@@ -2521,7 +2517,7 @@ export class BattleEngine {
       const p = this.projectiles[i];
 
       // Update homing coordinates while live target remains on field
-      if (p.kind === 'operator_attack') {
+      if (p.kind === 'operator_attack' || p.kind === 'device_attack') {
         const targetEnemy = enemyMap.get(p.targetInstanceId);
         if (targetEnemy && targetEnemy.hp > 0) {
           p.targetX = targetEnemy.x;
@@ -2637,6 +2633,48 @@ export class BattleEngine {
               resPenPct: p.resPenPct,
             },
           );
+        }
+      } else if (p.kind === 'device_attack') {
+        const targetEnemy = enemyMap.get(p.targetInstanceId);
+        if (targetEnemy && targetEnemy.hp > 0 && !isUnitSleeping(targetEnemy.buffs)) {
+          this.refreshEnemyStats(targetEnemy);
+          const dmgType: 'physical' | 'arts' | 'true' =
+            p.damageType === 'physical' || p.damageType === 'true' ? p.damageType : 'arts';
+          const fragile = getMaxFragileFromBuffs(targetEnemy.buffs);
+          const rawDmg = calculateMitigatedDamage({
+            atk: p.damage,
+            damageType: dmgType,
+            targetDef: targetEnemy.computedStats.def.final,
+            targetRes: targetEnemy.computedStats.res.final,
+            fragile,
+          });
+          const takeCtx = {
+            side: 'enemy' as const,
+            targetEnemy,
+            amount: rawDmg,
+            damageType: dmgType,
+            cancel: false,
+          };
+          this.hookBus.emit('onTakeDamage', takeCtx);
+          if (!takeCtx.cancel && takeCtx.amount > 0) {
+            const finalDmg = takeCtx.amount;
+            const prevHp = targetEnemy.hp;
+            const { shieldAbsorbed } = this.applyShieldAndHpDamage(targetEnemy, finalDmg);
+            if (prevHp > 0 && targetEnemy.hp <= 0) {
+              this.markEnemyKill(targetEnemy.instanceId, undefined, 'device');
+            }
+            targetEnemy.hitFlashTimer = 0.14;
+            this.pendingEvents.push({
+              type: 'hit',
+              x: targetEnemy.x,
+              y: targetEnemy.y,
+              amount: finalDmg,
+              damageType: dmgType,
+              shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+              targetId: targetEnemy.instanceId,
+              viaProjectile: true,
+            });
+          }
         }
       }
     }
