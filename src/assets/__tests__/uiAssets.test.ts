@@ -42,10 +42,19 @@ describe('UI assets & home wallpapers', () => {
       expect(getHomeWallpaperDef(wp.id).name).toBe(wp.name);
     }
     expect(normalizeHomeWallpaperId('unknown-bg')).toBe(DEFAULT_HOME_WALLPAPER_ID);
-    expect(Object.keys(UI_ICONS)).toHaveLength(15);
+    expect(Object.keys(UI_ICONS)).toHaveLength(17);
     expect(Object.keys(UI_DECORS)).toHaveLength(8);
-    expect(Object.keys(UI_ROLE_ICONS)).toHaveLength(7);
+    expect(Object.keys(UI_ROLE_ICONS)).toHaveLength(9);
     expect(getRoleBadgeIcon('caster')).toBe(UI_ROLE_ICONS.caster);
+  });
+
+  it('registers dedicated culinary crests and brand icons', () => {
+    expect(getRoleBadgeIcon('guard')).toBe(UI_ROLE_ICONS.guard);
+    expect(getRoleBadgeIcon('specialist')).toBe(UI_ROLE_ICONS.specialist);
+    expect(UI_ROLE_ICONS.guard).toMatch(/\/role_guard\.webp$/);
+    expect(UI_ROLE_ICONS.specialist).toMatch(/\/role_specialist\.webp$/);
+    expect(UI_ICONS.gameLogo).toMatch(/\/icon_game_logo\.webp$/);
+    expect(UI_ICONS.guideBook).toMatch(/\/icon_guide_book\.webp$/);
   });
 
   it('lazy-loads wallpapers on demand via AssetScope LRU cache without loading unused presets', async () => {

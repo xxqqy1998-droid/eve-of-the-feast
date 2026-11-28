@@ -5,6 +5,8 @@ import type { AssetScope } from './AssetLifecycleManager';
 import iconBattleEmblem from './ui/icons/icon_battle_emblem.webp';
 import iconBgm from './ui/icons/icon_bgm.webp';
 import iconDpCrystal from './ui/icons/icon_dp_crystal.webp';
+import iconGameLogo from './ui/icons/icon_game_logo.webp';
+import iconGuideBook from './ui/icons/icon_guide_book.webp';
 import iconOperatorsBook from './ui/icons/icon_operators_book.webp';
 import iconRigLab from './ui/icons/icon_rig_lab.webp';
 import iconSfx from './ui/icons/icon_sfx.webp';
@@ -22,8 +24,10 @@ import hudWaveCrest from './ui/icons/hud_wave_crest.webp';
 import roleAll from './ui/icons/role_all.webp';
 import roleCaster from './ui/icons/role_caster.webp';
 import roleDefender from './ui/icons/role_defender.webp';
+import roleGuard from './ui/icons/role_guard.webp';
 import roleMedic from './ui/icons/role_medic.webp';
 import roleSniper from './ui/icons/role_sniper.webp';
+import roleSpecialist from './ui/icons/role_specialist.webp';
 import roleSupporter from './ui/icons/role_supporter.webp';
 import roleVanguard from './ui/icons/role_vanguard.webp';
 
@@ -38,6 +42,8 @@ import decorWaxSeal from './ui/decors/decor_wax_seal.webp';
 
 export const UI_ICONS = {
   battleEmblem: iconBattleEmblem,
+  gameLogo: iconGameLogo,
+  guideBook: iconGuideBook,
   operatorsBook: iconOperatorsBook,
   rigLab: iconRigLab,
   wallpaperSwitch: iconWallpaperSwitch,
@@ -60,29 +66,14 @@ export const UI_ROLE_ICONS = {
   medic: roleMedic,
   sniper: roleSniper,
   defender: roleDefender,
+  guard: roleGuard,
   caster: roleCaster,
   supporter: roleSupporter,
+  specialist: roleSpecialist,
 } as const;
 
 export function getRoleBadgeIcon(role: OperatorRole): string {
-  switch (role) {
-    case 'vanguard':
-      return UI_ROLE_ICONS.vanguard;
-    case 'medic':
-      return UI_ROLE_ICONS.medic;
-    case 'sniper':
-      return UI_ROLE_ICONS.sniper;
-    case 'defender':
-      return UI_ROLE_ICONS.defender;
-    case 'caster':
-      return UI_ROLE_ICONS.caster;
-    case 'supporter':
-      return UI_ROLE_ICONS.supporter;
-    case 'guard':
-      return UI_ROLE_ICONS.vanguard;
-    case 'specialist':
-      return UI_ROLE_ICONS.supporter;
-  }
+  return UI_ROLE_ICONS[role];
 }
 
 export const UI_DECORS = {

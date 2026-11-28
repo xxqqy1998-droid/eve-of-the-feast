@@ -1,25 +1,25 @@
 import type { Direction, OperatorRole, SpRecoveryType, SkillTriggerType } from './types';
 
 export const ROLE_SHORT_LABELS: Record<OperatorRole, string> = {
-  vanguard: '先锋',
-  medic: '医疗',
-  sniper: '狙击',
-  guard: '近卫',
-  defender: '重装',
-  caster: '术师',
-  supporter: '辅助',
-  specialist: '特种',
+  vanguard: '侍者',
+  medic: '食疗师',
+  sniper: '食猎手',
+  guard: '主刀手',
+  defender: '铁厨',
+  caster: '炼味师',
+  supporter: '调味师',
+  specialist: '游厨',
 };
 
 export const ROLE_FULL_LABELS: Record<OperatorRole, string> = {
-  vanguard: '先锋 · VANGUARD',
-  medic: '医疗 · MEDIC',
-  sniper: '狙击 · SNIPER',
-  guard: '近卫 · GUARD',
-  defender: '重装 · DEFENDER',
-  caster: '术师 · CASTER',
-  supporter: '辅助 · SUPPORTER',
-  specialist: '特种 · SPECIALIST',
+  vanguard: '侍者 · SERVER',
+  medic: '食疗师 · RESTORER',
+  sniper: '食猎手 · HUNTER',
+  guard: '主刀手 · BLADE',
+  defender: '铁厨 · IRONCHEF',
+  caster: '炼味师 · ALCHEMIST',
+  supporter: '调味师 · SEASONER',
+  specialist: '游厨 · ROGUE',
 };
 
 export const DIRECTION_LABELS: Record<Direction, string> = {

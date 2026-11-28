@@ -3,6 +3,7 @@ import { BattleEngine } from '../../core/BattleEngine';
 import { computeOperatorStats } from '../../core/StatPipeline';
 import { ARCHETYPES, BASE_CLASSES, getArchetype, getArchetypesByBaseClass, getBaseClass } from '../archetypes';
 import { createContentRegistry, defaultContentRegistry } from '../contentRegistry';
+import { ROLE_FULL_LABELS, ROLE_SHORT_LABELS } from '../labels';
 import { getMaterial, getMaterialsByRank, MATERIALS } from '../materials';
 import { OPERATORS, OPERATOR_MAP } from '../operators';
 import {
@@ -21,16 +22,48 @@ import {
 } from '../progression';
 import { clearSaveData, CURRENT_SAVE_VERSION, loadSaveData, writeSaveData } from '../saveStore';
 import { SANDBOX_STAGE, STAGES } from '../stages';
+import type { OperatorRole } from '../types';
 
 const croissant = OPERATOR_MAP['op-croissant'];
 
 describe('content registry', () => {
-  it('links built-in operators to archetypes and base classes', () => {
-    expect(BASE_CLASSES).toHaveLength(8);
-    expect(getBaseClass('specialist')?.englishName).toBe('Specialist');
-    expect(getArchetypesByBaseClass('specialist').map(({ id }) => id)).toEqual([
-      'specialist-pusher', 'specialist-executor',
+  it('uses the culinary class and archetype names', () => {
+    expect(BASE_CLASSES.map(({ id, name, englishName }) => [id, name, englishName])).toEqual([
+      ['vanguard', '侍者', 'Server'],
+      ['guard', '主刀手', 'Blade'],
+      ['defender', '铁厨', 'Ironchef'],
+      ['sniper', '食猎手', 'Hunter'],
+      ['caster', '炼味师', 'Alchemist'],
+      ['medic', '食疗师', 'Restorer'],
+      ['supporter', '调味师', 'Seasoner'],
+      ['specialist', '游厨', 'Rogue'],
     ]);
+    for (const { id, name, englishName } of BASE_CLASSES) {
+      const role = id as OperatorRole;
+      expect(ROLE_SHORT_LABELS[role]).toBe(name);
+      expect(ROLE_FULL_LABELS[role]).toBe(`${name} · ${englishName.toUpperCase()}`);
+    }
+    expect(ARCHETYPES.map(({ id, name }) => [id, name])).toEqual([
+      ['vanguard-pioneer', '传菜侍者'],
+      ['vanguard-flagbearer', '摇铃侍者'],
+      ['vanguard-charger', '催单侍者'],
+      ['medic-single', '润色食疗师'],
+      ['sniper-marksman', '连签猎手'],
+      ['guard-lord', '片切手'],
+      ['guard-duelist', '剔骨手'],
+      ['defender-protector', '铸锅卫'],
+      ['caster-splash', '漫香炼味师'],
+      ['supporter-decelerator', '勾芡调味师'],
+      ['specialist-pusher', '颠勺游厨'],
+      ['specialist-puller', '捞网游厨'],
+      ['specialist-executor', '急送外烩'],
+    ]);
+    expect(getArchetypesByBaseClass('specialist').map(({ id }) => id)).toEqual([
+      'specialist-pusher', 'specialist-puller', 'specialist-executor',
+    ]);
+  });
+
+  it('links built-in operators to archetypes and base classes', () => {
     for (const archetype of ARCHETYPES) {
       expect(getBaseClass(archetype.baseClassId)).toBeDefined();
     }
