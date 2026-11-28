@@ -77,7 +77,7 @@ export const ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-knight',
     name: '焦糖重甲骑士',
-    description: '身披厚重焦糖脆壳的高物防重装兵，物理攻击几乎无法击穿，建议使用法术伤害或群体术师应对。',
+    description: '身披厚重焦糖脆壳的高物防铁甲前排，物理攻击几乎无法击穿，建议使用法术伤害或漫香炼味师应对。',
     isFlying: false,
     maxHp: 3100,
     atk: 350,
@@ -99,8 +99,8 @@ export const ENEMIES: EnemyDef[] = [
   },
   {
     id: 'enemy-boss',
-    name: '黑森林甜点领主',
-    description: '压轴登场的阶段小 Boss！高生命与双抗，可远程攻击高台并短暂震慑目标，需要重装抗线与多点输出协同击败。',
+    name: '黑森林甜点统领',
+    description: '压轴登场的阶段小 Boss！高生命与双抗，可远程攻击高台并短暂震慑目标，需要铁厨抗线与多点输出协同击败。',
     isFlying: false,
     maxHp: 6400,
     atk: 450,
@@ -134,7 +134,7 @@ export const ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-truffle-assassin',
     name: '暗影松露刺客',
-    description: '自带隐匿效果（isStealth）：未被阻挡且未进入反隐范围时无法被干员锁定，需依靠重装/先锋阻挡或薄荷·圣代反隐显形。',
+    description: '自带隐匿效果（isStealth）：未被阻挡且未进入反隐范围时无法被干员锁定，需依靠铁厨/侍者阻挡或薄荷·圣代反隐显形。',
     isFlying: false,
     maxHp: 1550,
     atk: 265,
@@ -241,7 +241,7 @@ export const ENEMIES: EnemyDef[] = [
   },
   {
     id: 'enemy-frost-royal',
-    name: '冰晶皇冠近卫',
+    name: '冰晶皇冠主刀',
     description: '持有 650 点白盾与 30% 法术闪避的皇家精锐：免疫眩晕与浮空，但可被束缚和脆弱/法穿击破。',
     isFlying: false,
     maxHp: 2500,

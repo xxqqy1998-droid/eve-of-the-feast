@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Croissant, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Croissant, Settings, Sparkles, Trash2 } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
@@ -13,6 +13,7 @@ import {
   getHomeWallpaperDef,
   type HomeWallpaperId,
 } from '../data/wallpapers';
+import { GameGuideModal } from './GameGuideModal';
 import { GameSettingsModal } from './GameSettingsModal';
 import { OperatorPortrait } from './OperatorPortrait';
 
@@ -35,7 +36,7 @@ const ASSISTANT_LINES: Record<string, string[]> = {
   'op-croissant': [
     '黄油和焦糖今天也香气十足！随时准备去路口守门啦~',
     '只要有我在，黑糖姜饼卒，一只都别想溜进甜品屋啦~',
-    '指挥官辛苦啦~要不要先尝一口刚出炉的蜂蜜牛角包再继续作战？',
+    '店长辛苦啦~要不要先尝一口刚出炉的蜂蜜牛角包再继续守店？',
   ],
   'op-strawberry': [
     '鲜奶油备好两倍份量了，大家受伤了就尽管交给我吧~',
@@ -53,14 +54,14 @@ const ASSISTANT_LINES: Record<string, string[]> = {
     '千层酥皮和蛋奶可是一层一层叠起来的，绝对不会轻易晃动哦~',
   ],
   'op-blueberry': [
-    '遇到厚甲重装骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
+    '遇到厚甲骑士也别慌，法术蓝莓雨会帮大家融化外壳的~',
     '扎堆过来的敌方甜品，刚好一发爆浆溅射全部带走！',
     '黑巧魔导书的午后研读时间到了，今天想看哪种甜点秘术呢？',
   ],
   'op-mint': [
     '用冰爽薄荷糖浆把急匆匆的敌人全都黏住减速吧~',
     '慢下来之后，甜品屋的大家就能从容喝着下午茶防守啦。',
-    '来一杯加双份薄荷碎冰的圣代吗？能让整个指挥室都清醒过来哦！',
+    '来一杯加双份薄荷碎冰的圣代吗？能让整个甜品屋茶室都清醒过来哦！',
   ],
 };
 
@@ -82,6 +83,7 @@ export function HomeView({
   const [confirmReset, setConfirmReset] = useState(false);
   const [showWallpaperMenu, setShowWallpaperMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [loadedWallpaper, setLoadedWallpaper] = useState<{
     id: HomeWallpaperId;
     url: string;
@@ -126,7 +128,7 @@ export function HomeView({
     return line ? { slot, line } : null;
   }).filter((entry): entry is { slot: VoiceLineSlot; line: VoiceLineDef } => entry !== null);
 
-  const fallbackLines = ASSISTANT_LINES[assistant.id] ?? ['欢迎回到甜品防线指挥室~'];
+  const fallbackLines = ASSISTANT_LINES[assistant.id] ?? ['欢迎回到晚宴前夜甜品屋大本营~'];
   const homeEntries: { slot: VoiceLineSlot; line: VoiceLineDef }[] =
     configuredHomeEntries.length > 0
       ? configuredHomeEntries
@@ -229,14 +231,14 @@ export function HomeView({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-black tracking-tight text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
-                甜点防线
+                晚宴前夜
               </h1>
               <span className="rounded-full border border-[#E59856]/80 bg-gradient-to-r from-[#FFFDF9] to-[#FEF3C7] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#B45309] shadow-2xs">
-                DESSERT DEFENSE
+                EVE OF THE FEAST
               </span>
             </div>
             <p className="text-xs font-semibold text-[#8C6D56]">
-              软糯甜品屋策略塔防 · 单机沙盒指挥室
+              童话美食策略塔防 · 甜品屋小店大本营
             </p>
           </div>
         </div>
@@ -293,7 +295,7 @@ export function HomeView({
                       draggable={false}
                     />
                     <div>
-                      <div className="text-xs font-black text-[#4A3728]">指挥室场景壁纸</div>
+                      <div className="text-xs font-black text-[#4A3728]">大本营场景壁纸</div>
                       <div className="text-[10px] font-semibold text-[#8C6D56]">
                         也可直接点击左右两侧糖霜箭头切换
                       </div>
@@ -429,6 +431,20 @@ export function HomeView({
               draggable={false}
             />
             <span>{saveData.soundMuted ? '已静音' : '音效开'}</span>
+          </button>
+
+          {/* Game Guide / Tutorial Encyclopedia */}
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              setShowGuideModal(true);
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3 py-1.5 text-xs font-bold text-[#5C3D2E] shadow-[0_3px_8px_rgba(92,61,46,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] hover:border-[#E59856]"
+            title="打开游戏指南与教学百科"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-[#D97706]" />
+            <span>指南</span>
           </button>
 
           {/* Game Settings / Hotkeys Menu */}
@@ -599,7 +615,7 @@ export function HomeView({
               <div className="relative z-10 pl-2">
                 <div className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-[#FDA4AF]/60 bg-white/92 px-2.5 py-0.5 text-[11px] font-extrabold text-[#BE123C] shadow-2xs">
                   <Sparkles className="h-3 w-3 text-[#F43F5E]" />
-                  ROSTER · 甜点名册
+                  ROSTER · 店员名册
                 </div>
                 <h2 className="text-xl font-black text-[#4A3728] drop-shadow-2xs">干员档案列表</h2>
                 <p className="mt-0.5 text-xs font-semibold text-[#785A43]">
@@ -661,7 +677,7 @@ export function HomeView({
                     className="h-4.5 w-4.5 object-contain"
                     draggable={false}
                   />
-                  甜品指挥室简报
+                  甜品屋经营简报
                 </span>
                 <span className="tabular-nums rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-black text-[#B45309] shadow-2xs">
                   完成度 {starProgressPct}%
@@ -737,6 +753,8 @@ export function HomeView({
           </section>
         </div>
       </main>
+
+      <GameGuideModal isOpen={showGuideModal} onClose={() => setShowGuideModal(false)} />
 
       <GameSettingsModal
         isOpen={showSettingsModal}
