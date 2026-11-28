@@ -118,6 +118,7 @@ function makeEnemy(
     displacementVy: 0,
     displacementDistanceRemaining: 0,
     displacementRemaining: 0,
+    remainingCheckpoints: [],
     buffs: overrides.buffs ?? [],
   };
 }

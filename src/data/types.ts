@@ -337,7 +337,14 @@ export interface EnemyDef {
   visual: CharacterVisualDef;
 }
 
-export type TileType = 'ground' | 'high' | 'wall' | 'spawn' | 'goal' | 'pit';
+export type TileType =
+  | 'ground'
+  | 'high'
+  | 'wall'
+  | 'spawn'
+  | 'goal'
+  | 'pit'
+  | 'no_deploy_ground';
 
 export interface SpawnWaveItem {
   id: string;
@@ -353,6 +360,8 @@ export interface EnemyRoute {
   label: string;
   isAirRoute: boolean;
   waypoints: GridPos[];
+  /** Optional ordered checkpoints expanded dynamically via A* around crates/obstacles */
+  checkpoints?: GridPos[];
 }
 
 export interface StageDef {
@@ -369,6 +378,12 @@ export interface StageDef {
   initialLife: number;
   /** Optional max simultaneous deployed units counting toward limit (defaults to 8) */
   deploymentLimit?: number;
+  /** Enables dynamic A* checkpoint pathfinding (also auto-enabled when crates are active) */
+  useDynamicPathfinding?: boolean;
+  /** Player roadblock crate stock available during battle */
+  initialCrateStock?: number;
+  /** DP cost to place one roadblock crate (defaults to 5) */
+  crateCost?: number;
   /** Row-major grid of TileType strings */
   tiles: TileType[][];
   routes: EnemyRoute[];

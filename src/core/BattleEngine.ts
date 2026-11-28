@@ -6,6 +6,7 @@ import type {
   Direction,
   DisplacementSpec,
   EnemyDef,
+  EnemyRoute,
   OperatorDef,
   StageDef,
 } from '../data/types';
@@ -14,6 +15,14 @@ import {
   computeDisplacementImpulse,
   resolveDisplacementVector,
 } from './DisplacementPhysics';
+import {
+  buildReroutedWaypoints,
+  computeCheckpointPath,
+  gridKey,
+  resolveRouteCheckpoints,
+  validateCratePlacement,
+  type CratePlaceValidation,
+} from './Pathfinding';
 import {
   absorbDamageWithShield,
   calculateMitigatedDamage,
@@ -63,6 +72,7 @@ import type {
   BattleSnapshot,
   BattleSquadMember,
   BuffInstance,
+  CrateInstance,
   DeployCardState,
   EnemyInstance,
   OperatorInstance,
@@ -101,6 +111,10 @@ export class BattleEngine {
   private cards: DeployCardState[] = [];
   private operators: OperatorInstance[] = [];
   private enemies: EnemyInstance[] = [];
+  private crates: CrateInstance[] = [];
+  private crateStock = 0;
+  private crateCost = 5;
+  private dynamicRoutes: EnemyRoute[] = [];
   private projectiles: ProjectileEntity[] = [];
   private revealedEnemyIds = new Set<string>();
   private scheduledSpawns: ScheduledSpawn[] = [];
@@ -405,11 +419,15 @@ export class BattleEngine {
     this.instanceSeq = 0;
     this.operators = [];
     this.enemies = [];
+    this.crates = [];
+    this.crateStock = Math.max(0, this.stage.initialCrateStock ?? 0);
+    this.crateCost = Math.max(0, this.stage.crateCost ?? 5);
     this.projectiles = [];
     this.revealedEnemyIds.clear();
     this.defeatedOrLeakedEnemies = 0;
     this.pendingEvents = [];
     this.memberMap.clear();
+    this.rebuildDynamicRoutes();
 
     this.cards = [];
     for (const member of this.squadMembers) {
@@ -539,8 +557,123 @@ export class BattleEngine {
     const tileType = this.stage.tiles[gridY][gridX];
     if (!canDeployOnTile(card.def.deployType, tileType)) return false;
 
+    if (this.crates.some((c) => c.gridX === gridX && c.gridY === gridY)) {
+      return false;
+    }
+
     const occupied = this.operators.some((op) => op.gridX === gridX && op.gridY === gridY);
     return !occupied;
+  }
+
+  public checkCratePlacement(gridX: number, gridY: number): CratePlaceValidation {
+    if (this.phase !== 'playing') {
+      return { allowed: false, reason: '战斗尚未进行中' };
+    }
+    if (this.crateStock <= 0) {
+      return { allowed: false, reason: '路障库存已用尽' };
+    }
+    if (this.cost < this.crateCost) {
+      return { allowed: false, reason: `需要 ${this.crateCost} 点费用` };
+    }
+
+    return validateCratePlacement({
+      stage: this.stage,
+      gridX,
+      gridY,
+      blockedKeys: this.getBlockedGridKeys(),
+      occupiedByUnitOrDevice: (x, y) => this.operators.some((o) => o.gridX === x && o.gridY === y),
+      liveGroundEnemies: this.enemies
+        .filter((e) => e.hp > 0 && !e.def.isFlying)
+        .map((e) => ({
+          x: e.x,
+          y: e.y,
+          remainingCheckpoints: e.remainingCheckpoints,
+        })),
+    });
+  }
+
+  public placeCrate(gridX: number, gridY: number): CrateInstance | null {
+    const check = this.checkCratePlacement(gridX, gridY);
+    if (!check.allowed) return null;
+
+    this.cost -= this.crateCost;
+    this.crateStock -= 1;
+    const crate: CrateInstance = {
+      id: `crate-${++this.instanceSeq}`,
+      gridX,
+      gridY,
+      source: 'player',
+    };
+    this.crates.push(crate);
+    this.rebuildDynamicRoutes();
+    this.rerouteGroundEnemies();
+    this.pendingEvents.push({ type: 'crate_place', x: gridX, y: gridY });
+    return crate;
+  }
+
+  public removeCrate(crateId: string): boolean {
+    const idx = this.crates.findIndex((c) => c.id === crateId);
+    if (idx === -1) return false;
+    const crate = this.crates[idx];
+    if (crate.source !== 'player') return false;
+
+    this.crates.splice(idx, 1);
+    this.crateStock += 1;
+    this.cost = Math.min(this.stage.maxCost, this.cost + Math.floor(this.crateCost * 0.5));
+    this.rebuildDynamicRoutes();
+    this.rerouteGroundEnemies();
+    this.pendingEvents.push({ type: 'crate_remove', x: crate.gridX, y: crate.gridY });
+    return true;
+  }
+
+  private getBlockedGridKeys(): Set<string> {
+    const blocked = new Set<string>();
+    for (const c of this.crates) {
+      blocked.add(gridKey(c.gridX, c.gridY));
+    }
+    return blocked;
+  }
+
+  private rebuildDynamicRoutes(): void {
+    const useDynamic = Boolean(
+      this.stage.useDynamicPathfinding ||
+        (this.stage.initialCrateStock ?? 0) > 0 ||
+        this.crates.length > 0,
+    );
+    const blocked = this.getBlockedGridKeys();
+    this.dynamicRoutes = this.stage.routes.map((route) => {
+      if (route.isAirRoute || (!useDynamic && !route.checkpoints)) {
+        return route;
+      }
+      const cps = resolveRouteCheckpoints(route);
+      const computed = computeCheckpointPath(this.stage.tiles, cps, blocked);
+      return computed ? { ...route, waypoints: computed } : route;
+    });
+  }
+
+  private rerouteGroundEnemies(): void {
+    const blocked = this.getBlockedGridKeys();
+    for (const enemy of this.enemies) {
+      if (enemy.def.isFlying || enemy.hp <= 0) continue;
+      if (enemy.remainingCheckpoints.length === 0) continue;
+      const rerouted = buildReroutedWaypoints(
+        this.stage.tiles,
+        enemy.x,
+        enemy.y,
+        enemy.remainingCheckpoints,
+        blocked,
+      );
+      if (rerouted && rerouted.length > 0) {
+        enemy.waypoints = rerouted;
+        enemy.nextWaypointIndex = 0;
+        enemy.remainingDistance = computeRemainingRouteDistance(
+          enemy.x,
+          enemy.y,
+          enemy.waypoints,
+          enemy.nextWaypointIndex,
+        );
+      }
+    }
   }
 
   public deployOperator(
@@ -785,11 +918,13 @@ export class BattleEngine {
 
   private spawnEnemy(enemyId: string, routeId: string): void {
     const def = ENEMY_MAP[enemyId];
-    const route = this.stage.routes.find((r) => r.id === routeId);
-    if (!def || !route || route.waypoints.length === 0) return;
+    const baseRoute = this.stage.routes.find((r) => r.id === routeId);
+    const activeRoute = this.dynamicRoutes.find((r) => r.id === routeId) ?? baseRoute;
+    if (!def || !activeRoute || activeRoute.waypoints.length === 0) return;
 
-    const start = route.waypoints[0];
-    const nextIdx = route.waypoints.length > 1 ? 1 : 0;
+    const checkpoints = baseRoute ? resolveRouteCheckpoints(baseRoute) : activeRoute.waypoints;
+    const start = activeRoute.waypoints[0];
+    const nextIdx = activeRoute.waypoints.length > 1 ? 1 : 0;
     const initialStats = computeEnemyStats(def, [...this.stageModifiers, ...this.externalModifiers]);
     const initShield = Math.max(0, def.initialShield ?? 0);
 
@@ -797,8 +932,9 @@ export class BattleEngine {
       instanceId: `en-inst-${++this.instanceSeq}`,
       def,
       routeId,
-      waypoints: route.waypoints,
+      waypoints: activeRoute.waypoints,
       nextWaypointIndex: nextIdx,
+      remainingCheckpoints: checkpoints.slice(1).map((p) => ({ ...p })),
       x: start.x,
       y: start.y,
       hp: initialStats.maxHp.final,
@@ -823,7 +959,7 @@ export class BattleEngine {
       remainingDistance: computeRemainingRouteDistance(
         start.x,
         start.y,
-        route.waypoints,
+        activeRoute.waypoints,
         nextIdx,
       ),
       isStunned: false,
@@ -1424,6 +1560,16 @@ export class BattleEngine {
           enemy.y += (dy / dist) * stepDist;
         }
 
+        while (
+          enemy.remainingCheckpoints.length > 0 &&
+          Math.hypot(
+            enemy.x - enemy.remainingCheckpoints[0].x,
+            enemy.y - enemy.remainingCheckpoints[0].y,
+          ) <= 0.16
+        ) {
+          enemy.remainingCheckpoints.shift();
+        }
+
         enemy.remainingDistance = computeRemainingRouteDistance(
           enemy.x,
           enemy.y,
@@ -1531,7 +1677,8 @@ export class BattleEngine {
 
   private isGroundMovementBlocked(gx: number, gy: number): boolean {
     const tile = this.stage.tiles[gy]?.[gx];
-    return !tile || tile === 'wall' || tile === 'high';
+    if (!tile || tile === 'wall' || tile === 'high') return true;
+    return this.crates.some((c) => c.gridX === gx && c.gridY === gy);
   }
 
   private applyEnemyDisplacement(
@@ -2203,6 +2350,10 @@ export class BattleEngine {
       timeScale: this.timeScale,
       isPreviewSlowMo: this.isPreviewSlowMo,
       invincibleLife: this.invincibleLife,
+      crates: this.crates.map((c) => ({ ...c })),
+      crateStock: this.crateStock,
+      crateCost: this.crateCost,
+      dynamicRoutes: this.dynamicRoutes,
       cards: this.cards.map((c) => ({ ...c })),
       operators: this.operators.map((op) => ({
         ...op,

@@ -33,6 +33,7 @@ import {
   BOARD_PAD_Y,
   DessertBoardRenderer,
   TILE_SIZE,
+  type CratePreviewState,
   type DeployPreviewState,
 } from '../render/DessertBoardRenderer';
 import { OperatorAvatar } from './OperatorAvatar';
@@ -156,11 +157,20 @@ export function BattleView({
   const [isDraggingDirection, setIsDraggingDirection] = useState(false);
   const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
   const [deployPreview, setDeployPreview] = useState<DeployPreviewState | null>(null);
+  const [crateArmed, setCrateArmed] = useState(false);
+  const [crateHover, setCrateHover] = useState<{
+    tile: { x: number; y: number };
+    allowed: boolean;
+    reason?: string;
+  } | null>(null);
+  const [selectedCrateId, setSelectedCrateId] = useState<string | null>(null);
 
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const deployPreviewRef = useRef<DeployPreviewState | null>(null);
   const selectedOpIdRef = useRef<string | null>(null);
   const showEnemyRangesRef = useRef<boolean>(false);
+  const cratePreviewRef = useRef<CratePreviewState | null>(null);
+  const selectedCrateIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     deployPreviewRef.current = deployPreview;
@@ -173,6 +183,19 @@ export function BattleView({
   useEffect(() => {
     showEnemyRangesRef.current = showEnemyRanges;
   }, [showEnemyRanges]);
+
+  useEffect(() => {
+    cratePreviewRef.current = crateArmed
+      ? {
+          hoverTile: crateHover?.tile ?? null,
+          allowed: Boolean(crateHover?.allowed),
+        }
+      : null;
+  }, [crateArmed, crateHover]);
+
+  useEffect(() => {
+    selectedCrateIdRef.current = selectedCrateId;
+  }, [selectedCrateId]);
 
   useEffect(() => {
     engineRef.current?.setPreviewSlowMo(Boolean(deployPreview));
@@ -202,8 +225,12 @@ export function BattleView({
           setDraggingCardId(null);
           setIsDraggingDirection(false);
           setPointerPos(null);
-        } else if (selectedOpIdRef.current) {
+        } else if (cratePreviewRef.current) {
+          setCrateArmed(false);
+          setCrateHover(null);
+        } else if (selectedOpIdRef.current || selectedCrateIdRef.current) {
           setSelectedOpId(null);
+          setSelectedCrateId(null);
         }
         return;
       }
@@ -266,6 +293,8 @@ export function BattleView({
           {
             showEnemyRanges: showEnemyRangesRef.current,
             onHitImpact: (damageType) => soundManager.playHit(damageType),
+            cratePreview: cratePreviewRef.current,
+            selectedCrateId: selectedCrateIdRef.current,
           },
         );
 
@@ -429,6 +458,9 @@ export function BattleView({
     }
     e.preventDefault();
     setSelectedOpId(null);
+    setSelectedCrateId(null);
+    setCrateArmed(false);
+    setCrateHover(null);
 
     // Clicking the already-armed card toggles it off
     if (deployPreview && !deployPreview.lockedTile && deployPreview.operatorId === operatorId) {
@@ -462,6 +494,26 @@ export function BattleView({
     if (!gridPos) {
       setDeployPreview(null);
       setSelectedOpId(null);
+      setSelectedCrateId(null);
+      setCrateArmed(false);
+      setCrateHover(null);
+      return;
+    }
+
+    if (crateArmed) {
+      const placed = engine.placeCrate(gridPos.x, gridPos.y);
+      if (placed) {
+        soundManager.playDeploy();
+        const nextSnap = engine.getSnapshot();
+        setSnapshot(nextSnap);
+        setCrateHover(null);
+        if (nextSnap.crateStock <= 0) {
+          setCrateArmed(false);
+        }
+      } else {
+        const res = engine.checkCratePlacement(gridPos.x, gridPos.y);
+        setCrateHover({ tile: gridPos, allowed: res.allowed, reason: res.reason });
+      }
       return;
     }
 
@@ -486,13 +538,36 @@ export function BattleView({
     if (clickedOp?.def.voiceLines?.select) {
       soundManager.playVoice(clickedOp.def.id, 'select', clickedOp.def.voiceLines.select);
     }
-    setSelectedOpId(clickedOp ? clickedOp.instanceId : null);
+    if (clickedOp) {
+      setSelectedCrateId(null);
+      setSelectedOpId(clickedOp.instanceId);
+      return;
+    }
+
+    const clickedCrate = snapshot.crates.find(
+      (c) => c.gridX === gridPos.x && c.gridY === gridPos.y,
+    );
+    setSelectedOpId(null);
+    setSelectedCrateId(clickedCrate ? clickedCrate.id : null);
   };
 
   const handleBoardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!deployPreview || deployPreview.lockedTile || draggingCardId) return;
     const renderer = rendererRef.current;
+    const engine = engineRef.current;
     if (!renderer) return;
+
+    if (crateArmed && engine) {
+      const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
+      if (!gridPos) {
+        setCrateHover(null);
+        return;
+      }
+      const res = engine.checkCratePlacement(gridPos.x, gridPos.y);
+      setCrateHover({ tile: gridPos, allowed: res.allowed, reason: res.reason });
+      return;
+    }
+
+    if (!deployPreview || deployPreview.lockedTile || draggingCardId) return;
     const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
     setDeployPreview((prev) => (prev ? { ...prev, hoverTile: gridPos } : prev));
   };
@@ -538,6 +613,9 @@ export function BattleView({
     setLeakFlash(false);
     engineRef.current?.reset();
     setSelectedOpId(null);
+    setSelectedCrateId(null);
+    setCrateArmed(false);
+    setCrateHover(null);
     cancelDeploy();
     setSnapshot(engineRef.current!.getSnapshot());
   };
@@ -1465,8 +1543,55 @@ export function BattleView({
           </aside>
         )}
 
-        {/* Paused Banner */}
-        {snapshot.isPaused && snapshot.phase === 'playing' && (
+        {/* Paused Banner & Crate Placement Feedback */}
+        {crateArmed && (
+          <div
+            className={`pointer-events-none absolute top-4 left-1/2 z-30 -translate-x-1/2 rounded-full border-2 px-4 py-1 text-xs font-extrabold shadow-sm ${
+              crateHover && !crateHover.allowed
+                ? 'border-[#F43F5E] bg-[#FFF1F2]/95 text-[#BE123C]'
+                : 'border-[#10B981] bg-[#ECFDF5]/95 text-[#065F46]'
+            }`}
+          >
+            {crateHover
+              ? crateHover.allowed
+                ? `点击 (${crateHover.tile.x}, ${crateHover.tile.y}) 放置糖霜路障（消耗 ${snapshot.crateCost} 费用）`
+                : `不可放置：${crateHover.reason}`
+              : `路障放置模式 · 剩余库存 ${snapshot.crateStock} 个（Esc 取消）`}
+          </div>
+        )}
+        {selectedCrateId && (() => {
+          const crate = snapshot.crates.find((c) => c.id === selectedCrateId);
+          if (!crate) return null;
+          return (
+            <div className="absolute top-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-[#D97706] bg-[#FFFDF9]/95 px-4 py-2 text-xs font-extrabold text-[#4A3728] shadow-lg backdrop-blur-xs">
+              <span>
+                {crate.source === 'preset' ? '预设糖霜障碍箱' : '糖霜路障箱'} ({crate.gridX}, {crate.gridY})
+              </span>
+              {crate.source === 'player' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    engineRef.current?.removeCrate(crate.id);
+                    soundManager.playRetreat();
+                    setSelectedCrateId(null);
+                    setSnapshot(engineRef.current!.getSnapshot());
+                  }}
+                  className="cursor-pointer rounded-xl border border-[#FB7185] bg-[#FFE4E6] px-2.5 py-1 text-[11px] font-black text-[#BE123C] hover:bg-[#FECDD3]"
+                >
+                  拆除回收 (+1库存)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedCrateId(null)}
+                className="cursor-pointer rounded-full p-1 text-[#8C6D56] hover:bg-[#F3E1CC]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })()}
+        {snapshot.isPaused && snapshot.phase === 'playing' && !crateArmed && (
           <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border-2 border-[#FB7185] bg-[#FFF1F2]/95 px-4 py-1 text-xs font-extrabold text-[#BE123C] shadow-sm">
             已暂停 · 仍可查看干员或调整部署
           </div>
@@ -1610,8 +1735,43 @@ export function BattleView({
           </div>
         </div>
 
-        {/* Half-Body Closeup Operator Cards */}
+        {/* Half-Body Closeup Operator Cards + Roadblock Crate Card */}
         <div className="dessert-scroll-subtle flex flex-1 items-center justify-center gap-2.5 overflow-x-auto px-2 py-0.5">
+          {(snapshot.crateStock > 0 || snapshot.crates.length > 0) && (
+            <button
+              type="button"
+              disabled={snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                cancelDeploy();
+                setSelectedOpId(null);
+                setSelectedCrateId(null);
+                setCrateHover(null);
+                setCrateArmed((prev) => !prev);
+              }}
+              className={`relative flex h-28 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl border-3 p-2 transition select-none ${
+                snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost
+                  ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60'
+                  : crateArmed
+                    ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-md'
+                    : 'cursor-pointer border-[#B45309] bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] shadow-md hover:-translate-y-1'
+              }`}
+              title="放置不占部署上限的糖霜路障箱（带防堵死校验）"
+            >
+              <div className="flex w-full items-center justify-between text-[10px] font-black">
+                <span className="rounded bg-[#FFFDF9]/90 px-1 text-[#78350F]">路障箱</span>
+                <span className="rounded bg-[#4A3728]/90 px-1.5 text-[#FEF08A]">
+                  {snapshot.crateCost}
+                </span>
+              </div>
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#78350F] bg-[#D97706] text-base font-black text-[#FFFBEB] shadow-inner">
+                ×{snapshot.crateStock}
+              </div>
+              <div className="text-[10px] font-black text-[#78350F]">
+                {crateArmed ? '点击放置中' : '改道障碍'}
+              </div>
+            </button>
+          )}
           {snapshot.cards.map((card) => {
             const limitReached =
               card.countsTowardDeployLimit &&

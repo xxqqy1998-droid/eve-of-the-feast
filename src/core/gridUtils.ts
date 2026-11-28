@@ -43,7 +43,13 @@ export function isPointInTileSet(x: number, y: number, tiles: readonly GridPos[]
 }
 
 export function canDeployOnTile(deployType: DeployTerrain, tileType: TileType): boolean {
-  if (tileType === 'wall' || tileType === 'spawn' || tileType === 'goal' || tileType === 'pit') {
+  if (
+    tileType === 'wall' ||
+    tileType === 'spawn' ||
+    tileType === 'goal' ||
+    tileType === 'pit' ||
+    tileType === 'no_deploy_ground'
+  ) {
     return false;
   }
   if (deployType === 'all') {

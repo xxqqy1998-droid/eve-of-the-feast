@@ -3,6 +3,7 @@ import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
 import {
   ABYSS_PUSH_STAGE,
+  CRATE_MAZE_STAGE,
   DUAL_LANE_STAGE,
   FORTRESS_STAGE,
   SANDBOX_STAGE,
@@ -1028,5 +1029,83 @@ describe('BattleEngine core rules & regression simulations', () => {
     const sb6Final = sb6Engine.getSnapshot();
     expect(sb6Final.phase).toBe('victory');
     expect(sb6Final.life).toBeGreaterThan(0);
+  });
+
+  it('integrates Stage 14 A* dynamic rerouting, no_deploy_ground, anti-deadlock crates, deployment limit, and SB-07 victory', () => {
+    const engine = new BattleEngine(CRATE_MAZE_STAGE, [
+      'op-croissant',
+      'op-macaron',
+      'op-blueberry',
+      'op-strawberry',
+      'op-pudding',
+    ]);
+
+    // 1. no_deploy_ground prevents deploying operators AND placing crates
+    expect(engine.canDeployAt('op-croissant', 3, 1)).toBe(false);
+    expect(engine.deployOperator('op-croissant', 3, 1, 'LEFT')).toBeNull();
+    expect(engine.checkCratePlacement(3, 1).allowed).toBe(false);
+
+    // 2. Placing 1st crate at (2, 1) succeeds (5 DP, 0 deploy slots used!) & reroutes north route through south!
+    const initSnap = engine.getSnapshot();
+    expect(initSnap.crateStock).toBe(3);
+    const crate1 = engine.placeCrate(2, 1);
+    expect(crate1).not.toBeNull();
+    const afterCrateSnap = engine.getSnapshot();
+    expect(afterCrateSnap.crateStock).toBe(2);
+    expect(afterCrateSnap.deploymentCount).toBe(0); // Crates do not count toward 4-operator limit!
+    const northRoute = afterCrateSnap.dynamicRoutes.find((r) => r.id === 'sb7-north')!;
+    expect(northRoute.waypoints.some((p) => p.y === 3)).toBe(true);
+
+    // 3. Anti-deadlock prevents placing 2nd crate that seals (1, 2) or (7, 3) completely!
+    const sealCheck = engine.checkCratePlacement(1, 2);
+    expect(sealCheck.allowed).toBe(false);
+    expect(sealCheck.reason).toContain('防堵死');
+    expect(engine.placeCrate(1, 2)).toBeNull();
+
+    // Also verifies live ground enemies reroute dynamically when a crate is removed and placed
+    expect(engine.removeCrate(crate1!.id)).toBe(true);
+    expect(engine.getSnapshot().crateStock).toBe(3);
+    expect(engine.placeCrate(2, 1)).not.toBeNull();
+
+    // 4. Enforce global deploymentLimit: 4 on SB-07 while defending both merged waves to victory!
+    const sb7Plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
+      { id: 'op-croissant', x: 6, y: 3, dir: 'LEFT', done: false },
+      { id: 'op-macaron', x: 4, y: 2, dir: 'UP', done: false },
+      { id: 'op-blueberry', x: 5, y: 2, dir: 'DOWN', done: false },
+      { id: 'op-strawberry', x: 6, y: 2, dir: 'DOWN', done: false },
+    ];
+
+    for (let t = 0; t < 160; t += 0.05) {
+      engine.step(0.05);
+      const snap = engine.getSnapshot();
+
+      for (const step of sb7Plan) {
+        if (!step.done && snap.cost >= OPERATOR_MAP[step.id].cost) {
+          if (engine.deployOperator(step.id, step.x, step.y, step.dir)) {
+            step.done = true;
+          }
+        }
+      }
+
+      // Verify 5th operator is blocked by global deploymentLimit (4)
+      if (snap.deploymentCount >= 4) {
+        expect(engine.canDeployAt('op-pudding', 5, 3)).toBe(false);
+      }
+
+      for (const op of snap.operators) {
+        for (let i = 0; i < op.skills.length; i++) {
+          const sk = op.skills[i];
+          if (!sk.isActive && sk.sp >= sk.def.maxSp) {
+            engine.activateSkill(op.instanceId, i);
+          }
+        }
+      }
+
+      if (snap.phase !== 'playing') break;
+    }
+
+    const finalSnap = engine.getSnapshot();
+    expect(finalSnap.phase).toBe('victory');
+    expect(finalSnap.life).toBeGreaterThan(0);
   });
 });

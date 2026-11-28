@@ -24,6 +24,7 @@ const TILE_MINI_CLASS: Record<TileType, string> = {
   spawn: 'bg-[#FB7185]',
   goal: 'bg-[#38BDF8]',
   pit: 'bg-[#3B2116] border border-[#F59E0B]',
+  no_deploy_ground: 'bg-[#D6C5B3] border border-dashed border-[#8C6D56]',
 };
 
 function StageMiniMap({ stage }: { stage: StageDef }) {
@@ -203,6 +204,14 @@ export function StageSelectView({ saveData, onBack, onStartBattle }: StageSelect
                   <span className="tabular-nums rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
                     初始费用 {selectedStage.initialCost} (+{selectedStage.costRegenPerSec}/s)
                   </span>
+                  <span className="tabular-nums rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[#0369A1]">
+                    部署上限 {selectedStage.deploymentLimit ?? 8}
+                  </span>
+                  {(selectedStage.initialCrateStock ?? 0) > 0 && (
+                    <span className="tabular-nums rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[#92400E]">
+                      糖霜路障箱 ×{selectedStage.initialCrateStock}
+                    </span>
+                  )}
                   {progress && (
                     <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
                       最佳纪录：{progress.stars} 星

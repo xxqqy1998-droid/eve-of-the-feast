@@ -652,6 +652,113 @@ export const ABYSS_PUSH_STAGE: StageDef = {
   ],
 };
 
+export const CRATE_MAZE_STAGE: StageDef = {
+  id: 'stage-sb-07',
+  code: 'SB-07',
+  name: '路障改道迷宫',
+  subtitle: '阶段14机制沙盒 · 动态 A* 寻路 / 不可部署地面 / 路障箱与防堵死 / 4人上限',
+  description:
+    '北路中段为不可部署地面，可使用 3 个糖霜路障箱（5 DP/个，不占 4 人部署上限）改道合流；尝试彻底封死最后通路将被防堵死系统实时拦截！',
+  cols: 10,
+  rows: 6,
+  initialCost: 30,
+  maxCost: 99,
+  costRegenPerSec: 1.85,
+  initialLife: 5,
+  deploymentLimit: 4,
+  useDynamicPathfinding: true,
+  initialCrateStock: 3,
+  crateCost: 5,
+  // prettier-ignore
+  tiles: [
+    ['wall',  'high',  'high',  'high',  'high',  'high',  'high',  'high',  'wall',  'wall'],
+    ['spawn', 'ground','ground','no_deploy_ground','no_deploy_ground','no_deploy_ground','ground','ground','ground','goal'],
+    ['wall',  'ground','high',  'high',  'high',  'high',  'high',  'ground','wall',  'wall'],
+    ['spawn', 'ground','ground','ground','no_deploy_ground','ground','ground','ground','ground','goal'],
+    ['wall',  'high',  'high',  'high',  'high',  'high',  'high',  'high',  'wall',  'wall'],
+    ['wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall',  'wall'],
+  ],
+  routes: [
+    {
+      id: 'sb7-north',
+      label: '北路A*动态寻路',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 9, y: 1 },
+      ],
+      checkpoints: [
+        { x: 0, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+    {
+      id: 'sb7-south',
+      label: '南路防线走廊',
+      isAirRoute: false,
+      waypoints: [
+        { x: 0, y: 3 },
+        { x: 9, y: 3 },
+      ],
+      checkpoints: [
+        { x: 0, y: 3 },
+        { x: 9, y: 3 },
+      ],
+    },
+    {
+      id: 'sb7-air',
+      label: '高空无人机航线（无视路障）',
+      isAirRoute: true,
+      waypoints: [
+        { x: 0, y: 1 },
+        { x: 9, y: 1 },
+      ],
+    },
+  ],
+  spawns: [
+    {
+      id: 'sb7-w1-north',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'sb7-north',
+      startTime: 2.5,
+      count: 3,
+      interval: 3.5,
+    },
+    {
+      id: 'sb7-w1-south',
+      enemyId: 'enemy-gingerbread',
+      routeId: 'sb7-south',
+      startTime: 5.5,
+      count: 3,
+      interval: 3.8,
+    },
+    {
+      id: 'sb7-w2-air',
+      enemyId: 'enemy-drone',
+      routeId: 'sb7-air',
+      startTime: 14.0,
+      count: 2,
+      interval: 4.5,
+    },
+    {
+      id: 'sb7-w3-knights',
+      enemyId: 'enemy-knight',
+      routeId: 'sb7-north',
+      startTime: 19.0,
+      count: 2,
+      interval: 5.5,
+    },
+    {
+      id: 'sb7-w3-casters',
+      enemyId: 'enemy-caster',
+      routeId: 'sb7-south',
+      startTime: 23.0,
+      count: 2,
+      interval: 5.5,
+    },
+  ],
+};
+
 export const STAGES: StageDef[] = [
   SANDBOX_STAGE,
   DUAL_LANE_STAGE,
@@ -659,4 +766,5 @@ export const STAGES: StageDef[] = [
   SHADOW_MAZE_STAGE,
   SHIELD_TRIAL_STAGE,
   ABYSS_PUSH_STAGE,
+  CRATE_MAZE_STAGE,
 ];

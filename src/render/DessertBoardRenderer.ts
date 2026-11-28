@@ -6,12 +6,13 @@ import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
 import type {
   BattleEvent,
   BattleSnapshot,
+  CrateInstance,
   EnemyInstance,
   OperatorInstance,
   ProjectileEntity,
 } from '../core/types';
 import { OPERATOR_MAP } from '../data/operators';
-import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
+import type { DamageType, Direction, EnemyRoute, GridPos, StageDef } from '../data/types';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
 import { getRigDef } from './rig/rigRegistry';
 import type { ProjectileVisualStyle } from './rig/types';
@@ -26,6 +27,11 @@ export interface DeployPreviewState {
   hoverTile: GridPos | null;
   lockedTile: GridPos | null;
   direction: Direction;
+}
+
+export interface CratePreviewState {
+  hoverTile: GridPos | null;
+  allowed: boolean;
 }
 
 interface FloatingPopup {
@@ -80,6 +86,7 @@ export class DessertBoardRenderer {
   private rigBundles: Record<string, LoadedRigBundle> = {};
   private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
+  private crateViews = new Map<string, Graphics>();
   private impactFlashTimers = new Map<string, number>();
   private projectileViews = new Map<string, Graphics>();
   private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
@@ -208,6 +215,10 @@ export class DessertBoardRenderer {
     this.assetScope.dispose();
     this.operatorViews.clear();
     this.enemyViews.clear();
+    for (const cgfx of this.crateViews.values()) {
+      cgfx.destroy();
+    }
+    this.crateViews.clear();
     this.popups = [];
     this.particles = [];
   }
@@ -279,6 +290,17 @@ export class DessertBoardRenderer {
             .fill({ color: 0xfffaf2 })
             .stroke({ width: 2.5, color: 0xe6cdb2 });
           g.circle(px + size / 2, py + size / 2 - 2, 4).fill({ color: 0xf3e1cc });
+        } else if (tile === 'no_deploy_ground') {
+          // Stone wafer path (passable by enemies, non-deployable for operators/crates)
+          g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xc2b09c });
+          g.roundRect(px, py, size, size - 4, 14)
+            .fill({ color: 0xe3d7c8 })
+            .stroke({ width: 2, color: 0xb09a82 });
+          g.moveTo(px + 18, py + 16)
+            .lineTo(px + size - 18, py + size - 20)
+            .moveTo(px + size - 18, py + 16)
+            .lineTo(px + 18, py + size - 20)
+            .stroke({ width: 2, color: 0x9c826c, alpha: 0.48 });
         } else if (tile === 'high') {
           // Crispy waffle biscuit high ground (visually elevated)
           g.roundRect(px, py + 3, size, size - 1, 14).fill({ color: 0xc2834f });
@@ -359,6 +381,8 @@ export class DessertBoardRenderer {
     options?: {
       showEnemyRanges?: boolean;
       onHitImpact?: (damageType: DamageType) => void;
+      cratePreview?: CratePreviewState | null;
+      selectedCrateId?: string | null;
     },
   ): void {
     if (!this.initialized || this.destroyed) return;
@@ -380,8 +404,16 @@ export class DessertBoardRenderer {
       }
     }
 
-    this.drawRoutes();
-    this.drawHighlights(snapshot, selectedOperatorId, deployPreview, Boolean(options?.showEnemyRanges));
+    this.drawRoutes(snapshot.dynamicRoutes);
+    this.drawHighlights(
+      snapshot,
+      selectedOperatorId,
+      deployPreview,
+      Boolean(options?.showEnemyRanges),
+      options?.cratePreview ?? null,
+      options?.selectedCrateId ?? null,
+    );
+    this.syncCrates(snapshot.crates);
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies);
@@ -415,11 +447,11 @@ export class DessertBoardRenderer {
     }
   }
 
-  private drawRoutes(): void {
+  private drawRoutes(routes: EnemyRoute[] = this.stageDef.routes): void {
     const g = this.routeGraphics;
     g.clear();
 
-    for (const route of this.stageDef.routes) {
+    for (const route of routes) {
       const color = route.isAirRoute ? 0x38bdf8 : 0xfb7185;
       const alpha = route.isAirRoute ? 0.42 : 0.34;
       const wps = route.waypoints;
@@ -445,6 +477,8 @@ export class DessertBoardRenderer {
     selectedOperatorId: string | null,
     deployPreview: DeployPreviewState | null,
     showEnemyRanges: boolean,
+    cratePreview: CratePreviewState | null = null,
+    selectedCrateId: string | null = null,
   ): void {
     const g = this.highlightGraphics;
     g.clear();
@@ -476,7 +510,9 @@ export class DessertBoardRenderer {
         for (let y = 0; y < this.stageDef.rows; y++) {
           for (let x = 0; x < this.stageDef.cols; x++) {
             const tile = this.stageDef.tiles[y][x];
-            const occupied = snapshot.operators.some((o) => o.gridX === x && o.gridY === y);
+            const occupied =
+              snapshot.operators.some((o) => o.gridX === x && o.gridY === y) ||
+              snapshot.crates.some((c) => c.gridX === x && c.gridY === y);
             if (!occupied && canDeployOnTile(opDef.deployType, tile)) {
               const px = BOARD_PAD_X + x * TILE_SIZE + 5;
               const py = BOARD_PAD_Y + y * TILE_SIZE + (tile === 'high' ? -3 : 2);
@@ -492,9 +528,9 @@ export class DessertBoardRenderer {
         const anchor = deployPreview.lockedTile ?? deployPreview.hoverTile;
         if (anchor) {
           const tileType = this.stageDef.tiles[anchor.y][anchor.x];
-          const occupied = snapshot.operators.some(
-            (o) => o.gridX === anchor.x && o.gridY === anchor.y,
-          );
+          const occupied =
+            snapshot.operators.some((o) => o.gridX === anchor.x && o.gridY === anchor.y) ||
+            snapshot.crates.some((c) => c.gridX === anchor.x && c.gridY === anchor.y);
           if (!occupied && canDeployOnTile(opDef.deployType, tileType)) {
             const rangeTiles = getOperatorAttackTiles(
               anchor.x,
@@ -540,6 +576,49 @@ export class DessertBoardRenderer {
             .fill({ color: isRevealer ? 0x67e8f9 : 0xfef08a, alpha: 0.3 })
             .stroke({ width: 2, color: isRevealer ? 0x06b6d4 : 0xf59e0b, alpha: 0.7 });
         }
+      }
+    }
+
+    // 3. Roadblock Crate placement preview
+    if (cratePreview) {
+      for (let y = 0; y < this.stageDef.rows; y++) {
+        for (let x = 0; x < this.stageDef.cols; x++) {
+          if (this.stageDef.tiles[y][x] !== 'ground') continue;
+          const busy =
+            snapshot.operators.some((o) => o.gridX === x && o.gridY === y) ||
+            snapshot.crates.some((c) => c.gridX === x && c.gridY === y);
+          if (busy) continue;
+          const px = BOARD_PAD_X + x * TILE_SIZE + 8;
+          const py = BOARD_PAD_Y + y * TILE_SIZE + 5;
+          g.roundRect(px, py, TILE_SIZE - 16, TILE_SIZE - 16, 10).fill({
+            color: 0xf59e0b,
+            alpha: 0.16,
+          });
+        }
+      }
+      if (cratePreview.hoverTile) {
+        const hx = cratePreview.hoverTile.x;
+        const hy = cratePreview.hoverTile.y;
+        const px = BOARD_PAD_X + hx * TILE_SIZE + 5;
+        const py = BOARD_PAD_Y + hy * TILE_SIZE + 2;
+        const size = TILE_SIZE - 10;
+        const color = cratePreview.allowed ? 0x10b981 : 0xf43f5e;
+        g.roundRect(px, py, size, size - 4, 12)
+          .fill({ color, alpha: 0.34 })
+          .stroke({ width: 2.8, color, alpha: 0.9 });
+      }
+    }
+
+    // 4. Selected crate highlight ring
+    if (selectedCrateId) {
+      const selCrate = snapshot.crates.find((c) => c.id === selectedCrateId);
+      if (selCrate) {
+        const pos = this.tileToPixel(selCrate.gridX, selCrate.gridY);
+        g.roundRect(pos.x - 28, pos.y - 28, 56, 56, 12).stroke({
+          width: 3,
+          color: 0xf59e0b,
+          alpha: 0.92,
+        });
       }
     }
   }
@@ -984,6 +1063,42 @@ export class DessertBoardRenderer {
     }
   }
 
+  private syncCrates(crates: CrateInstance[]): void {
+    const aliveIds = new Set(crates.map((c) => c.id));
+    for (const [id, gfx] of this.crateViews.entries()) {
+      if (!aliveIds.has(id)) {
+        this.entityLayer.removeChild(gfx);
+        gfx.destroy();
+        this.crateViews.delete(id);
+      }
+    }
+
+    for (const crate of crates) {
+      let gfx = this.crateViews.get(crate.id);
+      if (!gfx) {
+        gfx = new Graphics();
+        const isPreset = crate.source === 'preset';
+        // Cute wafer-cookie sugar crate barricade
+        gfx.roundRect(-24, -22, 48, 46, 10)
+          .fill({ color: isPreset ? 0x78350f : 0xb45309 })
+          .stroke({ width: 2.5, color: 0x451a03 });
+        gfx.roundRect(-20, -24, 40, 38, 8)
+          .fill({ color: isPreset ? 0xd97706 : 0xfde68a })
+          .stroke({ width: 2, color: 0x78350f });
+        // Diagonal wafer crossbeam
+        gfx.moveTo(-16, -20).lineTo(16, 10).moveTo(16, -20).lineTo(-16, 10).stroke({
+          width: 3,
+          color: isPreset ? 0x92400e : 0xd97706,
+          alpha: 0.75,
+        });
+        this.entityLayer.addChild(gfx);
+        this.crateViews.set(crate.id, gfx);
+      }
+      const pos = this.tileToPixel(crate.gridX, crate.gridY);
+      gfx.position.set(pos.x, pos.y);
+    }
+  }
+
   private syncEnemies(enemies: EnemyInstance[]): void {
     const aliveIds = new Set(enemies.map((e) => e.instanceId));
 
@@ -1366,6 +1481,22 @@ export class DessertBoardRenderer {
         txt.position.set(pos.x, pos.y - 24);
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -34, life: 0.95, maxLife: 0.95 });
+      } else if (ev.type === 'crate_place' || ev.type === 'crate_remove') {
+        const pos = this.tileToPixel(ev.x, ev.y);
+        const placed = ev.type === 'crate_place';
+        const txt = new Text({
+          text: placed ? '放置路障' : '回收路障',
+          style: {
+            fontSize: 12,
+            fontWeight: '800',
+            fill: placed ? 0xd97706 : 0x64748b,
+            stroke: { color: 0xffffff, width: 3 },
+          },
+        });
+        txt.anchor.set(0.5);
+        txt.position.set(pos.x, pos.y - 24);
+        this.fxLayer.addChild(txt);
+        this.popups.push({ text: txt, vx: 0, vy: -26, life: 0.65, maxLife: 0.65 });
       } else if (ev.type === 'cost_gain') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const txt = new Text({

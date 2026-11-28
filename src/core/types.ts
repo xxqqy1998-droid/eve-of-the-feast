@@ -6,6 +6,7 @@ import type {
   DisplacementKind,
   DisplacementSpec,
   EnemyDef,
+  EnemyRoute,
   GridPos,
   OperatorDef,
   SkillDef,
@@ -183,7 +184,16 @@ export interface EnemyInstance {
   displacementVy: number;
   displacementDistanceRemaining: number;
   displacementRemaining: number;
+  /** Dynamic remaining checkpoints along ground pathfinding route */
+  remainingCheckpoints: GridPos[];
   buffs: BuffInstance[];
+}
+
+export interface CrateInstance {
+  id: string;
+  gridX: number;
+  gridY: number;
+  source: 'player' | 'preset';
 }
 
 export interface DeployCardState {
@@ -249,6 +259,16 @@ export type BattleEvent =
       color: string;
     }
   | {
+      type: 'crate_place';
+      x: number;
+      y: number;
+    }
+  | {
+      type: 'crate_remove';
+      x: number;
+      y: number;
+    }
+  | {
       type: 'skill_activate';
       operatorInstanceId: string;
       skillId: string;
@@ -303,6 +323,10 @@ export interface BattleSnapshot {
   timeScale: 1 | 2;
   isPreviewSlowMo: boolean;
   invincibleLife: boolean;
+  crates: CrateInstance[];
+  crateStock: number;
+  crateCost: number;
+  dynamicRoutes: EnemyRoute[];
   cards: DeployCardState[];
   operators: OperatorInstance[];
   enemies: EnemyInstance[];
