@@ -14,7 +14,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     title: '盐海商盟 · 颠勺游厨',
     role: 'specialist',
     archetypeId: 'specialist-pusher',
-    rarity: 5,
+    rarity: 3,
     eliteMax: 2,
     growth: {
       hpPerLevel: 10,
@@ -23,6 +23,22 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       costByElite: [17, 19, 19],
       maxLevelByElite: [50, 80, 90],
     },
+    talents: [
+      {
+        id: 'tal-sera-ballast',
+        name: '盐海压舱',
+        description: '精0初始解锁：适应甲板与货栈双栖作战，攻击力 +6%，物理防御 +10%。',
+        unlockElite: 0,
+        effects: { atkPct: 0.06, defPct: 0.1 },
+      },
+      {
+        id: 'tal-sera-ledger',
+        name: '债务重算',
+        description: '精2解锁：精打细算每一分出勤回报，攻击力再 +10%，再部署时间 -15%。',
+        unlockElite: 2,
+        effects: { atkPct: 0.1, redeployTimePct: -0.15 },
+      },
+    ],
     deployType: 'all',
     cost: 17,
     redeployTime: 16,
@@ -43,7 +59,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sera-tide-shovel',
         name: '回潮垫铲',
-        description: '顺手挥出大铲，造成 155% 攻击力的物理伤害，并以力度 1 将命中的敌人推向前方。',
+        description: '顺手挥出大铲，造成 170% 攻击力的物理伤害，并以力度 1 将命中的敌人推向前方。',
         accentColor: '#0EA5E9',
         iconUrl: seraSkill1Url,
         spType: 'auto',
@@ -52,7 +68,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         maxSp: 6,
         duration: 0,
         effects: {
-          atkMultiplier: 1.55,
+          atkMultiplier: 1.7,
           activationDisplacement: { kind: 'push', force: 1 },
           onHitDisplacement: { kind: 'push', force: 1 },
         },
@@ -136,7 +152,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     title: '香辛炽邦 · 片切手',
     role: 'guard',
     archetypeId: 'guard-lord',
-    rarity: 5,
+    rarity: 3,
     eliteMax: 2,
     growth: {
       hpPerLevel: 11,
@@ -145,6 +161,22 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       costByElite: [19, 21, 21],
       maxLevelByElite: [50, 80, 90],
     },
+    talents: [
+      {
+        id: 'tal-cayenne-ember',
+        name: '龙裔余火',
+        description: '精0初始解锁：燃着炽椒龙炎的挥刃更具侵略性，攻击力 +8%，攻击无视目标部分物理护甲。',
+        unlockElite: 0,
+        effects: { atkPct: 0.08, defPenPct: 0.15 },
+      },
+      {
+        id: 'tal-cayenne-tasting',
+        name: '白炽试菜',
+        description: '精2解锁：火候彻底催旺后攻势愈烈，攻击力再 +12%，攻速 +12。',
+        unlockElite: 2,
+        effects: { atkPct: 0.12, aspdBonus: 12 },
+      },
+    ],
     deployType: 'ground',
     cost: 19,
     redeployTime: 16,
@@ -172,7 +204,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-cayenne-flash-cut',
         name: '猛火快切',
-        description: '持续 12 秒，攻击力提升 65%、攻速 +55，连续劈出炙热飞刃收割空中与地面先头部队。',
+        description: '持续 12 秒，攻击力提升 75%、攻速 +60，连续劈出炙热飞刃收割空中与地面先头部队。',
         accentColor: '#F97316',
         iconUrl: cayenneSkill1Url,
         spType: 'attack',
@@ -182,8 +214,8 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         duration: 12,
         resetAttackCooldown: true,
         effects: {
-          atkMultiplier: 1.65,
-          aspdBonus: 55,
+          atkMultiplier: 1.75,
+          aspdBonus: 60,
         },
       },
       {

@@ -2,7 +2,13 @@ import { ENEMIES } from './enemies';
 import { OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
 import type { GameSaveData } from './saveStore';
-import type { GachaBannerDef, GachaBannerState, GachaPullRecord, GachaPullResult, OperatorDef } from './types';
+import type {
+  GachaBannerDef,
+  GachaBannerState,
+  GachaPullResult,
+  OperatorDef,
+  OperatorRarity,
+} from './types';
 
 const STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 const SPECIAL_NAMES = new Map([['op-sera', '汐盐·焦浪'], ['op-cayenne', '绯椒·炙刃']]);
@@ -16,29 +22,33 @@ const HOSTILE_MOTIFS = new Set([
 export const DEFAULT_BANNERS: GachaBannerDef[] = [
   {
     id: 'banner-starter', name: '甜品屋新手迎新池', subtitle: '前厅初始主力特惠招募',
-    description: '高性价比新人特惠卡池，集结六位基础守护甜品师，保底助力轻松开荒。',
+    description: '高性价比新人特惠卡池，等概率集结六位 ★2 中坚守护甜品师，十连必出至少一名中坚及以上干员。',
     poolType: 'starter', unlockTicketCost: 0, singlePullCost: 120, tenPullCost: 1000,
-    rateUpOperatorIds: [], featuredRarity5Ids: ['op-croissant', 'op-strawberry'], featuredRarity6Ids: [],
+    rateUpOperatorIds: [], featuredRarity2Ids: [], featuredRarity3Ids: [],
     operatorPoolIds: STARTER_IDS, accentColor: '#F59E0B',
   },
   {
     id: 'banner-standard', name: '常驻风味综合池', subtitle: '全陆旅伴常驻招募',
-    description: '甜品屋长期开放的常驻招募池，有较小惊喜概率提前邂逅来自各地的风味特色干员。',
+    description: '甜品屋长期开放的常驻招募池，含 ★3 精英干员 4% 基础出率（每 40 抽触发大保底）。',
     poolType: 'standard', unlockTicketCost: 0, singlePullCost: 180, tenPullCost: 1800,
-    rateUpOperatorIds: [], featuredRarity5Ids: [], featuredRarity6Ids: [], accentColor: '#60A5FA',
+    rateUpOperatorIds: [], featuredRarity2Ids: [], featuredRarity3Ids: [], accentColor: '#60A5FA',
   },
   {
     id: 'banner-sera-up', name: '潮汐与铁铲的债约', subtitle: '汐盐·焦浪 限时概率提升',
-    description: '可使用卡池解锁券提前开启。盐海商盟大副「汐盐·焦浪」与游厨核心干员占当期 UP 50%。',
+    description: '可使用卡池解锁券开启。★3 精英「汐盐·焦浪」占当期 ★3 出率 50%（歪后下个 ★3 必中）。',
     poolType: 'rate_up', unlockTicketCost: 1, singlePullCost: 180, tenPullCost: 1800,
-    rateUpOperatorIds: ['op-sera'], featuredRarity5Ids: ['op-sera', 'op-croissant'], featuredRarity6Ids: [],
+    rateUpOperatorIds: ['op-sera', 'op-croissant'],
+    featuredRarity2Ids: ['op-croissant'],
+    featuredRarity3Ids: ['op-sera'],
     accentColor: '#38BDF8',
   },
   {
     id: 'banner-cayenne-up', name: '赤焰秘酱 · 炽刃试菜', subtitle: '绯椒·炙刃 限时概率提升',
-    description: '可使用卡池解锁券提前开启。香辛炽邦流亡主厨「绯椒·炙刃」占当期 UP 50%，破甲灼烧特化。',
+    description: '可使用卡池解锁券开启。★3 精英「绯椒·炙刃」占当期 ★3 出率 50%（歪后下个 ★3 必中）。',
     poolType: 'rate_up', unlockTicketCost: 1, singlePullCost: 180, tenPullCost: 1800,
-    rateUpOperatorIds: ['op-cayenne'], featuredRarity5Ids: ['op-cayenne', 'op-blueberry'], featuredRarity6Ids: [],
+    rateUpOperatorIds: ['op-cayenne', 'op-blueberry'],
+    featuredRarity2Ids: ['op-blueberry'],
+    featuredRarity3Ids: ['op-cayenne'],
     accentColor: '#F87171',
   },
 ];
@@ -52,8 +62,7 @@ export function resolveRecruitableOperator(id: string, catalog: OperatorDef[] = 
   if (operator) return isPlayableOperator(operator) ? operator : undefined;
   const name = SPECIAL_NAMES.get(id);
   if (!name) return undefined;
-  // Reuse the two-skill starter template to initialize growth before the chapter catalog is present.
-  return { ...OPERATORS[0], id, name, codename: name, title: '', rarity: 5 };
+  return { ...OPERATORS[0], id, name, codename: name, title: '', rarity: 3 };
 }
 
 function listPlayableOperators(banner: GachaBannerDef, catalog: OperatorDef[]): OperatorDef[] {
@@ -96,7 +105,15 @@ export function createDefaultGachaRegistry(): GachaRegistry {
 export const defaultGachaRegistry = createDefaultGachaRegistry();
 
 function defaultBannerState(): GachaBannerState {
-  return { unlocked: true, pullsSinceFiveStar: 0, pullsSinceSixStar: 0, guaranteedFeaturedNext: false, totalPulls: 0 };
+  return {
+    unlocked: true,
+    pullsSinceTwoStar: 0,
+    pullsSinceThreeStar: 0,
+    pullsSinceFiveStar: 0,
+    pullsSinceSixStar: 0,
+    guaranteedFeaturedNext: false,
+    totalPulls: 0,
+  };
 }
 
 type SaveTransaction = { ok: true; nextSave: GameSaveData } | { ok: false; reason: string };
@@ -123,13 +140,37 @@ export function unlockBanner(bannerId: string, save: GameSaveData, registry = de
   };
 }
 
-type Rarity = GachaPullRecord['rarity'];
-const RARITIES = [3, 4, 5, 6] as const;
-const DUPLICATE_REFUNDS = { 3: 20, 4: 40, 5: 80, 6: 150 };
-const OVERFLOW_SPARK = { 3: 5, 4: 12, 5: 30, 6: 60 };
+type Rarity = OperatorRarity;
+const RARITIES: readonly Rarity[] = [1, 2, 3];
+const DUPLICATE_REFUNDS: Record<Rarity, number> = { 1: 15, 2: 45, 3: 150 };
+const OVERFLOW_SPARK: Record<Rarity, number> = { 1: 4, 2: 15, 3: 60 };
+const BASE_TIER_WEIGHTS: Record<Rarity, number> = {
+  3: 0.04,
+  2: 0.36,
+  1: 0.60,
+};
 
 function getRarity(operator: OperatorDef): Rarity {
-  return operator.rarity ?? 5;
+  const r = operator.rarity ?? 2;
+  if (r <= 1) return 1;
+  if (r >= 3) return 3;
+  return 2;
+}
+
+function getBannerFeaturedSet(banner: GachaBannerDef): Set<string> {
+  return new Set([
+    ...banner.rateUpOperatorIds,
+    ...(banner.featuredRarity3Ids ?? []),
+    ...(banner.featuredRarity2Ids ?? []),
+    ...(banner.featuredRarity6Ids ?? []),
+    ...(banner.featuredRarity5Ids ?? []),
+  ]);
+}
+
+function resolveNearestTier(rolledRarity: Rarity, eligibleRarities: Rarity[]): Rarity {
+  return eligibleRarities.reduce((best, tier) =>
+    Math.abs(tier - rolledRarity) <= Math.abs(best - rolledRarity) ? tier : best,
+  );
 }
 
 /** Apply operator copies to an isolated transaction save shared by the shop and gacha. */
@@ -152,18 +193,133 @@ export function grantOperatorCopy(save: GameSaveData, operator: OperatorDef, cop
   return { isNew, convertedPotential: potentialGains > 0, refundedTokens };
 }
 
-function rollRarity(state: GachaBannerState, guaranteeFour: boolean, rng: () => number): Rarity {
-  if (state.pullsSinceSixStar >= 39) return 6;
-  const sixStarRate = Math.min(1, 0.04 + 0.06 * Math.max(0, state.pullsSinceSixStar - 24));
+function rollRarity(
+  pullsSinceThreeStar: number,
+  pullsSinceTwoStar: number,
+  guaranteeTwoOrHigher: boolean,
+  rng: () => number,
+): Rarity {
+  if (pullsSinceThreeStar >= 39) return 3;
+  const threeStarRate = Math.min(1, BASE_TIER_WEIGHTS[3] + 0.06 * Math.max(0, pullsSinceThreeStar - 24));
   const roll = rng();
-  if (roll < sixStarRate) return 6;
-  if (state.pullsSinceFiveStar >= 10 || roll < sixStarRate + 0.1) return 5;
-  if (guaranteeFour || roll < sixStarRate + 0.46) return 4;
-  return 3;
+  if (roll < threeStarRate) return 3;
+  if (guaranteeTwoOrHigher || pullsSinceTwoStar >= 9 || roll < threeStarRate + BASE_TIER_WEIGHTS[2]) return 2;
+  return 1;
 }
 
 function pickOperator(pool: OperatorDef[], rng: () => number): OperatorDef {
   return pool.length === 1 ? pool[0] : pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+}
+
+export interface BannerOperatorOdd {
+  operator: OperatorDef;
+  rarity: Rarity;
+  isRateUp: boolean;
+  ratePct: number;
+}
+
+export interface BannerTierSummary {
+  rarity: Rarity;
+  label: string;
+  ratePct: number;
+  inPool: boolean;
+}
+
+export interface BannerOddsSummary {
+  tierSummary: BannerTierSummary[];
+  operatorOdds: BannerOperatorOdd[];
+  threeStarRatePct: number;
+  rateUpWithinTierPct: number;
+}
+
+const RARITY_TIER_LABELS: Record<Rarity, string> = {
+  3: '★3 精英干员',
+  2: '★2 中坚干员',
+  1: '★1 基础干员',
+};
+
+/**
+ * Computes transparent base single-pull probability distributions for all operators in a banner,
+ * mirroring `rollGacha` tier fallback and 50% featured rate-up splits.
+ */
+export function computeBannerOdds(
+  banner: GachaBannerDef,
+  operatorCatalog: OperatorDef[] = OPERATORS,
+  state?: GachaBannerState,
+): BannerOddsSummary {
+  const pool = listPlayableOperators(banner, operatorCatalog);
+  const byRarity = new Map<Rarity, OperatorDef[]>([
+    [3, pool.filter((op) => getRarity(op) === 3)],
+    [2, pool.filter((op) => getRarity(op) === 2)],
+    [1, pool.filter((op) => getRarity(op) === 1)],
+  ]);
+  const available = ([3, 2, 1] as const).filter((r) => (byRarity.get(r)?.length ?? 0) > 0);
+
+  const threeMisses = state ? (state.pullsSinceThreeStar ?? state.pullsSinceSixStar ?? 0) : 0;
+  const currentThreeRate = threeMisses >= 39
+    ? 1
+    : Math.min(1, BASE_TIER_WEIGHTS[3] + 0.06 * Math.max(0, threeMisses - 24));
+  const twoBaseRate = Math.max(0, Math.min(BASE_TIER_WEIGHTS[2], 1 - currentThreeRate));
+  const oneBaseRate = Math.max(0, 1 - currentThreeRate - twoBaseRate);
+  const rollTierRates: Record<Rarity, number> = { 3: currentThreeRate, 2: twoBaseRate, 1: oneBaseRate };
+
+  const effectiveTierProbs: Record<Rarity, number> = { 1: 0, 2: 0, 3: 0 };
+  if (available.length > 0) {
+    for (const rolled of RARITIES) {
+      const target = resolveNearestTier(rolled, available);
+      effectiveTierProbs[target] += rollTierRates[rolled];
+    }
+  }
+
+  const featuredSet = getBannerFeaturedSet(banner);
+  const operatorOdds: BannerOperatorOdd[] = [];
+
+  for (const r of [3, 2, 1] as const) {
+    const ops = byRarity.get(r) ?? [];
+    if (ops.length === 0) continue;
+    const tierProb = effectiveTierProbs[r];
+    const featuredOps = ops.filter((op) => featuredSet.has(op.id));
+    const regularOps = ops.filter((op) => !featuredSet.has(op.id));
+    const applyUpSplit = banner.poolType === 'rate_up' && featuredOps.length > 0 && regularOps.length > 0;
+
+    for (const op of ops) {
+      const isRateUp = featuredSet.has(op.id);
+      let opProb: number;
+      if (applyUpSplit) {
+        opProb = isRateUp
+          ? (tierProb * 0.5) / featuredOps.length
+          : (tierProb * 0.5) / regularOps.length;
+      } else {
+        opProb = tierProb / ops.length;
+      }
+      operatorOdds.push({
+        operator: op,
+        rarity: r,
+        isRateUp,
+        ratePct: Number((opProb * 100).toFixed(2)),
+      });
+    }
+  }
+
+  operatorOdds.sort((a, b) => {
+    if (a.rarity !== b.rarity) return b.rarity - a.rarity;
+    if (a.isRateUp !== b.isRateUp) return a.isRateUp ? -1 : 1;
+    return b.ratePct - a.ratePct;
+  });
+
+  const tierSummary: BannerTierSummary[] = ([3, 2, 1] as const).map((r) => ({
+    rarity: r,
+    label: RARITY_TIER_LABELS[r],
+    ratePct: Number((effectiveTierProbs[r] * 100).toFixed(2)),
+    inPool: (byRarity.get(r)?.length ?? 0) > 0,
+  }));
+
+  return {
+    tierSummary,
+    operatorOdds,
+    threeStarRatePct: Number((effectiveTierProbs[3] * 100).toFixed(2)),
+    rateUpWithinTierPct: banner.poolType === 'rate_up' ? 50 : 0,
+  };
 }
 
 export function rollGacha({ banner, save, count, operatorCatalog = OPERATORS, rng = Math.random, now = Date.now() }: {
@@ -181,55 +337,74 @@ export function rollGacha({ banner, save, count, operatorCatalog = OPERATORS, rn
   if (pool.length === 0) return { ok: false, reason: 'Banner has no playable operators.' };
 
   const byRarity = RARITIES.map((rarity) => pool.filter((operator) => getRarity(operator) === rarity));
-  const availableRarities = RARITIES.filter((rarity) => byRarity[rarity - 3].length);
-  const rateUp = pool.filter(({ id }) => banner.rateUpOperatorIds.includes(id));
-  const featuredRarity = rateUp.reduce((top, operator) => Math.max(top, getRarity(operator)), 4);
-  const state = { ...defaultBannerState(), ...save.bannerStates[banner.id], unlocked: true };
+  const availableRarities = RARITIES.filter((rarity) => byRarity[rarity - 1].length);
+  const featuredSet = getBannerFeaturedSet(banner);
+  const topRateUpOps = pool.filter(({ id }) => banner.rateUpOperatorIds.includes(id));
+  const topFeaturedRarity = topRateUpOps.reduce<Rarity>((top, op) => Math.max(top, getRarity(op)) as Rarity, 2);
+
+  const rawState = save.bannerStates[banner.id];
+  const state: GachaBannerState = {
+    ...defaultBannerState(),
+    ...rawState,
+    pullsSinceTwoStar: rawState?.pullsSinceTwoStar ?? rawState?.pullsSinceFiveStar ?? 0,
+    pullsSinceThreeStar: rawState?.pullsSinceThreeStar ?? rawState?.pullsSinceSixStar ?? 0,
+    unlocked: true,
+  };
   const nextSave = { ...save, progressionTokens: save.progressionTokens - spentTokens };
   const result: GachaPullResult = { records: [], spentTokens, refundedTokens: 0, gainedSparkTokens: 0, bonusMaterials: {} };
 
   for (let index = 0; index < count; index++) {
-    const guaranteeFour = index === 9 && result.records.every(({ rarity }) => rarity < 4);
-    const rolledRarity = rollRarity(state, guaranteeFour, rng);
-    const eligibleRarities = guaranteeFour && availableRarities.some((tier) => tier >= 4)
-      ? availableRarities.filter((tier) => tier >= 4) : availableRarities;
-    // Use the nearest available tier, preferring the higher tier when distances match.
-    const rarity = eligibleRarities.reduce((best, tier) =>
-      Math.abs(tier - rolledRarity) <= Math.abs(best - rolledRarity) ? tier : best,
-    );
-    let candidates = byRarity[rarity - 3];
-    if (banner.poolType === 'rate_up' && rarity >= 5 && rarity === featuredRarity) {
-      const featured = rateUp.filter((operator) => getRarity(operator) === rarity);
-      const offBanner = candidates.filter(({ id }) => !banner.rateUpOperatorIds.includes(id));
-      const hitsFeatured = state.guaranteedFeaturedNext || offBanner.length === 0 || rng() < 0.5;
-      candidates = hitsFeatured ? featured : offBanner;
-      state.guaranteedFeaturedNext = !hitsFeatured;
-    } else if (rolledRarity === 6 && rarity === 5) {
-      const featured = candidates.filter(({ id }) => banner.featuredRarity5Ids.includes(id));
-      if (featured.length) candidates = featured;
-    }
-    if (banner.poolType === 'standard' && !banner.operatorPoolIds) {
-      const regular = candidates.filter(({ id }) => !SPECIAL_NAMES.has(id));
-      const special = candidates.filter(({ id }) => SPECIAL_NAMES.has(id));
-      if (regular.length && special.length) candidates = rng() < 0.1 ? special : regular;
+    const guaranteeTwo = index === 9 && result.records.every(({ rarity }) => rarity < 2);
+    const twoMisses = state.pullsSinceTwoStar ?? state.pullsSinceFiveStar;
+    const threeMisses = state.pullsSinceThreeStar ?? state.pullsSinceSixStar;
+    const rolledRarity = rollRarity(threeMisses, twoMisses, guaranteeTwo, rng);
+    const eligibleRarities = guaranteeTwo && availableRarities.some((tier) => tier >= 2)
+      ? availableRarities.filter((tier) => tier >= 2)
+      : availableRarities;
+    const rarity = resolveNearestTier(rolledRarity, eligibleRarities);
+
+    let candidates = byRarity[rarity - 1];
+    if (banner.poolType === 'rate_up') {
+      const featured = candidates.filter((op) => featuredSet.has(op.id));
+      const offBanner = candidates.filter((op) => !featuredSet.has(op.id));
+      if (featured.length > 0 && offBanner.length > 0) {
+        if (rarity === topFeaturedRarity) {
+          const hitsFeatured = state.guaranteedFeaturedNext || rng() < 0.5;
+          candidates = hitsFeatured ? featured : offBanner;
+          state.guaranteedFeaturedNext = !hitsFeatured;
+        } else {
+          candidates = rng() < 0.5 ? featured : offBanner;
+        }
+      }
     }
 
     const operator = pickOperator(candidates, rng);
     const copy = grantOperatorCopy(nextSave, operator);
     const overflow = !copy.isNew && !copy.convertedPotential;
     const overflowSparkTokens = overflow ? OVERFLOW_SPARK[rarity] : 0;
-    if (overflow && rarity >= 5) {
-      const materialId = rarity === 5 ? 'elite-badge-1' : 'module-block';
+    if (overflow && rarity >= 2) {
+      const materialId = rarity === 2 ? 'elite-badge-1' : 'module-block';
       result.bonusMaterials[materialId] = (result.bonusMaterials[materialId] ?? 0) + 1;
     }
+
     state.totalPulls++;
-    state.pullsSinceFiveStar = rarity >= 5 ? 0 : state.pullsSinceFiveStar + 1;
-    state.pullsSinceSixStar = rarity === 6 || rolledRarity === 6 ? 0 : state.pullsSinceSixStar + 1;
+    const nextTwoMisses = rarity >= 2 ? 0 : twoMisses + 1;
+    const nextThreeMisses = rarity === 3 || rolledRarity === 3 ? 0 : threeMisses + 1;
+    state.pullsSinceTwoStar = nextTwoMisses;
+    state.pullsSinceThreeStar = nextThreeMisses;
+    state.pullsSinceFiveStar = nextTwoMisses;
+    state.pullsSinceSixStar = nextThreeMisses;
+
     result.refundedTokens += copy.refundedTokens;
     result.gainedSparkTokens += overflowSparkTokens;
     result.records.push({
-      id: `${banner.id}:${now}:${state.totalPulls}`, timestamp: now, bannerId: banner.id,
-      operatorId: operator.id, rarity, ...copy, overflowSparkTokens,
+      id: `${banner.id}:${now}:${state.totalPulls}`,
+      timestamp: now,
+      bannerId: banner.id,
+      operatorId: operator.id,
+      rarity,
+      ...copy,
+      overflowSparkTokens,
     });
   }
 

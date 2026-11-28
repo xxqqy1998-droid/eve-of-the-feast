@@ -1,9 +1,39 @@
 import type { StatKey, StatModifier } from '../core/StatPipeline';
 import type { BattleSquadMember } from '../core/types';
 import type { GameSaveData } from './saveStore';
-import type { OperatorDef, OperatorGrowthState, SkillDef } from './types';
+import type {
+  OperatorDef,
+  OperatorGrowthState,
+  OperatorRarity,
+  SkillDef,
+  TalentDef,
+} from './types';
 
+export const LEVEL_CAPS_BY_RARITY: Record<
+  OperatorRarity,
+  readonly [number, number] | readonly [number, number, number]
+> = {
+  1: [40, 60],
+  2: [45, 60, 70],
+  3: [50, 80, 90],
+};
 export const MAX_LEVEL_BY_ELITE = [50, 80, 90] as const;
+export const MAX_ELITE_BY_RARITY: Record<OperatorRarity, 1 | 2> = {
+  1: 1,
+  2: 2,
+  3: 2,
+};
+export const MAX_SKILL_SLOTS_BY_RARITY: Record<OperatorRarity, number> = {
+  1: 1,
+  2: 2,
+  3: 3,
+};
+export const MAX_TALENTS_BY_RARITY: Record<OperatorRarity, number> = {
+  1: 1,
+  2: 1,
+  3: 2,
+};
+
 export const MAX_TRUST = 200;
 export const MAX_OPERATOR_SKILL_SLOTS = 3;
 const MAX_SKILL_LEVEL = 7;
@@ -11,8 +41,28 @@ const MAX_UPGRADE_TIER = 3;
 
 type Elite = OperatorGrowthState['elite'];
 
+export function getOperatorRarity(op: OperatorDef): OperatorRarity {
+  return op.rarity ?? 2;
+}
+
+export function getOperatorEliteMax(op: OperatorDef): 1 | 2 {
+  return op.eliteMax ?? MAX_ELITE_BY_RARITY[getOperatorRarity(op)];
+}
+
+export function getMaxSkillSlotsForOperator(op: OperatorDef): number {
+  return MAX_SKILL_SLOTS_BY_RARITY[getOperatorRarity(op)];
+}
+
+export function getMaxTalentsForOperator(op: OperatorDef): number {
+  return MAX_TALENTS_BY_RARITY[getOperatorRarity(op)];
+}
+
 export function getLevelCap(op: OperatorDef, elite: Elite): number {
-  return op.growth?.maxLevelByElite?.[elite] ?? MAX_LEVEL_BY_ELITE[elite];
+  if (op.growth?.maxLevelByElite?.[elite] !== undefined) {
+    return op.growth.maxLevelByElite[elite];
+  }
+  const caps = LEVEL_CAPS_BY_RARITY[getOperatorRarity(op)];
+  return caps[elite] ?? caps[caps.length - 1];
 }
 
 /** Max simultaneously equipped active skills in combat (E0/E1 = 1, E2 = 2). */
@@ -20,14 +70,21 @@ export function getUnlockedSkillSlots(elite: Elite): number {
   return elite === 2 ? 2 : 1;
 }
 
-/** Whether a skill slot index (0=S1, 1=S2, 2=S3) is unlocked at a given elite tier. */
-export function isSkillUnlockedForElite(elite: Elite, skillIndex: number): boolean {
-  return Number.isInteger(skillIndex) && skillIndex >= 0 && skillIndex <= elite;
+/** Whether a skill slot index (0=S1, 1=S2, 2=S3) is unlocked at a given elite tier & rarity cap. */
+export function isSkillUnlockedForElite(elite: Elite, skillIndex: number, op?: OperatorDef): boolean {
+  const maxForOp = op ? getMaxSkillSlotsForOperator(op) : MAX_OPERATOR_SKILL_SLOTS;
+  return Number.isInteger(skillIndex) && skillIndex >= 0 && skillIndex < maxForOp && skillIndex <= elite;
 }
 
-/** Number of unlocked skill slots out of MAX_OPERATOR_SKILL_SLOTS (E0=1, E1=2, E2=3). */
-export function getUnlockedSkillCount(elite: Elite, maxSlots = MAX_OPERATOR_SKILL_SLOTS): number {
-  return Math.max(1, Math.min(maxSlots, MAX_OPERATOR_SKILL_SLOTS, elite + 1));
+/** Number of unlocked skill slots (1★=1, 2★=1..2, 3★=1..3). */
+export function getUnlockedSkillCount(elite: Elite, maxSlots?: number, op?: OperatorDef): number {
+  const opLimit = op ? getMaxSkillSlotsForOperator(op) : MAX_OPERATOR_SKILL_SLOTS;
+  const ceiling = Math.min(maxSlots ?? opLimit, opLimit, MAX_OPERATOR_SKILL_SLOTS);
+  return Math.max(1, Math.min(ceiling, elite + 1));
+}
+
+export function getUnlockedTalents(op: OperatorDef, elite: Elite): TalentDef[] {
+  return (op.talents ?? []).filter((talent) => elite >= talent.unlockElite);
 }
 
 export function createDefaultOperatorGrowth(op: OperatorDef): OperatorGrowthState {
@@ -55,7 +112,7 @@ export function levelUpOperator(
 }
 
 export function promoteOperator(op: OperatorDef, growth: OperatorGrowthState): OperatorGrowthState | null {
-  if (growth.elite >= (op.eliteMax ?? 2) || growth.level !== getLevelCap(op, growth.elite)) return null;
+  if (growth.elite >= getOperatorEliteMax(op) || growth.level !== getLevelCap(op, growth.elite)) return null;
   return { ...growth, elite: growth.elite === 0 ? 1 : 2, level: 1 };
 }
 
@@ -65,7 +122,7 @@ function hasSkill(op: OperatorDef, index: number): boolean {
 
 export function rankUpSkill(op: OperatorDef, growth: OperatorGrowthState, index: number): OperatorGrowthState | null {
   const rank = growth.skillLevels[index] ?? 1;
-  if (!hasSkill(op, index) || !isSkillUnlockedForElite(growth.elite, index) || rank >= MAX_SKILL_LEVEL) {
+  if (!hasSkill(op, index) || !isSkillUnlockedForElite(growth.elite, index, op) || rank >= MAX_SKILL_LEVEL) {
     return null;
   }
   const skillLevels = op.skills.map((_, i) => i === index ? rank + 1 : growth.skillLevels[i] ?? 1);
@@ -74,7 +131,7 @@ export function rankUpSkill(op: OperatorDef, growth: OperatorGrowthState, index:
 
 export function upgradeMastery(op: OperatorDef, growth: OperatorGrowthState, index: number): OperatorGrowthState | null {
   const tier = growth.masteries[index] ?? 0;
-  if (growth.elite !== 2 || !hasSkill(op, index) || !isSkillUnlockedForElite(growth.elite, index) || tier >= MAX_UPGRADE_TIER) {
+  if (growth.elite !== 2 || !hasSkill(op, index) || !isSkillUnlockedForElite(growth.elite, index, op) || tier >= MAX_UPGRADE_TIER) {
     return null;
   }
   const masteries = op.skills.map((_, i) => i === index ? tier + 1 : growth.masteries[i] ?? 0);
@@ -111,7 +168,7 @@ export function equipSkills(
   if (
     indices.length > getUnlockedSkillSlots(growth.elite) ||
     new Set(indices).size !== indices.length ||
-    !indices.every((index) => hasSkill(op, index) && isSkillUnlockedForElite(growth.elite, index))
+    !indices.every((index) => hasSkill(op, index) && isSkillUnlockedForElite(growth.elite, index, op))
   ) {
     return null;
   }
@@ -156,13 +213,78 @@ export function buildGrowthModifiers(op: OperatorDef, growth: OperatorGrowthStat
     add('module', '模组', 'def', { additivePct: tier * 0.025 });
   }
 
+  for (const talent of getUnlockedTalents(op, growth.elite)) {
+    const fx = talent.effects;
+    if (!fx) continue;
+    const pushTalent = (stat: StatKey, values: Pick<StatModifier, 'flat' | 'additivePct'>) => {
+      if (values.flat || values.additivePct) {
+        modifiers.push({
+          id: `growth:${op.id}:talent:${talent.id}:${stat}`,
+          sourceKind: 'talent',
+          sourceLabel: talent.name,
+          stat,
+          ...values,
+        });
+      }
+    };
+    if (fx.maxHpPct) pushTalent('maxHp', { additivePct: fx.maxHpPct });
+    if (fx.atkPct) pushTalent('atk', { additivePct: fx.atkPct });
+    if (fx.defPct) pushTalent('def', { additivePct: fx.defPct });
+    if (fx.resFlat) pushTalent('res', { flat: fx.resFlat });
+    if (fx.aspdBonus) pushTalent('aspd', { flat: fx.aspdBonus });
+    if (fx.blockCountFlat) pushTalent('blockCount', { flat: fx.blockCountFlat });
+    if (fx.costFlat) pushTalent('cost', { flat: fx.costFlat });
+    if (fx.redeployTimePct) pushTalent('redeployTime', { additivePct: fx.redeployTimePct });
+  }
+
   return modifiers;
 }
 
-function scaleSkill(skill: SkillDef, rank: number, mastery: number): SkillDef {
-  const spDiscount = (rank - 1) * 0.025 + mastery * 0.05;
-  const maxSp = skill.maxSp - Math.floor(skill.maxSp * spDiscount);
-  return { ...structuredClone(skill), maxSp, initSp: Math.min(skill.initSp, maxSp) };
+export function scaleSkill(skill: SkillDef, rank: number, mastery: number): SkillDef {
+  const safeRank = Math.max(1, Math.min(MAX_SKILL_LEVEL, Math.floor(rank)));
+  const safeMastery = Math.max(0, Math.min(MAX_UPGRADE_TIER, Math.floor(mastery)));
+  const spDiscount = (safeRank - 1) * 0.025 + safeMastery * 0.05;
+  const maxSp = Math.max(1, skill.maxSp - Math.floor(skill.maxSp * spDiscount));
+  const cloned = structuredClone(skill);
+
+  if (safeRank > 1 || safeMastery > 0) {
+    const powerScale = 1 + (safeRank - 1) * 0.03 + safeMastery * 0.06;
+    const fx = cloned.effects;
+    if (fx.atkMultiplier && fx.atkMultiplier > 1) {
+      fx.atkMultiplier = Number((1 + (fx.atkMultiplier - 1) * powerScale).toFixed(2));
+    }
+    if (fx.defMultiplier && fx.defMultiplier > 1) {
+      fx.defMultiplier = Number((1 + (fx.defMultiplier - 1) * powerScale).toFixed(2));
+    }
+    if (fx.aspdBonus) {
+      fx.aspdBonus = Math.round(fx.aspdBonus * powerScale);
+    }
+    if (fx.instantCostGain) {
+      fx.instantCostGain = Math.round(
+        fx.instantCostGain * (1 + (safeRank - 1) * 0.02 + safeMastery * 0.05),
+      );
+    }
+    if (fx.instantShield) {
+      fx.instantShield = Math.round(fx.instantShield * powerScale);
+    }
+    if (fx.selfBuff?.effects) {
+      const sbe = fx.selfBuff.effects;
+      if (sbe.atkMultiplier && sbe.atkMultiplier > 1) {
+        sbe.atkMultiplier = Number((1 + (sbe.atkMultiplier - 1) * powerScale).toFixed(2));
+      }
+      if (sbe.defMultiplier && sbe.defMultiplier > 1) {
+        sbe.defMultiplier = Number((1 + (sbe.defMultiplier - 1) * powerScale).toFixed(2));
+      }
+      if (sbe.aspdBonus) sbe.aspdBonus = Math.round(sbe.aspdBonus * powerScale);
+      if (sbe.shieldAmount) sbe.shieldAmount = Math.round(sbe.shieldAmount * powerScale);
+      if (sbe.hotPerSec) sbe.hotPerSec = Math.round(sbe.hotPerSec * powerScale);
+    }
+    if (fx.onHitBuff?.effects?.dotPerSec) {
+      fx.onHitBuff.effects.dotPerSec = Math.round(fx.onHitBuff.effects.dotPerSec * powerScale);
+    }
+  }
+
+  return { ...cloned, maxSp, initSp: Math.min(skill.initSp, maxSp) };
 }
 
 export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthState): BattleSquadMember {

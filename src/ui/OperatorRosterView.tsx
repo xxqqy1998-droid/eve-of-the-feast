@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Backpack,
+  Bug,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { UI_ICONS, UI_MATERIAL_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
+import { ENABLE_DEV_GM } from '../config/devFlags';
 import { computeOperatorStats, type StatModifier, type StatTone } from '../core/StatPipeline';
 import { getArchetype } from '../data/archetypes';
 import {
@@ -34,17 +36,15 @@ import {
   buildGrowthModifiers,
   createDefaultOperatorGrowth,
   getLevelCap,
-  getMasteryMaterialCost,
+  getMaxSkillSlotsForOperator,
+  getOperatorEliteMax,
+  getOperatorRarity,
   getPromoteMaterialCost,
-  getSkillRankMaterialCost,
   getUnlockedSkillCount,
   getUnlockedSkillSlots,
   isSkillUnlockedForElite,
-  MAX_OPERATOR_SKILL_SLOTS,
   MAX_TRUST,
   performEquipSkills,
-  performSkillMastery,
-  performSkillRankUp,
 } from '../data/progression';
 import { loadSaveData, type GameSaveData } from '../data/saveStore';
 import type {
@@ -54,10 +54,12 @@ import type {
   VoiceLanguage,
   VoiceLineSlot,
 } from '../data/types';
+import { GmDebugModal } from './GmDebugModal';
 import { OperatorAvatar } from './OperatorAvatar';
 import {
   OperatorLevelModal,
   OperatorModuleModal,
+  OperatorSkillUpgradeModal,
   OperatorTrustModal,
 } from './OperatorGrowthModals';
 import { OperatorPortrait } from './OperatorPortrait';
@@ -105,7 +107,7 @@ const POTENTIAL_PERKS = [
 ];
 
 type PortraitSelection = PortraitStageKey | `skin:${string}`;
-type ActiveModal = 'level' | 'trust' | 'module' | 'warehouse' | null;
+type ActiveModal = 'level' | 'trust' | 'module' | 'warehouse' | 'gm' | null;
 
 function resolvePreviewTone(
   restVal: number,
@@ -179,6 +181,7 @@ export function OperatorRosterView({
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
   const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
   const [previewSkillIndex, setPreviewSkillIndex] = useState<number | null>(null);
+  const [upgradeSkillIndex, setUpgradeSkillIndex] = useState<number | null>(null);
   const [showPipelinePanel, setShowPipelinePanel] = useState(false);
   const [showPotentialPopover, setShowPotentialPopover] = useState(false);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
@@ -210,13 +213,15 @@ export function OperatorRosterView({
     () => saveData.operatorGrowth[selected.id] ?? createDefaultOperatorGrowth(selected),
     [saveData.operatorGrowth, selected],
   );
+  const selectedRarity = getOperatorRarity(selected);
+  const eliteMax = getOperatorEliteMax(selected);
   const levelCap = getLevelCap(selected, selectedGrowth.elite);
-  const eliteMax = selected.eliteMax ?? 2;
   const atLevelCap = selectedGrowth.level >= levelCap;
   const canPromoteNow = isOwned && atLevelCap && selectedGrowth.elite < eliteMax;
-  const unlockedSkillCount = getUnlockedSkillCount(selectedGrowth.elite, MAX_OPERATOR_SKILL_SLOTS);
+  const maxSkillSlotsForOp = getMaxSkillSlotsForOperator(selected);
+  const unlockedSkillCount = getUnlockedSkillCount(selectedGrowth.elite, maxSkillSlotsForOp, selected);
   const equippedSkillSlotsCap = getUnlockedSkillSlots(selectedGrowth.elite);
-  const canViewE2Portrait = isOwned && selectedGrowth.elite >= 2;
+  const canViewE2Portrait = isOwned && eliteMax >= 2 && selectedGrowth.elite >= 2;
   const archetype = selected.archetypeId ? getArchetype(selected.archetypeId) : undefined;
 
   const promoCost = getPromoteMaterialCost(selectedGrowth);
@@ -245,9 +250,9 @@ export function OperatorRosterView({
   };
 
   const handleToggleEquipSkill = (skillIdx: number) => {
-    if (!isOwned || !isSkillUnlockedForElite(selectedGrowth.elite, skillIdx)) return;
+    if (!isOwned || !isSkillUnlockedForElite(selectedGrowth.elite, skillIdx, selected)) return;
     const equipped = selectedGrowth.equippedSkillIndices.filter((idx) =>
-      isSkillUnlockedForElite(selectedGrowth.elite, idx),
+      isSkillUnlockedForElite(selectedGrowth.elite, idx, selected),
     );
     let nextIndices: number[];
     if (equipped.includes(skillIdx)) {
@@ -325,7 +330,7 @@ export function OperatorRosterView({
     if (
       previewSkillIndex !== null &&
       isOwned &&
-      isSkillUnlockedForElite(selectedGrowth.elite, previewSkillIndex)
+      isSkillUnlockedForElite(selectedGrowth.elite, previewSkillIndex, selected)
     ) {
       const sk = selected.skills[previewSkillIndex];
       if (sk) {
@@ -433,6 +438,7 @@ export function OperatorRosterView({
   const trustBonusPct = ((selectedGrowth.trust / MAX_TRUST) * 6).toFixed(1);
   const levelProgressPct = Math.round((selectedGrowth.level / Math.max(1, levelCap)) * 100);
   const hasSimulationActive = simulationModifiers.length > 0;
+  const talents = selected.talents ?? [];
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
@@ -465,6 +471,20 @@ export function OperatorRosterView({
         </div>
 
         <div className="flex items-center gap-2">
+          {ENABLE_DEV_GM && (
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playUiClick();
+                setActiveModal('gm');
+              }}
+              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#8B5CF6] bg-[#F5F3FF] px-3 py-1.5 text-xs font-black text-[#5B21B6] shadow-2xs hover:bg-[#EDE9FE]"
+              title="开发者 GM 测试工具（正式封包不保留）"
+            >
+              <Bug className="h-3.5 w-3.5" />
+              <span>GM</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -485,14 +505,18 @@ export function OperatorRosterView({
 
       {/* Main Content */}
       <main className="mx-auto flex w-full max-w-[94rem] flex-1 gap-3.5 overflow-hidden px-4 py-3.5">
-        {/* Left Operator Cards List */}
-        <section className="dessert-scroll-subtle flex w-60 shrink-0 flex-col gap-2 overflow-y-auto pr-1">
+        {/* Left Operator Cards List (with Abstract Class Badge + Trickcal Q-Avatar) */}
+        <section className="dessert-scroll-subtle flex w-62 shrink-0 flex-col gap-2 overflow-y-auto pr-1">
           {filteredOperators.map((op) => {
             const active = op.id === selected.id;
             const opOwned = Boolean(saveData.ownedOperators[op.id]);
             const opGrowth = saveData.operatorGrowth[op.id];
+            const opRarity = getOperatorRarity(op);
             const opArchetype = op.archetypeId ? getArchetype(op.archetypeId) : undefined;
-            const unlockedSlots = opOwned && opGrowth ? getUnlockedSkillCount(opGrowth.elite) : 1;
+            const opMaxSkills = getMaxSkillSlotsForOperator(op);
+            const unlockedSlots =
+              opOwned && opGrowth ? getUnlockedSkillCount(opGrowth.elite, opMaxSkills, op) : 1;
+
             return (
               <button
                 key={op.id}
@@ -521,12 +545,25 @@ export function OperatorRosterView({
                       !opOwned ? 'grayscale-[35%]' : ''
                     }`}
                   />
+                  {/* Quick Visual Class Emblem on Avatar Bottom-Left */}
+                  <span
+                    className="absolute -bottom-1 -left-1 flex h-6 w-6 items-center justify-center rounded-lg border border-[#E2C7A8] bg-[#FFFDF9] p-0.5 shadow-2xs"
+                    title={ROLE_SHORT_LABELS[op.role]}
+                  >
+                    <img
+                      src={getRoleBadgeIcon(op.role)}
+                      alt={ROLE_SHORT_LABELS[op.role]}
+                      className="h-full w-full object-contain"
+                      draggable={false}
+                    />
+                  </span>
                   {!opOwned && (
                     <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white bg-[#64748B] text-white shadow-2xs">
                       <Lock className="h-2.5 w-2.5" />
                     </span>
                   )}
                 </div>
+
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate text-[13px] font-black text-[#4A3728]">{op.name}</span>
@@ -535,6 +572,12 @@ export function OperatorRosterView({
                     </span>
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 truncate text-[10px] font-bold text-[#9A5B25]">
+                    <img
+                      src={getRoleBadgeIcon(op.role)}
+                      alt=""
+                      className="h-3.5 w-3.5 shrink-0 object-contain"
+                      draggable={false}
+                    />
                     <span>{ROLE_SHORT_LABELS[op.role]}</span>
                     {opArchetype && (
                       <>
@@ -548,7 +591,7 @@ export function OperatorRosterView({
                       {opOwned && opGrowth ? `精${opGrowth.elite} Lv.${opGrowth.level}` : '尚未入队'}
                     </span>
                     <span className="tabular-nums text-[9px] text-[#B45309]">
-                      {opOwned ? `${unlockedSlots}/3 技` : `${op.rarity ?? 5}★`}
+                      {'★'.repeat(opRarity)} · {opOwned ? `${unlockedSlots}/${opMaxSkills} 技` : '待获取'}
                     </span>
                   </div>
                 </div>
@@ -561,7 +604,7 @@ export function OperatorRosterView({
         <section className="relative flex flex-1 overflow-hidden rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-br from-[#FFFDF9] via-[#FFF6E9] to-[#FDEBD2] shadow-lg">
           {/* Editorial Background Watermark & Standing Portrait Stage */}
           <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[58%] items-end justify-center overflow-hidden pr-3 pb-1">
-            <div className="pointer-events-none absolute top-14 right-8 select-none text-right font-black tracking-[0.22em] text-[#5C3D2E]/[0.05] text-6xl xl:text-7xl">
+            <div className="pointer-events-none absolute top-14 right-8 select-none text-right text-6xl font-black tracking-[0.22em] text-[#5C3D2E]/[0.05] xl:text-7xl">
               {selected.codename}
             </div>
             <div className="absolute right-10 bottom-6 h-88 w-88 rounded-full bg-gradient-to-t from-[#FAD6A5]/50 via-[#FEF08A]/25 to-transparent blur-2xl" />
@@ -583,14 +626,18 @@ export function OperatorRosterView({
             {(
               [
                 { key: 'e1', label: '初始立绘', locked: false, hint: '查看干员初始立绘' },
-                {
-                  key: 'e2',
-                  label: '精二 · 晋升',
-                  locked: !canViewE2Portrait,
-                  hint: canViewE2Portrait
-                    ? '切换精英二阶立绘'
-                    : '晋升至精英二阶后解锁精二立绘',
-                },
+                ...(eliteMax >= 2
+                  ? [
+                      {
+                        key: 'e2' as PortraitSelection,
+                        label: '精二 · 晋升',
+                        locked: !canViewE2Portrait,
+                        hint: canViewE2Portrait
+                          ? '切换精英二阶立绘'
+                          : '晋升至精英二阶后解锁精二立绘',
+                      },
+                    ]
+                  : []),
                 ...(selected.visual.skins?.map((skin) => ({
                   key: `skin:${skin.id}` as PortraitSelection,
                   label: skin.name,
@@ -660,11 +707,17 @@ export function OperatorRosterView({
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-0.5 text-[#D97706]">
-                      {Array.from({ length: selected.rarity ?? 5 }, (_, idx) => (
-                        <Star key={idx} className="h-3 w-3 fill-[#FACC15] text-[#D97706]" />
+                      {Array.from({ length: selectedRarity }, (_, idx) => (
+                        <Star key={idx} className="h-3.5 w-3.5 fill-[#FACC15] text-[#D97706]" />
                       ))}
                     </span>
-                    <span className="rounded-md bg-[#FDEBD2] px-1.5 py-0.2 text-[10px] font-black text-[#9A5B25]">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#FDEBD2] px-1.5 py-0.2 text-[10px] font-black text-[#9A5B25]">
+                      <img
+                        src={getRoleBadgeIcon(selected.role)}
+                        alt=""
+                        className="h-3.5 w-3.5 object-contain"
+                        draggable={false}
+                      />
                       {ROLE_FULL_LABELS[selected.role]}
                     </span>
                     <span className="rounded-md bg-[#FAF3E8] px-1.5 py-0.2 text-[10px] font-bold text-[#785A43]">
@@ -785,6 +838,47 @@ export function OperatorRosterView({
                   <AttackRangeGrid operator={selected} />
                 </div>
               </div>
+
+              {/* Talents Display Strip (1 Talent at E1 for 1★/2★, 2 Talents E0+E2 for 3★) */}
+              {talents.length > 0 && (
+                <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {talents.map((talent, tIdx) => {
+                    const unlocked = isOwned && selectedGrowth.elite >= talent.unlockElite;
+                    return (
+                      <div
+                        key={talent.id}
+                        className={`rounded-xl border px-2.5 py-1.5 text-[10px] transition ${
+                          unlocked
+                            ? 'border-[#F3D19C] bg-[#FFFBEB]/90 text-[#5C3D2E]'
+                            : 'border-[#E6CDB2]/70 bg-[#FAF4EC]/75 text-[#8C6D56]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 font-black">
+                          <span className="inline-flex items-center gap-1 text-[#9A5B25]">
+                            <Sparkles className="h-3 w-3 text-[#D97706]" />
+                            天赋 {tIdx + 1} · {talent.name}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.2 text-[9px] ${
+                              unlocked
+                                ? 'bg-[#D1FAE5] text-[#065F46]'
+                                : 'inline-flex items-center gap-0.5 bg-[#E2E8F0] text-[#475569]'
+                            }`}
+                          >
+                            {!unlocked && <Lock className="h-2.5 w-2.5" />}
+                            {unlocked
+                              ? '已激活'
+                              : talent.unlockElite === 0
+                                ? '入队激活'
+                                : `精${talent.unlockElite}解锁`}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 font-medium leading-snug">{talent.description}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {!isOwned && (
                 <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-bold text-[#475569]">
@@ -1106,7 +1200,7 @@ export function OperatorRosterView({
               )}
             </div>
 
-            {/* 4. Three-Slot Skills Section (E0=S1, E1=S2, E2=S3 + reserved slot placeholders) */}
+            {/* 4. Rarity-Scoped Skills Section (1★=1, 2★=2, 3★=3) with Preview/Confirm Modal */}
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
@@ -1114,15 +1208,15 @@ export function OperatorRosterView({
                   <span>战斗技能配置</span>
                 </h3>
                 <span className="text-[10px] font-bold text-[#8C6D56]">
-                  已解锁 {isOwned ? unlockedSkillCount : 0}/3 槽 · 出战可装配 {equippedSkillSlotsCap} 槽
+                  已解锁 {isOwned ? unlockedSkillCount : 0}/{maxSkillSlotsForOp} 槽 · 出战可装配 {equippedSkillSlotsCap} 槽
                 </span>
               </div>
 
               <div className="space-y-2">
-                {Array.from({ length: MAX_OPERATOR_SKILL_SLOTS }, (_, idx) => {
+                {Array.from({ length: maxSkillSlotsForOp }, (_, idx) => {
                   const skill = selected.skills[idx];
                   const isSlotUnlocked =
-                    isOwned && isSkillUnlockedForElite(selectedGrowth.elite, idx);
+                    isOwned && isSkillUnlockedForElite(selectedGrowth.elite, idx, selected);
 
                   if (!skill) {
                     const tierReached = isOwned && idx <= selectedGrowth.elite;
@@ -1159,12 +1253,6 @@ export function OperatorRosterView({
                     isSlotUnlocked && selectedGrowth.equippedSkillIndices.includes(idx);
                   const skillRank = selectedGrowth.skillLevels[idx] ?? 1;
                   const masteryTier = selectedGrowth.masteries[idx] ?? 0;
-                  const [rankMatId, rankNeed] = Object.entries(
-                    getSkillRankMaterialCost(skillRank),
-                  )[0];
-                  const rankHave = saveData.materialInventory[rankMatId] ?? 0;
-                  const [mastMatId, mastNeed] = Object.entries(getMasteryMaterialCost())[0];
-                  const mastHave = saveData.materialInventory[mastMatId] ?? 0;
 
                   return (
                     <div
@@ -1266,43 +1354,24 @@ export function OperatorRosterView({
                             >
                               {isEquipped ? '出战携带中 ✓' : '装配至出战槽'}
                             </button>
-                            {skillRank < 7 ? (
-                              <button
-                                type="button"
-                                disabled={rankHave < rankNeed}
-                                onClick={() =>
-                                  runGrowthAction(
-                                    performSkillRankUp(saveData, selected, idx),
-                                    `${skill.name} 升至 Lv.${skillRank + 1}`,
-                                  )
-                                }
-                                className="cursor-pointer rounded-lg border border-[#3B82F6] bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-45"
-                              >
-                                升阶 Lv.{skillRank + 1} ({rankHave}/{rankNeed})
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={
-                                  selectedGrowth.elite < 2 ||
-                                  masteryTier >= 3 ||
-                                  mastHave < mastNeed
-                                }
-                                onClick={() =>
-                                  runGrowthAction(
-                                    performSkillMastery(saveData, selected, idx),
-                                    `${skill.name} 专精 ${masteryTier + 1}`,
-                                  )
-                                }
-                                className="cursor-pointer rounded-lg border border-[#8B5CF6] bg-[#F5F3FF] px-2 py-0.5 text-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-45"
-                              >
-                                {selectedGrowth.elite < 2
-                                  ? '专精需精二'
-                                  : masteryTier >= 3
-                                    ? '已满专三'
-                                    : `专精 ${masteryTier + 1} (${mastHave}/${mastNeed})`}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundManager.playUiClick();
+                                setUpgradeSkillIndex(idx);
+                              }}
+                              className={`cursor-pointer rounded-lg border px-2.5 py-0.5 transition ${
+                                skillRank >= 7
+                                  ? 'border-[#8B5CF6] bg-[#F5F3FF] text-[#5B21B6] hover:bg-[#EDE9FE]'
+                                  : 'border-[#3B82F6] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]'
+                              }`}
+                            >
+                              {skillRank >= 7
+                                ? masteryTier >= 3
+                                  ? '专精已满 · 查看'
+                                  : `专精强化 (${masteryTier}/3)`
+                                : `技能升级 / 效果预览`}
+                            </button>
                           </div>
                         )}
                       </div>
@@ -1319,24 +1388,22 @@ export function OperatorRosterView({
                   <Mic className="h-3.5 w-3.5 text-[#FB7185]" />
                   <span>角色语音</span>
                 </h3>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playUiClick();
-                      onToggleVoiceLanguage();
-                    }}
-                    className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/95 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] hover:border-[#F59E0B]"
-                  >
-                    <img
-                      src={UI_ICONS.voiceLang}
-                      alt=""
-                      className="h-3.5 w-3.5 object-contain"
-                      draggable={false}
-                    />
-                    <span>{voiceLanguage === 'ja' ? '日本語' : '中文'}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    onToggleVoiceLanguage();
+                  }}
+                  className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/95 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] hover:border-[#F59E0B]"
+                >
+                  <img
+                    src={UI_ICONS.voiceLang}
+                    alt=""
+                    className="h-3.5 w-3.5 object-contain"
+                    draggable={false}
+                  />
+                  <span>{voiceLanguage === 'ja' ? '日本語' : '中文'}</span>
+                </button>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {VO_SLOT_META.map(({ slot, label }) => {
@@ -1392,76 +1459,77 @@ export function OperatorRosterView({
               </div>
             </div>
 
-            {/* 6. Bottom Operator Module Showcase (Module Illustration Exhibit Button triggers Modal) */}
-            <div className="border-t border-[#EEDCC5] pt-3.5">
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
-                  <Wrench className="h-3.5 w-3.5 text-[#7C3AED]" />
-                  <span>干员专属模组</span>
-                </h3>
-                <span className="text-[10px] font-bold text-[#6D28D9]">
-                  {selectedGrowth.elite === 2
-                    ? `STAGE ${selectedGrowth.moduleLevel} / 3`
-                    : '精英二阶后开启'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3.5 rounded-2xl border-2 border-[#DDD6FE] bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFFDF9]/95 to-[#FEF3C7]/60 p-3 shadow-xs">
-                {/* Clickable Reserved Module Showcase Picture Button */}
-                <button
-                  type="button"
-                  disabled={!isOwned}
-                  onClick={() => {
-                    soundManager.playUiClick();
-                    setActiveModal('module');
-                  }}
-                  title={isOwned ? '点击打开干员模组激活与升级界面' : '干员入队后开放模组'}
-                  className="dessert-btn-jelly group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/95 p-2 shadow-inner hover:border-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-55"
-                >
-                  <img
-                    src={
-                      selectedGrowth.moduleLevel >= 1
-                        ? UI_MATERIAL_ICONS['module-block-refined']
-                        : UI_MATERIAL_ICONS['module-block']
-                    }
-                    alt={`${selected.name}模组展示图`}
-                    className={`h-13 w-13 object-contain transition-transform duration-200 group-hover:scale-105 ${
-                      selectedGrowth.elite < 2 ? 'opacity-45 grayscale' : ''
-                    }`}
-                    draggable={false}
-                  />
-                  <span className="mt-1 rounded-full bg-[#EDE9FE] px-2 py-0.2 text-[9px] font-black text-[#5B21B6]">
-                    模组展示图 · 点击
+            {/* 6. Bottom Operator Module Showcase (for Elite 2 capable operators) */}
+            {eliteMax >= 2 && (
+              <div className="border-t border-[#EEDCC5] pt-3.5">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
+                    <Wrench className="h-3.5 w-3.5 text-[#7C3AED]" />
+                    <span>干员专属模组</span>
+                  </h3>
+                  <span className="text-[10px] font-bold text-[#6D28D9]">
+                    {selectedGrowth.elite === 2
+                      ? `STAGE ${selectedGrowth.moduleLevel} / 3`
+                      : '精英二阶后开启'}
                   </span>
-                </button>
+                </div>
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-black text-[#4A3728]">
-                      {selected.codename} 特制风味增幅模组
+                <div className="flex items-center gap-3.5 rounded-2xl border-2 border-[#DDD6FE] bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFFDF9]/95 to-[#FEF3C7]/60 p-3 shadow-xs">
+                  <button
+                    type="button"
+                    disabled={!isOwned}
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      setActiveModal('module');
+                    }}
+                    title={isOwned ? '点击打开干员模组激活与升级界面' : '干员入队后开放模组'}
+                    className="dessert-btn-jelly group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/95 p-2 shadow-inner hover:border-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-55"
+                  >
+                    <img
+                      src={
+                        selectedGrowth.moduleLevel >= 1
+                          ? UI_MATERIAL_ICONS['module-block-refined']
+                          : UI_MATERIAL_ICONS['module-block']
+                      }
+                      alt={`${selected.name}模组展示图`}
+                      className={`h-13 w-13 object-contain transition-transform duration-200 group-hover:scale-105 ${
+                        selectedGrowth.elite < 2 ? 'opacity-45 grayscale' : ''
+                      }`}
+                      draggable={false}
+                    />
+                    <span className="mt-1 rounded-full bg-[#EDE9FE] px-2 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                      模组展示图 · 点击
                     </span>
-                    <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                  </button>
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-black text-[#4A3728]">
+                        {selected.codename} 特制风味增幅模组
+                      </span>
+                      <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                        {selectedGrowth.elite < 2
+                          ? '未解锁'
+                          : selectedGrowth.moduleLevel === 0
+                            ? '待激活'
+                            : `Lv.${selectedGrowth.moduleLevel}`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
                       {selectedGrowth.elite < 2
-                        ? '未解锁'
+                        ? '晋升精英二阶后，点击左侧模组展示图即可解锁或精炼升级专属风味模组。'
                         : selectedGrowth.moduleLevel === 0
-                          ? '待激活'
-                          : `Lv.${selectedGrowth.moduleLevel}`}
-                    </span>
+                          ? '精二已达成，点击左侧模组展示图即可激活：每级提供 攻击 +2.5% · 防御 +2.5%。'
+                          : `当前已生效加成：攻击 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}% · 防御 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}%。`}
+                    </p>
                   </div>
-                  <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
-                    {selectedGrowth.elite < 2
-                      ? '晋升精英二阶后，点击左侧模组展示图即可解锁或精炼升级专属风味模组。'
-                      : selectedGrowth.moduleLevel === 0
-                        ? '精二已达成，点击左侧模组展示图即可激活：每级提供 攻击 +2.5% · 防御 +2.5%。'
-                        : `当前已生效加成：攻击 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}% · 防御 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}%。`}
-                  </p>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
-        {/* Far-Right Bespoke Fantasy Patisserie Role Emblem Rail */}
+        {/* Far-Right Simplified Abstract Class Filter Rail */}
         <aside className="dessert-banner-card flex w-19 shrink-0 flex-col items-center gap-2.5 rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/92 px-2 py-3 backdrop-blur-md">
           <div className="pb-0.5 text-center text-[10px] font-black tracking-wider text-[#9A5B25]">
             职业
@@ -1524,7 +1592,7 @@ export function OperatorRosterView({
         </aside>
       </main>
 
-      {/* Focused Modals for Level/Promote, Trust Gift, Module Exhibit & Unified Warehouse */}
+      {/* Modals */}
       <OperatorLevelModal
         isOpen={activeModal === 'level'}
         onClose={() => setActiveModal(null)}
@@ -1553,11 +1621,36 @@ export function OperatorRosterView({
         onApplySave={applySaveUpdate}
       />
 
+      {upgradeSkillIndex !== null && (
+        <OperatorSkillUpgradeModal
+          isOpen
+          onClose={() => setUpgradeSkillIndex(null)}
+          operator={selected}
+          growth={selectedGrowth}
+          skillIndex={upgradeSkillIndex}
+          saveData={saveData}
+          onApplySave={applySaveUpdate}
+          onOpenWarehouse={() => {
+            setUpgradeSkillIndex(null);
+            setActiveModal('warehouse');
+          }}
+        />
+      )}
+
       <WarehouseModal
         isOpen={activeModal === 'warehouse'}
         onClose={() => setActiveModal(null)}
         saveData={saveData}
       />
+
+      {ENABLE_DEV_GM && (
+        <GmDebugModal
+          isOpen={activeModal === 'gm'}
+          onClose={() => setActiveModal(null)}
+          saveData={saveData}
+          onUpdateSave={applySaveUpdate}
+        />
+      )}
     </div>
   );
 }

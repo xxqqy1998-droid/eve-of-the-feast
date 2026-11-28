@@ -14,7 +14,10 @@ import {
   gainTrust,
   getLevelCap,
   getMaxAffordableLevelDelta,
+  getMaxSkillSlotsForOperator,
+  getOperatorEliteMax,
   getUnlockedSkillCount,
+  getUnlockedTalents,
   giveTrustGift,
   isSkillUnlockedForElite,
   levelUpOperator,
@@ -27,6 +30,7 @@ import {
   performTrustGift,
   promoteOperator,
   rankUpSkill,
+  scaleSkill,
   upgradeMastery,
   upgradeModule,
 } from '../progression';
@@ -127,24 +131,32 @@ describe('content registry', () => {
 });
 
 describe('operator progression', () => {
-  it('enforces level, elite, skill, mastery, module, trust, and equipment limits', () => {
+  it('enforces 1-3 star rarity tiers, level caps, talents, skill unlocks, mastery, module, and trust limits', () => {
+    const basicOneStar = { ...croissant, id: 'op-test-1star', rarity: 1 as const, eliteMax: undefined, growth: undefined };
+    expect(getOperatorEliteMax(basicOneStar)).toBe(1);
+    expect([0, 1].map((e) => getLevelCap(basicOneStar, e as 0 | 1))).toEqual([40, 60]);
+    expect(getMaxSkillSlotsForOperator(basicOneStar)).toBe(1);
+
     const e0 = createDefaultOperatorGrowth(croissant);
-    expect([0, 1, 2].map((elite) => getLevelCap(croissant, elite as 0 | 1 | 2))).toEqual([50, 80, 90]);
-    expect(levelUpOperator(croissant, e0, 50)).toBeNull();
+    expect([0, 1, 2].map((elite) => getLevelCap(croissant, elite as 0 | 1 | 2))).toEqual([45, 60, 70]);
+    expect(getMaxSkillSlotsForOperator(croissant)).toBe(2);
+    expect(levelUpOperator(croissant, e0, 45)).toBeNull();
     expect(levelUpOperator(croissant, e0, 1.5)).toBeNull();
     expect(promoteOperator(croissant, e0)).toBeNull();
     expect(upgradeMastery(croissant, e0, 0)).toBeNull();
     expect(upgradeModule(e0)).toBeNull();
     expect(equipSkills(croissant, e0, [0, 1])).toBeNull();
+    expect(getUnlockedTalents(croissant, 0)).toHaveLength(0);
 
-    const e1 = promoteOperator(croissant, levelUpOperator(croissant, e0, 49)!)!;
+    const e1 = promoteOperator(croissant, levelUpOperator(croissant, e0, 44)!)!;
     expect(e1).toMatchObject({ level: 1, elite: 1 });
+    expect(getUnlockedTalents(croissant, 1)).toHaveLength(1);
     expect(equipSkills(croissant, e1, [0, 1])).toBeNull();
-    const e1Max = levelUpOperator(croissant, e1, 79)!;
+    const e1Max = levelUpOperator(croissant, e1, 59)!;
     expect(promoteOperator({ ...croissant, eliteMax: 1 }, e1Max)).toBeNull();
     const e2 = promoteOperator(croissant, e1Max)!;
     expect(e2).toMatchObject({ level: 1, elite: 2 });
-    expect(levelUpOperator(croissant, e2, 90)).toBeNull();
+    expect(levelUpOperator(croissant, e2, 70)).toBeNull();
     expect(isSkillUnlockedForElite(0, 0)).toBe(true);
     expect(isSkillUnlockedForElite(0, 1)).toBe(false);
     expect(isSkillUnlockedForElite(1, 1)).toBe(true);
@@ -167,6 +179,16 @@ describe('operator progression', () => {
     expect(giveTrustGift(e0, 'skill-book-basic')).toBeNull();
     expect(giveTrustGift(gainTrust(e0, 195)!, 'trust-gift')?.trust).toBe(200);
     expect(e0).toEqual(createDefaultOperatorGrowth(croissant));
+
+    // Elite 3-star operator caps, dual talents, and skill scaling
+    const sera = OPERATOR_MAP['op-sera'];
+    expect([0, 1, 2].map((e) => getLevelCap(sera, e as 0 | 1 | 2))).toEqual([50, 80, 90]);
+    expect(getMaxSkillSlotsForOperator(sera)).toBe(3);
+    expect(getUnlockedTalents(sera, 0)).toHaveLength(1);
+    expect(getUnlockedTalents(sera, 2)).toHaveLength(2);
+    const rankedS1 = scaleSkill(croissant.skills[0], 5, 1);
+    expect(rankedS1.maxSp).toBeLessThan(croissant.skills[0].maxSp);
+    expect(rankedS1.effects.atkMultiplier).toBeGreaterThan(croissant.skills[0].effects.atkMultiplier!);
   });
 
   it('passes scaled stats and the selected skill order through battle deployment', () => {
@@ -305,7 +327,7 @@ describe('progression persistence', () => {
     expect(getMaxAffordableLevelDelta(bulkSave, croissant)).toMatchObject({
       maxDelta: 4,
       targetLevel: 6,
-      levelCap: 50,
+      levelCap: 45,
       owned: 4,
     });
     const bulkLvRes = performLevelUp(bulkSave, croissant, 3);
@@ -327,7 +349,7 @@ describe('progression persistence', () => {
       materialInventory: { ...save.materialInventory, 'elite-badge-2': 1 },
       operatorGrowth: {
         ...save.operatorGrowth,
-        [croissant.id]: { ...save.operatorGrowth[croissant.id], elite: 1 as const, level: 80 },
+        [croissant.id]: { ...save.operatorGrowth[croissant.id], elite: 1 as const, level: 60 },
       },
     };
     const promoRes = performPromote(readyForPromote, croissant);

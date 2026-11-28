@@ -4,9 +4,17 @@ import {
   normalizeKeybindings,
   type BattleKeybindings,
 } from './keybindings';
-import { OPERATORS } from './operators';
+import { OPERATOR_MAP, OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
-import type { GachaBannerState, GachaPullRecord, OperatorDef, OperatorGrowthState, StageDef, VoiceLanguage } from './types';
+import type {
+  GachaBannerState,
+  GachaPullRecord,
+  OperatorDef,
+  OperatorGrowthState,
+  OperatorRarity,
+  StageDef,
+  VoiceLanguage,
+} from './types';
 import {
   DEFAULT_HOME_WALLPAPER_ID,
   normalizeHomeWallpaperId,
@@ -96,13 +104,30 @@ function isBannerState(value: unknown): value is GachaBannerState {
     isQuantity(state.pullsSinceFiveStar) && isQuantity(state.pullsSinceSixStar) && isQuantity(state.totalPulls);
 }
 
+function normalizePullRarity(rawRarity: unknown, operatorId: string): OperatorRarity {
+  if (rawRarity === 1 || rawRarity === 2 || rawRarity === 3) return rawRarity;
+  const known = OPERATOR_MAP[operatorId]?.rarity;
+  if (known === 1 || known === 2 || known === 3) return known;
+  if (rawRarity === 6) return 3;
+  if (rawRarity === 4 || rawRarity === 5) return 2;
+  return 1;
+}
+
 function isPullRecord(value: unknown): value is GachaPullRecord {
   const record = readRecord(value);
   return typeof record.id === 'string' && typeof record.bannerId === 'string' && typeof record.operatorId === 'string' &&
     typeof record.timestamp === 'number' && Number.isFinite(record.timestamp) &&
-    (record.rarity === 3 || record.rarity === 4 || record.rarity === 5 || record.rarity === 6) &&
+    (record.rarity === 1 || record.rarity === 2 || record.rarity === 3 ||
+      record.rarity === 4 || record.rarity === 5 || record.rarity === 6) &&
     isBoolean(record.isNew) && isBoolean(record.convertedPotential) &&
     isQuantity(record.refundedTokens) && isQuantity(record.overflowSparkTokens);
+}
+
+function normalizePullRecord(record: GachaPullRecord): GachaPullRecord {
+  return {
+    ...record,
+    rarity: normalizePullRarity(record.rarity, record.operatorId),
+  };
 }
 
 function isGrowthState(value: unknown): value is OperatorGrowthState {
@@ -141,7 +166,8 @@ export function loadSaveData(): GameSaveData {
       unlockedBannerIds: Array.isArray(parsed.unlockedBannerIds)
         ? parsed.unlockedBannerIds.filter((id) => typeof id === 'string') : defaults.unlockedBannerIds,
       bannerStates: readTypedRecord(parsed.bannerStates, isBannerState),
-      gachaHistory: Array.isArray(parsed.gachaHistory) ? parsed.gachaHistory.filter(isPullRecord).slice(-200) : [],
+      gachaHistory: Array.isArray(parsed.gachaHistory)
+        ? parsed.gachaHistory.filter(isPullRecord).map(normalizePullRecord).slice(-200) : [],
       shopPurchases: readTypedRecord(parsed.shopPurchases, isQuantity),
       customStages: Array.isArray(parsed.customStages)
         ? parsed.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],

@@ -1987,11 +1987,19 @@ export class BattleEngine {
   }
 
   private getOperatorPenetration(op: OperatorInstance): Required<PenetrationSpec> {
+    const member = this.memberMap.get(op.def.id);
+    const effectiveElite = member?.overrides?.elite ?? 2;
+    const talentSpecs = (op.def.talents ?? [])
+      .filter((t) => effectiveElite >= t.unlockElite && t.effects)
+      .map((t) => ({
+        defPenPct: t.effects?.defPenPct,
+        resPenFlat: t.effects?.resPenFlat,
+      }));
     const activeSkillSpecs = op.skills
       .filter((sk) => sk.isActive)
       .map((sk) => sk.def.effects);
     const buffSpecs = op.buffs.map((b) => b.effects);
-    return mergePenetration(op.def, ...activeSkillSpecs, ...buffSpecs);
+    return mergePenetration(op.def, ...talentSpecs, ...activeSkillSpecs, ...buffSpecs);
   }
 
   private getOperatorDodgeChance(op: OperatorInstance, kind: 'physical' | 'arts'): number {

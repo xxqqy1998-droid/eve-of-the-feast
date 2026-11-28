@@ -305,6 +305,29 @@ export type VoiceLineSlot =
   | 'homeTap2'
   | 'homeTap3';
 
+export type OperatorRarity = 1 | 2 | 3;
+
+export interface TalentEffects {
+  maxHpPct?: number;
+  atkPct?: number;
+  defPct?: number;
+  resFlat?: number;
+  aspdBonus?: number;
+  blockCountFlat?: number;
+  costFlat?: number;
+  redeployTimePct?: number;
+  defPenPct?: number;
+  resPenFlat?: number;
+}
+
+export interface TalentDef {
+  id: string;
+  name: string;
+  description: string;
+  unlockElite: 0 | 1 | 2;
+  effects?: TalentEffects;
+}
+
 export interface OperatorDef {
   id: string;
   name: string;
@@ -313,12 +336,14 @@ export interface OperatorDef {
   role: OperatorRole;
   /** Optional Stage 16 archetype template ID */
   archetypeId?: ArchetypeId;
-  /** Optional star rarity (3..6, defaults to 5) */
-  rarity?: 3 | 4 | 5 | 6;
-  /** Optional max promotion tier (1 or 2, defaults to 2) */
+  /** Operator rarity tier (1=Basic, 2=Core, 3=Elite; defaults to 2) */
+  rarity?: OperatorRarity;
+  /** Max promotion tier (1 for 1-star, 2 for 2/3-star; defaults to 2) */
   eliteMax?: 1 | 2;
   /** Optional level/elite scaling curve for Stage 17 progression */
   growth?: OperatorGrowthSpec;
+  /** Operator passive talents unlocked by elite tier */
+  talents?: TalentDef[];
   deployType: DeployTerrain;
   cost: number;
   redeployTime: number;
@@ -591,8 +616,11 @@ export interface GachaBannerDef {
   singlePullCost: number;
   tenPullCost: number;
   rateUpOperatorIds: string[];
-  featuredRarity5Ids: string[];
-  featuredRarity6Ids: string[];
+  featuredRarity2Ids?: string[];
+  featuredRarity3Ids?: string[];
+  /** Legacy fields kept optional for mod backward-compatibility */
+  featuredRarity5Ids?: string[];
+  featuredRarity6Ids?: string[];
   /** Optional subset pool for themed or Mod banners; defaults to full eligible registry */
   operatorPoolIds?: string[];
   bannerPoster?: string;
@@ -602,6 +630,9 @@ export interface GachaBannerDef {
 
 export interface GachaBannerState {
   unlocked: boolean;
+  pullsSinceTwoStar?: number;
+  pullsSinceThreeStar?: number;
+  /** Legacy fields kept optional for save migration compatibility */
   pullsSinceFiveStar: number;
   pullsSinceSixStar: number;
   guaranteedFeaturedNext: boolean;
@@ -613,7 +644,7 @@ export interface GachaPullRecord {
   timestamp: number;
   bannerId: string;
   operatorId: string;
-  rarity: 3 | 4 | 5 | 6;
+  rarity: OperatorRarity;
   isNew: boolean;
   convertedPotential: boolean;
   refundedTokens: number;

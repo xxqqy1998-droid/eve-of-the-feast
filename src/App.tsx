@@ -316,6 +316,7 @@ export function App() {
   return (
     <HomeView
       saveData={saveData}
+      onUpdateSave={handleUpdateSave}
       onGoStages={() => setScreen('stages')}
       onGoOperators={() => setScreen('operators')}
       onGoRigLab={() => setScreen('riglab')}

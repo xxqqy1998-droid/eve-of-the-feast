@@ -9,26 +9,33 @@ import {
   Minus,
   Plus,
   Sparkles,
+  Swords,
   Wrench,
   X,
 } from 'lucide-react';
 import { UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { computeOperatorStats } from '../core/StatPipeline';
+import { SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
 import {
   buildGrowthModifiers,
   getLevelCap,
+  getMasteryMaterialCost,
   getMaxAffordableLevelDelta,
   getModuleMaterialCost,
   getPromoteMaterialCost,
+  getSkillRankMaterialCost,
   levelUpOperator,
   MAX_TRUST,
   performLevelUp,
   performModuleUpgrade,
   performPromote,
+  performSkillMastery,
+  performSkillRankUp,
   performTrustGift,
   promoteOperator,
+  scaleSkill,
   upgradeModule,
 } from '../data/progression';
 import type { GameSaveData } from '../data/saveStore';
@@ -874,6 +881,351 @@ function OperatorModuleModalContent({
                 : `升级模组至 Stage ${growth.moduleLevel + 1}`}
           </button>
         )}
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ─────────────────────────── Skill Upgrade & Mastery Preview Modal ─────────────────────────── */
+
+export interface OperatorSkillUpgradeModalProps extends BaseGrowthModalProps {
+  skillIndex: number;
+}
+
+export function OperatorSkillUpgradeModal({ isOpen, ...rest }: OperatorSkillUpgradeModalProps) {
+  if (!isOpen) return null;
+  return <OperatorSkillUpgradeModalContent {...rest} />;
+}
+
+interface SkillDiffRow {
+  label: string;
+  cur: string;
+  next: string;
+  changed: boolean;
+}
+
+function OperatorSkillUpgradeModalContent({
+  onClose,
+  operator,
+  growth,
+  skillIndex,
+  saveData,
+  onApplySave,
+  onOpenWarehouse,
+}: Omit<OperatorSkillUpgradeModalProps, 'isOpen'>) {
+  useModalEscape(true, onClose);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const skill = operator.skills[skillIndex];
+  if (!skill) return null;
+
+  const rank = growth.skillLevels[skillIndex] ?? 1;
+  const mastery = growth.masteries[skillIndex] ?? 0;
+  const isMasteryPhase = rank >= 7;
+  const isMaxed = isMasteryPhase && mastery >= 3;
+
+  const curScaled = scaleSkill(skill, rank, mastery);
+  const nextRank = isMasteryPhase ? rank : Math.min(7, rank + 1);
+  const nextMastery = isMasteryPhase ? Math.min(3, mastery + 1) : mastery;
+  const nextScaled = isMaxed ? curScaled : scaleSkill(skill, nextRank, nextMastery);
+
+  const [matId, need] = Object.entries(
+    isMasteryPhase ? getMasteryMaterialCost() : getSkillRankMaterialCost(rank),
+  )[0];
+  const have = saveData.materialInventory[matId] ?? 0;
+  const mat = getMaterial(matId);
+  const canConfirm =
+    !isMaxed && have >= need && (!isMasteryPhase || growth.elite >= 2);
+
+  const diffRows: SkillDiffRow[] = [
+    {
+      label: '技力消耗 (Max SP)',
+      cur: `${curScaled.maxSp}`,
+      next: `${nextScaled.maxSp}`,
+      changed: curScaled.maxSp !== nextScaled.maxSp,
+    },
+    {
+      label: '初始技力 (Init SP)',
+      cur: `${curScaled.initSp}`,
+      next: `${nextScaled.initSp}`,
+      changed: curScaled.initSp !== nextScaled.initSp,
+    },
+  ];
+
+  const atkCur = curScaled.effects.atkMultiplier ?? curScaled.effects.selfBuff?.effects.atkMultiplier;
+  const atkNext = nextScaled.effects.atkMultiplier ?? nextScaled.effects.selfBuff?.effects.atkMultiplier;
+  if (atkCur && atkCur > 1 && atkNext) {
+    diffRows.push({
+      label: '攻击加成倍率',
+      cur: `${Math.round(atkCur * 100)}%`,
+      next: `${Math.round(atkNext * 100)}%`,
+      changed: atkCur !== atkNext,
+    });
+  }
+
+  const defCur = curScaled.effects.defMultiplier ?? curScaled.effects.selfBuff?.effects.defMultiplier;
+  const defNext = nextScaled.effects.defMultiplier ?? nextScaled.effects.selfBuff?.effects.defMultiplier;
+  if (defCur && defCur > 1 && defNext) {
+    diffRows.push({
+      label: '防御加成倍率',
+      cur: `${Math.round(defCur * 100)}%`,
+      next: `${Math.round(defNext * 100)}%`,
+      changed: defCur !== defNext,
+    });
+  }
+
+  const aspdCur = curScaled.effects.aspdBonus ?? curScaled.effects.selfBuff?.effects.aspdBonus;
+  const aspdNext = nextScaled.effects.aspdBonus ?? nextScaled.effects.selfBuff?.effects.aspdBonus;
+  if (aspdCur && aspdNext) {
+    diffRows.push({
+      label: '攻速提升',
+      cur: `+${aspdCur}`,
+      next: `+${aspdNext}`,
+      changed: aspdCur !== aspdNext,
+    });
+  }
+
+  const dpCur = curScaled.effects.instantCostGain;
+  const dpNext = nextScaled.effects.instantCostGain;
+  if (dpCur && dpNext) {
+    diffRows.push({
+      label: '回复部署费用',
+      cur: `+${dpCur}`,
+      next: `+${dpNext}`,
+      changed: dpCur !== dpNext,
+    });
+  }
+
+  const shieldCur = curScaled.effects.instantShield ?? curScaled.effects.selfBuff?.effects.shieldAmount;
+  const shieldNext = nextScaled.effects.instantShield ?? nextScaled.effects.selfBuff?.effects.shieldAmount;
+  if (shieldCur && shieldNext) {
+    diffRows.push({
+      label: '白盾吸收量',
+      cur: `${shieldCur}`,
+      next: `${shieldNext}`,
+      changed: shieldCur !== shieldNext,
+    });
+  }
+
+  const hotCur = curScaled.effects.selfBuff?.effects.hotPerSec;
+  const hotNext = nextScaled.effects.selfBuff?.effects.hotPerSec;
+  if (hotCur && hotNext) {
+    diffRows.push({
+      label: '持续每秒回复',
+      cur: `${hotCur}/s`,
+      next: `${hotNext}/s`,
+      changed: hotCur !== hotNext,
+    });
+  }
+
+  const dotCur = curScaled.effects.onHitBuff?.effects.dotPerSec;
+  const dotNext = nextScaled.effects.onHitBuff?.effects.dotPerSec;
+  if (dotCur && dotNext) {
+    diffRows.push({
+      label: '持续灼烧真伤',
+      cur: `${dotCur}/s`,
+      next: `${dotNext}/s`,
+      changed: dotCur !== dotNext,
+    });
+  }
+
+  const handleConfirm = () => {
+    soundManager.playUiClick();
+    const res = isMasteryPhase
+      ? performSkillMastery(saveData, operator, skillIndex)
+      : performSkillRankUp(saveData, operator, skillIndex);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    onApplySave(res.nextSave);
+    setNotice(
+      isMasteryPhase
+        ? `${skill.name} 已专精至 Mastery ${mastery + 1}！`
+        : `${skill.name} 已升级至 Lv.${rank + 1}！`,
+    );
+  };
+
+  return (
+    <ModalShell label={`${skill.name} 升级预览`} onClose={onClose} maxWidth="max-w-lg">
+      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#EFF6FF] via-[#FFF7EA] to-[#EDE9FE] px-5 py-4">
+        <div className="flex items-center gap-3">
+          {skill.iconUrl ? (
+            <img
+              src={skill.iconUrl}
+              alt={skill.name}
+              className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-xs"
+              draggable={false}
+            />
+          ) : (
+            <div
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 bg-white"
+              style={{ borderColor: skill.accentColor }}
+            >
+              <Swords className="h-5 w-5" style={{ color: skill.accentColor }} />
+            </div>
+          )}
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-black text-[#4A3728]">{skill.name}</h2>
+              <span className="rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+                S{skillIndex + 1} · Lv.{rank}
+                {mastery > 0 ? ` 专精 ${mastery}` : ''}
+              </span>
+            </div>
+            <p className="text-[11px] font-bold text-[#6B4F3B]">
+              {SP_TYPE_LABELS[skill.spType]} · {TRIGGER_LABELS[skill.triggerType]}
+              {skill.duration > 0 ? ` · 持续 ${skill.duration}s` : ''}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playUiClick();
+            onClose();
+          }}
+          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="dessert-scroll-subtle space-y-4 overflow-y-auto p-5">
+        {notice && (
+          <div className="rounded-2xl border border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2 text-xs font-black text-[#1D4ED8]">
+            {notice}
+          </div>
+        )}
+
+        <p className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9] p-3 text-xs font-medium leading-relaxed text-[#5C3D2E]">
+          {skill.description}
+        </p>
+
+        {/* Upgrade Preview Transition Header */}
+        <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE] px-4 py-2.5">
+          <span className="text-xs font-black text-[#5C3D2E]">
+            {isMaxed ? '当前技能等级' : isMasteryPhase ? '技能专精强化预览' : '技能等级提升预览'}
+          </span>
+          <div className="tabular-nums flex items-center gap-2 text-sm font-black">
+            <span className="text-[#4A3728]">
+              {isMasteryPhase ? `Lv.7 专${mastery}` : `Lv.${rank}`}
+            </span>
+            {!isMaxed && (
+              <>
+                <ArrowRight className="h-4 w-4 text-[#D97706]" />
+                <span className="text-[#059669]">
+                  {isMasteryPhase ? `Lv.7 专${nextMastery}` : `Lv.${nextRank}`}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Numeric Preview Diff Grid */}
+        <div className="grid grid-cols-2 gap-2">
+          {diffRows.map((row) => (
+            <div
+              key={row.label}
+              className={`rounded-2xl border px-3 py-2 ${
+                !isMaxed && row.changed
+                  ? 'border-[#6EE7B7] bg-[#ECFDF5]/90'
+                  : 'border-[#EEDCC5] bg-[#FFFDF9]'
+              }`}
+            >
+              <div className="text-[10px] font-bold text-[#8C6D56]">{row.label}</div>
+              <div className="tabular-nums mt-0.5 flex items-baseline gap-1.5 text-xs font-black">
+                <span className="text-[#5C3D2E]">{row.cur}</span>
+                {!isMaxed && row.changed && (
+                  <>
+                    <span className="text-[#059669]">→</span>
+                    <span className="text-sm text-[#059669]">{row.next}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Consumed Material */}
+        {!isMaxed && (
+          <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3">
+            <div className="flex items-center gap-3">
+              <img
+                src={UI_MATERIAL_ICONS[matId] ?? mat?.iconUrl ?? ''}
+                alt={mat?.name ?? matId}
+                className="h-10 w-10 object-contain"
+                draggable={false}
+              />
+              <div>
+                <div className="text-xs font-black text-[#4A3728]">
+                  消耗材料：{mat?.name ?? matId}
+                </div>
+                <div className="text-[10px] font-semibold text-[#8C6D56]">
+                  {isMasteryPhase && growth.elite < 2
+                    ? '技能专精需干员先晋升至精英二阶'
+                    : isMasteryPhase
+                      ? '专精阶段大幅降低技力消耗并提高倍率'
+                      : '升阶技能同步提升数值表现与回转效率'}
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div
+                className={`tabular-nums text-sm font-black ${
+                  have >= need ? 'text-[#059669]' : 'text-[#E11D48]'
+                }`}
+              >
+                {have} / {need}
+              </div>
+              <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 消耗</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
+        {onOpenWarehouse ? (
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              onClose();
+              onOpenWarehouse();
+            }}
+            className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1.5 text-[11px] font-black text-[#785A43]"
+          >
+            打开背包仓库
+          </button>
+        ) : (
+          <span />
+        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              onClose();
+            }}
+            className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3.5 py-2 text-xs font-black text-[#785A43]"
+          >
+            取消
+          </button>
+          {!isMaxed && (
+            <button
+              type="button"
+              disabled={!canConfirm}
+              onClick={handleConfirm}
+              className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#3B82F6] bg-gradient-to-r from-[#DBEAFE] to-[#BFDBFE] px-4 py-2 text-xs font-black text-[#1E3A8A] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {isMasteryPhase
+                ? growth.elite < 2
+                  ? '专精需精二'
+                  : `确认专精 ${nextMastery}`
+                : `确认升至 Lv.${nextRank}`}
+            </button>
+          )}
+        </div>
       </div>
     </ModalShell>
   );

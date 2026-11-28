@@ -52,6 +52,10 @@ import matSkillBookBasic from './ui/materials/skill-book-basic.webp';
 import matSkillBookMastery from './ui/materials/skill-book-mastery.webp';
 import matTrustGift from './ui/materials/trust-gift.webp';
 import matTrustGiftDeluxe from './ui/materials/trust-gift-deluxe.webp';
+import gachaPosterSera from './ui/gacha/gacha_poster_sera.webp';
+import gachaPosterCayenne from './ui/gacha/gacha_poster_cayenne.webp';
+import gachaBgStarter from './ui/gacha/gacha_bg_starter.webp';
+import gachaBgStandard from './ui/gacha/gacha_bg_standard.webp';
 
 export const UI_ICONS = {
   battleEmblem: iconBattleEmblem,
@@ -117,6 +121,21 @@ export const UI_MATERIAL_ICONS: Record<string, string> = {
 
 export function getMaterialIconUrl(materialId: string): string | undefined {
   return UI_MATERIAL_ICONS[materialId];
+}
+
+export const UI_GACHA_ART = {
+  posterSera: gachaPosterSera,
+  posterCayenne: gachaPosterCayenne,
+  bgStarter: gachaBgStarter,
+  bgStandard: gachaBgStandard,
+} as const;
+
+export function getGachaBannerArt(bannerId: string, customPoster?: string): string {
+  if (customPoster) return customPoster;
+  if (bannerId === 'banner-sera-up') return UI_GACHA_ART.posterSera;
+  if (bannerId === 'banner-cayenne-up') return UI_GACHA_ART.posterCayenne;
+  if (bannerId === 'banner-starter') return UI_GACHA_ART.bgStarter;
+  return UI_GACHA_ART.bgStandard;
 }
 
 export type WallpaperLoader = () => Promise<string>;

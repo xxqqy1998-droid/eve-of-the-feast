@@ -17,7 +17,10 @@ import { StageWorkbenchView } from '../StageWorkbenchView';
 import { HomeView } from '../HomeView';
 import { OperatorRosterView } from '../OperatorRosterView';
 import { StageSelectView } from '../StageSelectView';
-import { OperatorLevelModal } from '../OperatorGrowthModals';
+import {
+  OperatorLevelModal,
+  OperatorSkillUpgradeModal,
+} from '../OperatorGrowthModals';
 import { WarehouseModal } from '../WarehouseModal';
 
 const SAVE_KEY = 'dessert_defense_save_v1';
@@ -59,12 +62,15 @@ describe('ShopAndGachaView', () => {
     expect(html).toContain('新手特惠');
     expect(html).toContain('常驻池');
     expect(html).toContain('限时 UP');
-    expect(html).toContain('已垫 6★');
-    expect(html).toContain('5★保底');
+    expect(html).toContain('已垫 ★3');
+    expect(html).toContain('卡池详情与概率');
     expect(html).toContain('单抽');
     expect(html).toContain('十连招募');
     expect(html).toContain('需 1 券');
     expect(html).toContain('已开启');
+    expect(html).toContain('★2 中坚');
+    expect(html).toContain('★3 精英');
+    expect(html).toContain('仓库背包');
 
     expect(html).toContain('全部商品');
     expect(html).toContain('养成素材 (代币)');
@@ -237,8 +243,8 @@ describe('save storage fixture', () => {
     expect(rosterHtml).toContain('模组展示图 · 点击');
     expect(rosterHtml).toContain('背包仓库');
     expect(rosterHtml).toContain('CROISSANT · 黄油骑士团 · 传菜侍者');
+    expect(rosterHtml).toContain('酥皮护甲');
     expect(rosterHtml).toContain('需精英 1 解锁');
-    expect(rosterHtml).toContain('技能 3 占位槽（待实装）');
     expect(rosterHtml).toContain('汐盐·焦浪');
     expect(rosterHtml).toContain('绯椒·炙刃');
 
@@ -256,12 +262,26 @@ describe('save storage fixture', () => {
     expect(levelModalHtml).toContain('最大允许 (Lv.6)');
     expect(levelModalHtml).toContain('逐级 +1 级');
 
+    const skillModalHtml = renderToStaticMarkup(
+      createElement(OperatorSkillUpgradeModal, {
+        isOpen: true,
+        onClose: noop,
+        operator: croissant,
+        growth: saveData.operatorGrowth[croissant.id],
+        skillIndex: 0,
+        saveData: { ...saveData, materialInventory: { 'skill-book-basic': 3 } },
+        onApplySave: noop,
+      }),
+    );
+    expect(skillModalHtml).toContain('技能等级提升预览');
+    expect(skillModalHtml).toContain('确认升至 Lv.2');
+
     const promoModalHtml = renderToStaticMarkup(
       createElement(OperatorLevelModal, {
         isOpen: true,
         onClose: noop,
         operator: croissant,
-        growth: { ...saveData.operatorGrowth[croissant.id], level: 50, elite: 0 },
+        growth: { ...saveData.operatorGrowth[croissant.id], level: 45, elite: 0 },
         saveData: { ...saveData, materialInventory: { 'elite-badge-1': 1 } },
         onApplySave: noop,
       }),

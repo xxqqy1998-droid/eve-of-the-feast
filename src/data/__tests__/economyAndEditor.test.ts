@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BattleEngine } from '../../core/BattleEngine';
 import { ENEMIES } from '../enemies';
-import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBanner } from '../gacha';
+import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBanner, computeBannerOdds } from '../gacha';
 import { OPERATORS } from '../operators';
 import { createDefaultOperatorGrowth } from '../progression';
 import {
@@ -16,11 +16,12 @@ const starter = defaultGachaRegistry.getBanner('banner-starter')!;
 const standard = defaultGachaRegistry.getBanner('banner-standard')!;
 const seraBanner = defaultGachaRegistry.getBanner('banner-sera-up')!;
 const [croissant, strawberry] = OPERATORS;
-const three: OperatorDef = { ...croissant, id: 'mod:three', rarity: 3 };
-const six: OperatorDef = { ...croissant, id: 'mod:six', rarity: 6 };
-const modCatalog = [three, strawberry, croissant, six];
+const seraOp = OPERATORS.find((o) => o.id === 'op-sera')!;
+const one: OperatorDef = { ...croissant, id: 'mod:one', rarity: 1, eliteMax: 1 };
+const three: OperatorDef = { ...seraOp, id: 'mod:three', rarity: 3, eliteMax: 2 };
+const modCatalog = [one, strawberry, croissant, three];
 const allTiers: GachaBannerDef = {
-  ...starter, id: 'mod:all-tiers', featuredRarity5Ids: [croissant.id],
+  ...starter, id: 'mod:all-tiers', featuredRarity2Ids: [croissant.id],
   operatorPoolIds: modCatalog.map(({ id }) => id),
 };
 const enemyIds = new Set(ENEMIES.map(({ id }) => id));
@@ -47,7 +48,18 @@ function fundedSave() {
 }
 
 function pity(overrides: Partial<GachaBannerState>): GachaBannerState {
-  return { unlocked: true, pullsSinceFiveStar: 0, pullsSinceSixStar: 0, guaranteedFeaturedNext: false, totalPulls: 0, ...overrides };
+  const pullsSinceTwoStar = overrides.pullsSinceTwoStar ?? overrides.pullsSinceFiveStar ?? 0;
+  const pullsSinceThreeStar = overrides.pullsSinceThreeStar ?? overrides.pullsSinceSixStar ?? 0;
+  return {
+    unlocked: true,
+    pullsSinceTwoStar,
+    pullsSinceThreeStar,
+    pullsSinceFiveStar: pullsSinceTwoStar,
+    pullsSinceSixStar: pullsSinceThreeStar,
+    guaranteedFeaturedNext: false,
+    totalPulls: 0,
+    ...overrides,
+  };
 }
 
 function rolls(...values: number[]): () => number {
@@ -71,84 +83,91 @@ describe('gacha', () => {
   });
 
   it.each([
-    [0, 0.039, 6], [0, 0.04, 5], [0, 0.15, 4], [0, 0.8, 3],
-    [24, 0.09, 5], [25, 0.09, 6], [26, 0.15, 6], [39, 0.999, 6],
-  ] as const)('rolls the correct tier with %i six-star misses and RNG %f', (misses, roll, rarity) => {
-    const save = { ...fundedSave(), bannerStates: { [allTiers.id]: pity({ pullsSinceSixStar: misses }) } };
+    [0, 0.039, 3], [0, 0.04, 2], [0, 0.25, 2], [0, 0.8, 1],
+    [24, 0.09, 2], [25, 0.09, 3], [26, 0.15, 3], [39, 0.999, 3],
+  ] as const)('rolls the correct 1-3 star tier with %i three-star misses and RNG %f', (misses, roll, rarity) => {
+    const save = { ...fundedSave(), bannerStates: { [allTiers.id]: pity({ pullsSinceThreeStar: misses }) } };
     const pull = success(rollGacha({ banner: allTiers, save, count: 1, operatorCatalog: modCatalog, rng: () => roll }));
     expect(pull.result.records[0].rarity).toBe(rarity);
-    expect(pull.nextSave.bannerStates[allTiers.id].pullsSinceSixStar).toBe(rarity === 6 ? 0 : misses + 1);
+    expect(pull.nextSave.bannerStates[allTiers.id].pullsSinceThreeStar).toBe(rarity === 3 ? 0 : misses + 1);
   });
 
-  it('prioritizes five-star hard pity and downgrades unavailable six-star hits to a featured five-star', () => {
+  it('prioritizes two-star pity and downgrades unavailable three-star hits on ★2-only banners', () => {
     const save = {
       ...fundedSave(),
-      bannerStates: { [starter.id]: pity({ pullsSinceSixStar: 39, pullsSinceFiveStar: 10 }) },
+      bannerStates: { [starter.id]: pity({ pullsSinceThreeStar: 39, pullsSinceTwoStar: 10 }) },
     };
-    const promoted = success(rollGacha({ banner: starter, save, count: 1, rng: () => 0.999 }));
-    expect(promoted.result.records[0]).toMatchObject({ rarity: 5, operatorId: croissant.id });
-    expect(promoted.nextSave.bannerStates[starter.id]).toMatchObject({ pullsSinceFiveStar: 0, pullsSinceSixStar: 0 });
+    const downgraded = success(rollGacha({ banner: starter, save, count: 1, rng: () => 0.999 }));
+    expect(downgraded.result.records[0].rarity).toBe(2);
+    expect(downgraded.nextSave.bannerStates[starter.id]).toMatchObject({ pullsSinceTwoStar: 0, pullsSinceThreeStar: 0 });
 
-    const fivePity = { ...save, bannerStates: { [allTiers.id]: pity({ pullsSinceFiveStar: 10 }) } };
-    const pull = success(rollGacha({ banner: allTiers, save: fivePity, count: 1, operatorCatalog: modCatalog, rng: () => 0.999 }));
-    expect(pull.result.records[0].rarity).toBe(5);
-    expect(pull.nextSave.bannerStates[allTiers.id].pullsSinceFiveStar).toBe(0);
+    const twoPity = { ...save, bannerStates: { [allTiers.id]: pity({ pullsSinceTwoStar: 10 }) } };
+    const pull = success(rollGacha({ banner: allTiers, save: twoPity, count: 1, operatorCatalog: modCatalog, rng: () => 0.999 }));
+    expect(pull.result.records[0].rarity).toBe(2);
+    expect(pull.nextSave.bannerStates[allTiers.id].pullsSinceTwoStar).toBe(0);
   });
 
-  it.each([[0, 4], [1, 5]])('applies the ten-pull floor after nine three-stars with starting pity %i', (misses, finalRarity) => {
-    const save = { ...fundedSave(), bannerStates: { [allTiers.id]: pity({ pullsSinceFiveStar: misses }) } };
+  it.each([
+    [0, [...Array(9).fill(1), 2], 0],
+    [1, [...Array(8).fill(1), 2, 1], 1],
+  ] as const)('applies the rolling ten-pull ★2 pity floor with starting pity %i', (misses, expectedRarities, endingTwoMisses) => {
+    const save = { ...fundedSave(), bannerStates: { [allTiers.id]: pity({ pullsSinceTwoStar: misses, pullsSinceFiveStar: misses }) } };
     const pull = success(rollGacha({ banner: allTiers, save, count: 10, operatorCatalog: modCatalog, rng: () => 0.999, now: 42 }));
-    expect(pull.result.records.map(({ rarity }) => rarity)).toEqual([...Array(9).fill(3), finalRarity]);
+    expect(pull.result.records.map(({ rarity }) => rarity)).toEqual([...expectedRarities]);
+    expect(pull.nextSave.bannerStates[allTiers.id].pullsSinceTwoStar).toBe(endingTwoMisses);
     expect(pull.result.spentTokens).toBe(allTiers.tenPullCost);
     expect(new Set(pull.result.records.map(({ id }) => id)).size).toBe(10);
     expect(pull.nextSave.progressionTokens).toBe(save.progressionTokens - allTiers.tenPullCost + pull.result.refundedTokens);
     expect(pull.nextSave.gachaHistory).toEqual(pull.result.records);
   });
 
-  it('guarantees the featured operator after an off-banner hit and persists the flag independently per banner', () => {
+  it('guarantees the featured ★3 operator after an off-banner ★3 hit and computes accurate odds', () => {
     const { nextSave: save } = success(unlockBanner(seraBanner.id, fundedSave()));
-    const miss = success(rollGacha({ banner: seraBanner, save, count: 1, rng: rolls(0.1, 0.9, 0) }));
-    expect(miss.result.records[0]).toMatchObject({ operatorId: croissant.id, rarity: 5 });
+    const odds = computeBannerOdds(seraBanner);
+    expect(odds.threeStarRatePct).toBe(4);
+    expect(odds.operatorOdds[0]).toMatchObject({ rarity: 3, isRateUp: true, ratePct: 2 });
+    const miss = success(rollGacha({ banner: seraBanner, save, count: 1, rng: rolls(0.01, 0.9, 0) }));
+    expect(miss.result.records[0]).toMatchObject({ operatorId: 'op-cayenne', rarity: 3 });
     expect(miss.nextSave.bannerStates[seraBanner.id].guaranteedFeaturedNext).toBe(true);
     writeSaveData(miss.nextSave);
 
-    const hit = success(rollGacha({ banner: seraBanner, save: loadSaveData(), count: 1, rng: rolls(0.1, 0.9) }));
-    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-sera', isNew: true, rarity: 5 });
+    const hit = success(rollGacha({ banner: seraBanner, save: loadSaveData(), count: 1, rng: rolls(0.01, 0.9) }));
+    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-sera', isNew: true, rarity: 3 });
     expect(hit.nextSave.ownedOperators['op-sera']).toBe(true);
     expect(hit.nextSave.bannerStates[seraBanner.id].guaranteedFeaturedNext).toBe(false);
     expect(hit.nextSave.bannerStates[standard.id]).toBeUndefined();
   });
 
-  it('holds a mixed-banner feature guarantee until its top featured rarity hits', () => {
-    const offBannerSix = { ...six, id: 'mod:off-banner-six' };
+  it('holds a rate-up feature guarantee until its top featured rarity hits', () => {
+    const offBannerThree = { ...three, id: 'mod:off-banner-three' };
     const banner: GachaBannerDef = {
-      ...allTiers, poolType: 'rate_up', rateUpOperatorIds: [croissant.id, six.id],
-      featuredRarity6Ids: [six.id], operatorPoolIds: [...allTiers.operatorPoolIds!, offBannerSix.id],
+      ...allTiers, poolType: 'rate_up', rateUpOperatorIds: [croissant.id, three.id],
+      featuredRarity3Ids: [three.id], operatorPoolIds: [...allTiers.operatorPoolIds!, offBannerThree.id],
     };
-    const operatorCatalog = [...modCatalog, offBannerSix];
+    const operatorCatalog = [...modCatalog, offBannerThree];
     const pull = (save: ReturnType<typeof loadSaveData>, ...values: number[]) =>
       success(rollGacha({ banner, save, count: 1, operatorCatalog, rng: rolls(...values) }));
     const offBanner = pull(fundedSave(), 0, 0.9);
-    expect(offBanner.result.records[0].operatorId).toBe(offBannerSix.id);
-    const lowerTier = pull(offBanner.nextSave, 0.1);
-    expect(lowerTier.result.records[0].rarity).toBe(5);
+    expect(offBanner.result.records[0].operatorId).toBe(offBannerThree.id);
+    const lowerTier = pull(offBanner.nextSave, 0.1, 0.9);
+    expect(lowerTier.result.records[0].rarity).toBe(2);
     expect(lowerTier.nextSave.bannerStates[banner.id].guaranteedFeaturedNext).toBe(true);
     const featured = pull(lowerTier.nextSave, 0, 0.9);
-    expect(featured.result.records[0].operatorId).toBe(six.id);
+    expect(featured.result.records[0].operatorId).toBe(three.id);
     expect(featured.nextSave.bannerStates[banner.id].guaranteedFeaturedNext).toBe(false);
   });
 
-  it('allows rare special recruits in the standard pool', () => {
+  it('allows recruiting 3-star elite operators in the standard pool at the 4% rate tier', () => {
     const save = fundedSave();
-    const hit = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.1, 0.01, 0.99) }));
-    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-cayenne', isNew: true });
-    const regular = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.1, 0.5, 0) }));
-    expect(regular.result.records[0].operatorId).toBe(croissant.id);
+    const hit = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.01, 0.99) }));
+    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-cayenne', isNew: true, rarity: 3 });
+    const regular = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.5, 0) }));
+    expect(regular.result.records[0]).toMatchObject({ operatorId: croissant.id, rarity: 2 });
   });
 
   it.each([
-    [croissant, 80, 30, 'elite-badge-1'],
-    [six, 150, 60, 'module-block'],
+    [croissant, 45, 15, 'elite-badge-1'],
+    [three, 150, 60, 'module-block'],
   ] as const)('converts copies of $id to potential and grants overflow at max potential', (operator, refund, spark, material) => {
     const banner = { ...allTiers, operatorPoolIds: [operator.id] };
     const save = fundedSave();
@@ -170,21 +189,21 @@ describe('gacha', () => {
   it('registers mod banners and filters hostile IDs and motifs even when explicitly requested', () => {
     const registry = createDefaultGachaRegistry();
     const hostile = [
-      { ...six, id: 'enemy-modded' }, { ...six, id: 'mod:boss-antagonist' },
-      { ...six, id: 'mod:can', visual: { ...six.visual, motif: 'can_biscuit' as const } },
+      { ...three, id: 'enemy-modded' }, { ...three, id: 'mod:boss-antagonist' },
+      { ...three, id: 'mod:can', visual: { ...three.visual, motif: 'can_biscuit' as const } },
     ];
     const banner = {
-      ...allTiers, id: 'mod:custom', operatorPoolIds: [six.id, ...hostile.map(({ id }) => id)],
+      ...allTiers, id: 'mod:custom', operatorPoolIds: [three.id, ...hostile.map(({ id }) => id)],
       rateUpOperatorIds: [hostile[0].id], source: 'test-mod',
     };
-    const catalog = [six, ...hostile];
+    const catalog = [three, ...hostile];
     expect(registry.registerBanner(banner)).toBe(true);
     expect(registry.registerBanner({ ...banner, name: 'Conflict' })).toBe(false);
     expect(registry.getBanner(banner.id)).toBe(banner);
     expect(registry.listBanners()).toHaveLength(5);
-    expect(registry.listPlayableOperatorsForBanner(banner.id, catalog)).toEqual([six]);
+    expect(registry.listPlayableOperatorsForBanner(banner.id, catalog)).toEqual([three]);
     const result = success(rollGacha({ banner, save: fundedSave(), count: 10, operatorCatalog: catalog, rng: () => 0.99 }));
-    expect(result.result.records.every(({ operatorId }) => operatorId === six.id)).toBe(true);
+    expect(result.result.records.every(({ operatorId }) => operatorId === three.id)).toBe(true);
     expect(rollGacha({ banner: { ...banner, operatorPoolIds: [hostile[0].id] }, save: fundedSave(), count: 1, operatorCatalog: catalog }))
       .toMatchObject({ ok: false });
     const history = Array.from({ length: 200 }, (_, index) => ({ ...result.result.records[0], id: `past-${index}` }));
@@ -225,17 +244,21 @@ describe('shop', () => {
     expect(save.materialInventory).toEqual({});
   });
 
-  it('unlocks and converts bulk operator copies, including overflow at max potential', () => {
-    const save = fundedSave();
-    const sera = { ...croissant, id: 'op-sera' };
-    const { nextSave } = success(purchaseShopItem(save, sera.id, 7, [sera]));
-    expect(nextSave.ownedOperators[sera.id]).toBe(true);
-    expect(nextSave.operatorGrowth[sera.id]).toEqual({ ...createDefaultOperatorGrowth(sera), potential: 5 });
-    expect(nextSave.sparkTokens).toBe(save.sparkTokens - 7 * 120);
-    expect(nextSave.progressionTokens).toBe(save.progressionTokens + 5 * 80 + 160);
-    expect(nextSave.shopPurchases[sera.id]).toBe(7);
+  it('prices ★2 vs ★3 operator potential copies distinctly and handles overflow cleanly', () => {
+    const puddingItem = SHOP_ITEMS.find(({ id }) => id === 'op-pudding')!;
+    const seraItem = SHOP_ITEMS.find(({ id }) => id === 'op-sera')!;
+    expect(puddingItem.price).toBe(90);
+    expect(seraItem.price).toBe(180);
+
+    const save = { ...fundedSave(), sparkTokens: 2000 };
+    const { nextSave } = success(purchaseShopItem(save, seraOp.id, 7, [seraOp]));
+    expect(nextSave.ownedOperators[seraOp.id]).toBe(true);
+    expect(nextSave.operatorGrowth[seraOp.id]).toEqual({ ...createDefaultOperatorGrowth(seraOp), potential: 5 });
+    expect(nextSave.sparkTokens).toBe(save.sparkTokens - 7 * 180);
+    expect(nextSave.progressionTokens).toBe(save.progressionTokens + 5 * 150 + 300);
+    expect(nextSave.shopPurchases[seraOp.id]).toBe(7);
     expect(nextSave.materialInventory).toEqual({});
-    expect(save.ownedOperators[sera.id]).toBeUndefined();
+    expect(save.ownedOperators[seraOp.id]).toBeUndefined();
   });
 });
 

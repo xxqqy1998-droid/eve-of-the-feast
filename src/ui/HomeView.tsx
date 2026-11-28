@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Backpack, Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
+import { Backpack, Bug, Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
+import { ENABLE_DEV_GM } from '../config/devFlags';
 import type { BattleKeybindings } from '../data/keybindings';
 import { HOME_VOICE_SLOTS, OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
@@ -15,11 +16,13 @@ import {
 } from '../data/wallpapers';
 import { GameGuideModal } from './GameGuideModal';
 import { GameSettingsModal } from './GameSettingsModal';
+import { GmDebugModal } from './GmDebugModal';
 import { OperatorPortrait } from './OperatorPortrait';
 import { WarehouseModal } from './WarehouseModal';
 
 interface HomeViewProps {
   saveData: GameSaveData;
+  onUpdateSave?: (nextSave: GameSaveData) => void;
   onGoStages: () => void;
   onGoOperators: () => void;
   onGoRigLab: () => void;
@@ -78,6 +81,7 @@ const ASSISTANT_LINES: Record<string, string[]> = {
 
 export function HomeView({
   saveData,
+  onUpdateSave,
   onGoStages,
   onGoOperators,
   onGoRigLab,
@@ -98,6 +102,7 @@ export function HomeView({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showWarehouseModal, setShowWarehouseModal] = useState(false);
+  const [showGmModal, setShowGmModal] = useState(false);
   const [loadedWallpaper, setLoadedWallpaper] = useState<{
     id: HomeWallpaperId;
     url: string;
@@ -265,6 +270,20 @@ export function HomeView({
         </div>
 
         <div className="flex items-center gap-2">
+          {ENABLE_DEV_GM && onUpdateSave && (
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playUiClick();
+                setShowGmModal(true);
+              }}
+              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#8B5CF6] bg-[#F5F3FF] px-3 py-1 text-xs font-black text-[#5B21B6] shadow-[0_3px_8px_rgba(124,58,237,0.12)] hover:bg-[#EDE9FE]"
+              title="开发者 GM 测试工具（正式封包不保留）"
+            >
+              <Bug className="h-3.5 w-3.5" />
+              <span>GM</span>
+            </button>
+          )}
           {/* Warehouse / Inventory Unified Entry + Currency Quick Pills */}
           <button
             type="button"
@@ -850,6 +869,15 @@ export function HomeView({
         onGoShop={onGoShop}
         onGoOperators={onGoOperators}
       />
+
+      {ENABLE_DEV_GM && onUpdateSave && (
+        <GmDebugModal
+          isOpen={showGmModal}
+          onClose={() => setShowGmModal(false)}
+          saveData={saveData}
+          onUpdateSave={onUpdateSave}
+        />
+      )}
 
       <GameSettingsModal
         isOpen={showSettingsModal}

@@ -1,7 +1,14 @@
 import { grantOperatorCopy, resolveRecruitableOperator } from './gacha';
 import { getMaterial } from './materials';
+import { OPERATOR_MAP } from './operators';
 import type { GameSaveData } from './saveStore';
-import type { OperatorDef, ShopCurrency, ShopItemDef } from './types';
+import type { OperatorDef, OperatorRarity, ShopCurrency, ShopItemDef } from './types';
+
+const OPERATOR_SPARK_PRICES: Record<OperatorRarity, number> = {
+  1: 30,
+  2: 90,
+  3: 180,
+};
 
 function materialItem(id: string, price: number, currency: ShopCurrency = 'progressionTokens'): ShopItemDef {
   const material = getMaterial(id)!;
@@ -12,10 +19,19 @@ function materialItem(id: string, price: number, currency: ShopCurrency = 'progr
   };
 }
 
-function operatorItem(id: string, name: string): ShopItemDef {
+function operatorItem(id: string, fallbackName: string): ShopItemDef {
+  const op = OPERATOR_MAP[id];
+  const rarity: OperatorRarity = op?.rarity ?? 2;
+  const tierLabel = rarity === 3 ? '★3 精英干员' : rarity === 2 ? '★2 中坚干员' : '★1 基础干员';
   return {
-    id, name, description: '使用满潜溢出的星辉溢彩晶核直接兑换该干员或提升其潜能。', category: 'operator',
-    currency: 'sparkTokens', price: 120, rewardOperatorId: id, accentColor: '#F59E0B',
+    id,
+    name: op?.name ?? fallbackName,
+    description: `使用溢彩晶核直接招募该${tierLabel}或提升其潜能等级。`,
+    category: 'operator',
+    currency: 'sparkTokens',
+    price: OPERATOR_SPARK_PRICES[rarity],
+    rewardOperatorId: id,
+    accentColor: rarity === 3 ? '#F97316' : '#F59E0B',
   };
 }
 
@@ -35,7 +51,7 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   },
   materialItem('elite-badge-2', 40, 'sparkTokens'),
   materialItem('module-block-refined', 50, 'sparkTokens'),
-  operatorItem('op-pudding', '焦糖·布丁'),
+  operatorItem('op-pudding', '布丁·千层盾'),
   operatorItem('op-blueberry', '蓝莓·黑巧塔'),
   operatorItem('op-sera', '汐盐·焦浪'),
   operatorItem('op-cayenne', '绯椒·炙刃'),
