@@ -24,11 +24,11 @@ export function createEmptyStageTemplate(
     return 'ground';
   }));
   return {
-    id, code, name: 'Dessert Corridor', subtitle: 'Custom Stage', description: 'Defend the bakery corridor.',
+    id, code, name: '焦糖工坊通道', subtitle: '自定义测试关卡', description: '在甜品工坊绘制并检验的新防线，可随时编辑地形与波次。',
     stageKind: 'custom', cols, rows, tiles,
     initialCost: 25, maxCost: 99, initialLife: 3, costRegenPerSec: 1, useDynamicPathfinding: true,
     routes: [{
-      id: 'corridor', label: 'Dessert Corridor', isAirRoute: false,
+      id: 'corridor', label: '焦糖主路', isAirRoute: false,
       waypoints: [{ x: 0, y: corridor }, { x: cols - 1, y: corridor }],
     }],
     spawns: [{ id: 'corridor-wave', routeId: 'corridor', enemyId: 'enemy-gingerbread', count: 5, interval: 2, startTime: 2 }],

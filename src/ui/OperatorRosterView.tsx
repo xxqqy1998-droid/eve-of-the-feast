@@ -1,14 +1,19 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpCircle,
   Crosshair,
+  Gift,
+  Heart,
+  Lock,
   Mic,
   Shield,
   Sparkles,
   Swords,
   Volume2,
+  Wrench,
 } from 'lucide-react';
-import { UI_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
+import { UI_ICONS, UI_MATERIAL_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { computeOperatorStats, type StatModifier } from '../core/StatPipeline';
 import {
@@ -18,6 +23,25 @@ import {
   TRIGGER_LABELS,
 } from '../data/labels';
 import { OPERATORS } from '../data/operators';
+import {
+  buildGrowthModifiers,
+  createDefaultOperatorGrowth,
+  getLevelCap,
+  getLevelUpMaterialCost,
+  getMasteryMaterialCost,
+  getModuleMaterialCost,
+  getPromoteMaterialCost,
+  getSkillRankMaterialCost,
+  getUnlockedSkillSlots,
+  performEquipSkills,
+  performLevelUp,
+  performModuleUpgrade,
+  performPromote,
+  performSkillMastery,
+  performSkillRankUp,
+  performTrustGift,
+} from '../data/progression';
+import { loadSaveData, type GameSaveData } from '../data/saveStore';
 import type {
   OperatorDef,
   OperatorRole,
@@ -43,6 +67,8 @@ const ROLE_ACTIVE_RING: Record<OperatorRole, string> = {
 };
 
 interface OperatorRosterViewProps {
+  saveData?: GameSaveData;
+  onUpdateSave?: (nextSave: GameSaveData) => void;
   voiceLanguage: VoiceLanguage;
   onToggleVoiceLanguage: () => void;
   onBack: () => void;
@@ -104,10 +130,19 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
 }
 
 export function OperatorRosterView({
+  saveData: externalSaveData,
+  onUpdateSave,
   voiceLanguage,
   onToggleVoiceLanguage,
   onBack,
 }: OperatorRosterViewProps) {
+  const [fallbackSaveData, setFallbackSaveData] = useState<GameSaveData>(() => loadSaveData());
+  const saveData = externalSaveData ?? fallbackSaveData;
+  const applySaveUpdate = (nextSave: GameSaveData) => {
+    if (onUpdateSave) onUpdateSave(nextSave);
+    else setFallbackSaveData(nextSave);
+  };
+  const [growthFeedback, setGrowthFeedback] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
@@ -137,8 +172,48 @@ export function OperatorRosterView({
   const selected =
     filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? OPERATORS[0];
 
+  const isOwned = Boolean(saveData.ownedOperators[selected.id]);
+  const selectedGrowth = useMemo(
+    () => saveData.operatorGrowth[selected.id] ?? createDefaultOperatorGrowth(selected),
+    [saveData.operatorGrowth, selected],
+  );
+  const levelCap = getLevelCap(selected, selectedGrowth.elite);
+  const unlockedSkillSlots = getUnlockedSkillSlots(selectedGrowth.elite);
+
+  const runGrowthAction = (
+    res: { ok: true; nextSave: GameSaveData } | { ok: false; reason: string },
+    successHint: string,
+  ) => {
+    soundManager.playUiClick();
+    if (!res.ok) {
+      setGrowthFeedback(res.reason);
+      return;
+    }
+    applySaveUpdate(res.nextSave);
+    setGrowthFeedback(successHint);
+  };
+
+  const handleToggleEquipSkill = (skillIdx: number) => {
+    const equipped = selectedGrowth.equippedSkillIndices;
+    let nextIndices: number[];
+    if (equipped.includes(skillIdx)) {
+      if (equipped.length <= 1) {
+        setGrowthFeedback('至少保留 1 个出战技能槽');
+        return;
+      }
+      nextIndices = equipped.filter((idx) => idx !== skillIdx);
+    } else if (unlockedSkillSlots === 1) {
+      nextIndices = [skillIdx];
+    } else if (equipped.length >= unlockedSkillSlots) {
+      nextIndices = [equipped[equipped.length - 1], skillIdx];
+    } else {
+      nextIndices = [...equipped, skillIdx];
+    }
+    runGrowthAction(performEquipSkills(saveData, selected, nextIndices), '已更新出战技能装配');
+  };
+
   const previewModifiers = useMemo<StatModifier[]>(() => {
-    const mods: StatModifier[] = [];
+    const mods: StatModifier[] = [...buildGrowthModifiers(selected, selectedGrowth)];
     if (previewPresets.talentFastRedeploy) {
       mods.push({
         id: 'preview:talent:redeploy',
@@ -246,7 +321,7 @@ export function OperatorRosterView({
       }
     }
     return mods;
-  }, [selected, previewSkillIndex, previewPresets]);
+  }, [selected, selectedGrowth, previewSkillIndex, previewPresets]);
 
   const computedStats = useMemo(
     () => computeOperatorStats(selected, previewModifiers),
@@ -327,6 +402,8 @@ export function OperatorRosterView({
         <section className="dessert-scroll-subtle flex w-60 shrink-0 flex-col gap-2.5 overflow-y-auto pr-1">
           {filteredOperators.map((op) => {
             const active = op.id === selected.id;
+            const opOwned = Boolean(saveData.ownedOperators[op.id]);
+            const opGrowth = saveData.operatorGrowth[op.id];
             return (
               <button
                 key={op.id}
@@ -337,19 +414,29 @@ export function OperatorRosterView({
                   setPortraitMode('e1');
                   setActiveVoSlot(null);
                   setPreviewSkillIndex(null);
+                  setGrowthFeedback(null);
                 }}
                 className={`dessert-btn-jelly group flex cursor-pointer items-center gap-2.5 rounded-3xl border-3 p-2.5 text-left ${
                   active
                     ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
                     : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
-                }`}
+                } ${!opOwned ? 'opacity-80' : ''}`}
               >
-                <OperatorAvatar
-                  visual={op.visual}
-                  name={op.name}
-                  size={64}
-                  className="drop-shadow-[0_4px_8px_rgba(92,61,46,0.18)] transition-transform duration-200 group-hover:scale-105"
-                />
+                <div className="relative shrink-0">
+                  <OperatorAvatar
+                    visual={op.visual}
+                    name={op.name}
+                    size={64}
+                    className={`drop-shadow-[0_4px_8px_rgba(92,61,46,0.18)] transition-transform duration-200 group-hover:scale-105 ${
+                      !opOwned ? 'grayscale-[35%]' : ''
+                    }`}
+                  />
+                  {!opOwned && (
+                    <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#64748B] text-white shadow-2xs">
+                      <Lock className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate text-sm font-black text-[#4A3728]">{op.name}</span>
@@ -361,7 +448,7 @@ export function OperatorRosterView({
                     {ROLE_FULL_LABELS[op.role]}
                   </div>
                   <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-[#8C6D56]">
-                    <span>{op.deployType === 'ground' ? '地面' : '高台'}</span>
+                    <span>{opOwned && opGrowth ? `精${opGrowth.elite} Lv.${opGrowth.level}` : '未入队'}</span>
                     <span>·</span>
                     <span>阻挡 {op.blockCount}</span>
                     <span>·</span>
@@ -493,6 +580,138 @@ export function OperatorRosterView({
                 </span>
                 <AttackRangeGrid operator={selected} />
               </div>
+            </div>
+
+            {/* Compact Growth & Progression Workbench */}
+            <div className="rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE]/90 p-3 backdrop-blur-xs">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black text-[#5C3D2E]">
+                  <ArrowUpCircle className="h-3.5 w-3.5 text-[#D97706]" />
+                  <span>后厨养成与信赖</span>
+                  {isOwned ? (
+                    <>
+                      <span className="rounded-md bg-[#FEF08A] px-1.5 py-0.5 text-[10px] text-[#854D0E]">
+                        精 {selectedGrowth.elite} · Lv.{selectedGrowth.level}/{levelCap}
+                      </span>
+                      <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.5 text-[10px] text-[#5B21B6]">
+                        潜能 P{selectedGrowth.potential}
+                      </span>
+                      <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.5 text-[10px] text-[#9D174D]">
+                        信赖 {selectedGrowth.trust}/200
+                      </span>
+                      <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.5 text-[10px] text-[#0369A1]">
+                        模组 Lv.{selectedGrowth.moduleLevel}/3
+                      </span>
+                    </>
+                  ) : (
+                    <span className="flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] text-[#475569]">
+                      <Lock className="h-3 w-3" />
+                      尚未入队（通关主线 1-3 或前往风味招募获取）
+                    </span>
+                  )}
+                </div>
+                {growthFeedback && (
+                  <span className="rounded-full bg-[#FFFDF9] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
+                    {growthFeedback}
+                  </span>
+                )}
+              </div>
+
+              {isOwned && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+                  {(() => {
+                    const lvCost = Object.entries(getLevelUpMaterialCost(selectedGrowth))[0];
+                    const lvMatId = lvCost[0];
+                    const lvNeed = lvCost[1];
+                    const lvHave = saveData.materialInventory[lvMatId] ?? 0;
+                    const canLv = selectedGrowth.level < levelCap && lvHave >= lvNeed;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!canLv}
+                        onClick={() =>
+                          runGrowthAction(performLevelUp(saveData, selected), `${selected.name} 升至 Lv.${selectedGrowth.level + 1}`)
+                        }
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#84CC16] bg-[#F7FEE7] px-2.5 py-1 text-[#3F6212] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <img src={UI_MATERIAL_ICONS[lvMatId]} alt="" className="h-3.5 w-3.5 object-contain" />
+                        <span>升级 +1 ({lvHave}/{lvNeed})</span>
+                      </button>
+                    );
+                  })()}
+
+                  {(() => {
+                    const promoCost = getPromoteMaterialCost(selectedGrowth);
+                    if (!promoCost) {
+                      return (
+                        <span className="rounded-xl border border-[#FCD34D] bg-[#FEF9C3] px-2 py-1 text-[#92400E]">
+                          已满精英
+                        </span>
+                      );
+                    }
+                    const [matId, need] = Object.entries(promoCost)[0];
+                    const have = saveData.materialInventory[matId] ?? 0;
+                    const atCap = selectedGrowth.level === levelCap;
+                    const canPromote = atCap && have >= need;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!canPromote}
+                        onClick={() =>
+                          runGrowthAction(performPromote(saveData, selected), `${selected.name} 晋升至精英 ${selectedGrowth.elite + 1}`)
+                        }
+                        title={atCap ? '晋升精英阶' : `需先升满当前阶段 Lv.${levelCap}`}
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#F59E0B] bg-[#FEF3C7] px-2.5 py-1 text-[#92400E] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-3.5 w-3.5 object-contain" />
+                        <span>{atCap ? `晋升精${selectedGrowth.elite + 1} (${have}/${need})` : `精${selectedGrowth.elite + 1}需满级`}</span>
+                      </button>
+                    );
+                  })()}
+
+                  {(() => {
+                    const modCost = getModuleMaterialCost(selectedGrowth.moduleLevel);
+                    const [modMatId, modNeed] = Object.entries(modCost)[0];
+                    const modHave = saveData.materialInventory[modMatId] ?? 0;
+                    const canMod =
+                      selectedGrowth.elite === 2 &&
+                      selectedGrowth.moduleLevel < 3 &&
+                      modHave >= modNeed;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!canMod}
+                        onClick={() =>
+                          runGrowthAction(performModuleUpgrade(saveData, selected), `${selected.name} 模组升级`)
+                        }
+                        title="需精二解锁模组槽位"
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#8B5CF6] bg-[#F5F3FF] px-2.5 py-1 text-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Wrench className="h-3 w-3" />
+                        <span>{selectedGrowth.elite < 2 ? '模组需精二' : `模组+1 (${modHave}/${modNeed})`}</span>
+                      </button>
+                    );
+                  })()}
+
+                  {(['trust-gift', 'trust-gift-deluxe'] as const).map((giftId) => {
+                    const have = saveData.materialInventory[giftId] ?? 0;
+                    return (
+                      <button
+                        key={giftId}
+                        type="button"
+                        disabled={have < 1 || selectedGrowth.trust >= 200}
+                        onClick={() =>
+                          runGrowthAction(performTrustGift(saveData, selected, giftId), `${selected.name} 信赖提升！`)
+                        }
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#EC4899] bg-[#FDF2F8] px-2 py-1 text-[#9D174D] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {giftId === 'trust-gift' ? <Heart className="h-3 w-3" /> : <Gift className="h-3 w-3" />}
+                        <span>{giftId === 'trust-gift' ? '点心+10' : '礼盒+30'} ({have})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Compact Core Stats Grid with StatPipeline Real-Time Color & Breakdown */}
@@ -636,15 +855,24 @@ export function OperatorRosterView({
               )}
             </div>
 
-            {/* Multi-skill Slots with Dedicated Skill Icon Slot & Click-to-Preview Buff */}
+            {/* Multi-skill Slots with Dedicated Skill Icon Slot, Growth Controls & Click-to-Preview Buff */}
             <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
-                <Swords className="h-3.5 w-3.5 text-[#D97706]" />
-                已装配技能槽位（点击技能卡可模拟面板加成）
-              </h3>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                  <Swords className="h-3.5 w-3.5 text-[#D97706]" />
+                  <span>已装配技能槽位（可装配 {unlockedSkillSlots} 槽 · 点击卡片预览加成）</span>
+                </h3>
+              </div>
               <div className="space-y-2">
                 {selected.skills.map((skill, idx) => {
                   const isPreviewing = previewSkillIndex === idx;
+                  const isEquipped = selectedGrowth.equippedSkillIndices.includes(idx);
+                  const skillRank = selectedGrowth.skillLevels[idx] ?? 1;
+                  const masteryTier = selectedGrowth.masteries[idx] ?? 0;
+                  const [rankMatId, rankNeed] = Object.entries(getSkillRankMaterialCost(skillRank))[0];
+                  const rankHave = saveData.materialInventory[rankMatId] ?? 0;
+                  const [mastMatId, mastNeed] = Object.entries(getMasteryMaterialCost())[0];
+                  const mastHave = saveData.materialInventory[mastMatId] ?? 0;
                   return (
                   <div
                     key={skill.id}
@@ -683,7 +911,12 @@ export function OperatorRosterView({
 
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-sm font-black text-[#4A3728]">{skill.name}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-black text-[#4A3728]">{skill.name}</span>
+                          <span className="rounded bg-[#FEF08A] px-1.5 py-0.5 text-[9px] font-black text-[#854D0E]">
+                            Lv.{skillRank}{masteryTier > 0 ? ` 专${masteryTier}` : ''}
+                          </span>
+                        </div>
                         <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
                           <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.5 text-[#0369A1]">
                             {SP_TYPE_LABELS[skill.spType]}
@@ -704,6 +937,57 @@ export function OperatorRosterView({
                       <p className="text-[11px] font-medium leading-relaxed text-[#5C3D2E]">
                         {skill.description}
                       </p>
+                      {isOwned && (
+                        <div
+                          className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleEquipSkill(idx)}
+                            className={`cursor-pointer rounded-lg border px-2 py-0.5 ${
+                              isEquipped
+                                ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#F59E0B]'
+                            }`}
+                          >
+                            {isEquipped ? '出战携带中 ✓' : '装配至出战槽'}
+                          </button>
+                          {skillRank < 7 ? (
+                            <button
+                              type="button"
+                              disabled={rankHave < rankNeed}
+                              onClick={() =>
+                                runGrowthAction(
+                                  performSkillRankUp(saveData, selected, idx),
+                                  `${skill.name} 升至 Lv.${skillRank + 1}`,
+                                )
+                              }
+                              className="cursor-pointer rounded-lg border border-[#3B82F6] bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              升阶 Lv.{skillRank + 1} ({rankHave}/{rankNeed})
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={selectedGrowth.elite < 2 || masteryTier >= 3 || mastHave < mastNeed}
+                              onClick={() =>
+                                runGrowthAction(
+                                  performSkillMastery(saveData, selected, idx),
+                                  `${skill.name} 专精 ${masteryTier + 1}`,
+                                )
+                              }
+                              className="cursor-pointer rounded-lg border border-[#8B5CF6] bg-[#F5F3FF] px-2 py-0.5 text-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              {selectedGrowth.elite < 2
+                                ? '专精需精二'
+                                : masteryTier >= 3
+                                  ? '已满专三'
+                                  : `专精 ${masteryTier + 1} (${mastHave}/${mastNeed})`}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                   );

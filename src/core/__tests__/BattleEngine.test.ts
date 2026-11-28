@@ -1545,4 +1545,32 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(sawProjectileHit).toBe(true);
     expect(engine.getSnapshot().enemies[0].hp).toBeLessThan(ENEMY_MAP['enemy-knight'].maxHp);
   });
+
+  it('applies challengeRule enemy stat multipliers and role bans inside BattleEngine', () => {
+    const challengeStage = createTestStage({
+      stageKind: 'challenge',
+      challengeRule: {
+        title: '钢铁突袭',
+        description: '敌人血量攻击提升且禁用铁厨。',
+        enemyHpMultiplier: 1.5,
+        enemyAtkMultiplier: 1.2,
+        enemyDefMultiplier: 1.1,
+        enemyMoveSpeedMultiplier: 1.25,
+        banRoles: ['defender'],
+      },
+      spawns: [
+        { id: 's-1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.1, count: 1, interval: 1 },
+      ],
+    });
+
+    const engine = new BattleEngine(challengeStage, ['op-pudding', 'op-croissant']);
+    expect(engine.canDeployAt('op-pudding', 2, 1)).toBe(false);
+    expect(engine.canDeployAt('op-croissant', 2, 1)).toBe(true);
+
+    advanceEngine(engine, 0.25);
+    const enemy = engine.getSnapshot().enemies[0];
+    expect(enemy).toBeDefined();
+    expect(enemy.maxHp).toBe(Math.round(ENEMY_MAP['enemy-knight'].maxHp * 1.5));
+    expect(enemy.computedStats.atk.final).toBe(Math.round(ENEMY_MAP['enemy-knight'].atk * 1.2));
+  });
 });

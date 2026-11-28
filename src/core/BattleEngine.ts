@@ -61,6 +61,7 @@ import {
 import {
   computeEnemyStats,
   computeOperatorStats,
+  type StatKey,
   type StatModifier,
 } from './StatPipeline';
 import {
@@ -95,6 +96,32 @@ interface ScheduledSpawn {
   routeId: string;
   spawnTime: number;
   spawned: boolean;
+}
+
+function buildChallengeStageModifiers(stage: StageDef): StatModifier[] {
+  if (stage.stageKind !== 'challenge' || !stage.challengeRule) return [];
+  const rule = stage.challengeRule;
+  const sourceLabel = rule.title;
+  const mods: StatModifier[] = [];
+  const pairs: readonly [StatKey, number | undefined][] = [
+    ['maxHp', rule.enemyHpMultiplier],
+    ['atk', rule.enemyAtkMultiplier],
+    ['def', rule.enemyDefMultiplier],
+    ['moveSpeed', rule.enemyMoveSpeedMultiplier],
+  ];
+  for (const [stat, multiplier] of pairs) {
+    if (multiplier !== undefined && multiplier !== 1) {
+      mods.push({
+        id: `stage:challenge:${stat}`,
+        stat,
+        sourceKind: 'stage',
+        sourceLabel,
+        targetSide: 'enemy',
+        multiplier,
+      });
+    }
+  }
+  return mods;
 }
 
 export class BattleEngine {
@@ -148,7 +175,7 @@ export class BattleEngine {
       typeof item === 'string' ? { operatorId: item } : item,
     );
     this.externalModifiers = options.externalModifiers ?? [];
-    this.stageModifiers = options.stageModifiers ?? [];
+    this.stageModifiers = [...buildChallengeStageModifiers(stage), ...(options.stageModifiers ?? [])];
     this.externalHookListeners = options.externalHooks ?? [];
     this.deploymentLimit = options.deploymentLimit ?? stage.deploymentLimit ?? 8;
     this.rng = options.rng ?? Math.random;
@@ -636,6 +663,12 @@ export class BattleEngine {
 
     const card = this.cards.find((c) => c.operatorId === operatorId);
     if (!card || card.isDeployed || card.redeployRemaining > 0) return false;
+    if (
+      this.stage.stageKind === 'challenge' &&
+      this.stage.challengeRule?.banRoles?.includes(card.def.role)
+    ) {
+      return false;
+    }
     if (card.countsTowardDeployLimit && this.getCurrentDeploymentCount() >= this.deploymentLimit) {
       return false;
     }

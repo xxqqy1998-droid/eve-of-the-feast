@@ -1,5 +1,6 @@
 import type { StatKey, StatModifier } from '../core/StatPipeline';
 import type { BattleSquadMember } from '../core/types';
+import type { GameSaveData } from './saveStore';
 import type { OperatorDef, OperatorGrowthState, SkillDef } from './types';
 
 export const MAX_LEVEL_BY_ELITE = [50, 80, 90] as const;
@@ -156,4 +157,123 @@ export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthSt
       return scaleSkill(op.skills[index], rank, mastery);
     }),
   };
+}
+
+export function getLevelUpMaterialCost(growth: OperatorGrowthState): Record<string, number> {
+  return growth.elite === 0 ? { 'exp-sweet': 1 } : { 'exp-sweet-deluxe': 1 };
+}
+
+export function getPromoteMaterialCost(growth: OperatorGrowthState): Record<string, number> | null {
+  if (growth.elite === 0) return { 'elite-badge-1': 1 };
+  if (growth.elite === 1) return { 'elite-badge-2': 1 };
+  return null;
+}
+
+export function getSkillRankMaterialCost(currentRank: number): Record<string, number> {
+  return currentRank < 4 ? { 'skill-book-basic': 1 } : { 'skill-book-advanced': 1 };
+}
+
+export function getMasteryMaterialCost(): Record<string, number> {
+  return { 'skill-book-mastery': 1 };
+}
+
+export function getModuleMaterialCost(currentModuleLevel: number): Record<string, number> {
+  return currentModuleLevel === 0 ? { 'module-block': 1 } : { 'module-block-refined': 1 };
+}
+
+export type GrowthTransactionResult =
+  | { ok: true; nextSave: GameSaveData }
+  | { ok: false; reason: string };
+
+function executeGrowthTransaction(
+  save: GameSaveData,
+  op: OperatorDef,
+  cost: Record<string, number>,
+  transform: (growth: OperatorGrowthState) => OperatorGrowthState | null,
+): GrowthTransactionResult {
+  if (!save.ownedOperators[op.id]) {
+    return { ok: false, reason: '尚未招募该干员' };
+  }
+  const currentGrowth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  const nextGrowth = transform(currentGrowth);
+  if (!nextGrowth) {
+    return { ok: false, reason: '已达当前阶段上限或条件未满足' };
+  }
+  for (const [materialId, amount] of Object.entries(cost)) {
+    if ((save.materialInventory[materialId] ?? 0) < amount) {
+      return { ok: false, reason: '养成材料数量不足' };
+    }
+  }
+  const nextInventory = { ...save.materialInventory };
+  for (const [materialId, amount] of Object.entries(cost)) {
+    nextInventory[materialId] = Math.max(0, (nextInventory[materialId] ?? 0) - amount);
+  }
+  return {
+    ok: true,
+    nextSave: {
+      ...save,
+      materialInventory: nextInventory,
+      operatorGrowth: {
+        ...save.operatorGrowth,
+        [op.id]: nextGrowth,
+      },
+    },
+  };
+}
+
+export function performLevelUp(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
+  const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  return executeGrowthTransaction(save, op, getLevelUpMaterialCost(growth), (g) => levelUpOperator(op, g, 1));
+}
+
+export function performPromote(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
+  const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  const cost = getPromoteMaterialCost(growth);
+  if (!cost) return { ok: false, reason: '已达最高精英阶段' };
+  return executeGrowthTransaction(save, op, cost, (g) => promoteOperator(op, g));
+}
+
+export function performSkillRankUp(
+  save: GameSaveData,
+  op: OperatorDef,
+  skillIndex: number,
+): GrowthTransactionResult {
+  const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  const rank = growth.skillLevels[skillIndex] ?? 1;
+  return executeGrowthTransaction(save, op, getSkillRankMaterialCost(rank), (g) =>
+    rankUpSkill(op, g, skillIndex),
+  );
+}
+
+export function performSkillMastery(
+  save: GameSaveData,
+  op: OperatorDef,
+  skillIndex: number,
+): GrowthTransactionResult {
+  return executeGrowthTransaction(save, op, getMasteryMaterialCost(), (g) =>
+    upgradeMastery(op, g, skillIndex),
+  );
+}
+
+export function performModuleUpgrade(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
+  const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  return executeGrowthTransaction(save, op, getModuleMaterialCost(growth.moduleLevel), (g) =>
+    upgradeModule(g),
+  );
+}
+
+export function performTrustGift(
+  save: GameSaveData,
+  op: OperatorDef,
+  materialId: string,
+): GrowthTransactionResult {
+  return executeGrowthTransaction(save, op, { [materialId]: 1 }, (g) => giveTrustGift(g, materialId));
+}
+
+export function performEquipSkills(
+  save: GameSaveData,
+  op: OperatorDef,
+  indices: readonly number[],
+): GrowthTransactionResult {
+  return executeGrowthTransaction(save, op, {}, (g) => equipSkills(op, g, indices));
 }
