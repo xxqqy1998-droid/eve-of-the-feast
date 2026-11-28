@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
+import { Backpack, Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
@@ -16,6 +16,7 @@ import {
 import { GameGuideModal } from './GameGuideModal';
 import { GameSettingsModal } from './GameSettingsModal';
 import { OperatorPortrait } from './OperatorPortrait';
+import { WarehouseModal } from './WarehouseModal';
 
 interface HomeViewProps {
   saveData: GameSaveData;
@@ -96,6 +97,7 @@ export function HomeView({
   const [showWallpaperMenu, setShowWallpaperMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showWarehouseModal, setShowWarehouseModal] = useState(false);
   const [loadedWallpaper, setLoadedWallpaper] = useState<{
     id: HomeWallpaperId;
     url: string;
@@ -263,14 +265,26 @@ export function HomeView({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Currency Quick Pills */}
-          <div className="hidden items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/90 px-2.5 py-1 text-xs font-black text-[#78350F] shadow-2xs lg:flex">
-            <img src={UI_MATERIAL_ICONS['progression-token']} alt="代币" className="h-4.5 w-4.5 object-contain" />
-            <span className="tabular-nums">{saveData.progressionTokens}</span>
-            <span className="text-[#D6BFA8]">|</span>
-            <Ticket className="h-3.5 w-3.5 text-[#0284C7]" />
-            <span className="tabular-nums text-[#0369A1]">{saveData.gachaUnlockTickets}</span>
-          </div>
+          {/* Warehouse / Inventory Unified Entry + Currency Quick Pills */}
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              setShowWarehouseModal(true);
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#E6CDB2] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3 py-1 text-xs font-black text-[#5C3D2E] shadow-[0_3px_8px_rgba(92,61,46,0.08)] hover:border-[#E59856]"
+            title="打开甜品屋仓库，统一查看已持有资源与素材"
+          >
+            <Backpack className="h-4 w-4 shrink-0 text-[#D97706]" />
+            <span>仓库</span>
+            <span className="hidden items-center gap-1.5 border-l border-[#E2C7A8] pl-2 text-[#78350F] lg:flex">
+              <img src={UI_MATERIAL_ICONS['progression-token']} alt="代币" className="h-4 w-4 object-contain" />
+              <span className="tabular-nums">{saveData.progressionTokens}</span>
+              <span className="text-[#D6BFA8]">|</span>
+              <Ticket className="h-3.5 w-3.5 text-[#0284C7]" />
+              <span className="tabular-nums text-[#0369A1]">{saveData.gachaUnlockTickets}</span>
+            </span>
+          </button>
           {/* Star Count Badge */}
           <div className="flex items-center gap-1.5 rounded-2xl border-2 border-[#F59E0B]/60 bg-gradient-to-b from-[#FFFDF9] to-[#FEF3C7]/85 px-3.5 py-1 shadow-[0_3px_8px_rgba(217,119,6,0.12),inset_0_1px_0_rgba(255,255,255,0.9)]">
             <img
@@ -828,6 +842,14 @@ export function HomeView({
       </main>
 
       <GameGuideModal isOpen={showGuideModal} onClose={() => setShowGuideModal(false)} />
+
+      <WarehouseModal
+        isOpen={showWarehouseModal}
+        onClose={() => setShowWarehouseModal(false)}
+        saveData={saveData}
+        onGoShop={onGoShop}
+        onGoOperators={onGoOperators}
+      />
 
       <GameSettingsModal
         isOpen={showSettingsModal}

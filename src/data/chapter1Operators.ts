@@ -10,8 +10,8 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
   {
     id: 'op-sera',
     name: '汐盐·焦浪',
-    codename: 'Sera',
-    title: '盐海商盟 · 债务抵偿颠勺手',
+    codename: 'SERA',
+    title: '盐海商盟 · 颠勺游厨',
     role: 'specialist',
     archetypeId: 'specialist-pusher',
     rarity: 5,
@@ -132,8 +132,8 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
   {
     id: 'op-cayenne',
     name: '绯椒·炙刃',
-    codename: 'Cayenne',
-    title: '香辛炽邦 · 叛逆片切主厨',
+    codename: 'CAYENNE',
+    title: '香辛炽邦 · 片切手',
     role: 'guard',
     archetypeId: 'guard-lord',
     rarity: 5,

@@ -1,21 +1,28 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowUpCircle,
+  ArrowUpRight,
+  Backpack,
+  ChevronDown,
+  ChevronUp,
   Crosshair,
+  Crown,
   Gift,
   Heart,
   Lock,
   Mic,
   Shield,
+  SlidersHorizontal,
   Sparkles,
+  Star,
   Swords,
   Volume2,
   Wrench,
 } from 'lucide-react';
 import { UI_ICONS, UI_MATERIAL_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
-import { computeOperatorStats, type StatModifier } from '../core/StatPipeline';
+import { computeOperatorStats, type StatModifier, type StatTone } from '../core/StatPipeline';
+import { getArchetype } from '../data/archetypes';
 import {
   ROLE_FULL_LABELS,
   ROLE_SHORT_LABELS,
@@ -27,19 +34,17 @@ import {
   buildGrowthModifiers,
   createDefaultOperatorGrowth,
   getLevelCap,
-  getLevelUpMaterialCost,
   getMasteryMaterialCost,
-  getModuleMaterialCost,
   getPromoteMaterialCost,
   getSkillRankMaterialCost,
+  getUnlockedSkillCount,
   getUnlockedSkillSlots,
+  isSkillUnlockedForElite,
+  MAX_OPERATOR_SKILL_SLOTS,
+  MAX_TRUST,
   performEquipSkills,
-  performLevelUp,
-  performModuleUpgrade,
-  performPromote,
   performSkillMastery,
   performSkillRankUp,
-  performTrustGift,
 } from '../data/progression';
 import { loadSaveData, type GameSaveData } from '../data/saveStore';
 import type {
@@ -50,10 +55,16 @@ import type {
   VoiceLineSlot,
 } from '../data/types';
 import { OperatorAvatar } from './OperatorAvatar';
+import {
+  OperatorLevelModal,
+  OperatorModuleModal,
+  OperatorTrustModal,
+} from './OperatorGrowthModals';
 import { OperatorPortrait } from './OperatorPortrait';
 import { RigModelPreview } from './RigModelPreview';
 import { getToneCardClass, getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
+import { WarehouseModal } from './WarehouseModal';
 
 const ROLE_ACTIVE_RING: Record<OperatorRole, string> = {
   vanguard: 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] ring-[#F59E0B]/35',
@@ -85,7 +96,26 @@ const VO_SLOT_META: { slot: VoiceLineSlot; label: string }[] = [
   { slot: 'victory', label: '作战胜利欢呼' },
 ];
 
+const POTENTIAL_PERKS = [
+  'P1 · 部署费用 -1',
+  'P2 · 再部署时间 -8%',
+  'P3 · 攻击力 +4%',
+  'P4 · 物理防御 +4%',
+  'P5 · 部署费用再 -1',
+];
+
 type PortraitSelection = PortraitStageKey | `skin:${string}`;
+type ActiveModal = 'level' | 'trust' | 'module' | 'warehouse' | null;
+
+function resolvePreviewTone(
+  restVal: number,
+  previewVal: number,
+  polarity: 'higher-better' | 'lower-better',
+): StatTone {
+  if (Math.abs(previewVal - restVal) < 0.001) return 'neutral';
+  if (polarity === 'higher-better') return previewVal > restVal ? 'buff' : 'debuff';
+  return previewVal < restVal ? 'buff' : 'debuff';
+}
 
 function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
   const minDx = Math.min(0, ...operator.range.map((r) => r.dx));
@@ -101,21 +131,21 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
   const rangeSet = new Set(operator.range.map((r) => `${r.dx},${r.dy}`));
 
   return (
-    <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#EEDCC5] bg-[#FFF8EE]/85 p-2.5">
+    <div className="inline-flex flex-col gap-0.5 rounded-xl bg-[#FDEBD2]/55 p-1.5">
       {rows.map((dy) => (
-        <div key={dy} className="flex gap-1">
+        <div key={dy} className="flex gap-0.5">
           {cols.map((dx) => {
             const isSelf = dx === 0 && dy === 0;
             const inRange = rangeSet.has(`${dx},${dy}`);
             return (
               <div
                 key={`${dx},${dy}`}
-                className={`flex h-5 w-5 items-center justify-center rounded-md border text-[9px] font-black ${
+                className={`flex h-4 w-4 items-center justify-center rounded-[4px] text-[8px] font-black ${
                   isSelf
-                    ? 'border-[#5C3D2E] bg-[#FAD6A5] text-[#5C3D2E]'
+                    ? 'border border-[#5C3D2E] bg-[#FAD6A5] text-[#5C3D2E]'
                     : inRange
-                      ? 'border-[#F59E0B] bg-[#FEF08A] text-[#92400E]'
-                      : 'border-[#EDE0D0] bg-[#FFFDF9] text-transparent'
+                      ? 'border border-[#F59E0B] bg-[#FEF08A] text-[#92400E]'
+                      : 'bg-[#FFFDF9]/75 text-transparent'
                 }`}
                 title={isSelf ? '干员站位' : inRange ? '攻击范围' : ''}
               >
@@ -142,12 +172,16 @@ export function OperatorRosterView({
     if (onUpdateSave) onUpdateSave(nextSave);
     else setFallbackSaveData(nextSave);
   };
+
   const [growthFeedback, setGrowthFeedback] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
   const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
   const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
   const [previewSkillIndex, setPreviewSkillIndex] = useState<number | null>(null);
+  const [showPipelinePanel, setShowPipelinePanel] = useState(false);
+  const [showPotentialPopover, setShowPotentialPopover] = useState(false);
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [previewPresets, setPreviewPresets] = useState<{
     talentFastRedeploy: boolean;
     terrainSugarAtk: boolean;
@@ -157,7 +191,6 @@ export function OperatorRosterView({
     terrainSugarAtk: false,
     challengeAffix: false,
   });
-  const [showStatBreakdown, setShowStatBreakdown] = useState(false);
 
   const availableRoles = useMemo(
     () => Array.from(new Set(OPERATORS.map((o) => o.role))),
@@ -178,7 +211,25 @@ export function OperatorRosterView({
     [saveData.operatorGrowth, selected],
   );
   const levelCap = getLevelCap(selected, selectedGrowth.elite);
-  const unlockedSkillSlots = getUnlockedSkillSlots(selectedGrowth.elite);
+  const eliteMax = selected.eliteMax ?? 2;
+  const atLevelCap = selectedGrowth.level >= levelCap;
+  const canPromoteNow = isOwned && atLevelCap && selectedGrowth.elite < eliteMax;
+  const unlockedSkillCount = getUnlockedSkillCount(selectedGrowth.elite, MAX_OPERATOR_SKILL_SLOTS);
+  const equippedSkillSlotsCap = getUnlockedSkillSlots(selectedGrowth.elite);
+  const canViewE2Portrait = isOwned && selectedGrowth.elite >= 2;
+  const archetype = selected.archetypeId ? getArchetype(selected.archetypeId) : undefined;
+
+  const promoCost = getPromoteMaterialCost(selectedGrowth);
+  const promoMatEntry = promoCost ? Object.entries(promoCost)[0] : null;
+  const hasPromoBadge = promoMatEntry
+    ? (saveData.materialInventory[promoMatEntry[0]] ?? 0) >= promoMatEntry[1]
+    : false;
+  const ownedGiftTotal =
+    (saveData.materialInventory['trust-gift'] ?? 0) +
+    (saveData.materialInventory['trust-gift-deluxe'] ?? 0);
+
+  const effectivePortraitMode: PortraitSelection =
+    portraitMode === 'e2' && !canViewE2Portrait ? 'e1' : portraitMode;
 
   const runGrowthAction = (
     res: { ok: true; nextSave: GameSaveData } | { ok: false; reason: string },
@@ -194,17 +245,20 @@ export function OperatorRosterView({
   };
 
   const handleToggleEquipSkill = (skillIdx: number) => {
-    const equipped = selectedGrowth.equippedSkillIndices;
+    if (!isOwned || !isSkillUnlockedForElite(selectedGrowth.elite, skillIdx)) return;
+    const equipped = selectedGrowth.equippedSkillIndices.filter((idx) =>
+      isSkillUnlockedForElite(selectedGrowth.elite, idx),
+    );
     let nextIndices: number[];
     if (equipped.includes(skillIdx)) {
       if (equipped.length <= 1) {
-        setGrowthFeedback('至少保留 1 个出战技能槽');
+        setGrowthFeedback('至少保留 1 个出战技能');
         return;
       }
       nextIndices = equipped.filter((idx) => idx !== skillIdx);
-    } else if (unlockedSkillSlots === 1) {
+    } else if (equippedSkillSlotsCap === 1) {
       nextIndices = [skillIdx];
-    } else if (equipped.length >= unlockedSkillSlots) {
+    } else if (equipped.length >= equippedSkillSlotsCap) {
       nextIndices = [equipped[equipped.length - 1], skillIdx];
     } else {
       nextIndices = [...equipped, skillIdx];
@@ -212,8 +266,18 @@ export function OperatorRosterView({
     runGrowthAction(performEquipSkills(saveData, selected, nextIndices), '已更新出战技能装配');
   };
 
-  const previewModifiers = useMemo<StatModifier[]>(() => {
-    const mods: StatModifier[] = [...buildGrowthModifiers(selected, selectedGrowth)];
+  const growthModifiers = useMemo(
+    () => buildGrowthModifiers(selected, selectedGrowth),
+    [selected, selectedGrowth],
+  );
+
+  const restingStats = useMemo(
+    () => computeOperatorStats(selected, growthModifiers),
+    [selected, growthModifiers],
+  );
+
+  const simulationModifiers = useMemo<StatModifier[]>(() => {
+    const mods: StatModifier[] = [];
     if (previewPresets.talentFastRedeploy) {
       mods.push({
         id: 'preview:talent:redeploy',
@@ -258,7 +322,11 @@ export function OperatorRosterView({
       );
     }
 
-    if (previewSkillIndex !== null) {
+    if (
+      previewSkillIndex !== null &&
+      isOwned &&
+      isSkillUnlockedForElite(selectedGrowth.elite, previewSkillIndex)
+    ) {
       const sk = selected.skills[previewSkillIndex];
       if (sk) {
         if (sk.effects.atkMultiplier && sk.effects.atkMultiplier !== 1) {
@@ -321,23 +389,23 @@ export function OperatorRosterView({
       }
     }
     return mods;
-  }, [selected, selectedGrowth, previewSkillIndex, previewPresets]);
+  }, [selected, selectedGrowth.elite, isOwned, previewSkillIndex, previewPresets]);
 
   const computedStats = useMemo(
-    () => computeOperatorStats(selected, previewModifiers),
-    [selected, previewModifiers],
+    () => computeOperatorStats(selected, [...growthModifiers, ...simulationModifiers]),
+    [selected, growthModifiers, simulationModifiers],
   );
 
-  // Resolve active portrait selection (E1 / E2 / Skin)
+  // Resolve active portrait selection (E1 / E2 / Skin) with strict E2 unlock guard
   const resolvedPortrait = useMemo(() => {
-    if (portraitMode === 'e1') {
+    if (effectivePortraitMode === 'e1') {
       return {
         portraitId: selected.visual.portraitId,
         directUrl: selected.visual.portraitUrl,
         missingSlotLabel: undefined,
       };
     }
-    if (portraitMode === 'e2') {
+    if (effectivePortraitMode === 'e2') {
       const hasE2 = Boolean(selected.visual.portraitE2Id);
       return {
         portraitId: selected.visual.portraitE2Id,
@@ -345,7 +413,7 @@ export function OperatorRosterView({
         missingSlotLabel: hasE2 ? undefined : '精二 (E2) 立绘槽位待导入',
       };
     }
-    const skinId = portraitMode.replace('skin:', '');
+    const skinId = effectivePortraitMode.replace('skin:', '');
     const skin = selected.visual.skins?.find((s) => s.id === skinId);
     if (skin && (skin.portraitId || skin.portraitUrl)) {
       return {
@@ -359,11 +427,16 @@ export function OperatorRosterView({
       directUrl: undefined,
       missingSlotLabel: '时装皮肤槽位待解锁',
     };
-  }, [selected, portraitMode]);
+  }, [selected, effectivePortraitMode]);
+
+  const trustPct = Math.round((selectedGrowth.trust / MAX_TRUST) * 100);
+  const trustBonusPct = ((selectedGrowth.trust / MAX_TRUST) * 6).toFixed(1);
+  const levelProgressPct = Math.round((selectedGrowth.level / Math.max(1, levelCap)) * 100);
+  const hasSimulationActive = simulationModifiers.length > 0;
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
-      {/* Sculpted Topbar */}
+      {/* Topbar */}
       <header className="dessert-topbar flex items-center justify-between gap-3 px-6 py-3 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <button
@@ -386,24 +459,40 @@ export function OperatorRosterView({
           <div>
             <h1 className="text-lg font-black text-[#4A3728]">干员档案列表</h1>
             <p className="text-[11px] font-medium text-[#8C6D56]">
-              查看甜品干员基础属性、战斗建模预览、立绘姿态与多技能配置
+              甜品师战斗面板、精英晋升、信赖培养与专属模组管理
             </p>
           </div>
         </div>
 
-        <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
-          共收录 {OPERATORS.length} 位甜品师
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              setActiveModal('warehouse');
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E59856] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#5C3D2E] shadow-2xs hover:bg-[#FDEBD2]"
+            title="打开仓库查看所有已持有材料与货币"
+          >
+            <Backpack className="h-4 w-4 text-[#D97706]" />
+            <span>背包仓库</span>
+          </button>
+          <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
+            共收录 {OPERATORS.length} 位甜品师
+          </span>
+        </div>
       </header>
 
-      {/* Main Layout: Left Operator Cards | Main Showcase (Right Standing Portrait + Slim Left Gradient Info) | Right Role Icon Filter */}
-      <main className="mx-auto flex w-full max-w-[92rem] flex-1 gap-3.5 overflow-hidden px-4 py-3.5">
-        {/* Left Operator Cards List (Frameless Larger Q-Version Avatars) */}
-        <section className="dessert-scroll-subtle flex w-60 shrink-0 flex-col gap-2.5 overflow-y-auto pr-1">
+      {/* Main Content */}
+      <main className="mx-auto flex w-full max-w-[94rem] flex-1 gap-3.5 overflow-hidden px-4 py-3.5">
+        {/* Left Operator Cards List */}
+        <section className="dessert-scroll-subtle flex w-60 shrink-0 flex-col gap-2 overflow-y-auto pr-1">
           {filteredOperators.map((op) => {
             const active = op.id === selected.id;
             const opOwned = Boolean(saveData.ownedOperators[op.id]);
             const opGrowth = saveData.operatorGrowth[op.id];
+            const opArchetype = op.archetypeId ? getArchetype(op.archetypeId) : undefined;
+            const unlockedSlots = opOwned && opGrowth ? getUnlockedSkillCount(opGrowth.elite) : 1;
             return (
               <button
                 key={op.id}
@@ -415,8 +504,9 @@ export function OperatorRosterView({
                   setActiveVoSlot(null);
                   setPreviewSkillIndex(null);
                   setGrowthFeedback(null);
+                  setShowPotentialPopover(false);
                 }}
-                className={`dessert-btn-jelly group flex cursor-pointer items-center gap-2.5 rounded-3xl border-3 p-2.5 text-left ${
+                className={`dessert-btn-jelly group flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
                   active
                     ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
                     : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
@@ -426,33 +516,40 @@ export function OperatorRosterView({
                   <OperatorAvatar
                     visual={op.visual}
                     name={op.name}
-                    size={64}
-                    className={`drop-shadow-[0_4px_8px_rgba(92,61,46,0.18)] transition-transform duration-200 group-hover:scale-105 ${
+                    size={58}
+                    className={`drop-shadow-[0_4px_8px_rgba(92,61,46,0.16)] transition-transform duration-200 group-hover:scale-105 ${
                       !opOwned ? 'grayscale-[35%]' : ''
                     }`}
                   />
                   {!opOwned && (
-                    <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-[#64748B] text-white shadow-2xs">
+                    <span className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-white bg-[#64748B] text-white shadow-2xs">
                       <Lock className="h-2.5 w-2.5" />
                     </span>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-sm font-black text-[#4A3728]">{op.name}</span>
-                    <span className="tabular-nums shrink-0 rounded-lg bg-[#FEF08A] px-1.5 py-0.5 text-[10px] font-black text-[#854D0E]">
-                      费用 {op.cost}
+                    <span className="truncate text-[13px] font-black text-[#4A3728]">{op.name}</span>
+                    <span className="tabular-nums shrink-0 rounded-md bg-[#FEF08A] px-1.5 py-0.2 text-[10px] font-black text-[#854D0E]">
+                      {op.cost}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] font-bold text-[#9A5B25]">
-                    {ROLE_FULL_LABELS[op.role]}
+                  <div className="mt-0.5 flex items-center gap-1 truncate text-[10px] font-bold text-[#9A5B25]">
+                    <span>{ROLE_SHORT_LABELS[op.role]}</span>
+                    {opArchetype && (
+                      <>
+                        <span className="text-[#D6BFA8]">·</span>
+                        <span className="truncate">{opArchetype.name}</span>
+                      </>
+                    )}
                   </div>
-                  <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-[#8C6D56]">
-                    <span>{opOwned && opGrowth ? `精${opGrowth.elite} Lv.${opGrowth.level}` : '未入队'}</span>
-                    <span>·</span>
-                    <span>阻挡 {op.blockCount}</span>
-                    <span>·</span>
-                    <span>{op.skills.length} 技能</span>
+                  <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-[#8C6D56]">
+                    <span>
+                      {opOwned && opGrowth ? `精${opGrowth.elite} Lv.${opGrowth.level}` : '尚未入队'}
+                    </span>
+                    <span className="tabular-nums text-[9px] text-[#B45309]">
+                      {opOwned ? `${unlockedSlots}/3 技` : `${op.rarity ?? 5}★`}
+                    </span>
                   </div>
                 </div>
               </button>
@@ -460,13 +557,15 @@ export function OperatorRosterView({
           })}
         </section>
 
-        {/* Main Showcase Panel: Wide Unobstructed Standing Portrait + Slimmer Translucent Info Overlay */}
+        {/* Center Showcase: Arknights-Inspired Layered Operator Dossier + Right Standing Art */}
         <section className="relative flex flex-1 overflow-hidden rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-br from-[#FFFDF9] via-[#FFF6E9] to-[#FDEBD2] shadow-lg">
-          {/* Standing Portrait Stage on Right (Wide Clear Showcase) */}
+          {/* Editorial Background Watermark & Standing Portrait Stage */}
           <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[58%] items-end justify-center overflow-hidden pr-3 pb-1">
-            {/* Soft warm pedestal glow */}
+            <div className="pointer-events-none absolute top-14 right-8 select-none text-right font-black tracking-[0.22em] text-[#5C3D2E]/[0.05] text-6xl xl:text-7xl">
+              {selected.codename}
+            </div>
             <div className="absolute right-10 bottom-6 h-88 w-88 rounded-full bg-gradient-to-t from-[#FAD6A5]/50 via-[#FEF08A]/25 to-transparent blur-2xl" />
-            <div className="relative flex h-[96%] w-full items-end justify-center">
+            <div className="relative flex h-[95%] w-full items-end justify-center">
               <OperatorPortrait
                 portraitId={resolvedPortrait.portraitId}
                 directUrl={resolvedPortrait.directUrl}
@@ -479,365 +578,516 @@ export function OperatorRosterView({
             </div>
           </div>
 
-          {/* Portrait Promotion / Skin Switcher (Floating Top-Right inside Main Board) */}
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/90 p-1 shadow-sm backdrop-blur-md">
+          {/* Portrait Promotion / Skin Switcher (E2 locked until Elite 2!) */}
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/92 p-1 shadow-sm backdrop-blur-md">
             {(
               [
-                { key: 'e1', label: '精一 · 初始' },
-                { key: 'e2', label: '精二 · 晋升' },
+                { key: 'e1', label: '初始立绘', locked: false, hint: '查看干员初始立绘' },
+                {
+                  key: 'e2',
+                  label: '精二 · 晋升',
+                  locked: !canViewE2Portrait,
+                  hint: canViewE2Portrait
+                    ? '切换精英二阶立绘'
+                    : '晋升至精英二阶后解锁精二立绘',
+                },
                 ...(selected.visual.skins?.map((skin) => ({
                   key: `skin:${skin.id}` as PortraitSelection,
                   label: skin.name,
-                })) ?? [{ key: 'skin:reserved' as PortraitSelection, label: '时装皮肤' }]),
-              ] as { key: PortraitSelection; label: string }[]
+                  locked: false,
+                  hint: skin.name,
+                })) ?? [
+                  {
+                    key: 'skin:reserved' as PortraitSelection,
+                    label: '时装皮肤',
+                    locked: true,
+                    hint: '暂无已解锁时装皮肤',
+                  },
+                ]),
+              ] as { key: PortraitSelection; label: string; locked: boolean; hint: string }[]
             ).map((item) => {
-              const isSelected = portraitMode === item.key;
+              const isSelected = effectivePortraitMode === item.key;
               return (
                 <button
                   key={item.key}
                   type="button"
+                  disabled={item.locked}
                   onClick={() => {
+                    if (item.locked) return;
                     soundManager.playUiClick();
                     setPortraitMode(item.key);
                   }}
-                  className={`dessert-chip-pill cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-extrabold ${
-                    isSelected
-                      ? 'bg-[#F59E0B] text-white shadow-xs'
-                      : 'text-[#785A43] hover:bg-[#FDEBD2]'
+                  title={item.hint}
+                  className={`dessert-chip-pill flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-extrabold transition ${
+                    item.locked
+                      ? 'cursor-not-allowed text-[#B8A18C] opacity-70'
+                      : isSelected
+                        ? 'cursor-pointer bg-[#F59E0B] text-white shadow-xs'
+                        : 'cursor-pointer text-[#785A43] hover:bg-[#FDEBD2]'
                   }`}
                 >
-                  {item.label}
+                  {item.locked && <Lock className="h-3 w-3" />}
+                  <span>{item.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Slimmer Translucent Gradient Info Overlay + Non-intrusive Scrollbar */}
+          {/* Left Translucent Editorial Showcase Column */}
           <div
-            className="dessert-scroll-subtle relative z-10 flex h-full w-[49%] max-w-[34rem] flex-col gap-3 overflow-y-auto py-4 pr-8 pl-5"
+            className="dessert-scroll-subtle relative z-10 flex h-full w-[51%] max-w-[37rem] flex-col gap-3.5 overflow-y-auto py-5 pr-8 pl-6"
             style={{
               background:
-                'linear-gradient(90deg, rgba(255, 252, 246, 0.94) 0%, rgba(255, 252, 246, 0.85) 58%, rgba(255, 252, 246, 0.38) 84%, rgba(255, 252, 246, 0) 100%)',
+                'linear-gradient(90deg, rgba(255, 252, 246, 0.96) 0%, rgba(255, 252, 246, 0.90) 62%, rgba(255, 252, 246, 0.48) 86%, rgba(255, 252, 246, 0) 100%)',
             }}
           >
-            {/* Compact Identity Banner with Chibi Rig Preview */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-[#EEDCC5]/80 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border-2 border-[#E59856]/80 bg-[#FFF4E6]/88 shadow-inner backdrop-blur-xs">
+            {/* 1. Identity Header + Contextual Level/Promotion Interactive Entry beside Name */}
+            <div className="border-b border-[#EEDCC5] pb-3.5">
+              <div className="flex items-start gap-3">
+                {/* Chibi Rig / Trickcal Q-Avatar Pedestal */}
+                <div className="flex h-22 w-22 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF4E4] to-[#FDEBD2]/80 shadow-inner ring-1 ring-[#E59856]/45">
                   <RigModelPreview
                     key={selected.id}
                     visual={selected.visual}
                     name={selected.name}
-                    width={92}
-                    height={92}
-                    rigScale={0.6}
+                    width={84}
+                    height={84}
+                    rigScale={0.58}
                   />
                 </div>
-                <div className="min-w-0">
-                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A5B25]">
+
+                {/* Operator Title & Name */}
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-0.5 text-[#D97706]">
+                      {Array.from({ length: selected.rarity ?? 5 }, (_, idx) => (
+                        <Star key={idx} className="h-3 w-3 fill-[#FACC15] text-[#D97706]" />
+                      ))}
+                    </span>
+                    <span className="rounded-md bg-[#FDEBD2] px-1.5 py-0.2 text-[10px] font-black text-[#9A5B25]">
                       {ROLE_FULL_LABELS[selected.role]}
                     </span>
-                    <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[10px] font-extrabold text-[#065F46]">
+                    <span className="rounded-md bg-[#FAF3E8] px-1.5 py-0.2 text-[10px] font-bold text-[#785A43]">
                       {selected.deployType === 'ground'
-                        ? '近战位（地面）'
+                        ? '近战位'
                         : selected.deployType === 'all'
-                          ? '全地形（地面 / 高台双栖）'
-                          : '远程位（高台）'}
+                          ? '全地形'
+                          : '远程位'}
                     </span>
                     {selected.damageType === 'arts' && (
-                      <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#5B21B6]">
-                        法术伤害
+                      <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[10px] font-bold text-[#5B21B6]">
+                        法术
                       </span>
                     )}
                     {selected.splashRadius && (
-                      <span className="rounded-full bg-[#FCE7F3] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9D174D]">
+                      <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.2 text-[10px] font-bold text-[#9D174D]">
                         群体溅射
                       </span>
                     )}
-                    {selected.onHitBuff && (
-                      <span className="rounded-full bg-[#CCFBF1] px-2.5 py-0.5 text-[10px] font-extrabold text-[#115E59]">
-                        附带{selected.onHitBuff.label}
-                      </span>
-                    )}
                     {selected.prioritizeAir && (
-                      <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0369A1]">
+                      <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.2 text-[10px] font-bold text-[#0369A1]">
                         优先对空
                       </span>
                     )}
                   </div>
-                  <h2 className="text-2xl font-black text-[#4A3728]">{selected.name}</h2>
-                  <p className="text-xs font-bold tracking-wider text-[#A17C5E]">
-                    {selected.codename} · {selected.title}
-                  </p>
+
+                  {/* Name Row + Level / Promote Interactive Badge */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-2xl font-black tracking-tight text-[#4A3728]">
+                        {selected.name}
+                      </h2>
+                      <p className="truncate text-[11px] font-extrabold tracking-wider text-[#9A5B25]">
+                        {selected.codename} · {selected.title}
+                      </p>
+                    </div>
+
+                    {/* Interactive Level & Elite Promotion Entry right of Operator Name */}
+                    {isOwned ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playUiClick();
+                          setActiveModal('level');
+                        }}
+                        title={
+                          canPromoteNow
+                            ? '已达当前阶段上限，点击进行精英突破'
+                            : '点击打开干员升级与突破面板'
+                        }
+                        className={`dessert-btn-jelly group shrink-0 cursor-pointer rounded-2xl border-2 px-3 py-1.5 text-left transition ${
+                          canPromoteNow
+                            ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] via-[#FDE68A] to-[#FAD6A5] shadow-md'
+                            : 'border-[#E59856]/75 bg-[#FFFDF9]/95 shadow-xs hover:border-[#D97706]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[#854D0E]">
+                          <span className="inline-flex items-center gap-0.5">
+                            <Crown className="h-3 w-3 text-[#D97706]" />
+                            精{selectedGrowth.elite}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-0.5 rounded px-1 py-0.2 text-[9px] ${
+                              canPromoteNow
+                                ? hasPromoBadge
+                                  ? 'bg-[#B45309] text-white'
+                                  : 'bg-[#FFFDF9] text-[#9A5B25]'
+                                : 'bg-[#FEF3C7] text-[#92400E]'
+                            }`}
+                          >
+                            {canPromoteNow
+                              ? `可突破精${selectedGrowth.elite + 1}`
+                              : atLevelCap && selectedGrowth.elite >= eliteMax
+                                ? '满级'
+                                : '升级'}
+                            {!(atLevelCap && selectedGrowth.elite >= eliteMax) && (
+                              <ArrowUpRight className="h-2.5 w-2.5" />
+                            )}
+                          </span>
+                        </div>
+                        <div className="tabular-nums mt-0.5 flex items-baseline gap-1">
+                          <span className="text-[10px] font-black text-[#9A5B25]">LV.</span>
+                          <span className="text-xl leading-none font-black text-[#4A3728]">
+                            {selectedGrowth.level}
+                          </span>
+                          <span className="text-[10px] font-bold text-[#8C6D56]">/{levelCap}</span>
+                        </div>
+                        <div className="mt-1 h-1 w-22 overflow-hidden rounded-full bg-[#F3E1CC]">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-[#D97706]"
+                            style={{ width: `${levelProgressPct}%` }}
+                          />
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="flex shrink-0 items-center gap-1 rounded-xl bg-[#F1F5F9] px-2.5 py-1.5 text-[10px] font-bold text-[#475569]">
+                        <Lock className="h-3 w-3" />
+                        <span>未入队</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-col items-end">
-                <span className="mb-1 flex items-center gap-1 text-[10px] font-bold text-[#8C6D56]">
-                  <Crosshair className="h-3 w-3 text-[#D97706]" />
-                  攻击范围
-                </span>
-                <AttackRangeGrid operator={selected} />
-              </div>
-            </div>
-
-            {/* Compact Growth & Progression Workbench */}
-            <div className="rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE]/90 p-3 backdrop-blur-xs">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black text-[#5C3D2E]">
-                  <ArrowUpCircle className="h-3.5 w-3.5 text-[#D97706]" />
-                  <span>后厨养成与信赖</span>
-                  {isOwned ? (
-                    <>
-                      <span className="rounded-md bg-[#FEF08A] px-1.5 py-0.5 text-[10px] text-[#854D0E]">
-                        精 {selectedGrowth.elite} · Lv.{selectedGrowth.level}/{levelCap}
-                      </span>
-                      <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.5 text-[10px] text-[#5B21B6]">
-                        潜能 P{selectedGrowth.potential}
-                      </span>
-                      <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.5 text-[10px] text-[#9D174D]">
-                        信赖 {selectedGrowth.trust}/200
-                      </span>
-                      <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.5 text-[10px] text-[#0369A1]">
-                        模组 Lv.{selectedGrowth.moduleLevel}/3
-                      </span>
-                    </>
-                  ) : (
-                    <span className="flex items-center gap-1 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] text-[#475569]">
-                      <Lock className="h-3 w-3" />
-                      尚未入队（通关主线 1-3 或前往风味招募获取）
-                    </span>
-                  )}
-                </div>
-                {growthFeedback && (
-                  <span className="rounded-full bg-[#FFFDF9] px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
-                    {growthFeedback}
+              {/* Branch Trait & Compact Range Strip */}
+              <div className="mt-2.5 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 rounded-xl bg-[#FFF6E9]/85 px-3 py-1.5 text-[11px] font-medium text-[#6B4F3B]">
+                  <span className="mr-1.5 font-black text-[#9A5B25]">
+                    {archetype?.name ?? ROLE_SHORT_LABELS[selected.role]}特性：
                   </span>
-                )}
+                  <span>
+                    {archetype?.traitDescription ?? '甜品小队常规作战单位。'}
+                    {selected.onHitBuff ? `（普攻附加${selected.onHitBuff.label}）` : ''}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5" title="攻击范围">
+                  <Crosshair className="h-3 w-3 text-[#D97706]" />
+                  <AttackRangeGrid operator={selected} />
+                </div>
               </div>
 
-              {isOwned && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
-                  {(() => {
-                    const lvCost = Object.entries(getLevelUpMaterialCost(selectedGrowth))[0];
-                    const lvMatId = lvCost[0];
-                    const lvNeed = lvCost[1];
-                    const lvHave = saveData.materialInventory[lvMatId] ?? 0;
-                    const canLv = selectedGrowth.level < levelCap && lvHave >= lvNeed;
-                    return (
-                      <button
-                        type="button"
-                        disabled={!canLv}
-                        onClick={() =>
-                          runGrowthAction(performLevelUp(saveData, selected), `${selected.name} 升至 Lv.${selectedGrowth.level + 1}`)
-                        }
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#84CC16] bg-[#F7FEE7] px-2.5 py-1 text-[#3F6212] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <img src={UI_MATERIAL_ICONS[lvMatId]} alt="" className="h-3.5 w-3.5 object-contain" />
-                        <span>升级 +1 ({lvHave}/{lvNeed})</span>
-                      </button>
-                    );
-                  })()}
+              {!isOwned && (
+                <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-bold text-[#475569]">
+                  <Lock className="h-3.5 w-3.5 text-[#64748B]" />
+                  <span>尚未入队：通关第一章主线 1-3 / 1-7 或前往风味招募获取后开启完整养成</span>
+                </div>
+              )}
 
-                  {(() => {
-                    const promoCost = getPromoteMaterialCost(selectedGrowth);
-                    if (!promoCost) {
-                      return (
-                        <span className="rounded-xl border border-[#FCD34D] bg-[#FEF9C3] px-2 py-1 text-[#92400E]">
-                          已满精英
-                        </span>
-                      );
-                    }
-                    const [matId, need] = Object.entries(promoCost)[0];
-                    const have = saveData.materialInventory[matId] ?? 0;
-                    const atCap = selectedGrowth.level === levelCap;
-                    const canPromote = atCap && have >= need;
-                    return (
-                      <button
-                        type="button"
-                        disabled={!canPromote}
-                        onClick={() =>
-                          runGrowthAction(performPromote(saveData, selected), `${selected.name} 晋升至精英 ${selectedGrowth.elite + 1}`)
-                        }
-                        title={atCap ? '晋升精英阶' : `需先升满当前阶段 Lv.${levelCap}`}
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#F59E0B] bg-[#FEF3C7] px-2.5 py-1 text-[#92400E] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-3.5 w-3.5 object-contain" />
-                        <span>{atCap ? `晋升精${selectedGrowth.elite + 1} (${have}/${need})` : `精${selectedGrowth.elite + 1}需满级`}</span>
-                      </button>
-                    );
-                  })()}
-
-                  {(() => {
-                    const modCost = getModuleMaterialCost(selectedGrowth.moduleLevel);
-                    const [modMatId, modNeed] = Object.entries(modCost)[0];
-                    const modHave = saveData.materialInventory[modMatId] ?? 0;
-                    const canMod =
-                      selectedGrowth.elite === 2 &&
-                      selectedGrowth.moduleLevel < 3 &&
-                      modHave >= modNeed;
-                    return (
-                      <button
-                        type="button"
-                        disabled={!canMod}
-                        onClick={() =>
-                          runGrowthAction(performModuleUpgrade(saveData, selected), `${selected.name} 模组升级`)
-                        }
-                        title="需精二解锁模组槽位"
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#8B5CF6] bg-[#F5F3FF] px-2.5 py-1 text-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Wrench className="h-3 w-3" />
-                        <span>{selectedGrowth.elite < 2 ? '模组需精二' : `模组+1 (${modHave}/${modNeed})`}</span>
-                      </button>
-                    );
-                  })()}
-
-                  {(['trust-gift', 'trust-gift-deluxe'] as const).map((giftId) => {
-                    const have = saveData.materialInventory[giftId] ?? 0;
-                    return (
-                      <button
-                        key={giftId}
-                        type="button"
-                        disabled={have < 1 || selectedGrowth.trust >= 200}
-                        onClick={() =>
-                          runGrowthAction(performTrustGift(saveData, selected, giftId), `${selected.name} 信赖提升！`)
-                        }
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#EC4899] bg-[#FDF2F8] px-2 py-1 text-[#9D174D] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {giftId === 'trust-gift' ? <Heart className="h-3 w-3" /> : <Gift className="h-3 w-3" />}
-                        <span>{giftId === 'trust-gift' ? '点心+10' : '礼盒+30'} ({have})</span>
-                      </button>
-                    );
-                  })}
+              {growthFeedback && (
+                <div className="mt-2 flex items-center justify-between rounded-xl border border-[#FCD34D] bg-[#FEF9C3]/90 px-3 py-1 text-[11px] font-black text-[#854D0E]">
+                  <span>{growthFeedback}</span>
+                  <button
+                    type="button"
+                    onClick={() => setGrowthFeedback(null)}
+                    className="cursor-pointer text-[10px] underline"
+                  >
+                    收起
+                  </button>
                 </div>
               )}
             </div>
 
-            {/* Compact Core Stats Grid with StatPipeline Real-Time Color & Breakdown */}
-            <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
-                  <Shield className="h-3.5 w-3.5 text-[#E59856]" />
-                  基础作战面板（支持管线预览）
-                </h3>
-                <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewPresets((p) => ({ ...p, terrainSugarAtk: !p.terrainSugarAtk }))
-                    }
-                    className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
-                      previewPresets.terrainSugarAtk
-                        ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
-                        : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
-                    }`}
-                  >
-                    糖霜格 +20%攻
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewPresets((p) => ({ ...p, talentFastRedeploy: !p.talentFastRedeploy }))
-                    }
-                    className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
-                      previewPresets.talentFastRedeploy
-                        ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
-                        : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
-                    }`}
-                  >
-                    天赋 -10%再部署
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewPresets((p) => ({ ...p, challengeAffix: !p.challengeAffix }))
-                    }
-                    className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
-                      previewPresets.challengeAffix
-                        ? 'border-[#FB7185] bg-[#FFE4E6] text-[#BE123C]'
-                        : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
-                    }`}
-                  >
-                    突袭负面词条
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowStatBreakdown((prev) => !prev)}
-                    className={`cursor-pointer rounded-full border px-2 py-0.5 font-black transition ${
-                      showStatBreakdown
-                        ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
-                        : 'border-[#E6CDB2] bg-[#FFF8EC] text-[#9A5B25] hover:border-[#F59E0B]'
-                    }`}
-                  >
-                    {showStatBreakdown ? '隐藏明细' : '加成明细'}
-                  </button>
+            {/* 2. Integrated Trust Gauge Bar (with Gift trigger) & Potential Pips */}
+            <div className="flex flex-wrap items-stretch gap-2">
+              <div className="flex min-w-[14rem] flex-1 items-center gap-3 rounded-2xl bg-[#FFFDF9]/90 px-3.5 py-2 shadow-2xs ring-1 ring-[#EEDCC5]">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="flex items-center gap-1 font-black text-[#9D174D]">
+                      <Heart className="h-3.5 w-3.5 fill-[#FB7185] text-[#E11D48]" />
+                      信赖值
+                      <span className="tabular-nums text-[#4A3728]">
+                        {selectedGrowth.trust}/{MAX_TRUST}
+                      </span>
+                    </span>
+                    <span className="tabular-nums text-[10px] font-bold text-[#BE185D]">
+                      攻防 +{trustBonusPct}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#FCE7F3]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#FB7185] to-[#EC4899] transition-all duration-300"
+                      style={{ width: `${trustPct}%` }}
+                    />
+                  </div>
                 </div>
+
+                <button
+                  type="button"
+                  disabled={!isOwned}
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setActiveModal('trust');
+                  }}
+                  title={isOwned ? '点击打开信赖赠礼面板' : '干员入队后开放赠礼'}
+                  className="dessert-chip-pill flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[#F9A8D4] bg-[#FDF2F8] px-2.5 py-1.5 text-[11px] font-black text-[#9D174D] hover:bg-[#FCE7F3] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Gift className="h-3.5 w-3.5" />
+                  <span>赠礼</span>
+                  {isOwned && ownedGiftTotal > 0 && (
+                    <span className="tabular-nums rounded-full bg-[#EC4899] px-1.5 py-0.2 text-[9px] text-white">
+                      {ownedGiftTotal}
+                    </span>
+                  )}
+                </button>
               </div>
 
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  {
-                    label: '生命上限',
-                    value: computedStats.maxHp.final,
-                    tone: computedStats.maxHp.tone,
-                  },
-                  {
-                    label: selected.damageType === 'heal' ? '基础治疗' : '攻击力',
-                    value: computedStats.atk.final,
-                    tone: computedStats.atk.tone,
-                  },
-                  {
-                    label: '物理防御',
-                    value: computedStats.def.final,
-                    tone: computedStats.def.tone,
-                  },
-                  {
-                    label: '法术抗性',
-                    value: `${computedStats.res.final}%`,
-                    tone: computedStats.res.tone,
-                  },
-                  {
-                    label: '阻挡数',
-                    value: computedStats.blockCount.final,
-                    tone: computedStats.blockCount.tone,
-                  },
-                  {
-                    label: '部署费用',
-                    value: computedStats.cost.final,
-                    tone: computedStats.cost.tone,
-                  },
-                  {
-                    label: '攻击间隔',
-                    value: `${computedStats.attackInterval.toFixed(2)}s`,
-                    tone: computedStats.aspd.tone,
-                  },
-                  {
-                    label: '再部署时间',
-                    value: `${computedStats.redeployTime.final}s`,
-                    tone: computedStats.redeployTime.tone,
-                  },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className={`rounded-2xl border-2 px-3 py-2 backdrop-blur-[2px] transition ${getToneCardClass(
-                      stat.tone,
-                    )}`}
-                  >
-                    <div className="text-[10px] font-bold text-[#8C6D56]">{stat.label}</div>
-                    <div
-                      className={`tabular-nums mt-0.5 text-sm font-black ${getToneTextClass(
-                        stat.tone,
-                      )}`}
-                    >
-                      {stat.value}
+              {/* Compact Potential Badge */}
+              <div className="relative flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setShowPotentialPopover((prev) => !prev);
+                  }}
+                  className="dessert-chip-pill flex cursor-pointer flex-col justify-center rounded-2xl bg-[#FFFDF9]/90 px-3 py-1.5 text-left shadow-2xs ring-1 ring-[#DDD6FE] hover:ring-[#8B5CF6]"
+                  title="点击查看潜能提升明细"
+                >
+                  <div className="flex items-center gap-1 text-[10px] font-black text-[#5B21B6]">
+                    <span>潜能</span>
+                    <span className="tabular-nums">P{selectedGrowth.potential}</span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((pip) => (
+                      <span
+                        key={pip}
+                        className={`h-2 w-2 rotate-45 rounded-[1px] ${
+                          selectedGrowth.potential >= pip ? 'bg-[#7C3AED]' : 'bg-[#EDE9FE]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </button>
+
+                {showPotentialPopover && (
+                  <div className="animate-dessert-pop absolute top-full right-0 z-30 mt-1.5 w-48 rounded-2xl border-2 border-[#C4B5FD] bg-[#FFFDF9] p-3 text-[10px] shadow-xl">
+                    <div className="mb-1.5 font-black text-[#5B21B6]">
+                      潜能阶段一览（当前 P{selectedGrowth.potential}）
+                    </div>
+                    <div className="space-y-1">
+                      {POTENTIAL_PERKS.map((perk, idx) => {
+                        const unlocked = selectedGrowth.potential >= idx + 1;
+                        return (
+                          <div
+                            key={perk}
+                            className={`rounded-md px-1.5 py-0.5 font-bold ${
+                              unlocked
+                                ? 'bg-[#EDE9FE] text-[#5B21B6]'
+                                : 'text-[#8C6D56] opacity-70'
+                            }`}
+                          >
+                            {perk}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                ))}
+                )}
+              </div>
+            </div>
+
+            {/* 3. Clean Combat Attribute Panel (Neutral at rest; highlights ONLY during Skill/Scenario simulation preview) */}
+            <div className="rounded-2xl bg-[#FFFDF9]/88 p-3 shadow-2xs ring-1 ring-[#EEDCC5]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
+                  <Shield className="h-3.5 w-3.5 text-[#D97706]" />
+                  <span>作战属性</span>
+                  {hasSimulationActive && (
+                    <span className="rounded-full bg-[#ECFDF5] px-2 py-0.2 text-[9px] font-black text-[#059669]">
+                      模拟加成预览中
+                    </span>
+                  )}
+                </h3>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setShowPipelinePanel((prev) => !prev);
+                  }}
+                  className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black transition ${
+                    showPipelinePanel
+                      ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
+                      : 'border-[#E6CDB2] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#E59856]'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  <span>管线试算 / 明细</span>
+                  {showPipelinePanel ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
               </div>
 
-              {showStatBreakdown && (
-                <div className="mt-2">
+              <div className="grid grid-cols-4 gap-1.5">
+                {(
+                  [
+                    {
+                      label: '生命上限',
+                      rest: restingStats.maxHp.final,
+                      cur: computedStats.maxHp.final,
+                      polarity: 'higher-better',
+                    },
+                    {
+                      label: selected.damageType === 'heal' ? '基础治疗' : '攻击力',
+                      rest: restingStats.atk.final,
+                      cur: computedStats.atk.final,
+                      polarity: 'higher-better',
+                    },
+                    {
+                      label: '物理防御',
+                      rest: restingStats.def.final,
+                      cur: computedStats.def.final,
+                      polarity: 'higher-better',
+                    },
+                    {
+                      label: '法术抗性',
+                      rest: restingStats.res.final,
+                      cur: computedStats.res.final,
+                      suffix: '%',
+                      polarity: 'higher-better',
+                    },
+                    {
+                      label: '阻挡数',
+                      rest: restingStats.blockCount.final,
+                      cur: computedStats.blockCount.final,
+                      polarity: 'higher-better',
+                    },
+                    {
+                      label: '部署费用',
+                      rest: restingStats.cost.final,
+                      cur: computedStats.cost.final,
+                      polarity: 'lower-better',
+                    },
+                    {
+                      label: '攻击间隔',
+                      rest: Number(restingStats.attackInterval.toFixed(2)),
+                      cur: Number(computedStats.attackInterval.toFixed(2)),
+                      suffix: 's',
+                      polarity: 'lower-better',
+                    },
+                    {
+                      label: '再部署时间',
+                      rest: restingStats.redeployTime.final,
+                      cur: computedStats.redeployTime.final,
+                      suffix: 's',
+                      polarity: 'lower-better',
+                    },
+                  ] as {
+                    label: string;
+                    rest: number;
+                    cur: number;
+                    suffix?: string;
+                    polarity: 'higher-better' | 'lower-better';
+                  }[]
+                ).map((stat) => {
+                  const tone = resolvePreviewTone(stat.rest, stat.cur, stat.polarity);
+                  const suf = stat.suffix ?? '';
+                  const delta = Number((stat.cur - stat.rest).toFixed(2));
+                  return (
+                    <div
+                      key={stat.label}
+                      className={`rounded-xl border px-2.5 py-1.5 transition ${
+                        tone === 'neutral'
+                          ? 'border-[#EFE1CE] bg-[#FFFBF5]'
+                          : getToneCardClass(tone)
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold text-[#8C6D56]">{stat.label}</div>
+                      <div className="tabular-nums mt-0.5 flex items-baseline gap-1">
+                        <span
+                          className={`text-sm font-black ${
+                            tone === 'neutral' ? 'text-[#4A3728]' : getToneTextClass(tone)
+                          }`}
+                        >
+                          {stat.cur}
+                          {suf}
+                        </span>
+                        {tone !== 'neutral' && delta !== 0 && (
+                          <span
+                            className={`text-[9px] font-black ${
+                              tone === 'buff' ? 'text-[#059669]' : 'text-[#E11D48]'
+                            }`}
+                          >
+                            ({delta > 0 ? `+${delta}` : delta}
+                            {suf})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {showPipelinePanel && (
+                <div className="mt-2.5 space-y-2 border-t border-[#F3E1CC] pt-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                    <span className="text-[#8C6D56]">模拟环境：</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewPresets((p) => ({ ...p, terrainSugarAtk: !p.terrainSugarAtk }))
+                      }
+                      className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                        previewPresets.terrainSugarAtk
+                          ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                      }`}
+                    >
+                      糖霜格 +20%攻
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewPresets((p) => ({
+                          ...p,
+                          talentFastRedeploy: !p.talentFastRedeploy,
+                        }))
+                      }
+                      className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                        previewPresets.talentFastRedeploy
+                          ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                      }`}
+                    >
+                      天赋 -10%再部署
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewPresets((p) => ({ ...p, challengeAffix: !p.challengeAffix }))
+                      }
+                      className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                        previewPresets.challengeAffix
+                          ? 'border-[#FB7185] bg-[#FFE4E6] text-[#BE123C]'
+                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                      }`}
+                    >
+                      突袭负面词条
+                    </button>
+                  </div>
+
                   <StatBreakdownList
                     details={[
                       computedStats.maxHp,
@@ -850,157 +1100,224 @@ export function OperatorRosterView({
                       computedStats.redeployTime,
                       computedStats.retreatRefundRate,
                     ]}
+                    compact
                   />
                 </div>
               )}
             </div>
 
-            {/* Multi-skill Slots with Dedicated Skill Icon Slot, Growth Controls & Click-to-Preview Buff */}
+            {/* 4. Three-Slot Skills Section (E0=S1, E1=S2, E2=S3 + reserved slot placeholders) */}
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
                   <Swords className="h-3.5 w-3.5 text-[#D97706]" />
-                  <span>已装配技能槽位（可装配 {unlockedSkillSlots} 槽 · 点击卡片预览加成）</span>
+                  <span>战斗技能配置</span>
                 </h3>
+                <span className="text-[10px] font-bold text-[#8C6D56]">
+                  已解锁 {isOwned ? unlockedSkillCount : 0}/3 槽 · 出战可装配 {equippedSkillSlotsCap} 槽
+                </span>
               </div>
+
               <div className="space-y-2">
-                {selected.skills.map((skill, idx) => {
-                  const isPreviewing = previewSkillIndex === idx;
-                  const isEquipped = selectedGrowth.equippedSkillIndices.includes(idx);
+                {Array.from({ length: MAX_OPERATOR_SKILL_SLOTS }, (_, idx) => {
+                  const skill = selected.skills[idx];
+                  const isSlotUnlocked =
+                    isOwned && isSkillUnlockedForElite(selectedGrowth.elite, idx);
+
+                  if (!skill) {
+                    const tierReached = isOwned && idx <= selectedGrowth.elite;
+                    return (
+                      <div
+                        key={`placeholder-skill-${idx}`}
+                        className="flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-[#E2C7A8] bg-[#FFF9F0]/65 px-3.5 py-3 text-[#8C6D56]"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-[#DEC7AC] bg-[#FFFDF9] text-[10px] font-black text-[#A17C5E]">
+                            {!tierReached && <Lock className="mb-0.5 h-3 w-3" />}
+                            <span>S{idx + 1}</span>
+                          </div>
+                          <div>
+                            <div className="text-xs font-black text-[#6B4F3B]">
+                              技能 {idx + 1} 占位槽（待实装）
+                            </div>
+                            <div className="mt-0.5 text-[10px] font-semibold text-[#9A5B25]">
+                              {tierReached
+                                ? '当前精英阶段已解锁此槽位，新风味秘技筹备中'
+                                : `需晋升至精英 ${idx} 阶解锁`}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#FDEBD2]/80 px-2.5 py-0.5 text-[9px] font-black text-[#9A5B25]">
+                          {idx === 1 ? '精一槽位' : '精二槽位'}
+                        </span>
+                      </div>
+                    );
+                  }
+
+                  const isPreviewing = isSlotUnlocked && previewSkillIndex === idx;
+                  const isEquipped =
+                    isSlotUnlocked && selectedGrowth.equippedSkillIndices.includes(idx);
                   const skillRank = selectedGrowth.skillLevels[idx] ?? 1;
                   const masteryTier = selectedGrowth.masteries[idx] ?? 0;
-                  const [rankMatId, rankNeed] = Object.entries(getSkillRankMaterialCost(skillRank))[0];
+                  const [rankMatId, rankNeed] = Object.entries(
+                    getSkillRankMaterialCost(skillRank),
+                  )[0];
                   const rankHave = saveData.materialInventory[rankMatId] ?? 0;
                   const [mastMatId, mastNeed] = Object.entries(getMasteryMaterialCost())[0];
                   const mastHave = saveData.materialInventory[mastMatId] ?? 0;
+
                   return (
-                  <div
-                    key={skill.id}
-                    onClick={() => setPreviewSkillIndex((prev) => (prev === idx ? null : idx))}
-                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 backdrop-blur-[2px] transition ${
-                      isPreviewing
-                        ? 'border-[#10B981] bg-[#ECFDF5]/90 shadow-sm'
-                        : 'border-[#EEDCC5]/90 bg-[#FFFDF9]/84 hover:border-[#F59E0B]'
-                    }`}
-                  >
-                    {/* Skill Icon Slot (flush 64x64 when icon asset is present, accent placeholder otherwise) */}
-                    {skill.iconUrl ? (
-                      <div
-                        className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl shadow-sm"
-                        title={skill.name}
-                      >
-                        <img
-                          src={skill.iconUrl}
-                          alt={skill.name}
-                          className="h-full w-full object-cover"
-                          draggable={false}
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-[#FFF8EE] shadow-xs"
-                        style={{ borderColor: skill.accentColor }}
-                        title={`${skill.name} · 技能图标槽位`}
-                      >
-                        <Sparkles className="h-5 w-5" style={{ color: skill.accentColor }} />
-                        <span className="mt-0.5 text-[10px] font-black text-[#785A43]">
+                    <div
+                      key={skill.id}
+                      onClick={() => {
+                        if (!isSlotUnlocked) return;
+                        setPreviewSkillIndex((prev) => (prev === idx ? null : idx));
+                      }}
+                      className={`flex items-start gap-3 rounded-2xl border p-3 backdrop-blur-[2px] transition ${
+                        !isSlotUnlocked
+                          ? 'border-[#E6CDB2]/80 bg-[#FBF4EB]/75 opacity-78'
+                          : isPreviewing
+                            ? 'cursor-pointer border-[#10B981] bg-[#ECFDF5]/92 shadow-sm'
+                            : 'cursor-pointer border-[#EEDCC5] bg-[#FFFDF9]/90 hover:border-[#F59E0B]'
+                      }`}
+                    >
+                      <div className="relative shrink-0">
+                        {skill.iconUrl ? (
+                          <div
+                            className={`h-15 w-15 overflow-hidden rounded-2xl shadow-sm ${
+                              !isSlotUnlocked ? 'grayscale-[45%]' : ''
+                            }`}
+                            title={skill.name}
+                          >
+                            <img
+                              src={skill.iconUrl}
+                              alt={skill.name}
+                              className="h-full w-full object-cover"
+                              draggable={false}
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            className="flex h-15 w-15 flex-col items-center justify-center rounded-2xl border-2 bg-[#FFF8EE] shadow-xs"
+                            style={{ borderColor: skill.accentColor }}
+                          >
+                            <Sparkles className="h-5 w-5" style={{ color: skill.accentColor }} />
+                            <span className="mt-0.5 text-[10px] font-black text-[#785A43]">
+                              S{idx + 1}
+                            </span>
+                          </div>
+                        )}
+                        <span className="absolute -top-1 -left-1 rounded-md bg-[#5C3D2E] px-1.5 py-0.2 text-[9px] font-black text-white">
                           S{idx + 1}
                         </span>
                       </div>
-                    )}
 
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-black text-[#4A3728]">{skill.name}</span>
-                          <span className="rounded bg-[#FEF08A] px-1.5 py-0.5 text-[9px] font-black text-[#854D0E]">
-                            Lv.{skillRank}{masteryTier > 0 ? ` 专${masteryTier}` : ''}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
-                          <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.5 text-[#0369A1]">
-                            {SP_TYPE_LABELS[skill.spType]}
-                          </span>
-                          <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.5 text-[#9D174D]">
-                            {TRIGGER_LABELS[skill.triggerType]}
-                          </span>
-                          <span className="tabular-nums rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-[#92400E]">
-                            {skill.initSp}/{skill.maxSp} SP
-                          </span>
-                          {skill.duration > 0 && (
-                            <span className="tabular-nums rounded-md bg-[#ECFDF5] px-1.5 py-0.5 text-[#065F46]">
-                              {skill.duration}s
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-black text-[#4A3728]">{skill.name}</span>
+                            {isSlotUnlocked ? (
+                              <span className="rounded bg-[#FEF08A] px-1.5 py-0.2 text-[9px] font-black text-[#854D0E]">
+                                Lv.{skillRank}
+                                {masteryTier > 0 ? ` 专${masteryTier}` : ''}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded bg-[#E2E8F0] px-1.5 py-0.2 text-[9px] font-black text-[#475569]">
+                                <Lock className="h-2.5 w-2.5" />
+                                {!isOwned ? '入队后解锁' : `需精英 ${idx} 解锁`}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                            <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.2 text-[#0369A1]">
+                              {SP_TYPE_LABELS[skill.spType]}
                             </span>
-                          )}
+                            <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.2 text-[#9D174D]">
+                              {TRIGGER_LABELS[skill.triggerType]}
+                            </span>
+                            <span className="tabular-nums rounded-md bg-[#FEF3C7] px-1.5 py-0.2 text-[#92400E]">
+                              {skill.initSp}/{skill.maxSp} SP
+                            </span>
+                            {skill.duration > 0 && (
+                              <span className="tabular-nums rounded-md bg-[#ECFDF5] px-1.5 py-0.2 text-[#065F46]">
+                                {skill.duration}s
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <p className="text-[11px] font-medium leading-relaxed text-[#5C3D2E]">
-                        {skill.description}
-                      </p>
-                      {isOwned && (
-                        <div
-                          className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleToggleEquipSkill(idx)}
-                            className={`cursor-pointer rounded-lg border px-2 py-0.5 ${
-                              isEquipped
-                                ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
-                                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#F59E0B]'
-                            }`}
+
+                        <p className="text-[11px] font-medium leading-relaxed text-[#5C3D2E]">
+                          {skill.description}
+                        </p>
+
+                        {isSlotUnlocked && (
+                          <div
+                            className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {isEquipped ? '出战携带中 ✓' : '装配至出战槽'}
-                          </button>
-                          {skillRank < 7 ? (
                             <button
                               type="button"
-                              disabled={rankHave < rankNeed}
-                              onClick={() =>
-                                runGrowthAction(
-                                  performSkillRankUp(saveData, selected, idx),
-                                  `${skill.name} 升至 Lv.${skillRank + 1}`,
-                                )
-                              }
-                              className="cursor-pointer rounded-lg border border-[#3B82F6] bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-45"
+                              onClick={() => handleToggleEquipSkill(idx)}
+                              className={`cursor-pointer rounded-lg border px-2 py-0.5 transition ${
+                                isEquipped
+                                  ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
+                                  : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#F59E0B]'
+                              }`}
                             >
-                              升阶 Lv.{skillRank + 1} ({rankHave}/{rankNeed})
+                              {isEquipped ? '出战携带中 ✓' : '装配至出战槽'}
                             </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={selectedGrowth.elite < 2 || masteryTier >= 3 || mastHave < mastNeed}
-                              onClick={() =>
-                                runGrowthAction(
-                                  performSkillMastery(saveData, selected, idx),
-                                  `${skill.name} 专精 ${masteryTier + 1}`,
-                                )
-                              }
-                              className="cursor-pointer rounded-lg border border-[#8B5CF6] bg-[#F5F3FF] px-2 py-0.5 text-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              {selectedGrowth.elite < 2
-                                ? '专精需精二'
-                                : masteryTier >= 3
-                                  ? '已满专三'
-                                  : `专精 ${masteryTier + 1} (${mastHave}/${mastNeed})`}
-                            </button>
-                          )}
-                        </div>
-                      )}
+                            {skillRank < 7 ? (
+                              <button
+                                type="button"
+                                disabled={rankHave < rankNeed}
+                                onClick={() =>
+                                  runGrowthAction(
+                                    performSkillRankUp(saveData, selected, idx),
+                                    `${skill.name} 升至 Lv.${skillRank + 1}`,
+                                  )
+                                }
+                                className="cursor-pointer rounded-lg border border-[#3B82F6] bg-[#EFF6FF] px-2 py-0.5 text-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-45"
+                              >
+                                升阶 Lv.{skillRank + 1} ({rankHave}/{rankNeed})
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={
+                                  selectedGrowth.elite < 2 ||
+                                  masteryTier >= 3 ||
+                                  mastHave < mastNeed
+                                }
+                                onClick={() =>
+                                  runGrowthAction(
+                                    performSkillMastery(saveData, selected, idx),
+                                    `${skill.name} 专精 ${masteryTier + 1}`,
+                                  )
+                                }
+                                className="cursor-pointer rounded-lg border border-[#8B5CF6] bg-[#F5F3FF] px-2 py-0.5 text-[#5B21B6] disabled:cursor-not-allowed disabled:opacity-45"
+                              >
+                                {selectedGrowth.elite < 2
+                                  ? '专精需精二'
+                                  : masteryTier >= 3
+                                    ? '已满专三'
+                                    : `专精 ${masteryTier + 1} (${mastHave}/${mastNeed})`}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
                   );
                 })}
               </div>
             </div>
 
-            {/* Compact Voice Line Slots */}
+            {/* 5. Character Voice Archive */}
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#785A43]">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
                   <Mic className="h-3.5 w-3.5 text-[#FB7185]" />
-                  角色语音槽位（VO Slots）
+                  <span>角色语音</span>
                 </h3>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -1017,14 +1334,11 @@ export function OperatorRosterView({
                       className="h-3.5 w-3.5 object-contain"
                       draggable={false}
                     />
-                    <span>语种：{voiceLanguage === 'ja' ? '日本語' : '中文'}</span>
+                    <span>{voiceLanguage === 'ja' ? '日本語' : '中文'}</span>
                   </button>
-                  <span className="rounded-full bg-[#FFFDF9]/80 px-2 py-0.5 text-[10px] font-bold text-[#8C6D56]">
-                    {selected.voiceLines ? '点击试听配音' : '待实装台词'}
-                  </span>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 {VO_SLOT_META.map(({ slot, label }) => {
                   const entry = selected.voiceLines?.[slot];
                   const hasLangAudio = Boolean(entry?.audioUrls?.[voiceLanguage] ?? entry?.audioUrl);
@@ -1040,25 +1354,25 @@ export function OperatorRosterView({
                         soundManager.playUiClick();
                         soundManager.playVoice(selected.id, slot, entry);
                       }}
-                      className={`dessert-chip-pill flex items-start justify-between gap-2 rounded-2xl border-2 p-2.5 text-left backdrop-blur-[2px] ${
+                      className={`dessert-chip-pill flex items-start justify-between gap-2 rounded-xl border px-2.5 py-2 text-left backdrop-blur-[2px] ${
                         !entry
-                          ? 'cursor-not-allowed border-[#EDE0D0]/80 bg-[#FAF4EC]/55 opacity-55'
+                          ? 'cursor-not-allowed border-[#EDE0D0]/70 bg-[#FAF4EC]/50 opacity-55'
                           : isActive
                             ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2]/90 shadow-xs'
-                            : 'cursor-pointer border-[#EEDCC5]/90 bg-[#FFFDF9]/82 hover:border-[#F59E0B]'
+                            : 'cursor-pointer border-[#EEDCC5] bg-[#FFFDF9]/85 hover:border-[#F59E0B]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 text-[10px] font-black text-[#5C3D2E]">
                           <span className="truncate">{label}</span>
                           <span
-                            className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-bold ${
+                            className={`shrink-0 rounded px-1 py-0.2 text-[8px] font-bold ${
                               hasLangAudio
                                 ? 'bg-[#D1FAE5] text-[#065F46]'
                                 : 'bg-[#FDEBD2]/90 text-[#9A5B25]'
                             }`}
                           >
-                            {hasLangAudio ? (voiceLanguage === 'ja' ? '日配' : '中配') : entry ? '预留' : '空'}
+                            {hasLangAudio ? (voiceLanguage === 'ja' ? '日' : '中') : entry ? '预留' : '空'}
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-[10px] font-medium text-[#785A43]">
@@ -1075,6 +1389,73 @@ export function OperatorRosterView({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* 6. Bottom Operator Module Showcase (Module Illustration Exhibit Button triggers Modal) */}
+            <div className="border-t border-[#EEDCC5] pt-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
+                  <Wrench className="h-3.5 w-3.5 text-[#7C3AED]" />
+                  <span>干员专属模组</span>
+                </h3>
+                <span className="text-[10px] font-bold text-[#6D28D9]">
+                  {selectedGrowth.elite === 2
+                    ? `STAGE ${selectedGrowth.moduleLevel} / 3`
+                    : '精英二阶后开启'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3.5 rounded-2xl border-2 border-[#DDD6FE] bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFFDF9]/95 to-[#FEF3C7]/60 p-3 shadow-xs">
+                {/* Clickable Reserved Module Showcase Picture Button */}
+                <button
+                  type="button"
+                  disabled={!isOwned}
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setActiveModal('module');
+                  }}
+                  title={isOwned ? '点击打开干员模组激活与升级界面' : '干员入队后开放模组'}
+                  className="dessert-btn-jelly group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/95 p-2 shadow-inner hover:border-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <img
+                    src={
+                      selectedGrowth.moduleLevel >= 1
+                        ? UI_MATERIAL_ICONS['module-block-refined']
+                        : UI_MATERIAL_ICONS['module-block']
+                    }
+                    alt={`${selected.name}模组展示图`}
+                    className={`h-13 w-13 object-contain transition-transform duration-200 group-hover:scale-105 ${
+                      selectedGrowth.elite < 2 ? 'opacity-45 grayscale' : ''
+                    }`}
+                    draggable={false}
+                  />
+                  <span className="mt-1 rounded-full bg-[#EDE9FE] px-2 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                    模组展示图 · 点击
+                  </span>
+                </button>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-black text-[#4A3728]">
+                      {selected.codename} 特制风味增幅模组
+                    </span>
+                    <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                      {selectedGrowth.elite < 2
+                        ? '未解锁'
+                        : selectedGrowth.moduleLevel === 0
+                          ? '待激活'
+                          : `Lv.${selectedGrowth.moduleLevel}`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
+                    {selectedGrowth.elite < 2
+                      ? '晋升精英二阶后，点击左侧模组展示图即可解锁或精炼升级专属风味模组。'
+                      : selectedGrowth.moduleLevel === 0
+                        ? '精二已达成，点击左侧模组展示图即可激活：每级提供 攻击 +2.5% · 防御 +2.5%。'
+                        : `当前已生效加成：攻击 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}% · 防御 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}%。`}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -1142,6 +1523,41 @@ export function OperatorRosterView({
           })}
         </aside>
       </main>
+
+      {/* Focused Modals for Level/Promote, Trust Gift, Module Exhibit & Unified Warehouse */}
+      <OperatorLevelModal
+        isOpen={activeModal === 'level'}
+        onClose={() => setActiveModal(null)}
+        operator={selected}
+        growth={selectedGrowth}
+        saveData={saveData}
+        onApplySave={applySaveUpdate}
+        onOpenWarehouse={() => setActiveModal('warehouse')}
+      />
+
+      <OperatorTrustModal
+        isOpen={activeModal === 'trust'}
+        onClose={() => setActiveModal(null)}
+        operator={selected}
+        growth={selectedGrowth}
+        saveData={saveData}
+        onApplySave={applySaveUpdate}
+      />
+
+      <OperatorModuleModal
+        isOpen={activeModal === 'module'}
+        onClose={() => setActiveModal(null)}
+        operator={selected}
+        growth={selectedGrowth}
+        saveData={saveData}
+        onApplySave={applySaveUpdate}
+      />
+
+      <WarehouseModal
+        isOpen={activeModal === 'warehouse'}
+        onClose={() => setActiveModal(null)}
+        saveData={saveData}
+      />
     </div>
   );
 }

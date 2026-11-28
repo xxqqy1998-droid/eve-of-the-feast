@@ -5,6 +5,7 @@ import type { OperatorDef, OperatorGrowthState, SkillDef } from './types';
 
 export const MAX_LEVEL_BY_ELITE = [50, 80, 90] as const;
 export const MAX_TRUST = 200;
+export const MAX_OPERATOR_SKILL_SLOTS = 3;
 const MAX_SKILL_LEVEL = 7;
 const MAX_UPGRADE_TIER = 3;
 
@@ -14,8 +15,19 @@ export function getLevelCap(op: OperatorDef, elite: Elite): number {
   return op.growth?.maxLevelByElite?.[elite] ?? MAX_LEVEL_BY_ELITE[elite];
 }
 
+/** Max simultaneously equipped active skills in combat (E0/E1 = 1, E2 = 2). */
 export function getUnlockedSkillSlots(elite: Elite): number {
   return elite === 2 ? 2 : 1;
+}
+
+/** Whether a skill slot index (0=S1, 1=S2, 2=S3) is unlocked at a given elite tier. */
+export function isSkillUnlockedForElite(elite: Elite, skillIndex: number): boolean {
+  return Number.isInteger(skillIndex) && skillIndex >= 0 && skillIndex <= elite;
+}
+
+/** Number of unlocked skill slots out of MAX_OPERATOR_SKILL_SLOTS (E0=1, E1=2, E2=3). */
+export function getUnlockedSkillCount(elite: Elite, maxSlots = MAX_OPERATOR_SKILL_SLOTS): number {
+  return Math.max(1, Math.min(maxSlots, MAX_OPERATOR_SKILL_SLOTS, elite + 1));
 }
 
 export function createDefaultOperatorGrowth(op: OperatorDef): OperatorGrowthState {
@@ -53,14 +65,18 @@ function hasSkill(op: OperatorDef, index: number): boolean {
 
 export function rankUpSkill(op: OperatorDef, growth: OperatorGrowthState, index: number): OperatorGrowthState | null {
   const rank = growth.skillLevels[index] ?? 1;
-  if (!hasSkill(op, index) || rank >= MAX_SKILL_LEVEL) return null;
+  if (!hasSkill(op, index) || !isSkillUnlockedForElite(growth.elite, index) || rank >= MAX_SKILL_LEVEL) {
+    return null;
+  }
   const skillLevels = op.skills.map((_, i) => i === index ? rank + 1 : growth.skillLevels[i] ?? 1);
   return { ...growth, skillLevels };
 }
 
 export function upgradeMastery(op: OperatorDef, growth: OperatorGrowthState, index: number): OperatorGrowthState | null {
   const tier = growth.masteries[index] ?? 0;
-  if (growth.elite !== 2 || !hasSkill(op, index) || tier >= MAX_UPGRADE_TIER) return null;
+  if (growth.elite !== 2 || !hasSkill(op, index) || !isSkillUnlockedForElite(growth.elite, index) || tier >= MAX_UPGRADE_TIER) {
+    return null;
+  }
   const masteries = op.skills.map((_, i) => i === index ? tier + 1 : growth.masteries[i] ?? 0);
   return { ...growth, masteries };
 }
@@ -77,9 +93,14 @@ export function gainTrust(growth: OperatorGrowthState, amount: number): Operator
 
 const TRUST_GIFT_VALUES = new Map([['trust-gift', 10], ['trust-gift-deluxe', 30]]);
 
-export function giveTrustGift(growth: OperatorGrowthState, materialId: string): OperatorGrowthState | null {
+export function giveTrustGift(
+  growth: OperatorGrowthState,
+  materialId: string,
+  quantity = 1,
+): OperatorGrowthState | null {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) return null;
   const amount = TRUST_GIFT_VALUES.get(materialId);
-  return amount === undefined ? null : gainTrust(growth, amount);
+  return amount === undefined ? null : gainTrust(growth, amount * quantity);
 }
 
 export function equipSkills(
@@ -90,7 +111,7 @@ export function equipSkills(
   if (
     indices.length > getUnlockedSkillSlots(growth.elite) ||
     new Set(indices).size !== indices.length ||
-    !indices.every((index) => hasSkill(op, index))
+    !indices.every((index) => hasSkill(op, index) && isSkillUnlockedForElite(growth.elite, index))
   ) {
     return null;
   }
@@ -159,8 +180,35 @@ export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthSt
   };
 }
 
-export function getLevelUpMaterialCost(growth: OperatorGrowthState): Record<string, number> {
-  return growth.elite === 0 ? { 'exp-sweet': 1 } : { 'exp-sweet-deluxe': 1 };
+export function getLevelUpMaterialCost(growth: OperatorGrowthState, levels = 1): Record<string, number> {
+  const count = Math.max(1, Math.floor(levels));
+  return growth.elite === 0 ? { 'exp-sweet': count } : { 'exp-sweet-deluxe': count };
+}
+
+export function getMaxAffordableLevelDelta(
+  save: GameSaveData,
+  op: OperatorDef,
+  growthOverride?: OperatorGrowthState,
+): {
+  maxDelta: number;
+  targetLevel: number;
+  levelCap: number;
+  materialId: string;
+  owned: number;
+} {
+  const growth = growthOverride ?? save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  const levelCap = getLevelCap(op, growth.elite);
+  const remaining = Math.max(0, levelCap - growth.level);
+  const materialId = growth.elite === 0 ? 'exp-sweet' : 'exp-sweet-deluxe';
+  const owned = save.materialInventory[materialId] ?? 0;
+  const maxDelta = Math.min(remaining, owned);
+  return {
+    maxDelta,
+    targetLevel: growth.level + maxDelta,
+    levelCap,
+    materialId,
+    owned,
+  };
 }
 
 export function getPromoteMaterialCost(growth: OperatorGrowthState): Record<string, number> | null {
@@ -221,9 +269,14 @@ function executeGrowthTransaction(
   };
 }
 
-export function performLevelUp(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
+export function performLevelUp(save: GameSaveData, op: OperatorDef, levels = 1): GrowthTransactionResult {
+  if (!Number.isSafeInteger(levels) || levels <= 0) {
+    return { ok: false, reason: '升级幅度无效' };
+  }
   const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
-  return executeGrowthTransaction(save, op, getLevelUpMaterialCost(growth), (g) => levelUpOperator(op, g, 1));
+  return executeGrowthTransaction(save, op, getLevelUpMaterialCost(growth, levels), (g) =>
+    levelUpOperator(op, g, levels),
+  );
 }
 
 export function performPromote(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
@@ -266,8 +319,18 @@ export function performTrustGift(
   save: GameSaveData,
   op: OperatorDef,
   materialId: string,
+  quantity = 1,
 ): GrowthTransactionResult {
-  return executeGrowthTransaction(save, op, { [materialId]: 1 }, (g) => giveTrustGift(g, materialId));
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+    return { ok: false, reason: '赠礼数量无效' };
+  }
+  const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  if (growth.trust >= MAX_TRUST) {
+    return { ok: false, reason: '信赖值已达上限' };
+  }
+  return executeGrowthTransaction(save, op, { [materialId]: quantity }, (g) =>
+    giveTrustGift(g, materialId, quantity),
+  );
 }
 
 export function performEquipSkills(

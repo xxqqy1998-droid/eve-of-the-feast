@@ -17,6 +17,8 @@ import { StageWorkbenchView } from '../StageWorkbenchView';
 import { HomeView } from '../HomeView';
 import { OperatorRosterView } from '../OperatorRosterView';
 import { StageSelectView } from '../StageSelectView';
+import { OperatorLevelModal } from '../OperatorGrowthModals';
+import { WarehouseModal } from '../WarehouseModal';
 
 const SAVE_KEY = 'dessert_defense_save_v1';
 const KNOWN_ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
@@ -207,6 +209,7 @@ describe('save storage fixture', () => {
     );
     expect(homeHtml).toContain('招募与商店');
     expect(homeHtml).toContain('甜品工坊');
+    expect(homeHtml).toContain('仓库');
 
     const stagesHtml = renderToStaticMarkup(
       createElement(StageSelectView, {
@@ -228,8 +231,54 @@ describe('save storage fixture', () => {
         onBack: noop,
       }),
     );
-    expect(rosterHtml).toContain('后厨养成与信赖');
+    expect(rosterHtml).toContain('作战属性');
+    expect(rosterHtml).toContain('战斗技能配置');
+    expect(rosterHtml).toContain('干员专属模组');
+    expect(rosterHtml).toContain('模组展示图 · 点击');
+    expect(rosterHtml).toContain('背包仓库');
+    expect(rosterHtml).toContain('CROISSANT · 黄油骑士团 · 传菜侍者');
+    expect(rosterHtml).toContain('需精英 1 解锁');
+    expect(rosterHtml).toContain('技能 3 占位槽（待实装）');
     expect(rosterHtml).toContain('汐盐·焦浪');
     expect(rosterHtml).toContain('绯椒·炙刃');
+
+    const croissant = OPERATORS[0];
+    const levelModalHtml = renderToStaticMarkup(
+      createElement(OperatorLevelModal, {
+        isOpen: true,
+        onClose: noop,
+        operator: croissant,
+        growth: saveData.operatorGrowth[croissant.id],
+        saveData: { ...saveData, materialInventory: { 'exp-sweet': 5, 'elite-badge-1': 1 } },
+        onApplySave: noop,
+      }),
+    );
+    expect(levelModalHtml).toContain('最大允许 (Lv.6)');
+    expect(levelModalHtml).toContain('逐级 +1 级');
+
+    const promoModalHtml = renderToStaticMarkup(
+      createElement(OperatorLevelModal, {
+        isOpen: true,
+        onClose: noop,
+        operator: croissant,
+        growth: { ...saveData.operatorGrowth[croissant.id], level: 50, elite: 0 },
+        saveData: { ...saveData, materialInventory: { 'elite-badge-1': 1 } },
+        onApplySave: noop,
+      }),
+    );
+    expect(promoModalHtml).toContain('精英化突破预览');
+    expect(promoModalHtml).toContain('确认晋升精1');
+
+    const warehouseHtml = renderToStaticMarkup(
+      createElement(WarehouseModal, {
+        isOpen: true,
+        onClose: noop,
+        saveData: { ...saveData, materialInventory: { 'exp-sweet': 12, 'trust-gift': 3 } },
+      }),
+    );
+    expect(warehouseHtml).toContain('甜品屋仓库 · 物资背包');
+    expect(warehouseHtml).toContain('经验糖果');
+    expect(warehouseHtml).toContain('×12');
+    expect(warehouseHtml).toContain('×3');
   });
 });

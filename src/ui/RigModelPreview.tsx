@@ -5,7 +5,7 @@ import { acquireRigBundle, hasRigLoader } from '../assets/characterAssets';
 import type { CharacterVisualDef } from '../data/types';
 import { getRigDef } from '../render/rig/rigRegistry';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
-import { ChibiAvatar } from './ChibiAvatar';
+import { OperatorAvatar } from './OperatorAvatar';
 
 interface RigModelPreviewProps {
   visual: CharacterVisualDef;
@@ -121,7 +121,11 @@ export function RigModelPreview({
   if (!canUseRig || rigFailed) {
     return (
       <div className="flex items-center justify-center" style={{ width, height }}>
-        <ChibiAvatar visual={visual} size={Math.round(Math.min(width, height) * 0.78)} />
+        <OperatorAvatar
+          visual={visual}
+          name={name}
+          size={Math.round(Math.min(width, height) * 0.86)}
+        />
       </div>
     );
   }

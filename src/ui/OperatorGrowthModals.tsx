@@ -1,0 +1,880 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpCircle,
+  Crown,
+  Gift,
+  Heart,
+  Lock,
+  Minus,
+  Plus,
+  Sparkles,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { UI_MATERIAL_ICONS } from '../assets/uiAssets';
+import { soundManager } from '../audio/SoundManager';
+import { computeOperatorStats } from '../core/StatPipeline';
+import { getMaterial } from '../data/materials';
+import {
+  buildGrowthModifiers,
+  getLevelCap,
+  getMaxAffordableLevelDelta,
+  getModuleMaterialCost,
+  getPromoteMaterialCost,
+  levelUpOperator,
+  MAX_TRUST,
+  performLevelUp,
+  performModuleUpgrade,
+  performPromote,
+  performTrustGift,
+  promoteOperator,
+  upgradeModule,
+} from '../data/progression';
+import type { GameSaveData } from '../data/saveStore';
+import type { OperatorDef, OperatorGrowthState } from '../data/types';
+import { OperatorAvatar } from './OperatorAvatar';
+
+interface BaseGrowthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  operator: OperatorDef;
+  growth: OperatorGrowthState;
+  saveData: GameSaveData;
+  onApplySave: (nextSave: GameSaveData) => void;
+  onOpenWarehouse?: () => void;
+}
+
+function useModalEscape(isOpen: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleEsc, { capture: true });
+    return () => window.removeEventListener('keydown', handleEsc, { capture: true });
+  }, [isOpen, onClose]);
+}
+
+function ModalShell({
+  label,
+  onClose,
+  maxWidth = 'max-w-lg',
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  maxWidth?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B261A]/50 p-4 backdrop-blur-xs"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className={`animate-dessert-pop flex max-h-[90vh] w-full ${maxWidth} flex-col overflow-hidden rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] shadow-[0_24px_60px_rgba(74,55,40,0.34)]`}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────── Level & Elite Promotion Modal ─────────────────────────── */
+
+export function OperatorLevelModal(props: BaseGrowthModalProps) {
+  if (!props.isOpen) return null;
+  return <OperatorLevelModalContent {...props} />;
+}
+
+function OperatorLevelModalContent({
+  onClose,
+  operator,
+  growth,
+  saveData,
+  onApplySave,
+  onOpenWarehouse,
+}: Omit<BaseGrowthModalProps, 'isOpen'>) {
+  useModalEscape(true, onClose);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const eliteMax = operator.eliteMax ?? 2;
+  const levelCap = getLevelCap(operator, growth.elite);
+  const atLevelCap = growth.level >= levelCap;
+  const canPromotePhase = atLevelCap && growth.elite < eliteMax;
+  const atMaxEverything = atLevelCap && growth.elite >= eliteMax;
+
+  const affordable = useMemo(
+    () => getMaxAffordableLevelDelta(saveData, operator, growth),
+    [saveData, operator, growth],
+  );
+  const [requestedDelta, setRequestedDelta] = useState(1);
+
+  const effectiveDelta =
+    affordable.maxDelta === 0 ? 0 : Math.min(Math.max(1, requestedDelta), affordable.maxDelta);
+
+  const previewTargetGrowth = useMemo(() => {
+    if (canPromotePhase) {
+      return promoteOperator(operator, growth) ?? growth;
+    }
+    if (effectiveDelta > 0) {
+      return levelUpOperator(operator, growth, effectiveDelta) ?? growth;
+    }
+    return growth;
+  }, [canPromotePhase, effectiveDelta, operator, growth]);
+
+  const currentStats = useMemo(
+    () => computeOperatorStats(operator, buildGrowthModifiers(operator, growth)),
+    [operator, growth],
+  );
+  const targetStats = useMemo(
+    () => computeOperatorStats(operator, buildGrowthModifiers(operator, previewTargetGrowth)),
+    [operator, previewTargetGrowth],
+  );
+
+  const promoCost = getPromoteMaterialCost(growth);
+  const promoEntry = promoCost ? Object.entries(promoCost)[0] : null;
+  const promoMatId = promoEntry?.[0];
+  const promoNeed = promoEntry?.[1] ?? 0;
+  const promoHave = promoMatId ? (saveData.materialInventory[promoMatId] ?? 0) : 0;
+  const promoMat = promoMatId ? getMaterial(promoMatId) : undefined;
+  const expMat = getMaterial(affordable.materialId);
+
+  const nextElite = (growth.elite + 1) as 1 | 2;
+  const nextEliteCap =
+    nextElite <= eliteMax ? getLevelCap(operator, nextElite) : levelCap;
+
+  const statCompareRows = [
+    { label: '生命上限', cur: currentStats.maxHp.final, next: targetStats.maxHp.final },
+    {
+      label: operator.damageType === 'heal' ? '基础治疗' : '攻击力',
+      cur: currentStats.atk.final,
+      next: targetStats.atk.final,
+    },
+    { label: '物理防御', cur: currentStats.def.final, next: targetStats.def.final },
+    { label: '法术抗性', cur: currentStats.res.final, next: targetStats.res.final, suffix: '%' },
+  ];
+
+  const handleConfirmLevelUp = (delta: number) => {
+    soundManager.playUiClick();
+    const res = performLevelUp(saveData, operator, delta);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    onApplySave(res.nextSave);
+    setNotice(`${operator.name} 已提升至 Lv.${growth.level + delta}！`);
+    setRequestedDelta(1);
+  };
+
+  const handleConfirmPromote = () => {
+    soundManager.playUiClick();
+    const res = performPromote(saveData, operator);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    onApplySave(res.nextSave);
+    setNotice(`${operator.name} 正式晋升至精英 ${growth.elite + 1}！`);
+    setRequestedDelta(1);
+  };
+
+  return (
+    <ModalShell label={`${operator.name} 等级与精英晋升`} onClose={onClose}>
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <OperatorAvatar visual={operator.visual} name={operator.name} size={48} />
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-black text-[#4A3728]">{operator.name}</h2>
+              <span className="rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+                精{growth.elite} · Lv.{growth.level}/{levelCap}
+              </span>
+            </div>
+            <p className="text-[11px] font-bold text-[#8C6D56]">
+              {canPromotePhase
+                ? `已达成当前等级上限，可晋升至精英 ${nextElite} 阶段`
+                : atMaxEverything
+                  ? '已达当前干员养成极限'
+                  : '支持逐级提升、滑块自由拉升及升至资源/上限允许最大值'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playUiClick();
+            onClose();
+          }}
+          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="dessert-scroll-subtle space-y-4 overflow-y-auto p-5">
+        {notice && (
+          <div className="rounded-2xl border border-[#FCD34D] bg-[#FEF9C3] px-3.5 py-2 text-xs font-black text-[#854D0E]">
+            {notice}
+          </div>
+        )}
+
+        {atMaxEverything ? (
+          <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-[#FCD34D] bg-gradient-to-br from-[#FEF9C3] to-[#FFFBEB] px-6 py-8 text-center">
+            <Crown className="h-10 w-10 text-[#D97706]" />
+            <div className="text-base font-black text-[#78350F]">
+              已达最高精英阶段与等级上限（精{growth.elite} Lv.{growth.level}）
+            </div>
+            <p className="text-xs font-semibold text-[#92400E]">
+              可继续在主档案界面精进技能、专精与专属模组，或赠送信赖点心。
+            </p>
+          </div>
+        ) : canPromotePhase ? (
+          /* ── Elite Promotion View ── */
+          <div className="space-y-4">
+            <div className="rounded-3xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FDEBD2]/60 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-black text-[#92400E]">
+                  <Crown className="h-4 w-4 text-[#D97706]" />
+                  精英化突破预览
+                </span>
+                <span className="rounded-full bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#854D0E]">
+                  精{growth.elite} Lv.{growth.level} → 精{nextElite} Lv.1
+                </span>
+              </div>
+
+              <div className="space-y-1.5 text-xs font-bold text-[#5C3D2E]">
+                <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                  <span>等级上限解锁：Lv.{levelCap} → Lv.{nextEliteCap}</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                  <span>
+                    解锁第 {nextElite + 1} 技能槽：
+                    {operator.skills[nextElite]?.name ?? '高阶技能占位槽'}
+                  </span>
+                </div>
+                {nextElite === 2 && (
+                  <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-1.5">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7E22CE]" />
+                    <span>解锁精二动态立绘、双技能同时装配、技能专精与干员专属模组</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {promoMatId && (
+              <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3.5">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={UI_MATERIAL_ICONS[promoMatId] ?? promoMat?.iconUrl ?? ''}
+                    alt={promoMat?.name ?? promoMatId}
+                    className="h-11 w-11 object-contain"
+                    draggable={false}
+                  />
+                  <div>
+                    <div className="text-xs font-black text-[#4A3728]">
+                      突破所需：{promoMat?.name ?? promoMatId}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[#8C6D56]">
+                      已满当前等级上限，升级入口已自动切换为精英突破
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div
+                    className={`tabular-nums text-sm font-black ${
+                      promoHave >= promoNeed ? 'text-[#059669]' : 'text-[#E11D48]'
+                    }`}
+                  >
+                    {promoHave} / {promoNeed}
+                  </div>
+                  <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 消耗</div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* ── Multi-level Slider & Stepper View ── */
+          <div className="space-y-4">
+            <div className="rounded-3xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-bold text-[#8C6D56]">目标等级预览</div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="tabular-nums text-2xl font-black text-[#4A3728]">
+                      Lv.{growth.level}
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-[#D97706]" />
+                    <span className="tabular-nums text-2xl font-black text-[#059669]">
+                      Lv.{growth.level + effectiveDelta}
+                    </span>
+                    <span className="tabular-nums text-xs font-bold text-[#8C6D56]">
+                      / {levelCap}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={effectiveDelta <= 1}
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      setRequestedDelta((d) => Math.max(1, d - 1));
+                    }}
+                    className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#E6CDB2] bg-[#FFF8EE] text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
+                    title="减少 1 级"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={effectiveDelta >= affordable.maxDelta}
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      setRequestedDelta((d) => Math.min(affordable.maxDelta, d + 1));
+                    }}
+                    className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#E6CDB2] bg-[#FFF8EE] text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
+                    title="增加 1 级"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={affordable.maxDelta <= 0}
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      setRequestedDelta(affordable.maxDelta);
+                    }}
+                    className="dessert-chip-pill cursor-pointer rounded-xl border-2 border-[#F59E0B] bg-[#FEF3C7] px-2.5 py-1.5 text-[11px] font-black text-[#92400E] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    最大允许 (Lv.{affordable.targetLevel})
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <input
+                  type="range"
+                  aria-label="升级等级滑块"
+                  min={affordable.maxDelta > 0 ? 1 : 0}
+                  max={Math.max(1, affordable.maxDelta)}
+                  disabled={affordable.maxDelta <= 0}
+                  value={effectiveDelta}
+                  onChange={(e) => setRequestedDelta(Number(e.target.value))}
+                  className="w-full cursor-pointer accent-[#D97706] disabled:cursor-not-allowed"
+                />
+                <div className="flex items-center justify-between text-[10px] font-bold text-[#8C6D56]">
+                  <span>本次提升：+{effectiveDelta} 级</span>
+                  <span>
+                    {affordable.maxDelta < levelCap - growth.level
+                      ? `受持有经验糖限制，当前最多升至 Lv.${affordable.targetLevel}`
+                      : `可升至本阶段上限 Lv.${levelCap}`}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src={UI_MATERIAL_ICONS[affordable.materialId] ?? expMat?.iconUrl ?? ''}
+                  alt={expMat?.name ?? affordable.materialId}
+                  className="h-10 w-10 object-contain"
+                  draggable={false}
+                />
+                <div>
+                  <div className="text-xs font-black text-[#4A3728]">
+                    消耗材料：{expMat?.name ?? affordable.materialId}
+                  </div>
+                  <div className="text-[10px] font-semibold text-[#8C6D56]">
+                    {growth.elite === 0 ? '精0阶段每级消耗 1 颗经验糖粒' : '精1/精2每级消耗 1 份浓缩经验糖'}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div
+                  className={`tabular-nums text-sm font-black ${
+                    affordable.owned > 0 ? 'text-[#059669]' : 'text-[#E11D48]'
+                  }`}
+                >
+                  {affordable.owned} / {effectiveDelta}
+                </div>
+                <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 本次消耗</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Attribute Delta Preview */}
+        {!atMaxEverything && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {statCompareRows.map((row) => {
+              const changed = row.next !== row.cur;
+              const suf = row.suffix ?? '';
+              return (
+                <div
+                  key={row.label}
+                  className={`rounded-2xl border px-3 py-2 ${
+                    changed ? 'border-[#6EE7B7] bg-[#ECFDF5]/90' : 'border-[#EEDCC5] bg-[#FFFDF9]'
+                  }`}
+                >
+                  <div className="text-[10px] font-bold text-[#8C6D56]">{row.label}</div>
+                  <div className="tabular-nums mt-0.5 flex items-baseline gap-1 text-xs font-black">
+                    <span className="text-[#5C3D2E]">{row.cur}{suf}</span>
+                    {changed && (
+                      <>
+                        <span className="text-[#059669]">→</span>
+                        <span className="text-sm text-[#059669]">{row.next}{suf}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
+        {onOpenWarehouse ? (
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              onClose();
+              onOpenWarehouse();
+            }}
+            className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1.5 text-[11px] font-black text-[#785A43] hover:border-[#E59856]"
+          >
+            打开背包仓库
+          </button>
+        ) : (
+          <span />
+        )}
+
+        <div className="flex items-center gap-2">
+          {!atMaxEverything && !canPromotePhase && (
+            <>
+              <button
+                type="button"
+                disabled={affordable.maxDelta < 1}
+                onClick={() => handleConfirmLevelUp(1)}
+                className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#84CC16] bg-[#F7FEE7] px-3.5 py-2 text-xs font-black text-[#3F6212] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                逐级 +1 级
+              </button>
+              <button
+                type="button"
+                disabled={effectiveDelta <= 0 || affordable.owned < effectiveDelta}
+                onClick={() => handleConfirmLevelUp(effectiveDelta)}
+                className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-4 py-2 text-xs font-black text-[#5C3D2E] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <ArrowUpCircle className="h-4 w-4" />
+                  确认升至 Lv.{growth.level + effectiveDelta}
+                </span>
+              </button>
+            </>
+          )}
+
+          {canPromotePhase && (
+            <button
+              type="button"
+              disabled={promoHave < promoNeed}
+              onClick={handleConfirmPromote}
+              className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FDE68A] via-[#FCD34D] to-[#FAD6A5] px-5 py-2 text-xs font-black text-[#5C3D2E] shadow-sm disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              确认晋升精{nextElite}
+            </button>
+          )}
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ─────────────────────────── Trust Gift Modal ─────────────────────────── */
+
+export function OperatorTrustModal(props: BaseGrowthModalProps) {
+  if (!props.isOpen) return null;
+  return <OperatorTrustModalContent {...props} />;
+}
+
+function OperatorTrustModalContent({
+  onClose,
+  operator,
+  growth,
+  saveData,
+  onApplySave,
+}: Omit<BaseGrowthModalProps, 'isOpen' | 'onOpenWarehouse'>) {
+  useModalEscape(true, onClose);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const trustPct = Math.round((growth.trust / MAX_TRUST) * 100);
+  const bonusPct = ((growth.trust / MAX_TRUST) * 6).toFixed(1);
+
+  const sendGift = (materialId: string, qty: number) => {
+    soundManager.playUiClick();
+    const res = performTrustGift(saveData, operator, materialId, qty);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    onApplySave(res.nextSave);
+    const nextTrust = res.nextSave.operatorGrowth[operator.id]?.trust ?? growth.trust;
+    setNotice(`${operator.name} 信赖提升至 ${nextTrust}/${MAX_TRUST}！`);
+  };
+
+  return (
+    <ModalShell label={`${operator.name} 信赖赠礼`} onClose={onClose} maxWidth="max-w-md">
+      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF1F2] via-[#FFF7EA] to-[#FFF1F2] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <OperatorAvatar visual={operator.visual} name={operator.name} size={46} />
+          <div>
+            <h2 className="text-base font-black text-[#4A3728]">{operator.name} · 信赖好感</h2>
+            <p className="text-[11px] font-bold text-[#9D174D]">
+              当前信赖 {growth.trust}/{MAX_TRUST} · 生命与攻击 +{bonusPct}%
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playUiClick();
+            onClose();
+          }}
+          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="space-y-3.5 p-5">
+        {notice && (
+          <div className="rounded-2xl border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-black text-[#9D174D]">
+            {notice}
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-[#FBCFE8] bg-[#FFFDF9] p-3.5">
+          <div className="mb-1.5 flex items-center justify-between text-xs font-black text-[#9D174D]">
+            <span className="flex items-center gap-1.5">
+              <Heart className="h-3.5 w-3.5 fill-[#FB7185] text-[#E11D48]" />
+              信赖进度 ({trustPct}%)
+            </span>
+            <span className="tabular-nums">
+              {growth.trust} / {MAX_TRUST}
+            </span>
+          </div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-[#FCE7F3]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#FB7185] to-[#EC4899] transition-all duration-300"
+              style={{ width: `${trustPct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-[10px] font-semibold text-[#8C6D56]">
+            满 200 信赖最高可提供 +6.0% 生命上限与攻击力常驻加成。
+          </p>
+        </div>
+
+        {(
+          [
+            { id: 'trust-gift', label: '心意点心', gain: 10 },
+            { id: 'trust-gift-deluxe', label: '精选点心礼盒', gain: 30 },
+          ] as const
+        ).map((gift) => {
+          const mat = getMaterial(gift.id);
+          const have = saveData.materialInventory[gift.id] ?? 0;
+          const remainingTrust = Math.max(0, MAX_TRUST - growth.trust);
+          const neededForCap = Math.min(have, Math.ceil(remainingTrust / gift.gain));
+          return (
+            <div
+              key={gift.id}
+              className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9] p-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={UI_MATERIAL_ICONS[gift.id] ?? mat?.iconUrl ?? ''}
+                  alt={gift.label}
+                  className="h-11 w-11 object-contain"
+                  draggable={false}
+                />
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-black text-[#4A3728]">{gift.label}</span>
+                    <span className="rounded bg-[#FCE7F3] px-1.5 py-0.2 text-[9px] font-black text-[#9D174D]">
+                      +{gift.gain}
+                    </span>
+                  </div>
+                  <div className="tabular-nums text-[10px] font-bold text-[#8C6D56]">
+                    背包持有：{have}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={have < 1 || growth.trust >= MAX_TRUST}
+                  onClick={() => sendGift(gift.id, 1)}
+                  className="dessert-chip-pill cursor-pointer rounded-xl border border-[#EC4899] bg-[#FDF2F8] px-2.5 py-1 text-[11px] font-black text-[#9D174D] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <Gift className="h-3 w-3" />
+                    ×1
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={neededForCap <= 1 || growth.trust >= MAX_TRUST}
+                  onClick={() => sendGift(gift.id, Math.min(5, neededForCap))}
+                  className="dessert-chip-pill cursor-pointer rounded-xl border border-[#DB2777] bg-[#FCE7F3] px-2.5 py-1 text-[11px] font-black text-[#831843] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  ×{Math.max(1, Math.min(5, neededForCap))}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </ModalShell>
+  );
+}
+
+/* ─────────────────────────── Module Showcase Modal ─────────────────────────── */
+
+export function OperatorModuleModal(props: BaseGrowthModalProps) {
+  if (!props.isOpen) return null;
+  return <OperatorModuleModalContent {...props} />;
+}
+
+function OperatorModuleModalContent({
+  onClose,
+  operator,
+  growth,
+  saveData,
+  onApplySave,
+}: Omit<BaseGrowthModalProps, 'isOpen' | 'onOpenWarehouse'>) {
+  useModalEscape(true, onClose);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const isE2 = growth.elite === 2;
+  const modCost = getModuleMaterialCost(growth.moduleLevel);
+  const [modMatId, modNeed] = Object.entries(modCost)[0];
+  const modHave = saveData.materialInventory[modMatId] ?? 0;
+  const modMat = getMaterial(modMatId);
+  const canUpgrade = isE2 && growth.moduleLevel < 3 && modHave >= modNeed;
+
+  const currentStats = useMemo(
+    () => computeOperatorStats(operator, buildGrowthModifiers(operator, growth)),
+    [operator, growth],
+  );
+  const nextGrowth = upgradeModule(growth);
+  const nextStats = useMemo(
+    () =>
+      nextGrowth ? computeOperatorStats(operator, buildGrowthModifiers(operator, nextGrowth)) : null,
+    [operator, nextGrowth],
+  );
+
+  const handleUpgrade = () => {
+    soundManager.playUiClick();
+    const res = performModuleUpgrade(saveData, operator);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    onApplySave(res.nextSave);
+    const nextLv = res.nextSave.operatorGrowth[operator.id]?.moduleLevel ?? growth.moduleLevel;
+    setNotice(nextLv === 1 ? `${operator.name} 专属模组已成功激活！` : `模组已强化至 Stage ${nextLv}！`);
+  };
+
+  return (
+    <ModalShell label={`${operator.name} 专属模组`} onClose={onClose} maxWidth="max-w-lg">
+      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#F5F3FF] via-[#FFF7EA] to-[#F5F3FF] px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#A78BFA] bg-[#EDE9FE] text-[#5B21B6]">
+            <Wrench className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-black text-[#4A3728]">{operator.name} · 专属厨具模组</h2>
+            <p className="text-[11px] font-bold text-[#6D28D9]">
+              Stage {growth.moduleLevel} / 3 · 每阶提升攻击 +2.5% 与防御 +2.5%
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playUiClick();
+            onClose();
+          }}
+          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="space-y-4 p-5">
+        {notice && (
+          <div className="rounded-2xl border border-[#C4B5FD] bg-[#F5F3FF] px-3.5 py-2 text-xs font-black text-[#5B21B6]">
+            {notice}
+          </div>
+        )}
+
+        {/* Reserved Module Artwork Showcase Frame */}
+        <div className="relative flex items-center gap-4 overflow-hidden rounded-3xl border-2 border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/70 p-4">
+          <div className="relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/90 shadow-inner">
+            <img
+              src={
+                growth.moduleLevel >= 1
+                  ? UI_MATERIAL_ICONS['module-block-refined']
+                  : UI_MATERIAL_ICONS['module-block']
+              }
+              alt="模组展示位"
+              className={`h-14 w-14 object-contain ${!isE2 ? 'opacity-45 grayscale' : ''}`}
+              draggable={false}
+            />
+            <span className="mt-1 rounded bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+              模组原画预留位
+            </span>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
+                {growth.moduleLevel === 0 ? '未激活' : `STAGE ${growth.moduleLevel}`}
+              </span>
+              {!isE2 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
+                  <Lock className="h-3 w-3" /> 需精英 2 解锁
+                </span>
+              )}
+            </div>
+            <div className="text-sm font-black text-[#4A3728]">
+              {operator.codename} 特制风味增幅核心
+            </div>
+            <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
+              {isE2
+                ? growth.moduleLevel >= 3
+                  ? '该干员的专属风味模组已强化至最高 Stage 3，攻防增幅全面生效。'
+                  : '消耗模组工程方块开启或精炼升级，全面稳固该干员的招牌作战攻防性能。'
+                : '需先将干员晋升至精英二阶，方可开启专属风味模组工程。'}
+            </p>
+          </div>
+        </div>
+
+        {/* Tier Steps */}
+        <div className="grid grid-cols-3 gap-2">
+          {([1, 2, 3] as const).map((tier) => {
+            const active = growth.moduleLevel >= tier;
+            const bonus = (tier * 2.5).toFixed(1);
+            return (
+              <div
+                key={tier}
+                className={`rounded-2xl border-2 px-3 py-2 text-center ${
+                  active
+                    ? 'border-[#8B5CF6] bg-[#F5F3FF] text-[#5B21B6]'
+                    : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#8C6D56]'
+                }`}
+              >
+                <div className="text-[10px] font-black">STAGE {tier}</div>
+                <div className="mt-0.5 text-[11px] font-extrabold">攻/防 +{bonus}%</div>
+              </div>
+            );
+          })}
+        </div>
+
+        {nextStats && (
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-2xl border border-[#C4B5FD] bg-[#FFFDF9] px-3 py-2">
+              <div className="text-[10px] font-bold text-[#8C6D56]">攻击力变化</div>
+              <div className="tabular-nums text-xs font-black text-[#5C3D2E]">
+                {currentStats.atk.final} → <span className="text-[#059669]">{nextStats.atk.final}</span>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[#C4B5FD] bg-[#FFFDF9] px-3 py-2">
+              <div className="text-[10px] font-bold text-[#8C6D56]">物理防御变化</div>
+              <div className="tabular-nums text-xs font-black text-[#5C3D2E]">
+                {currentStats.def.final} → <span className="text-[#059669]">{nextStats.def.final}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {growth.moduleLevel < 3 && (
+          <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={UI_MATERIAL_ICONS[modMatId] ?? modMat?.iconUrl ?? ''}
+                alt={modMat?.name ?? modMatId}
+                className="h-10 w-10 object-contain"
+                draggable={false}
+              />
+              <div>
+                <div className="text-xs font-black text-[#4A3728]">
+                  所需材料：{modMat?.name ?? modMatId}
+                </div>
+                <div className="text-[10px] font-semibold text-[#8C6D56]">
+                  {growth.moduleLevel === 0 ? '用于解锁 Stage 1 模组' : `用于升级至 Stage ${growth.moduleLevel + 1}`}
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div
+                className={`tabular-nums text-sm font-black ${
+                  modHave >= modNeed ? 'text-[#059669]' : 'text-[#E11D48]'
+                }`}
+              >
+                {modHave} / {modNeed}
+              </div>
+              <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 消耗</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex justify-end gap-2 border-t border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
+        <button
+          type="button"
+          onClick={() => {
+            soundManager.playUiClick();
+            onClose();
+          }}
+          className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3.5 py-2 text-xs font-black text-[#785A43]"
+        >
+          关闭
+        </button>
+        {growth.moduleLevel < 3 && (
+          <button
+            type="button"
+            disabled={!canUpgrade}
+            onClick={handleUpgrade}
+            className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] to-[#DDD6FE] px-5 py-2 text-xs font-black text-[#5B21B6] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {!isE2
+              ? '需先晋升精二'
+              : growth.moduleLevel === 0
+                ? '激活专属模组'
+                : `升级模组至 Stage ${growth.moduleLevel + 1}`}
+          </button>
+        )}
+      </div>
+    </ModalShell>
+  );
+}

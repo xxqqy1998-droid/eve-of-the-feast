@@ -13,7 +13,10 @@ import {
   equipSkills,
   gainTrust,
   getLevelCap,
+  getMaxAffordableLevelDelta,
+  getUnlockedSkillCount,
   giveTrustGift,
+  isSkillUnlockedForElite,
   levelUpOperator,
   performEquipSkills,
   performLevelUp,
@@ -78,6 +81,8 @@ describe('content registry', () => {
       const archetype = getArchetype(operator.archetypeId!);
       expect(archetype?.baseClassId).toBe(operator.role);
       expect(archetype?.deployType).toBe(operator.deployType);
+      expect(operator.codename).toBe(operator.codename.toUpperCase());
+      expect(operator.title).toMatch(new RegExp(` · ${archetype!.name}$`));
       expect(operator.eliteMax).toBe(2);
       expect(operator.growth?.hpPerLevel).toBeGreaterThan(0);
       expect(defaultContentRegistry.getOperator(operator.id)).toBe(operator);
@@ -140,6 +145,15 @@ describe('operator progression', () => {
     const e2 = promoteOperator(croissant, e1Max)!;
     expect(e2).toMatchObject({ level: 1, elite: 2 });
     expect(levelUpOperator(croissant, e2, 90)).toBeNull();
+    expect(isSkillUnlockedForElite(0, 0)).toBe(true);
+    expect(isSkillUnlockedForElite(0, 1)).toBe(false);
+    expect(isSkillUnlockedForElite(1, 1)).toBe(true);
+    expect(isSkillUnlockedForElite(2, 2)).toBe(true);
+    expect(getUnlockedSkillCount(0)).toBe(1);
+    expect(getUnlockedSkillCount(1)).toBe(2);
+    expect(getUnlockedSkillCount(2)).toBe(3);
+    expect(equipSkills(croissant, e0, [1])).toBeNull();
+    expect(rankUpSkill(croissant, e0, 1)).toBeNull();
     expect(equipSkills(croissant, e2, [1, 0])?.equippedSkillIndices).toEqual([1, 0]);
     expect(equipSkills(croissant, e2, [1, 1])).toBeNull();
     expect(equipSkills(croissant, e2, [2])).toBeNull();
@@ -276,11 +290,35 @@ describe('progression persistence', () => {
       expect(save.materialInventory['skill-book-basic']).toBe(0);
     }
 
-    const giftRes = performTrustGift(save, croissant, 'trust-gift');
+    const giftRes = performTrustGift(save, croissant, 'trust-gift', 1);
     expect(giftRes.ok).toBe(true);
     if (giftRes.ok) {
       save = giftRes.nextSave;
       expect(save.operatorGrowth[croissant.id].trust).toBe(10);
+    }
+
+    // Batch multi-level upgrade capped by stock and elite limit
+    const bulkSave: GameSaveData = {
+      ...save,
+      materialInventory: { ...save.materialInventory, 'exp-sweet': 4, 'trust-gift': 2 },
+    };
+    expect(getMaxAffordableLevelDelta(bulkSave, croissant)).toMatchObject({
+      maxDelta: 4,
+      targetLevel: 6,
+      levelCap: 50,
+      owned: 4,
+    });
+    const bulkLvRes = performLevelUp(bulkSave, croissant, 3);
+    expect(bulkLvRes.ok).toBe(true);
+    if (bulkLvRes.ok) {
+      expect(bulkLvRes.nextSave.operatorGrowth[croissant.id].level).toBe(5);
+      expect(bulkLvRes.nextSave.materialInventory['exp-sweet']).toBe(1);
+    }
+    const bulkGiftRes = performTrustGift(bulkSave, croissant, 'trust-gift', 2);
+    expect(bulkGiftRes.ok).toBe(true);
+    if (bulkGiftRes.ok) {
+      expect(bulkGiftRes.nextSave.operatorGrowth[croissant.id].trust).toBe(30);
+      expect(bulkGiftRes.nextSave.materialInventory['trust-gift']).toBe(0);
     }
 
     // E2 max promotion unlocks module, mastery, and dual skill slot equip

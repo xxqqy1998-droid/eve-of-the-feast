@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Coins, Gift, Lock, ScrollText, Sparkles, Star, Ticket } from 'lucide-react';
+import { ArrowLeft, Backpack, Coins, Gift, Lock, ScrollText, Sparkles, Star, Ticket } from 'lucide-react';
 import { UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { DEFAULT_BANNERS, defaultGachaRegistry, rollGacha, unlockBanner } from '../data/gacha';
@@ -16,6 +16,7 @@ import type {
   ShopItemDef,
 } from '../data/types';
 import { OperatorAvatar } from './OperatorAvatar';
+import { WarehouseModal } from './WarehouseModal';
 
 export interface ShopAndGachaViewProps {
   saveData: GameSaveData;
@@ -77,6 +78,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
   const [shopFilter, setShopFilter] = useState<ShopFilter>('all');
   const [pullResult, setPullResult] = useState<GachaPullResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showWarehouseModal, setShowWarehouseModal] = useState(false);
 
   const activeBanner: GachaBannerDef =
     DEFAULT_BANNERS.find((banner) => banner.id === selectedBannerId) ?? DEFAULT_BANNERS[0];
@@ -161,6 +163,18 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[#8C6D56]">
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playUiClick();
+              setShowWarehouseModal(true);
+            }}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#E59856] bg-[#FFFDF9] px-3 py-1 text-[#5C3D2E] shadow-2xs hover:bg-[#FDEBD2]"
+            title="打开仓库查看所有已持有养成素材"
+          >
+            <Backpack className="h-3.5 w-3.5 text-[#D97706]" />
+            <span>仓库背包</span>
+          </button>
           <span className="dessert-chip-pill flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 shadow-2xs">
             <img
               src={UI_MATERIAL_ICONS['progression-token']}
@@ -561,6 +575,12 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
           })}
         </div>
       </main>
+
+      <WarehouseModal
+        isOpen={showWarehouseModal}
+        onClose={() => setShowWarehouseModal(false)}
+        saveData={saveData}
+      />
     </div>
   );
 }
