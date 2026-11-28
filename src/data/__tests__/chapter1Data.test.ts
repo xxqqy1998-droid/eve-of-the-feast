@@ -1,0 +1,317 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { BattleEngine } from '../../core/BattleEngine';
+import type { Direction, StageDef, TileType } from '../types';
+import { ARCHETYPES } from '../archetypes';
+import { CHAPTER1_ENEMIES, CHAPTER1_ENEMY_MAP } from '../chapter1Enemies';
+import { CHAPTER1_OPERATORS, CHAPTER1_OPERATOR_MAP } from '../chapter1Operators';
+import { CHAPTER1_STAGES, CHAPTER1_STAGE_MAP, CHAPTER1_TRIAL_STAGES } from '../chapter1Stages';
+import { ENEMY_MAP } from '../enemies';
+import { MATERIAL_MAP } from '../materials';
+import { OPERATOR_MAP } from '../operators';
+
+const WALKABLE_TILES = new Set<TileType>(['ground', 'spawn', 'goal', 'no_deploy_ground']);
+const FORBIDDEN_DIALOGUE = /塔防|费用|DP|部署|血条|关卡|CD|机制/;
+
+const ALL_STAGES: StageDef[] = [...CHAPTER1_STAGES, ...CHAPTER1_TRIAL_STAGES];
+const ALL_ENEMY_IDS = new Set([...Object.keys(ENEMY_MAP), ...Object.keys(CHAPTER1_ENEMY_MAP)]);
+
+function advance(engine: BattleEngine, seconds: number, stepSize = 0.05): void {
+  const steps = Math.round(seconds / stepSize);
+  for (let i = 0; i < steps; i += 1) {
+    engine.step(stepSize);
+  }
+}
+
+function deployImmediately(
+  engine: BattleEngine,
+  operatorId: string,
+  gridX: number,
+  gridY: number,
+  direction: Direction,
+) {
+  expect(engine.getSnapshot().cost).toBeGreaterThanOrEqual(
+    engine.getSnapshot().cards.find((card) => card.operatorId === operatorId)?.effectiveCost ?? 0,
+  );
+  const instance = engine.deployOperator(operatorId, gridX, gridY, direction);
+  expect(instance).not.toBeNull();
+  return instance!;
+}
+
+function runStageSmoke(stageId: string) {
+  const stage = CHAPTER1_STAGE_MAP[stageId];
+  expect(stage).toBeDefined();
+
+  const engine = new BattleEngine(
+    { ...stage, initialCost: 120, initialLife: Math.max(stage.initialLife, 10) },
+    ['op-sera', 'op-cayenne', 'op-blueberry', 'op-pudding'],
+    { rng: () => 0.99 },
+  );
+  engine.setInvincibleLife(true);
+
+  deployImmediately(engine, 'op-sera', 1, 1, 'RIGHT');
+  deployImmediately(engine, 'op-cayenne', 2, 3, 'RIGHT');
+  deployImmediately(engine, 'op-blueberry', 1, 0, 'DOWN');
+  deployImmediately(engine, 'op-pudding', 3, 1, 'RIGHT');
+
+  advance(engine, 6);
+  const snapshot = engine.getSnapshot();
+  expect(snapshot.operators).toHaveLength(4);
+  expect(snapshot.operators.every((operator) => operator.hp > 0)).toBe(true);
+  return snapshot;
+}
+
+beforeAll(() => {
+  Object.assign(ENEMY_MAP, CHAPTER1_ENEMY_MAP);
+  Object.assign(OPERATOR_MAP, CHAPTER1_OPERATOR_MAP);
+});
+
+describe('Chapter 1 campaign manifest', () => {
+  it('contains exactly 10 campaign stages plus 2 trial stages with the specified bosses', () => {
+    expect(CHAPTER1_STAGES).toHaveLength(10);
+    expect(CHAPTER1_STAGES.map((stage) => stage.code)).toEqual([
+      '1-1',
+      '1-2',
+      '1-3',
+      '1-4',
+      '1-5',
+      '1-6',
+      '1-7',
+      '1-8',
+      '1-9',
+      '1-10',
+    ]);
+    expect(CHAPTER1_STAGES.every((stage) => stage.chapter === 1)).toBe(true);
+    expect(CHAPTER1_STAGES.every((stage) => stage.stageKind === 'main')).toBe(true);
+
+    const stage15 = CHAPTER1_STAGE_MAP['stage-1-5'];
+    const stage110 = CHAPTER1_STAGE_MAP['stage-1-10'];
+    expect(stage15.isBossStage).toBe(true);
+    expect(stage110.isBossStage).toBe(true);
+    expect(stage15.spawns.some((spawn) => spawn.enemyId === 'enemy-boss-ringpull')).toBe(true);
+    expect(stage110.spawns.some((spawn) => spawn.enemyId === 'enemy-boss-canele')).toBe(true);
+
+    expect(CHAPTER1_TRIAL_STAGES).toHaveLength(2);
+    expect(CHAPTER1_TRIAL_STAGES.every((stage) => stage.stageKind === 'trial')).toBe(true);
+    expect(CHAPTER1_TRIAL_STAGES.map((stage) => stage.trialOperatorId)).toEqual([
+      'op-croissant',
+      'op-sera',
+    ]);
+    expect(Object.keys(CHAPTER1_STAGE_MAP)).toHaveLength(12);
+  });
+
+  it('keeps every stage rectangular, routed, referenced, and rewarded', () => {
+    for (const stage of ALL_STAGES) {
+      expect(stage.cols).toBeGreaterThan(0);
+      expect(stage.rows).toBeGreaterThan(0);
+      expect(stage.tiles).toHaveLength(stage.rows);
+      for (const row of stage.tiles) {
+        expect(row).toHaveLength(stage.cols);
+        for (const tile of row) {
+          expect(typeof tile).toBe('string');
+        }
+      }
+
+      const flatTiles = stage.tiles.flat();
+      expect(flatTiles.filter((tile) => tile === 'spawn').length).toBeGreaterThanOrEqual(1);
+      expect(flatTiles.filter((tile) => tile === 'goal').length).toBeGreaterThanOrEqual(1);
+
+      expect(stage.spawns.length).toBeGreaterThan(0);
+      const routeIds = new Set(stage.routes.map((route) => route.id));
+      expect(routeIds.size).toBe(stage.routes.length);
+
+      for (const spawn of stage.spawns) {
+        expect(routeIds.has(spawn.routeId)).toBe(true);
+        expect(ALL_ENEMY_IDS.has(spawn.enemyId)).toBe(true);
+        expect(spawn.count).toBeGreaterThan(0);
+      }
+
+      for (const route of stage.routes) {
+        expect(route.waypoints.length).toBeGreaterThanOrEqual(2);
+        const pathPoints = [...route.waypoints, ...(route.checkpoints ?? [])];
+        for (const point of pathPoints) {
+          expect(point.x).toBeGreaterThanOrEqual(0);
+          expect(point.x).toBeLessThan(stage.cols);
+          expect(point.y).toBeGreaterThanOrEqual(0);
+          expect(point.y).toBeLessThan(stage.rows);
+          if (!route.isAirRoute) {
+            expect(WALKABLE_TILES.has(stage.tiles[point.y][point.x])).toBe(true);
+          }
+        }
+        if (!route.isAirRoute) {
+          const start = route.waypoints[0];
+          const end = route.waypoints[route.waypoints.length - 1];
+          expect(stage.tiles[start.y][start.x]).toBe('spawn');
+          expect(stage.tiles[end.y][end.x]).toBe('goal');
+        }
+      }
+
+      expect(stage.firstClearRewards).toBeDefined();
+      expect(stage.firstClearRewards!.tokens).toBeGreaterThan(0);
+      for (const materialId of Object.keys(stage.firstClearRewards!.materials ?? {})) {
+        expect(MATERIAL_MAP.has(materialId)).toBe(true);
+      }
+
+      expect(stage.repeatRewards).toBeDefined();
+      expect(stage.repeatRewards!.tokens).toBeGreaterThan(0);
+      expect(stage.repeatRewards!.drops.length).toBeGreaterThan(0);
+      for (const drop of stage.repeatRewards!.drops) {
+        expect(MATERIAL_MAP.has(drop.materialId)).toBe(true);
+        expect(drop.chance).toBeGreaterThanOrEqual(0);
+        expect(drop.chance).toBeLessThanOrEqual(1);
+        expect(drop.minCount).toBeLessThanOrEqual(drop.maxCount);
+      }
+
+      expect(stage.challengeRule).toBeDefined();
+      expect(stage.challengeRule!.title.length).toBeGreaterThan(0);
+      expect(stage.challengeRule!.description.length).toBeGreaterThan(0);
+      for (const extra of stage.challengeRule!.extraSpawns ?? []) {
+        expect(routeIds.has(extra.routeId)).toBe(true);
+        expect(ALL_ENEMY_IDS.has(extra.enemyId)).toBe(true);
+      }
+
+      for (const device of stage.initialDevices ?? []) {
+        expect(device.gridX).toBeGreaterThanOrEqual(0);
+        expect(device.gridX).toBeLessThan(stage.cols);
+        expect(device.gridY).toBeGreaterThanOrEqual(0);
+        expect(device.gridY).toBeLessThan(stage.rows);
+      }
+
+      for (const trait of stage.terrainTraits ?? []) {
+        expect(stage.tiles[trait.y][trait.x]).not.toBe('wall');
+      }
+    }
+  });
+});
+
+describe('Chapter 1 operators', () => {
+  it('contains Sera and Cayenne with no enemy ids, matching archetypes, and diegetic dialogue', () => {
+    expect(CHAPTER1_OPERATORS).toHaveLength(2);
+    expect(Object.keys(CHAPTER1_OPERATOR_MAP).sort()).toEqual(['op-cayenne', 'op-sera']);
+
+    const archetypeIds = new Set(ARCHETYPES.map((archetype) => archetype.id));
+
+    for (const operator of CHAPTER1_OPERATORS) {
+      expect(operator.id).not.toMatch(/^enemy-/);
+      expect(Object.hasOwn(ENEMY_MAP, operator.id)).toBe(false);
+      expect(operator.archetypeId).toBeDefined();
+      expect(archetypeIds.has(operator.archetypeId!)).toBe(true);
+      const archetype = ARCHETYPES.find((entry) => entry.id === operator.archetypeId)!;
+      expect(archetype.baseClassId).toBe(operator.role);
+
+      const slots = ['homeTap', 'homeTap2', 'homeTap3', 'deploy', 'select', 'skill1', 'skill2', 'victory'] as const;
+      for (const slot of slots) {
+        const line = operator.voiceLines?.[slot];
+        expect(line).toBeDefined();
+        expect(line!.text.length).toBeGreaterThan(0);
+        expect(line!.textJa && line!.textJa.length > 0).toBe(true);
+        expect(FORBIDDEN_DIALOGUE.test(line!.text)).toBe(false);
+        expect(FORBIDDEN_DIALOGUE.test(line!.textJa ?? '')).toBe(false);
+      }
+    }
+  });
+
+  it('ships the exact Chapter 1 enemy roster and motifs', () => {
+    expect(CHAPTER1_ENEMIES.map((enemy) => enemy.id)).toEqual([
+      'enemy-can-biscuit',
+      'enemy-can-sardine',
+      'enemy-can-hotpot',
+      'enemy-can-surstromming',
+      'enemy-boss-ringpull',
+      'enemy-boss-canele',
+    ]);
+    expect(CHAPTER1_ENEMY_MAP['enemy-can-sardine'].def).toBe(460);
+    expect(CHAPTER1_ENEMY_MAP['enemy-can-sardine'].blockConsume).toBe(2);
+    expect(CHAPTER1_ENEMY_MAP['enemy-can-surstromming'].immuneSlow).toBe(true);
+    expect(CHAPTER1_ENEMY_MAP['enemy-boss-ringpull'].physicalDodge).toBe(0.35);
+    expect(CHAPTER1_ENEMY_MAP['enemy-boss-canele'].initialShield).toBe(1600);
+    expect(CHAPTER1_ENEMY_MAP['enemy-boss-canele'].immuneStun).toBe(true);
+  });
+});
+
+describe('Chapter 1 BattleEngine smoke simulations', () => {
+  it('deploys the full trial squad on 1-1, 1-5, 1-10, and the Sera trial', () => {
+    for (const stageId of ['stage-1-1', 'stage-1-5', 'stage-1-10', 'stage-trial-sera']) {
+      const snapshot = runStageSmoke(stageId);
+      expect(snapshot.stage.id).toBe(stageId);
+      expect(snapshot.operators.map((operator) => operator.def.id).sort()).toEqual([
+        'op-blueberry',
+        'op-cayenne',
+        'op-pudding',
+        'op-sera',
+      ]);
+    }
+  });
+
+  it('lets Sera push a blocked biscuit back along the lane', () => {
+    const stage = CHAPTER1_STAGE_MAP['stage-1-5'];
+    const engine = new BattleEngine(
+      { ...stage, initialCost: 99, initialLife: 20 },
+      ['op-sera'],
+      { rng: () => 0.99 },
+    );
+    engine.setInvincibleLife(true);
+
+    const sera = deployImmediately(engine, 'op-sera', 3, 1, 'LEFT');
+    advance(engine, 8);
+
+    const before = engine.getSnapshot().enemies.find((enemy) => enemy.def.id === 'enemy-can-sardine');
+    expect(before).toBeDefined();
+
+    engine.healAndChargeAllOperators();
+    engine.consumeEvents();
+    expect(engine.activateSkill(sera.instanceId, 1)).toBe(true);
+    advance(engine, 0.6);
+
+    const events = engine.consumeEvents();
+    expect(events.some((event) => event.type === 'displacement' && event.kind === 'push')).toBe(true);
+    const after = engine
+      .getSnapshot()
+      .enemies.find((enemy) => enemy.instanceId === before!.instanceId);
+    expect(after).toBeDefined();
+    expect(after!.x).toBeLessThan(before!.x);
+  });
+
+  it('applies Cayenne S2 burn damage-over-time to a sardine can', () => {
+    const stage = CHAPTER1_STAGE_MAP['stage-1-5'];
+    const engine = new BattleEngine(
+      { ...stage, initialCost: 99, initialLife: 20 },
+      ['op-cayenne'],
+      { rng: () => 0.99 },
+    );
+    engine.setInvincibleLife(true);
+
+    const cayenne = deployImmediately(engine, 'op-cayenne', 5, 1, 'LEFT');
+    advance(engine, 9);
+
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(cayenne.instanceId, 1)).toBe(true);
+    advance(engine, 0.7);
+
+    const sardine = engine
+      .getSnapshot()
+      .enemies.find((enemy) => enemy.def.id === 'enemy-can-sardine');
+    expect(sardine).toBeDefined();
+    expect(sardine!.buffs.some((buff) => buff.id === 'buff-cayenne-scorch')).toBe(true);
+    expect(sardine!.buffs.find((buff) => buff.id === 'buff-cayenne-scorch')!.effects.dotPerSec).toBe(160);
+  });
+
+  it('spawns the ring-pull and canelé bosses from their real stage data', () => {
+    for (const [stageId, bossId] of [
+      ['stage-1-5', 'enemy-boss-ringpull'],
+      ['stage-1-10', 'enemy-boss-canele'],
+    ] as const) {
+      const stage = CHAPTER1_STAGE_MAP[stageId];
+      const engine = new BattleEngine(
+        { ...stage, initialCost: 120, initialLife: 20 },
+        ['op-sera', 'op-cayenne'],
+        { rng: () => 0.99 },
+      );
+      engine.setInvincibleLife(true);
+      deployImmediately(engine, 'op-sera', 1, 1, 'RIGHT');
+      deployImmediately(engine, 'op-cayenne', 1, 3, 'RIGHT');
+
+      advance(engine, 38);
+      expect(engine.getSnapshot().enemies.some((enemy) => enemy.def.id === bossId)).toBe(true);
+    }
+  });
+});
