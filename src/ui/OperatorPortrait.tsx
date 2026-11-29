@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { acquireOperatorPortrait, hasPortraitLoader } from '../assets/characterAssets';
 import type { CharacterVisualDef } from '../data/types';
@@ -11,6 +11,8 @@ interface OperatorPortraitProps {
   name: string;
   /** Tailwind height/width or style class for the standing portrait image */
   className?: string;
+  /** Optional inline styles applied only when rendering the standing portrait image */
+  imgStyle?: CSSProperties;
   fallbackSize?: number;
   /** Label shown when an explicit E2/skin slot has not been imported yet */
   missingSlotLabel?: string;
@@ -32,6 +34,7 @@ export function OperatorPortrait({
   visual,
   name,
   className = 'h-56 w-auto object-contain',
+  imgStyle,
   fallbackSize = 148,
   missingSlotLabel,
 }: OperatorPortraitProps) {
@@ -74,6 +77,7 @@ export function OperatorPortrait({
       <img
         src={resolvedUrl}
         alt={name}
+        style={imgStyle}
         className={`select-none drop-shadow-[0_12px_24px_rgba(92,61,46,0.18)] transition-opacity duration-300 ${className}`}
         draggable={false}
       />

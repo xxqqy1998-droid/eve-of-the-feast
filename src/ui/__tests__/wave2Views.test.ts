@@ -416,6 +416,8 @@ describe('save storage fixture', () => {
     );
     expect(theaterHtml).toContain('max-w-7xl');
     expect(theaterHtml).toContain('md:h-[33rem]');
+    expect(theaterHtml).toContain('overflow-visible');
+    expect(theaterHtml).not.toContain('md:w-[25rem]');
     expect(theaterHtml).toContain(CHAPTER1_SCRIPTS[0].title);
 
     const storyStage = {

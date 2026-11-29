@@ -232,17 +232,25 @@ function TheaterDialogPlayerContent({
           <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9]/80 to-transparent" />
 
           {leftLine && (
-            <div className="absolute -bottom-6 left-1 sm:left-6 md:left-10">
+            <div
+              className={`pointer-events-none absolute -bottom-6 left-[24%] -translate-x-1/2 ${
+                currentSide === 'left' ? 'z-20' : 'z-10'
+              }`}
+            >
               <SpeakerStage line={leftLine} active={currentSide === 'left'} />
             </div>
           )}
           {rightLine && (
-            <div className="absolute -bottom-6 right-1 sm:right-6 md:right-10">
+            <div
+              className={`pointer-events-none absolute -bottom-6 left-[76%] -translate-x-1/2 ${
+                currentSide === 'right' ? 'z-20' : 'z-10'
+              }`}
+            >
               <SpeakerStage line={rightLine} active={currentSide === 'right'} />
             </div>
           )}
           {centerLine && (
-            <div className="absolute -bottom-6 left-1/2 -translate-x-1/2">
+            <div className="pointer-events-none absolute -bottom-6 left-1/2 z-20 -translate-x-1/2">
               <SpeakerStage line={centerLine} active />
             </div>
           )}
@@ -381,15 +389,15 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
 
   return (
     <div
-      className={`relative flex flex-col items-center transition-all duration-300 ${
+      className={`relative flex flex-col items-center overflow-visible transition-all duration-300 ${
         active
-          ? 'z-20 scale-[1.03] opacity-100'
-          : 'z-10 scale-95 opacity-45 saturate-50'
+          ? 'scale-[1.03] opacity-100'
+          : 'scale-95 opacity-45 saturate-50'
       }`}
     >
-      {/* Half-body / bust closeup viewport focusing on face, expression, and upper costume */}
+      {/* Half-body / bust closeup viewport with unclipped horizontal span & soft edge feathering */}
       <div
-        className={`relative flex h-[22rem] w-56 items-start justify-center overflow-hidden sm:h-[29rem] sm:w-80 md:h-[33rem] md:w-[25rem] ${
+        className={`relative flex h-[22rem] w-auto items-start justify-center overflow-visible sm:h-[29rem] md:h-[33rem] ${
           line.shake && active ? 'theater-line-shake' : ''
         }`}
       >
@@ -399,7 +407,13 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
             directUrl={resolvedDirectUrl}
             visual={visual}
             name={line.speakerName}
-            className="h-[158%] w-auto max-w-none translate-y-[3%] select-none object-contain drop-shadow-[0_14px_28px_rgba(74,55,40,0.22)]"
+            className="h-[158%] w-auto max-w-none translate-y-[3%] select-none object-contain drop-shadow-none"
+            imgStyle={{
+              maskImage:
+                'radial-gradient(ellipse 50% 49% at 50% 47%, #000 72%, rgba(0,0,0,0.78) 85%, transparent 98%)',
+              WebkitMaskImage:
+                'radial-gradient(ellipse 50% 49% at 50% 47%, #000 72%, rgba(0,0,0,0.78) 85%, transparent 98%)',
+            }}
             fallbackSize={200}
           />
         ) : (
@@ -408,16 +422,6 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
           </div>
         )}
       </div>
-
-      {active && (
-        <span
-          className={`absolute bottom-8 z-30 rounded-full border px-3 py-0.5 text-[11px] font-black shadow-sm ${
-            EXPRESSION_MOOD_CLASS[expression]
-          }`}
-        >
-          {EXPRESSION_LABELS[expression]}
-        </span>
-      )}
     </div>
   );
 }
