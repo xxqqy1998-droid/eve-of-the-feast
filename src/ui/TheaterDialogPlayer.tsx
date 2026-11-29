@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, ChevronRight, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
+import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
+import { acquireTheaterBackdrop } from '../assets/uiAssets';
 import { ENEMY_MAP } from '../data/enemies';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type {
@@ -221,13 +223,7 @@ function TheaterDialogPlayerContent({
 
         {/* Enlarged Half-Body Character Bust Stage */}
         <div className="relative min-h-[21rem] flex-1 overflow-hidden sm:min-h-[26rem]">
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 24%, #FFFDF9 0%, #FFF4E4 48%, #EED0AB 100%)',
-            }}
-          />
+          <TheaterBackdrop backdropId={script.backdrop} />
           <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_130px_rgba(74,55,40,0.20)]" />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9]/80 to-transparent" />
 
@@ -372,6 +368,44 @@ function TheaterDialogPlayerContent({
   );
 }
 
+function TheaterBackdrop({ backdropId }: { backdropId?: string }) {
+  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null);
+
+  useEffect(() => {
+    if (!backdropId) return;
+
+    const scope = assetLifecycleManager.createScope('theater-backdrop:' + backdropId);
+    void acquireTheaterBackdrop(scope, backdropId)
+      .then((url) => {
+        if (url && !scope.isDisposed()) setLoaded({ id: backdropId, url });
+      })
+      .catch(() => {
+        // The basic stage background remains visible if art is missing.
+      });
+    return () => scope.dispose();
+  }, [backdropId]);
+
+  const url = loaded?.id === backdropId ? loaded?.url : undefined;
+  const useWarmLight = backdropId === 'bakery-counter-dusk' || backdropId === 'frost-border-gate-dawn';
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0"
+      style={{
+        background:
+          'radial-gradient(circle at 50% 24%, #FFFDF9 0%, #FFF4E4 48%, #EED0AB 100%)',
+      }}
+    >
+      {url && (
+        <>
+          <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />
+          {useWarmLight && <div className="absolute inset-0 bg-[#FFB65E]/20 mix-blend-soft-light" />}
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Renders a zoomed upper-body / facial-focus half-body character portrait with optional
  * expression portrait overrides and facial mood badge.
@@ -382,22 +416,28 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
     : undefined;
   const visual = character?.visual;
   const expression = line.expression ?? 'normal';
-  const resolvedPortraitId =
-    line.portraitId ?? visual?.expressionPortraitIds?.[expression] ?? visual?.portraitId;
-  const resolvedDirectUrl =
-    line.portraitUrl ?? visual?.expressionPortraitUrls?.[expression] ?? visual?.portraitUrl;
+  const expressionPortraitId = visual?.expressionPortraitIds?.[expression];
+  const expressionPortraitUrl = visual?.expressionPortraitUrls?.[expression];
+  const resolvedPortraitId = line.portraitId ?? expressionPortraitId ?? visual?.portraitId;
+  const resolvedDirectUrl = line.portraitUrl ?? expressionPortraitUrl ?? visual?.portraitUrl;
+  const isExpressionPortrait = !line.portraitId && !line.portraitUrl &&
+    Boolean(resolvedDirectUrl ? expressionPortraitUrl : expressionPortraitId);
 
   return (
     <div
       className={`relative flex flex-col items-center overflow-visible transition-all duration-300 ${
         active
           ? 'scale-[1.03] opacity-100'
-          : 'scale-95 opacity-45 saturate-50'
+          : 'scale-95 brightness-[0.68] saturate-75'
       }`}
     >
       {/* Half-body / bust closeup viewport with unclipped horizontal span & soft edge feathering */}
       <div
-        className={`relative flex h-[22rem] w-auto items-start justify-center overflow-visible sm:h-[29rem] md:h-[33rem] ${
+        className={`relative flex justify-center overflow-visible ${
+          isExpressionPortrait
+            ? 'h-[min(53vh,32rem)] w-[min(58vw,32rem)] items-end sm:w-[min(47vw,32rem)]'
+            : 'h-[22rem] w-auto items-start sm:h-[29rem] md:h-[33rem]'
+        } ${
           line.shake && active ? 'theater-line-shake' : ''
         }`}
       >
@@ -407,8 +447,10 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
             directUrl={resolvedDirectUrl}
             visual={visual}
             name={line.speakerName}
-            className="h-[158%] w-auto max-w-none translate-y-[3%] select-none object-contain drop-shadow-none"
-            imgStyle={{
+            className={isExpressionPortrait
+              ? 'h-full w-full select-none object-contain object-bottom'
+              : 'h-[158%] w-auto max-w-none translate-y-[3%] select-none object-contain drop-shadow-none'}
+            imgStyle={isExpressionPortrait ? undefined : {
               maskImage:
                 'radial-gradient(ellipse 50% 49% at 50% 47%, #000 72%, rgba(0,0,0,0.78) 85%, transparent 98%)',
               WebkitMaskImage:

@@ -160,7 +160,7 @@ function makeLazyImageLoader(importer: () => Promise<{ default: string }>): Wall
       await new Promise<void>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve();
-        img.onerror = () => reject(new Error(`Failed to decode wallpaper: ${url}`));
+        img.onerror = () => reject(new Error(`Failed to decode background: ${url}`));
         img.src = url;
       });
     }
@@ -176,6 +176,34 @@ const WALLPAPER_LOADERS: Record<HomeWallpaperId, WallpaperLoader> = {
   'garden-terrace': makeLazyImageLoader(() => import('./ui/wallpapers/bg_garden_terrace.webp')),
   'command-lounge': makeLazyImageLoader(() => import('./ui/wallpapers/bg_command_lounge.webp')),
 };
+
+const THEATER_BACKDROP_LOADERS: Record<string, WallpaperLoader> = {
+  'bakery-kitchen-warm': makeLazyImageLoader(() => import('./ui/backdrops/bg_bakery_kitchen_warm.webp')),
+  'bakery-street-morning': makeLazyImageLoader(() => import('./ui/backdrops/bg_bakery_street_morning.webp')),
+  'border-outpost-night': makeLazyImageLoader(() => import('./ui/backdrops/bg_border_outpost_night.webp')),
+  'cream-alley-morning': makeLazyImageLoader(() => import('./ui/backdrops/bg_cream_alley_morning.webp')),
+  'freight-yard-dusk': makeLazyImageLoader(() => import('./ui/backdrops/bg_freight_yard_dusk.webp')),
+  'frost-border-gate': makeLazyImageLoader(() => import('./ui/backdrops/bg_frost_border_gate.webp')),
+  'salt-canal-lock': makeLazyImageLoader(() => import('./ui/backdrops/bg_salt_canal_lock.webp')),
+  'spice-market-border': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_market_border.webp')),
+};
+
+export async function acquireTheaterBackdrop(scope: AssetScope, backdropId: string): Promise<string | null> {
+  switch (backdropId) {
+    case 'bakery-counter-dusk':
+      return acquireHomeWallpaper(scope, 'patisserie-day');
+    case 'bakery-counter-night':
+      return acquireHomeWallpaper(scope, 'patisserie-evening');
+    case 'frost-border-gate-dawn':
+      backdropId = 'frost-border-gate';
+      break;
+  }
+
+  if (!Object.hasOwn(THEATER_BACKDROP_LOADERS, backdropId)) return null;
+  return scope.acquire('theater-backdrop:' + backdropId, THEATER_BACKDROP_LOADERS[backdropId], {
+    eviction: 'lru',
+  });
+}
 
 export function hasWallpaperLoader(wallpaperId?: string): wallpaperId is HomeWallpaperId {
   return Boolean(wallpaperId && wallpaperId in WALLPAPER_LOADERS);

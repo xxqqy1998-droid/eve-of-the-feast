@@ -45,6 +45,22 @@ const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
   'enemy-boss-canele': makeLazyPortraitLoader(
     () => import('./enemies/boss_canele_portrait.webp'),
   ),
+  'croissant:expr_normal': makeLazyPortraitLoader(() => import('./characters/croissant/expr_normal.webp')),
+  'croissant:expr_happy': makeLazyPortraitLoader(() => import('./characters/croissant/expr_happy.webp')),
+  'croissant:expr_focus': makeLazyPortraitLoader(() => import('./characters/croissant/expr_focus.webp')),
+  'croissant:expr_surprised': makeLazyPortraitLoader(() => import('./characters/croissant/expr_surprised.webp')),
+  'sera:expr_normal': makeLazyPortraitLoader(() => import('./characters/sera/expr_normal.webp')),
+  'sera:expr_happy': makeLazyPortraitLoader(() => import('./characters/sera/expr_happy.webp')),
+  'sera:expr_focus': makeLazyPortraitLoader(() => import('./characters/sera/expr_focus.webp')),
+  'sera:expr_surprised': makeLazyPortraitLoader(() => import('./characters/sera/expr_surprised.webp')),
+  'cayenne:expr_normal': makeLazyPortraitLoader(() => import('./characters/cayenne/expr_normal.webp')),
+  'cayenne:expr_happy': makeLazyPortraitLoader(() => import('./characters/cayenne/expr_happy.webp')),
+  'cayenne:expr_focus': makeLazyPortraitLoader(() => import('./characters/cayenne/expr_focus.webp')),
+  'cayenne:expr_surprised': makeLazyPortraitLoader(() => import('./characters/cayenne/expr_surprised.webp')),
+  'boss_ringpull:expr_normal': makeLazyPortraitLoader(() => import('./enemies/boss_ringpull_expr_normal.webp')),
+  'boss_ringpull:expr_happy': makeLazyPortraitLoader(() => import('./enemies/boss_ringpull_expr_happy.webp')),
+  'boss_ringpull:expr_focus': makeLazyPortraitLoader(() => import('./enemies/boss_ringpull_expr_focus.webp')),
+  'boss_ringpull:expr_surprised': makeLazyPortraitLoader(() => import('./enemies/boss_ringpull_expr_surprised.webp')),
 };
 
 const RIG_LOADERS: Record<string, RigBundleLoader> = {

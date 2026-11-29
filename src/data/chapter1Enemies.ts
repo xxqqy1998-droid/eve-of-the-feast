@@ -164,6 +164,14 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       cheekColor: '#FED7AA',
       motif: 'boss_ringpull',
       portraitId: 'enemy-boss-ringpull',
+      expressionPortraitIds: {
+        normal: 'boss_ringpull:expr_normal',
+        happy: 'boss_ringpull:expr_happy',
+        focus: 'boss_ringpull:expr_focus',
+        surprised: 'boss_ringpull:expr_surprised',
+        blink: 'boss_ringpull:expr_normal',
+        hurt: 'boss_ringpull:expr_surprised',
+      },
     },
   },
   {

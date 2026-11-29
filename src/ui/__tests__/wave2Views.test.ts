@@ -416,10 +416,19 @@ describe('save storage fixture', () => {
       }),
     );
     expect(theaterHtml).toContain('max-w-7xl');
-    expect(theaterHtml).toContain('md:h-[33rem]');
+    expect(theaterHtml).toContain('h-[min(53vh,32rem)]');
     expect(theaterHtml).toContain('overflow-visible');
     expect(theaterHtml).not.toContain('md:w-[25rem]');
     expect(theaterHtml).toContain(CHAPTER1_SCRIPTS[0].title);
+
+    const legacyTheaterHtml = renderToStaticMarkup(
+      createElement(TheaterDialogPlayer, {
+        isOpen: true,
+        script: CHAPTER1_SCRIPTS.find((script) => script.id === 'ch1-1-2-before')!,
+        onClose: noop,
+      }),
+    );
+    expect(legacyTheaterHtml).toContain('md:h-[33rem]');
 
     const storyStage = {
       ...CHAPTER1_STAGES[0],
