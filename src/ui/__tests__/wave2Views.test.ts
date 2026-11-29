@@ -8,6 +8,7 @@ import { CHAPTER1_STAGES } from '../../data/chapter1Stages';
 import { CHAPTER1_SCRIPTS } from '../../data/chapter1Scripts';
 import { loadSaveData, type GameSaveData } from '../../data/saveStore';
 import { SHOP_ITEMS } from '../../data/shop';
+import { ENDLESS_STAGES, STAGES } from '../../data/stages';
 import {
   createEmptyStageTemplate,
   exportStageJson,
@@ -437,5 +438,96 @@ describe('save storage fixture', () => {
       }),
     );
     expect(storySelectHtml).toContain('作战关卡选择');
+  });
+});
+
+describe('Stage 21 endless annihilation UI', () => {
+  it('renders the endless tab, AN stage options, resource focus labels and reward tier preview', () => {
+    const saveData: GameSaveData = {
+      ...fundedSave(),
+      annihilationRecords: {
+        [ENDLESS_STAGES[0].id]: { bestKills: 42, bestWave: 3, runs: 5, clears: 0 },
+      },
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(StageSelectView, {
+        saveData,
+        onBack: noop,
+        onStartBattle: noop,
+        initialCategory: 'endless',
+      }),
+    );
+
+    expect(html).toContain(`无尽剿灭 (${ENDLESS_STAGES.length})`);
+    for (const stage of ENDLESS_STAGES) {
+      expect(html).toContain(stage.code);
+      expect(html).toContain(stage.name);
+    }
+
+    expect(html).toContain('甜点代币');
+    expect(html).toContain('经验糖果');
+    expect(html).toContain('技能书');
+    expect(html).toContain('模组方块');
+
+    expect(html).toContain('无尽剿灭规则与击杀赏格阶梯');
+    expect(html).toContain('多波次极限 · 共 6 波');
+    expect(html).toContain('蓝门失守或全波次守住后，严格按真实击杀数结算最高达成档位（漏怪不计）');
+    expect(html).toContain('最高 42 杀 · 第 3 波');
+    expect(html).toContain('最佳纪录：42 杀 / 第 3 波');
+    expect(html).toContain('部署上限 10');
+
+    const firstTier = ENDLESS_STAGES[0].annihilationRule!.killRewardTiers[0];
+    expect(html).toContain(`≥ ${firstTier.minKills} 杀`);
+    expect(html).toContain(firstTier.label);
+    expect(html).toContain(`+${firstTier.tokens} 代币`);
+    expect(html).toContain(`开始剿灭作战 · ${ENDLESS_STAGES[0].code}`);
+  });
+
+  it('renders HomeView with annihilation records and excludes endless stages from the campaign star cap', () => {
+    const starStages = STAGES.filter((stage) => stage.stageKind !== 'endless');
+    const stageProgress = Object.fromEntries(
+      STAGES.map((stage) => [stage.id, { stars: 3, clears: 1 }]),
+    );
+    const annihilationRecords = Object.fromEntries(
+      ENDLESS_STAGES.map((stage) => [
+        stage.id,
+        { bestKills: 50, bestWave: 5, runs: 2, clears: 0 },
+      ]),
+    );
+    const saveData: GameSaveData = {
+      ...fundedSave(),
+      stageProgress,
+      annihilationRecords,
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(HomeView, {
+        saveData,
+        onGoStages: noop,
+        onGoOperators: noop,
+        onGoRigLab: noop,
+        onGoShop: noop,
+        onGoWorkbench: noop,
+        onChangeAssistant: noop,
+        onChangeWallpaper: noop,
+        onToggleMute: noop,
+        onToggleBgmMute: noop,
+        onToggleVoiceLanguage: noop,
+        onChangeKeybindings: noop,
+        onResetKeybindings: noop,
+        onResetSave: noop,
+      }),
+    );
+
+    expect(html).toContain('战区进度：');
+    expect(html).toContain(
+      `战区进度：${starStages.length}/${starStages.length} 关已破`,
+    );
+    expect(html).toContain('完成度 100%');
+    expect(html).toContain(
+      `已开放 ${STAGES.length} 张战役、试炼与剿灭地图 · 内置沙盒调试盒`,
+    );
+    expect(starStages.length * 3).toBe((STAGES.length - ENDLESS_STAGES.length) * 3);
   });
 });
