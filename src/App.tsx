@@ -34,6 +34,7 @@ import {
 } from './data/saveStore';
 import { fileSystemAdapter, storageAdapter } from './platform/desktopBridge';
 import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from './data/stages';
+import { withTheaterArchiveView } from './data/theaterArchive';
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
@@ -48,9 +49,10 @@ import { RigLabView } from './ui/RigLabView';
 import { ShopAndGachaView } from './ui/ShopAndGachaView';
 import { StageSelectView } from './ui/StageSelectView';
 import { SweetWorkshopView } from './ui/SweetWorkshopView';
+import { TheaterArchiveView } from './ui/TheaterArchiveView';
 import { TheaterDialogPlayer } from './ui/TheaterDialogPlayer';
 
-type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab' | 'shop' | 'workbench';
+type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab' | 'shop' | 'workbench' | 'archive';
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -214,6 +216,19 @@ export function App() {
     writeSaveData(nextSave);
     setSaveData(nextSave);
   }, []);
+
+  /** Module C-3：把已观看的剧场脚本写入回放图鉴，并立即持久化。 */
+  const handleRecordTheaterView = useCallback(
+    (scriptId: string | undefined, completed = true) => {
+      if (!scriptId) return;
+      setSaveData((prev) => {
+        const updated = withTheaterArchiveView(prev, scriptId, { completed });
+        writeSaveData(updated);
+        return updated;
+      });
+    },
+    [],
+  );
 
   const launchStageBattle = useCallback(
     (stage: StageDef, squadIds: string[], returnTo: 'stages' | 'workbench' = 'stages') => {
@@ -471,6 +486,7 @@ export function App() {
               const pending = pendingPreBattle;
               setPendingPreBattle(null);
               if (pending) {
+                handleRecordTheaterView(pending.stage.beforeScriptId);
                 launchStageBattle(pending.stage, pending.squadIds, pending.returnTo);
               }
             }}
@@ -490,6 +506,7 @@ export function App() {
             onClose={() => setActiveStoryNode(null)}
             onComplete={() => {
               completeStoryOnlyStage(activeStoryNode.stage);
+              handleRecordTheaterView(script.id);
               setActiveStoryNode(null);
             }}
             onContinueNext={
@@ -497,6 +514,7 @@ export function App() {
                 ? () => {
                     const { stage, squadIds } = activeStoryNode;
                     completeStoryOnlyStage(stage);
+                    handleRecordTheaterView(script.id);
                     setActiveStoryNode(null);
                     handleStartBattle(nextStage, squadIds);
                   }
@@ -556,6 +574,7 @@ export function App() {
             nextStageLabel={nextStage?.code}
             onClose={() => setActivePostScriptId(null)}
             onComplete={() => {
+              handleRecordTheaterView(activePostScriptId);
               setActivePostScriptId(null);
               setScreen(battleReturnScreen);
             }}
@@ -603,6 +622,16 @@ export function App() {
     );
   }
 
+  if (screen === 'archive') {
+    return (
+      <TheaterArchiveView
+        saveData={saveData}
+        onUpdateSave={handleUpdateSave}
+        onBack={() => setScreen('home')}
+      />
+    );
+  }
+
   if (screen === 'riglab') {
     return <RigLabView onBack={() => setScreen('home')} />;
   }
@@ -643,6 +672,7 @@ export function App() {
       onGoRigLab={() => setScreen('riglab')}
       onGoShop={() => setScreen('shop')}
       onGoWorkbench={() => setScreen('workbench')}
+      onGoTheaterArchive={() => setScreen('archive')}
       onChangeAssistant={handleChangeAssistant}
       onChangeWallpaper={handleChangeWallpaper}
       onToggleMute={handleToggleMute}
