@@ -1,5 +1,6 @@
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from './chapter1Stages';
 import { ENDLESS_STAGES } from './endlessStages';
+import { CARAMEL_JUNCTION_STAGE, TRIPLE_LANE_STAGE } from './largeSandboxStages';
 import type { StageDef } from './types';
 
 export const SANDBOX_STAGE: StageDef = {
@@ -930,6 +931,8 @@ export const SANDBOX_STAGES: StageDef[] = [
   ABYSS_PUSH_STAGE,
   CRATE_MAZE_STAGE,
   WORKSHOP_FINALE_STAGE,
+  CARAMEL_JUNCTION_STAGE,
+  TRIPLE_LANE_STAGE,
 ];
 
 export const STAGES: StageDef[] = [

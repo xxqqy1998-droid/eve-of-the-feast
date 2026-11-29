@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
+import { validateStageDef } from '../../data/stageEditor';
 import {
   ABYSS_PUSH_STAGE,
   CRATE_MAZE_STAGE,
   DUAL_LANE_STAGE,
   FORTRESS_STAGE,
   SANDBOX_STAGE,
+  SANDBOX_STAGES,
   SHADOW_MAZE_STAGE,
   SHIELD_TRIAL_STAGE,
   WORKSHOP_FINALE_STAGE,
 } from '../../data/stages';
-import type { AnnihilationStageRule, SkillDef, StageDef } from '../../data/types';
+import type { AnnihilationStageRule, Direction, SkillDef, StageDef } from '../../data/types';
 import type { BattleSquadMember } from '../types';
 import { BattleEngine } from '../BattleEngine';
 
@@ -86,6 +88,72 @@ function advanceEngine(engine: BattleEngine, seconds: number, stepSize = 0.05): 
 }
 
 describe('BattleEngine core rules & regression simulations', () => {
+  it('registers and validates both extended sandbox maps', () => {
+    const expectedSizes = [['SB-09', 14, 8], ['SB-10', 16, 10]] as const;
+    for (const [code, cols, rows] of expectedSizes) {
+      const stage = SANDBOX_STAGES.find((entry) => entry.code === code)!;
+      expect(stage).toMatchObject({ cols, rows });
+      expect(validateStageDef(stage, new Set(Object.keys(ENEMY_MAP)))).toEqual({
+        valid: true,
+        issues: [],
+      });
+    }
+  });
+
+  it('reroutes SB-09 through the south lane and protects the last path to the goal', () => {
+    const stage = SANDBOX_STAGES.find((entry) => entry.code === 'SB-09')!;
+    const engine = new BattleEngine(stage, []);
+    const northPath = () => engine.getSnapshot().dynamicRoutes.find((route) => route.id === 'sb9-north')!.waypoints;
+
+    expect(northPath()).toContainEqual({ x: 11, y: 1 });
+    expect(engine.placeCrate(8, 1)).not.toBeNull();
+    expect(northPath()).toContainEqual({ x: 5, y: 6 });
+    expect(engine.placeCrate(12, 5)).toBeNull();
+  });
+
+  const largeSandboxPlans: [string, [string, number, number, Direction][]][] = [
+    ['SB-09', [
+      ['op-pudding', 12, 5, 'LEFT'],
+      ['op-croissant', 10, 5, 'LEFT'],
+      ['op-blueberry', 11, 6, 'UP'],
+      ['op-strawberry', 12, 6, 'UP'],
+      ['op-macaron', 10, 6, 'UP'],
+      ['op-mint', 10, 4, 'DOWN'],
+    ]],
+    ['SB-10', [
+      ['op-croissant', 12, 3, 'LEFT'],
+      ['op-pudding', 12, 5, 'LEFT'],
+      ['op-macaron', 12, 2, 'DOWN'],
+      ['op-blueberry', 11, 6, 'DOWN'],
+      ['op-mint', 13, 6, 'DOWN'],
+      ['op-strawberry', 12, 4, 'DOWN'],
+    ]],
+  ];
+
+  it.each(largeSandboxPlans)('clears %s with the starter squad', (code, plan) => {
+    const stage = SANDBOX_STAGES.find((entry) => entry.code === code)!;
+    const engine = new BattleEngine(stage, plan.map(([id]) => id), { rng: () => 0.99 });
+    const pending = [...plan];
+
+    for (let tick = 0; tick < 2400; tick++) {
+      engine.step(0.05);
+      const snapshot = engine.getSnapshot();
+      if (snapshot.phase !== 'playing') break;
+
+      for (const [index, [id, x, y, direction]] of [...pending.entries()].reverse()) {
+        if (engine.deployOperator(id, x, y, direction)) pending.splice(index, 1);
+      }
+      for (const operator of snapshot.operators) {
+        for (const [index, skill] of operator.skills.entries()) {
+          if (!skill.isActive && skill.sp >= skill.def.maxSp) engine.activateSkill(operator.instanceId, index);
+        }
+      }
+    }
+
+    expect(pending).toEqual([]);
+    expect(engine.getSnapshot()).toMatchObject({ phase: 'victory', leakedEnemies: 0 });
+  });
+
   it('counts kills and leaks separately and excludes skipped spawns from kills', () => {
     const stage = createCustomStage({
       spawns: [
