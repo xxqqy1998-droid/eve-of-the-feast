@@ -194,6 +194,8 @@ export interface EnemyInstance {
   displacementRemaining: number;
   /** Dynamic remaining checkpoints along ground pathfinding route */
   remainingCheckpoints: GridPos[];
+  waveIndex?: number;
+  waveModifiers?: StatModifier[];
   buffs: BuffInstance[];
 }
 
@@ -346,6 +348,12 @@ export interface BattleSnapshot {
   deploymentLimit: number;
   totalEnemies: number;
   defeatedOrLeakedEnemies: number;
+  /** Strictly true enemy kills (never counts blue-gate leaks or skipped spawns) */
+  defeatedEnemies: number;
+  leakedEnemies: number;
+  currentWave: number;
+  maxWaves: number | null;
+  isEndless: boolean;
   remainingPendingSpawns: number;
   upcomingWaves: UpcomingWaveSummary[];
   isPaused: boolean;
