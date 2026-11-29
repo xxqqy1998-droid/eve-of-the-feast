@@ -206,7 +206,7 @@ export interface SkillEffects {
   physicalDodge?: number;
   /** Temporary arts dodge rate while active [0..1] */
   artsDodge?: number;
-  /** Instant push/pull pulse across attack range when skill activates */
+  /** Instant push/pull pulse across the skill's range on activation */
   activationDisplacement?: DisplacementSpec;
   /** Push/pull applied to targets hit while skill is active */
   onHitDisplacement?: DisplacementSpec;
@@ -224,6 +224,10 @@ export interface SkillDef {
   triggerType: SkillTriggerType;
   initSp: number;
   maxSp: number;
+  /** Facing-right offsets for this skill. 'self' hides the range overlay. Otherwise defaults to normal reach. */
+  range?: readonly OffsetPos[] | 'self';
+  /** An automatic, duration-zero skill that enhances a normal attack instead of firing independently. */
+  enhanceNextAttack?: true;
   /** Max stored activation charges for auto-trigger skills (defaults to 1). */
   maxCharges?: number;
   /** Optional explicit override determining whether auto-trigger waits for a valid target in range. */

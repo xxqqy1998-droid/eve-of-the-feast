@@ -16,6 +16,7 @@ import {
 import type { AnnihilationStageRule, Direction, SkillDef, StageDef } from '../../data/types';
 import type { BattleSquadMember } from '../types';
 import { BattleEngine } from '../BattleEngine';
+import { getOperatorAttackTiles, getSkillRange } from '../gridUtils';
 
 function createCustomStage(overrides: Partial<StageDef> = {}): StageDef {
   return {
@@ -384,24 +385,24 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(midOp.skills[0].sp).toBeGreaterThan(OPERATOR_MAP['op-croissant'].skills[0].initSp);
     expect(midOp.skills[1].sp).toBeGreaterThanOrEqual(OPERATOR_MAP['op-croissant'].skills[1].maxSp);
 
-    // Activate S2 (Butter Whirlwind Shield) -> grants +5 DP and self-buff (HOT + DEF + ASPD)
+    // Activate S2 (Butter Whirlwind Shield) -> shield and displacement, without bonus cost.
     const costBeforeS2 = midSnap.cost;
     const hpBeforeS2 = midOp.hp;
     expect(hpBeforeS2).toBeLessThan(midOp.maxHp);
     expect(engine.activateSkill(midOp.instanceId, 1)).toBe(true);
     const afterS2 = engine.getSnapshot();
-    expect(afterS2.cost).toBeGreaterThanOrEqual(costBeforeS2 + 5);
+    expect(afterS2.cost).toBe(costBeforeS2);
     const activeOp = afterS2.operators[0];
     expect(activeOp.skills[1].isActive).toBe(true);
     expect(activeOp.skills[0].isActive).toBe(false);
     expect(activeOp.skills[0].sp).toBe(0);
     expect(activeOp.buffs.some((b) => b.id === 'buff-butter-guard')).toBe(true);
+    expect(activeOp.shield).toBe(420);
 
-    // Advance 2 seconds against fewer/no hits (or verify HOT ticks upward after clearing remaining enemies)
     engine.clearAllActiveEnemies();
     const hpAfterClear = engine.getSnapshot().operators[0].hp;
     advanceEngine(engine, 2.0);
-    expect(engine.getSnapshot().operators[0].hp).toBeGreaterThan(hpAfterClear);
+    expect(engine.getSnapshot().operators[0].hp).toBe(hpAfterClear);
 
     // The alternate active skill still recharges after the wipe.
     advanceEngine(engine, 6.0);
@@ -434,18 +435,18 @@ describe('BattleEngine core rules & regression simulations', () => {
     const croissant = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
     const pudding = engine.deployOperator('op-pudding', 3, 1, 'LEFT')!;
     engine.healAndChargeAllOperators();
-    expect(engine.activateSkill(croissant.instanceId, 0)).toBe(true);
-    expect(croissant.skills[1].sp).toBe(0);
+    expect(engine.activateSkill(croissant.instanceId, 1)).toBe(true);
+    expect(croissant.skills[0].sp).toBe(0);
     expect(pudding.skills[0].sp).toBe(pudding.skills[0].def.maxSp);
     expect(engine.activateSkill(pudding.instanceId, 0)).toBe(true);
 
     engine.healAndChargeAllOperators();
-    expect(croissant.skills[1].sp).toBe(croissant.skills[1].def.maxSp);
-    expect(engine.activateSkill(croissant.instanceId, 1)).toBe(false);
-    expect(croissant.skills[1].sp).toBe(croissant.skills[1].def.maxSp);
+    expect(croissant.skills[0].sp).toBe(croissant.skills[0].def.maxSp);
+    expect(engine.activateSkill(croissant.instanceId, 0)).toBe(false);
+    expect(croissant.skills[0].sp).toBe(croissant.skills[0].def.maxSp);
     advanceEngine(engine, 8.1);
-    expect(engine.activateSkill(croissant.instanceId, 1)).toBe(true);
-    expect(croissant.skills[0].sp).toBe(0);
+    expect(engine.activateSkill(croissant.instanceId, 0)).toBe(true);
+    expect(croissant.skills[1].sp).toBe(0);
   });
 
   it.each(['auto', 'attack', 'hit'] as const)(
@@ -513,6 +514,7 @@ describe('BattleEngine core rules & regression simulations', () => {
       maxSp: 4,
       maxCharges: 3,
       duration: 0,
+      range: undefined,
       effects: { atkMultiplier: 1.5 },
     };
     const stage = createCustomStage({
@@ -554,20 +556,173 @@ describe('BattleEngine core rules & regression simulations', () => {
     });
     const engine = new BattleEngine(stage, [{
       operatorId: sera.id,
-      overrides: { elite: 2, level: 90, atkBonus: 300 },
+      overrides: { elite: 2, level: 90, atkBonus: 1200 },
       equippedSkills: [sera.skills[0]],
     }]);
-    const op = engine.deployOperator(sera.id, 1, 1, 'RIGHT')!;
+    const op = engine.deployOperator(sera.id, 1, 1, 'LEFT')!;
 
     // Charge to maxCharges = 2 before enemy arrives
     advanceEngine(engine, 12.2);
     expect(op.skills[0].charges).toBe(2);
 
-    // Enemy steps into (1,1) around 13.3s; 170% S1 strike defeats it in Charge #1, preserving Charge #2!
+    // The first enhanced attack defeats the only enemy and preserves the second charge.
     advanceEngine(engine, 2.0);
     expect(engine.getSnapshot().defeatedOrLeakedEnemies).toBe(1);
     expect(engine.getSnapshot().phase).toBe('victory');
-    expect(op.skills[0].charges).toBeGreaterThanOrEqual(1);
+    expect(op.skills[0].charges).toBe(1);
+  });
+
+  it('lets Macaron build SP with basic shots and replaces only the next shot after charging', () => {
+    const macaron = OPERATOR_MAP['op-macaron'];
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [{ id: 'late-tank', enemyId: 'enemy-toffee-golem', routeId: 'r-main', startTime: 6, count: 1, interval: 0 }],
+    });
+    const shots: number[] = [];
+    const engine = new BattleEngine(stage, [{ operatorId: macaron.id, equippedSkills: [macaron.skills[0]] }], {
+      externalHooks: [{ id: 'record-macaron-shots', onBeforeAttack: (event) => { shots.push(event.atk); } }],
+    });
+    const op = engine.deployOperator(macaron.id, 2, 0, 'DOWN')!;
+    advanceEngine(engine, 5);
+    expect(op.skills[0]).toMatchObject({ charges: 0, sp: 1 });
+
+    for (let tick = 0; tick < 360 && shots.length < 5; tick++) engine.step(0.05);
+    expect(shots).toHaveLength(5);
+    expect(shots.slice(0, 3)).toEqual([shots[0], shots[0], shots[0]]);
+    expect(shots[3]).toBeCloseTo(shots[0] * 1.75);
+    expect(shots[4]).toBe(shots[0]);
+    expect(op.skills[0]).toMatchObject({ charges: 0, sp: 1 });
+    expect(engine.consumeEvents().filter((event) => event.type === 'skill_activate')).toHaveLength(1);
+  });
+
+  it('retains a charged next attack if its windup is interrupted', () => {
+    const macaron = OPERATOR_MAP['op-macaron'];
+    const skill = macaron.skills[0];
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [{ id: 'stealth', enemyId: 'enemy-truffle-assassin', routeId: 'r-main', startTime: 0, count: 1, interval: 0 }],
+    });
+    const engine = new BattleEngine(stage, [{
+      operatorId: macaron.id,
+      equippedSkills: [{ ...skill, initSp: skill.maxSp }],
+    }, 'op-mint']);
+    const op = engine.deployOperator(macaron.id, 2, 0, 'LEFT')!;
+    expect(engine.activateSkill(op.instanceId)).toBe(false);
+    const mint = engine.deployOperator('op-mint', 1, 0, 'DOWN')!;
+    advanceEngine(engine, 0.05);
+    expect(op.windupSkillId).toBe(skill.id);
+    engine.retreatOperator(mint.instanceId);
+    advanceEngine(engine, 0.05);
+    expect(op.attackState).toBe('idle');
+    expect(op.skills[0].charges).toBe(1);
+    expect(engine.consumeEvents().some((event) => event.type === 'skill_activate')).toBe(false);
+  });
+
+  it('keeps ordinary attacks available when an enhanced attack has no target in its own range', () => {
+    const macaron = OPERATOR_MAP['op-macaron'];
+    const skill = macaron.skills[0];
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [{ id: 'tank', enemyId: 'enemy-toffee-golem', routeId: 'r-main', startTime: 0, count: 1, interval: 0 }],
+    });
+    const engine = new BattleEngine(stage, [{
+      operatorId: macaron.id,
+      equippedSkills: [{ ...skill, initSp: skill.maxSp, range: [{ dx: 1, dy: 0 }] }],
+    }]);
+    const op = engine.deployOperator(macaron.id, 2, 0, 'LEFT')!;
+    advanceEngine(engine, 0.8);
+    expect(engine.getSnapshot().enemies[0].hp).toBeLessThan(engine.getSnapshot().enemies[0].maxHp);
+    expect(op.skills[0].charges).toBe(1);
+    expect(engine.consumeEvents().some((event) => event.type === 'skill_activate')).toBe(false);
+  });
+
+  it('uses Soufflé’s instant heal range to rescue only the most injured eligible ally', () => {
+    const souffle = OPERATOR_MAP['op-strawberry'];
+    const skill = souffle.skills[1];
+    const stage = createCustomStage({
+      initialCost: 99,
+      cols: 7,
+      tiles: [
+        ['wall', 'high', 'high', 'high', 'high', 'high', 'wall'],
+        ['spawn', 'ground', 'ground', 'ground', 'ground', 'ground', 'goal'],
+        ['wall', 'high', 'high', 'high', 'high', 'high', 'wall'],
+      ],
+    });
+    const engine = new BattleEngine(stage, [{
+      operatorId: souffle.id,
+      equippedSkills: [{ ...skill, initSp: skill.maxSp }],
+    }, 'op-macaron', 'op-pudding', 'op-croissant']);
+    const medic = engine.deployOperator(souffle.id, 1, 0, 'RIGHT')!;
+    const far = engine.deployOperator('op-macaron', 5, 0, 'LEFT')!;
+    const near = engine.deployOperator('op-pudding', 4, 1, 'LEFT')!;
+    const outside = engine.deployOperator('op-croissant', 5, 1, 'LEFT')!;
+    far.hp = 100;
+    near.hp = 1000;
+    outside.hp = 1;
+    expect(engine.activateSkill(medic.instanceId)).toBe(true);
+    expect(far.hp).toBeGreaterThan(100);
+    expect(near.hp).toBe(1000);
+    expect(outside.hp).toBe(1);
+  });
+
+  it('rotates Mint’s pull lane, reaches beyond basic attacks and excludes lateral and flying targets', () => {
+    const mint = OPERATOR_MAP['op-mint'];
+    const skill = mint.skills[1];
+    const ground = { id: 'ground', label: 'Ground', isAirRoute: false, waypoints: [{ x: 0, y: 1 }, { x: 5, y: 1 }] };
+    const stage = createCustomStage({
+      initialCost: 99,
+      tiles: [
+        ['wall', 'high', 'high', 'high', 'high', 'wall'],
+        ['spawn', 'ground', 'ground', 'ground', 'high', 'goal'],
+        ['wall', 'wall', 'spawn', 'ground', 'ground', 'goal'],
+      ],
+      routes: [ground,
+        { ...ground, id: 'lateral', waypoints: [{ x: 2, y: 2 }, { x: 5, y: 2 }] },
+        { ...ground, id: 'air', isAirRoute: true },
+      ],
+      spawns: [
+        { id: 'center', enemyId: 'enemy-gingerbread', routeId: 'ground', startTime: 0, count: 1, interval: 0 },
+        { id: 'side', enemyId: 'enemy-gingerbread', routeId: 'lateral', startTime: 0, count: 1, interval: 0 },
+        { id: 'flyer', enemyId: 'enemy-drone', routeId: 'air', startTime: 0, count: 1, interval: 0 },
+      ],
+    });
+    const engine = new BattleEngine(stage, [{ operatorId: mint.id, equippedSkills: [{ ...skill, initSp: skill.maxSp }] }]);
+    const op = engine.deployOperator(mint.id, 4, 1, 'LEFT')!;
+    engine.step(0.05);
+    expect(engine.getSnapshot().enemies).toHaveLength(3);
+    expect(getOperatorAttackTiles(4, 1, getSkillRange(skill, mint.range)!, 'LEFT', 6, 3)).toEqual([
+      { x: 3, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 1 }, { x: 0, y: 1 },
+    ]);
+    expect(engine.activateSkill(op.instanceId)).toBe(true);
+    const pulls = engine.consumeEvents().filter((event) => event.type === 'displacement');
+    expect(pulls).toEqual([expect.objectContaining({ kind: 'pull', y: 1, x: expect.closeTo(0, 0) })]);
+    expect(engine.getSnapshot().enemies.filter((enemy) => enemy.displacementRemaining > 0)).toHaveLength(1);
+  });
+
+  it('uses Cayenne’s extended arts attack range only while the third skill is active', () => {
+    const cayenne = OPERATOR_MAP['op-cayenne'];
+    const skill = cayenne.skills[2];
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [
+        { id: 'before-expiry', enemyId: 'enemy-toffee-golem', routeId: 'r-main', startTime: 2, count: 1, interval: 0 },
+        { id: 'after-expiry', enemyId: 'enemy-toffee-golem', routeId: 'r-main', startTime: 19, count: 1, interval: 0 },
+      ],
+    });
+    const engine = new BattleEngine(stage, [{ operatorId: cayenne.id, equippedSkills: [{ ...skill, initSp: skill.maxSp }] }]);
+    const op = engine.deployOperator(cayenne.id, 4, 1, 'LEFT')!;
+    advanceEngine(engine, 1);
+    expect(engine.activateSkill(op.instanceId)).toBe(true);
+    advanceEngine(engine, 1.4);
+    const hits = engine.consumeEvents().filter((event) => event.type === 'hit' && event.sourceOperatorId === op.instanceId);
+    expect(hits).toEqual([expect.objectContaining({ damageType: 'arts', x: expect.closeTo(0, 0) })]);
+
+    advanceEngine(engine, 16.7);
+    const secondEnemy = engine.getSnapshot().enemies.at(-1)!;
+    expect(secondEnemy.x).toBeLessThan(0.48);
+    expect(op.skills[0].isActive).toBe(false);
+    expect(op.windupTargetIds).not.toContain(secondEnemy.instanceId);
+    expect(secondEnemy.hp).toBe(secondEnemy.maxHp);
   });
 
   it('applies slow, splash AOE, and boss stun buffs accurately', () => {
@@ -988,10 +1143,13 @@ describe('BattleEngine core rules & regression simulations', () => {
         { id: 's1', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
       ],
     });
-    const engine = new BattleEngine(stage, ['op-croissant']);
+    const [baseSkill] = OPERATOR_MAP['op-croissant'].skills;
+    const engine = new BattleEngine(stage, [{
+      operatorId: 'op-croissant',
+      equippedSkills: [{ ...baseSkill, resetAttackCooldown: true, effects: {} }],
+    }]);
     const op = engine.deployOperator('op-croissant', 1, 1, 'LEFT')!;
 
-    // Manually charge S2 (Butter Whirlwind Shield, resetAttackCooldown: true) just shy of full
     advanceEngine(engine, 0.40);
     const snapAfterHit = engine.getSnapshot();
     const afterFirstHitHp = snapAfterHit.enemies[0].hp;
@@ -999,12 +1157,12 @@ describe('BattleEngine core rules & regression simulations', () => {
     // Croissant is in deep post-swing cooldown (>0.6s remaining on 1.05s cycle)
     expect(snapAfterHit.operators[0].attackCooldown).toBeGreaterThan(0.5);
 
-    // Charge S2 via debug helper and activate -> attackCooldown resets to 0 immediately!
+    // Activating the charged skill resets the attack cooldown immediately.
     engine.healAndChargeAllOperators();
-    expect(engine.activateSkill(op.instanceId, 1)).toBe(true);
+    expect(engine.activateSkill(op.instanceId, 0)).toBe(true);
     expect(engine.getSnapshot().operators[0].attackCooldown).toBe(0);
 
-    // Within just 0.35s (far earlier than the remaining >0.6s cooldown), empowered AA #2 lands!
+    // The next basic attack lands well before the original cooldown would have ended.
     advanceEngine(engine, 0.35);
     expect(engine.getSnapshot().enemies[0].hp).toBeLessThan(afterFirstHitHp);
   });
@@ -1053,7 +1211,16 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(camoEngine.getSnapshot().enemies[0].windupTargetId).toBe(defender.instanceId);
 
     // 3. Medic Camouflage skill cancels an incoming enemy-caster ranged windup immediately
-    const soloCamoEngine = new BattleEngine(camoStage, ['op-strawberry']);
+    const medicSkill = OPERATOR_MAP['op-strawberry'].skills[0];
+    const soloCamoEngine = new BattleEngine(camoStage, [{
+      operatorId: 'op-strawberry',
+      equippedSkills: [{
+        ...medicSkill,
+        effects: {
+          selfBuff: { id: 'test-camouflage', label: 'Camouflage', duration: 10, color: '#F472B6', effects: { camouflage: true } },
+        },
+      }],
+    }]);
     const soloMedic = soloCamoEngine.deployOperator('op-strawberry', 2, 0, 'DOWN')!;
     advanceEngine(soloCamoEngine, 0.55);
     expect(soloCamoEngine.getSnapshot().enemies[0].attackState).toBe('windup');
@@ -1320,7 +1487,7 @@ describe('BattleEngine core rules & regression simulations', () => {
   });
 
   it('integrates Stage 13 weight/force push-pull physics, pit terrain kills, and SB-06 victory', () => {
-    // 1. Direct pit kill via Croissant S2 push (force 2) on weight-0 puff
+    // 1. Direct pit kill via Croissant S2 push on a weight-0 puff
     const rightPitStage = createCustomStage({
       initialCost: 60,
       cols: 6,
@@ -1353,33 +1520,44 @@ describe('BattleEngine core rules & regression simulations', () => {
     advanceEngine(pushEngine, 3.9);
     expect(pushEngine.getSnapshot().enemies.length).toBe(1);
     pushEngine.healAndChargeAllOperators();
-    expect(pushEngine.activateSkill(pusher.instanceId, 1)).toBe(true); // S2: force 2 pushes UP into (3,1) pit!
+    expect(pushEngine.activateSkill(pusher.instanceId, 1)).toBe(true);
     advanceEngine(pushEngine, 0.5);
     const pushEvents = pushEngine.consumeEvents();
     expect(pushEvents.some((e) => e.type === 'displacement' && e.kind === 'push')).toBe(true);
     expect(pushEvents.some((e) => e.type === 'pit_kill')).toBe(true);
     expect(pushEngine.getSnapshot().phase).toBe('victory');
 
-    // 2. Weight 3 Golem resists Croissant Force 2 (0.25 micro-shove), then Mint S2 drops weight to 2 and pulls 1.0 tile
+    // 2. A weight debuff lets a force-2 pull move a normally resistant golem.
     const pullStage = createCustomStage({
       initialCost: 90,
       spawns: [
         { id: 's-golem', enemyId: 'enemy-toffee-golem', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
       ],
     });
-    const pullEngine = new BattleEngine(pullStage, ['op-croissant', 'op-mint']);
+    const mintSkill = OPERATOR_MAP['op-mint'].skills[1];
+    const pullEngine = new BattleEngine(pullStage, ['op-croissant', {
+      operatorId: 'op-mint',
+      equippedSkills: [{
+        ...mintSkill,
+        range: undefined,
+        effects: {
+          ...mintSkill.effects,
+          onHitBuff: { id: 'test-weightless', label: 'Weightless', duration: 4, color: '#38BDF8', effects: { weightFlat: -1 } },
+        },
+      }],
+    }]);
     expect(pullEngine.deployOperator('op-mint', 3, 1, 'LEFT')).toBeNull(); // High-only cannot go on ground
     const weightChecker = pullEngine.deployOperator('op-croissant', 3, 1, 'LEFT')!;
     const mintHigh = pullEngine.deployOperator('op-mint', 3, 0, 'DOWN')!;
     advanceEngine(pullEngine, 6.2); // Golem reaches (2.55, 1)
     pullEngine.healAndChargeAllOperators();
     pullEngine.consumeEvents();
-    expect(pullEngine.activateSkill(weightChecker.instanceId, 1)).toBe(true); // Force 2 vs weight 3 -> 0.25 tremor
+    expect(pullEngine.activateSkill(weightChecker.instanceId, 1)).toBe(true);
     const heavyPush = pullEngine.consumeEvents().find((e) => e.type === 'displacement');
     expect(heavyPush && heavyPush.type === 'displacement' ? heavyPush.distance : 9).toBeLessThan(0.5);
 
     advanceEngine(pullEngine, 0.3);
-    expect(pullEngine.activateSkill(mintHigh.instanceId, 1)).toBe(true); // Applies weightFlat -1 (weight=2) + Force 2 pull -> 1.0 tile!
+    expect(pullEngine.activateSkill(mintHigh.instanceId, 0)).toBe(true);
     const debuffedPull = pullEngine.consumeEvents().find((e) => e.type === 'displacement');
     expect(debuffedPull && debuffedPull.type === 'displacement' ? debuffedPull.distance : 0).toBeGreaterThanOrEqual(0.85);
     expect(pullEngine.getSnapshot().enemies[0].computedStats.weight.final).toBe(2);

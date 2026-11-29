@@ -162,12 +162,13 @@ export function selectOperatorTargets(
   attackTiles: readonly GridPos[],
   revealedEnemyIds: ReadonlySet<string>,
   maxTargets: number,
+  includeBlocked = true,
 ): EnemyInstance[] {
   const blockedSet = new Set(op.blockedEnemyIds);
   const priority = resolveOperatorTargetPriority(op);
 
   const candidates = enemies.filter((enemy) =>
-    isEnemyTargetableByOperator(op, enemy, attackTiles, revealedEnemyIds),
+    isEnemyTargetableByOperator(op, enemy, attackTiles, revealedEnemyIds, includeBlocked),
   );
 
   candidates.sort((a, b) => compareOperatorTargetCandidates(a, b, priority, blockedSet));

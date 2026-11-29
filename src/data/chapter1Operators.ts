@@ -4,7 +4,17 @@ import cayenneSkill2Url from '../assets/characters/cayenne/skill_s2.webp';
 import seraAvatarUrl from '../assets/characters/sera/avatar.webp';
 import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
 import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
-import type { OperatorDef } from './types';
+import type { OffsetPos, OperatorDef } from './types';
+
+const BREAKWATER_RANGE: readonly OffsetPos[] = [
+  { dx: 0, dy: 0 },
+  ...[1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))),
+];
+const RING_OF_FIRE_RANGE: readonly OffsetPos[] = [
+  ...BREAKWATER_RANGE,
+  ...[-1, 0, 1].map((dy) => ({ dx: 3, dy })),
+  { dx: 4, dy: 0 },
+];
 
 export const CHAPTER1_OPERATORS: OperatorDef[] = [
   {
@@ -59,7 +69,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sera-tide-shovel',
         name: '回潮垫铲',
-        description: '可充能 2 次。有可攻击目标进入范围时自动挥出大铲，造成 170% 攻击力的物理伤害，并以力度 1 将命中的敌人推向前方。',
+        description: '可储存 2 次。充能后，下一次普攻造成 145% 攻击力的物理伤害，并以力度 1 推开目标。',
         accentColor: '#0EA5E9',
         iconUrl: seraSkill1Url,
         spType: 'auto',
@@ -68,52 +78,44 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         maxSp: 6,
         maxCharges: 2,
         duration: 0,
+        enhanceNextAttack: true,
         effects: {
-          atkMultiplier: 1.7,
-          activationDisplacement: { kind: 'push', force: 1 },
+          atkMultiplier: 1.45,
           onHitDisplacement: { kind: 'push', force: 1 },
         },
       },
       {
         id: 'sk-sera-wave-flip',
         name: '破浪掀锅斩',
-        description:
-          '持续 14 秒，攻击力提升 85%、攻速 +45，每次挥铲以力度 2 推开命中的敌人，并附加海盐潮涌减速。',
+        description: '12 秒内攻击力提高 30%，每次挥铲以力度 2 推开命中的敌人。',
         accentColor: '#1D4ED8',
         iconUrl: seraSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 8,
         maxSp: 22,
-        duration: 14,
+        duration: 12,
         resetAttackCooldown: true,
         effects: {
-          atkMultiplier: 1.85,
-          aspdBonus: 45,
+          atkMultiplier: 1.3,
           onHitDisplacement: { kind: 'push', force: 2 },
-          onHitBuff: {
-            id: 'buff-sera-brine-slow',
-            label: '海盐潮涌减速',
-            duration: 2.0,
-            color: '#0284C7',
-            effects: { moveSpeedMultiplier: 0.65 },
-          },
         },
       },
       {
         id: 'sk-sera-breakwater',
         name: '黑盐破潮线',
-        description: '立即以力度 3 推开攻击范围内地面敌人。随后 12 秒攻击力 +45%，每次最多攻击两个目标。',
+        description: '立即以力度 3 推开技能范围内的地面敌人。随后 14 秒保持扩大范围，攻击力 +65%，每次最多攻击两个目标。',
         accentColor: '#0369A1',
         spType: 'auto',
         triggerType: 'manual',
         initSp: 15,
-        maxSp: 36,
-        duration: 12,
+        maxSp: 45,
+        duration: 14,
+        range: BREAKWATER_RANGE,
         resetAttackCooldown: true,
         effects: {
           activationDisplacement: { kind: 'push', force: 3 },
-          atkMultiplier: 1.45,
+          atkMultiplier: 1.65,
           maxTargets: 2,
         },
       },
@@ -230,7 +232,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-cayenne-flash-cut',
         name: '猛火快切',
-        description: '持续 12 秒，攻击力提升 75%、攻速 +60，连续劈出炙热飞刃收割空中与地面先头部队。',
+        description: '12 秒内攻速 +55，普攻仍能命中空中与地面敌人。',
         accentColor: '#F97316',
         iconUrl: cayenneSkill1Url,
         spType: 'attack',
@@ -238,49 +240,42 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         initSp: 5,
         maxSp: 16,
         duration: 12,
+        range: 'self',
         resetAttackCooldown: true,
         effects: {
-          atkMultiplier: 1.75,
-          aspdBonus: 60,
+          aspdBonus: 55,
         },
       },
       {
         id: 'sk-cayenne-molten-edge',
         name: '熔芯炙刃',
-        description:
-          '持续 15 秒，攻击力提升 95%、无视目标 50% 防御，命中附加焦椒灼烧，每秒造成 160 点真实伤害、持续 3 秒。',
+        description: '14 秒内攻击力提高 35%，普攻无视目标 45% 防御。',
         accentColor: '#DC2626',
         iconUrl: cayenneSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
         maxSp: 28,
-        duration: 15,
+        duration: 14,
         resetAttackCooldown: true,
         effects: {
-          atkMultiplier: 1.95,
-          defPenPct: 0.5,
-          onHitBuff: {
-            id: 'buff-cayenne-scorch',
-            label: '焦椒灼烧',
-            duration: 3.0,
-            color: '#EF4444',
-            effects: { dotPerSec: 160 },
-          },
+          atkMultiplier: 1.35,
+          defPenPct: 0.45,
         },
       },
       {
         id: 'sk-cayenne-ring-of-fire',
         name: '炽焰环切',
-        description: '16 秒内攻击力 +55%，每次最多攻击三个不同目标，命中造成法术伤害。',
+        description: '16 秒内扩大前方攻击范围，攻击力 +75%，每次最多攻击三个不同目标，造成法术伤害。',
         accentColor: '#F97316',
         spType: 'auto',
         triggerType: 'manual',
         initSp: 14,
-        maxSp: 35,
+        maxSp: 46,
         duration: 16,
+        range: RING_OF_FIRE_RANGE,
         resetAttackCooldown: true,
-        effects: { atkMultiplier: 1.55, maxTargets: 3, damageTypeOverride: 'arts' },
+        effects: { atkMultiplier: 1.75, maxTargets: 3, damageTypeOverride: 'arts' },
       },
     ],
     voiceLines: {

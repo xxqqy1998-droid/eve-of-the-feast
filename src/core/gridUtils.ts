@@ -1,4 +1,19 @@
-import type { DeployTerrain, Direction, GridPos, OffsetPos, TileType } from '../data/types';
+import type { DeployTerrain, Direction, GridPos, OffsetPos, SkillDef, TileType } from '../data/types';
+
+export function getSkillRangeOverride(skill?: SkillDef): readonly OffsetPos[] | undefined {
+  return skill?.range === 'self' ? undefined : skill?.range;
+}
+
+export function getSkillRange(skill: SkillDef, attackRange: readonly OffsetPos[]): readonly OffsetPos[] | undefined {
+  if (skill.range !== undefined) return getSkillRangeOverride(skill);
+  const fx = skill.effects;
+  const targetsUnits = fx.atkMultiplier !== undefined || fx.aspdBonus !== undefined ||
+    fx.maxTargets !== undefined || fx.aoeSplashRadius !== undefined || fx.onHitBuff !== undefined ||
+    fx.damageTypeOverride !== undefined || fx.activationDisplacement !== undefined ||
+    fx.onHitDisplacement !== undefined || fx.defPenFlat !== undefined || fx.defPenPct !== undefined ||
+    fx.resPenFlat !== undefined || fx.resPenPct !== undefined;
+  return targetsUnits ? attackRange : undefined;
+}
 
 export function rotateOffset(offset: OffsetPos, direction: Direction): OffsetPos {
   switch (direction) {
@@ -16,7 +31,7 @@ export function rotateOffset(offset: OffsetPos, direction: Direction): OffsetPos
 export function getOperatorAttackTiles(
   gridX: number,
   gridY: number,
-  range: OffsetPos[],
+  range: readonly OffsetPos[],
   direction: Direction,
   cols: number,
   rows: number,

@@ -10,6 +10,7 @@ import type {
   DisplacementSpec,
   EnemyDef,
   EnemyRoute,
+  GridPos,
   OperatorDef,
   SkillDef,
   StageDef,
@@ -58,6 +59,8 @@ import {
   computeRemainingRouteDistance,
   distanceBetween,
   getOperatorAttackTiles,
+  getSkillRange,
+  getSkillRangeOverride,
   isPointInTileSet,
 } from './gridUtils';
 import {
@@ -1042,7 +1045,7 @@ export class BattleEngine {
     if (!op) return false;
 
     const skill = op.skills[skillIndex];
-    if (!skill) return false;
+    if (!skill || skill.def.enhanceNextAttack) return false;
     const isAutoSkill = skill.def.triggerType === 'auto';
     const hasReadyCharge = isAutoSkill
       ? skill.charges > 0 || skill.sp >= skill.def.maxSp
@@ -1051,14 +1054,7 @@ export class BattleEngine {
     if (this.hasActiveNonAutoSkill(op)) return false;
 
     if (isAutoSkill) {
-      if (skill.charges >= skill.maxCharges) {
-        skill.charges = Math.max(0, skill.charges - 1);
-        skill.sp = 0;
-      } else if (skill.charges > 0) {
-        skill.charges -= 1;
-      } else {
-        skill.sp = 0;
-      }
+      this.consumeAutoSkillCharge(skill);
       if (skill.def.duration === 0) {
         skill.chainCooldownRemaining = 0.22;
       }
@@ -1114,7 +1110,7 @@ export class BattleEngine {
       const tiles = getOperatorAttackTiles(
         op.gridX,
         op.gridY,
-        op.def.range,
+        getSkillRangeOverride(skill.def) ?? op.def.range,
         op.direction,
         this.stage.cols,
         this.stage.rows,
@@ -1124,7 +1120,7 @@ export class BattleEngine {
       let struckAny = false;
       for (const enemy of this.enemies) {
         // Strict attack-range check (do not push blocked enemies standing behind/outside attackTiles)
-        if (isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) {
+        if (!isEnemyAirborne(enemy) && isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) {
           struckAny = true;
           if (instantMult > 0) {
             const dmgType =
@@ -1165,7 +1161,7 @@ export class BattleEngine {
       const tiles = getOperatorAttackTiles(
         op.gridX,
         op.gridY,
-        op.def.range,
+        getSkillRangeOverride(skill.def) ?? op.def.range,
         op.direction,
         this.stage.cols,
         this.stage.rows,
@@ -1207,6 +1203,7 @@ export class BattleEngine {
           tiles,
           this.revealedEnemyIds,
           instantTargets,
+          getSkillRangeOverride(skill.def) === undefined,
         );
         const dmgType = skill.def.effects.damageTypeOverride ?? op.def.damageType;
         const pen = mergePenetration(op.def, skill.def.effects);
@@ -1232,6 +1229,16 @@ export class BattleEngine {
       }
     }
 
+    this.emitSkillActivation(op, skill, skillIndex);
+    return true;
+  }
+
+  private consumeAutoSkillCharge(skill: SkillInstance): void {
+    if (skill.charges === 0 || skill.charges >= skill.maxCharges) skill.sp = 0;
+    skill.charges = Math.max(0, skill.charges - 1);
+  }
+
+  private emitSkillActivation(op: OperatorInstance, skill: SkillInstance, skillIndex: number): void {
     this.pendingEvents.push({
       type: 'skill_activate',
       operatorInstanceId: op.instanceId,
@@ -1242,8 +1249,6 @@ export class BattleEngine {
       color: skill.def.accentColor,
     });
     this.hookBus.emit('onSkillStart', { operator: op, skill: skill.def, skillIndex });
-
-    return true;
   }
 
   public consumeEvents(): BattleEvent[] {
@@ -1986,6 +1991,7 @@ export class BattleEngine {
     op.windupRemaining = 0;
     op.windupDuration = 0;
     op.windupTargetIds = [];
+    op.windupSkillId = undefined;
   }
 
   private clearEnemyWindup(enemy: EnemyInstance): void {
@@ -2242,7 +2248,7 @@ export class BattleEngine {
     }
   }
 
-  private getOperatorPenetration(op: OperatorInstance): Required<PenetrationSpec> {
+  private getOperatorPenetration(op: OperatorInstance, nextAttack?: SkillDef): Required<PenetrationSpec> {
     const member = this.memberMap.get(op.def.id);
     const effectiveElite = member?.overrides?.elite ?? 2;
     const talentSpecs = (op.def.talents ?? [])
@@ -2255,7 +2261,7 @@ export class BattleEngine {
       .filter((sk) => sk.isActive)
       .map((sk) => sk.def.effects);
     const buffSpecs = op.buffs.map((b) => b.effects);
-    return mergePenetration(op.def, ...talentSpecs, ...activeSkillSpecs, ...buffSpecs);
+    return mergePenetration(op.def, ...talentSpecs, ...activeSkillSpecs, ...buffSpecs, nextAttack?.effects ?? {});
   }
 
   private getOperatorDodgeChance(op: OperatorInstance, kind: 'physical' | 'arts'): number {
@@ -2420,7 +2426,7 @@ export class BattleEngine {
     });
   }
 
-  private getEffectiveOperatorStats(op: OperatorInstance): {
+  private getEffectiveOperatorStats(op: OperatorInstance, nextAttack?: SkillDef): {
     atk: number;
     def: number;
     attackInterval: number;
@@ -2444,33 +2450,34 @@ export class BattleEngine {
       onHitDisplacements.push(op.def.onHitDisplacement);
     }
 
-    for (const sk of op.skills) {
-      if (!sk.isActive) continue;
-      if (sk.def.effects.maxTargets) {
-        maxTargets = Math.max(maxTargets, sk.def.effects.maxTargets);
+    const activeEffects = op.skills.filter((skill) => skill.isActive).map((skill) => skill.def.effects);
+    if (nextAttack) activeEffects.push(nextAttack.effects);
+    for (const fx of activeEffects) {
+      if (fx.maxTargets) {
+        maxTargets = Math.max(maxTargets, fx.maxTargets);
       }
-      if (sk.def.effects.aoeSplashRadius) {
-        splashRadius = Math.max(splashRadius, sk.def.effects.aoeSplashRadius);
+      if (fx.aoeSplashRadius) {
+        splashRadius = Math.max(splashRadius, fx.aoeSplashRadius);
       }
-      if (sk.def.effects.damageTypeOverride) {
-        damageType = sk.def.effects.damageTypeOverride;
+      if (fx.damageTypeOverride) {
+        damageType = fx.damageTypeOverride;
       }
-      if (sk.def.effects.onHitBuff) {
-        onHitBuffs.push(sk.def.effects.onHitBuff);
+      if (fx.onHitBuff) {
+        onHitBuffs.push(fx.onHitBuff);
       }
-      if (sk.def.effects.onHitDisplacement) {
-        onHitDisplacements.push(sk.def.effects.onHitDisplacement);
+      if (fx.onHitDisplacement) {
+        onHitDisplacements.push(fx.onHitDisplacement);
       }
     }
 
     return {
-      atk: op.computedStats.atk.final,
+      atk: op.computedStats.atk.final * (nextAttack?.effects.atkMultiplier ?? 1),
       def: op.computedStats.def.final,
       attackInterval: op.computedStats.attackInterval,
       maxTargets,
       splashRadius,
       damageType,
-      penetration: this.getOperatorPenetration(op),
+      penetration: this.getOperatorPenetration(op, nextAttack),
       onHitBuffs,
       onHitDisplacements,
     };
@@ -2587,6 +2594,36 @@ export class BattleEngine {
     return def.role === 'sniper' || def.role === 'caster' || def.role === 'supporter';
   }
 
+  private getReadyAttackEnhancement(op: OperatorInstance): SkillInstance | undefined {
+    if (this.hasActiveNonAutoSkill(op)) return undefined;
+    return op.skills.find((skill) => skill.def.enhanceNextAttack &&
+      skill.def.triggerType === 'auto' && skill.def.duration === 0 &&
+      (skill.charges > 0 || skill.sp >= skill.def.maxSp));
+  }
+
+  private finishEnhancedAttack(op: OperatorInstance, skill: SkillInstance, attackLaunched: boolean): void {
+    if (attackLaunched) {
+      this.consumeAutoSkillCharge(skill);
+      this.emitSkillActivation(op, skill, op.skills.indexOf(skill));
+    }
+    this.grantSkillSp(op, 'attack', skill);
+  }
+
+  private selectOperatorActionTargets(
+    op: OperatorInstance,
+    tiles: readonly GridPos[],
+    maxTargets: number,
+    includeBlocked: boolean,
+  ): (EnemyInstance | OperatorInstance)[] {
+    if (op.def.damageType === 'heal') {
+      return this.operators
+        .filter((ally) => ally.hp > 0 && ally.hp < ally.maxHp && isPointInTileSet(ally.gridX, ally.gridY, tiles))
+        .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
+        .slice(0, maxTargets);
+    }
+    return selectOperatorTargets(op, this.enemies, tiles, this.revealedEnemyIds, maxTargets, includeBlocked);
+  }
+
   private updateOperatorActions(dt: number): void {
     for (const op of this.operators) {
       if (op.hp <= 0 || !canUnitAttack(op.buffs)) {
@@ -2594,17 +2631,32 @@ export class BattleEngine {
         continue;
       }
 
+      const enhancement = this.getReadyAttackEnhancement(op);
+      const inWindup = op.attackState === 'windup';
+      if (inWindup && op.windupSkillId && op.windupSkillId !== enhancement?.def.id) {
+        this.clearOperatorWindup(op);
+        op.attackAnimTimer = 0;
+        continue;
+      }
+      const nextAttack = inWindup && !op.windupSkillId ? undefined : enhancement;
+      const activeRangeSkill = op.skills.find((skill) => skill.isActive &&
+        skill.def.triggerType !== 'auto' && getSkillRangeOverride(skill.def)) ??
+        op.skills.find((skill) => skill.isActive && getSkillRangeOverride(skill.def));
+      const sustainedRange = getSkillRangeOverride(activeRangeSkill?.def);
+      const enhancedRange = getSkillRangeOverride(nextAttack?.def);
+      const rangeOverride = enhancedRange ?? sustainedRange;
+      const includeBlocked = rangeOverride === undefined;
       const attackTiles = getOperatorAttackTiles(
         op.gridX,
         op.gridY,
-        op.def.range,
+        rangeOverride ?? op.def.range,
         op.direction,
         this.stage.cols,
         this.stage.rows,
       );
-      const stats = this.getEffectiveOperatorStats(op);
+      const stats = this.getEffectiveOperatorStats(op, nextAttack?.def);
 
-      if (op.attackState === 'windup') {
+      if (inWindup) {
         const primaryId = op.windupTargetIds[0];
         if (!primaryId) {
           this.clearOperatorWindup(op);
@@ -2623,7 +2675,8 @@ export class BattleEngine {
                     ally.hp < ally.maxHp &&
                     isPointInTileSet(ally.gridX, ally.gridY, attackTiles),
                 ),
-            );
+            )
+            .slice(0, stats.maxTargets);
 
           if (!validAllies.some((a) => a.instanceId === primaryId)) {
             this.clearOperatorWindup(op);
@@ -2638,7 +2691,7 @@ export class BattleEngine {
           const windupDur = op.windupDuration;
           this.clearOperatorWindup(op);
           op.attackCooldown = Math.max(0.02, stats.attackInterval - windupDur + overshoot);
-          this.grantSkillSp(op, 'attack');
+          if (!nextAttack) this.grantSkillSp(op, 'attack');
 
           const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
           for (const ally of validAllies) {
@@ -2659,6 +2712,7 @@ export class BattleEngine {
               isCrit: stats.atk > op.def.atk * 1.25,
             });
           }
+          if (nextAttack) this.finishEnhancedAttack(op, nextAttack, true);
           continue;
         }
 
@@ -2669,9 +2723,10 @@ export class BattleEngine {
             (e): e is EnemyInstance =>
               Boolean(
                 e &&
-                  isEnemyTargetableByOperator(op, e, attackTiles, this.revealedEnemyIds),
+                  isEnemyTargetableByOperator(op, e, attackTiles, this.revealedEnemyIds, includeBlocked),
               ),
-          );
+          )
+          .slice(0, stats.maxTargets);
 
         if (!validEnemies.some((e) => e.instanceId === primaryId)) {
           this.clearOperatorWindup(op);
@@ -2687,10 +2742,11 @@ export class BattleEngine {
         const windupDur = op.windupDuration;
         this.clearOperatorWindup(op);
         op.attackCooldown = Math.max(0.02, stats.attackInterval - windupDur + overshoot);
-        this.grantSkillSp(op, 'attack');
+        if (!nextAttack) this.grantSkillSp(op, 'attack');
 
         const isRanged = this.isOperatorRangedProjectile(op.def);
         const damageType = stats.damageType as 'physical' | 'arts' | 'true';
+        let attackLaunched = false;
         if (isRanged) {
           const projSpeed = this.getDefaultOperatorProjectileSpeed(op.def);
           for (const enemy of validEnemies) {
@@ -2703,6 +2759,7 @@ export class BattleEngine {
             };
             this.hookBus.emit('onBeforeAttack', beforeCtx);
             if (beforeCtx.cancel) continue;
+            attackLaunched = true;
 
             this.spawnProjectile({
               kind: 'operator_attack',
@@ -2741,6 +2798,7 @@ export class BattleEngine {
             };
             this.hookBus.emit('onBeforeAttack', beforeCtx);
             if (beforeCtx.cancel) continue;
+            attackLaunched = true;
 
             hitEnemyIds.add(enemy.instanceId);
             this.applyOperatorHit(
@@ -2782,55 +2840,33 @@ export class BattleEngine {
             }
           }
         }
+        if (nextAttack) this.finishEnhancedAttack(op, nextAttack, attackLaunched);
         continue;
       }
 
       // Idle: start windup if cooldown finished
       if (op.attackCooldown > 0) continue;
 
-      if (op.def.damageType === 'heal') {
-        const injured = this.operators
-          .filter(
-            (ally) =>
-              ally.hp > 0 &&
-              ally.hp < ally.maxHp &&
-              isPointInTileSet(ally.gridX, ally.gridY, attackTiles),
-          )
-          .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
-          .slice(0, stats.maxTargets);
-
-        if (injured.length > 0) {
-          const windup = this.computeScaledWindup(
-            this.getDefaultOperatorWindup(op.def),
-            op.computedStats.aspd.final,
-          );
-          op.attackState = 'windup';
-          op.windupDuration = windup;
-          op.windupRemaining = windup;
-          op.windupTargetIds = injured.map((ally) => ally.instanceId);
-          op.attackAnimTimer = Math.max(0.18, windup);
-        }
-      } else {
-        const targets = selectOperatorTargets(
-          op,
-          this.enemies,
-          attackTiles,
-          this.revealedEnemyIds,
-          stats.maxTargets,
-        );
-        if (targets.length > 0) {
-          const windup = this.computeScaledWindup(
-            this.getDefaultOperatorWindup(op.def),
-            op.computedStats.aspd.final,
-          );
-          op.lastTargetX = targets[0].x;
-          op.attackState = 'windup';
-          op.windupDuration = windup;
-          op.windupRemaining = windup;
-          op.windupTargetIds = targets.map((t) => t.instanceId);
-          op.attackAnimTimer = Math.max(0.18, windup);
-        }
+      let targets = this.selectOperatorActionTargets(op, attackTiles, stats.maxTargets, includeBlocked);
+      let windupSkill = nextAttack;
+      if (targets.length === 0 && enhancedRange) {
+        const regularTiles = getOperatorAttackTiles(op.gridX, op.gridY, sustainedRange ?? op.def.range,
+          op.direction, this.stage.cols, this.stage.rows);
+        const regularStats = this.getEffectiveOperatorStats(op);
+        targets = this.selectOperatorActionTargets(op, regularTiles, regularStats.maxTargets, sustainedRange === undefined);
+        windupSkill = undefined;
       }
+      const primary = targets[0];
+      if (!primary) continue;
+
+      const windup = this.computeScaledWindup(this.getDefaultOperatorWindup(op.def), op.computedStats.aspd.final);
+      if ('x' in primary) op.lastTargetX = primary.x;
+      op.attackState = 'windup';
+      op.windupDuration = windup;
+      op.windupRemaining = windup;
+      op.windupTargetIds = targets.map((target) => target.instanceId);
+      op.windupSkillId = windupSkill?.def.id;
+      op.attackAnimTimer = Math.max(0.18, windup);
     }
   }
 
@@ -3013,34 +3049,15 @@ export class BattleEngine {
     return !skill.isActive && (skill.def.triggerType !== 'auto' || !this.hasActiveNonAutoSkill(op));
   }
 
-  private doesAutoSkillRequireTarget(def: SkillDef): boolean {
-    if (def.requiresTarget !== undefined) return def.requiresTarget;
-    const fx = def.effects;
-    return Boolean(
-      fx.atkMultiplier !== undefined ||
-        fx.aspdBonus !== undefined ||
-        fx.aoeSplashRadius !== undefined ||
-        fx.damageTypeOverride !== undefined ||
-        fx.activationDisplacement !== undefined ||
-        fx.onHitDisplacement !== undefined ||
-        fx.onHitBuff !== undefined ||
-        fx.defPenFlat !== undefined ||
-        fx.defPenPct !== undefined ||
-        fx.resPenFlat !== undefined ||
-        fx.resPenPct !== undefined ||
-        fx.maxTargets !== undefined,
-    );
-  }
-
   private hasAutoSkillValidTarget(op: OperatorInstance, skill: SkillInstance): boolean {
-    if (!this.doesAutoSkillRequireTarget(skill.def)) return true;
+    if (!(skill.def.requiresTarget ?? Boolean(getSkillRange(skill.def, op.def.range)))) return true;
     if (!canUnitAttack(op.buffs) || isUnitStunned(op.buffs) || isUnitSleeping(op.buffs)) {
       return false;
     }
     const attackTiles = getOperatorAttackTiles(
       op.gridX,
       op.gridY,
-      op.def.range,
+      getSkillRangeOverride(skill.def) ?? op.def.range,
       op.direction,
       this.stage.cols,
       this.stage.rows,
@@ -3053,7 +3070,12 @@ export class BattleEngine {
           isPointInTileSet(ally.gridX, ally.gridY, attackTiles),
       );
     }
-    return selectOperatorTargets(op, this.enemies, attackTiles, this.revealedEnemyIds, 1).length > 0;
+    if (skill.def.effects.activationDisplacement) {
+      return this.enemies.some((enemy) => !isEnemyAirborne(enemy) &&
+        isEnemyTargetableByOperator(op, enemy, attackTiles, this.revealedEnemyIds, false));
+    }
+    return selectOperatorTargets(op, this.enemies, attackTiles, this.revealedEnemyIds, 1,
+      getSkillRangeOverride(skill.def) === undefined).length > 0;
   }
 
   private advanceSkillSpAmount(skill: SkillInstance, deltaSp: number): void {
@@ -3078,7 +3100,7 @@ export class BattleEngine {
 
   private tryTriggerReadyAutoSkill(op: OperatorInstance, skillIndex: number): void {
     const skill = op.skills[skillIndex];
-    if (!skill || skill.def.triggerType !== 'auto' || skill.isActive) return;
+    if (!skill || skill.def.triggerType !== 'auto' || skill.def.enhanceNextAttack || skill.isActive) return;
     if (this.hasActiveNonAutoSkill(op)) return;
     if (skill.chainCooldownRemaining && skill.chainCooldownRemaining > 0) return;
     if (skill.charges <= 0 && skill.sp < skill.def.maxSp) return;
@@ -3086,10 +3108,10 @@ export class BattleEngine {
     this.activateSkill(op.instanceId, skillIndex);
   }
 
-  private grantSkillSp(op: OperatorInstance, recovery: 'attack' | 'hit'): void {
+  private grantSkillSp(op: OperatorInstance, recovery: 'attack' | 'hit', excluded?: SkillInstance): void {
     for (let i = 0; i < op.skills.length; i++) {
       const skill = op.skills[i];
-      if (skill.def.spType !== recovery || !this.canRechargeSkill(op, skill)) continue;
+      if (skill === excluded || skill.def.spType !== recovery || !this.canRechargeSkill(op, skill)) continue;
       this.advanceSkillSpAmount(skill, 1);
       if (skill.def.triggerType === 'auto') {
         this.tryTriggerReadyAutoSkill(op, i);

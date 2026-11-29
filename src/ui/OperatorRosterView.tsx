@@ -23,6 +23,7 @@ import {
 import { UI_ICONS, UI_MATERIAL_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
+import { getSkillRange } from '../core/gridUtils';
 import { computeOperatorStats, type StatModifier, type StatTone } from '../core/StatPipeline';
 import { getArchetype } from '../data/archetypes';
 import {
@@ -48,6 +49,7 @@ import {
 } from '../data/progression';
 import { loadSaveData, type GameSaveData } from '../data/saveStore';
 import type {
+  OffsetPos,
   OperatorDef,
   OperatorRole,
   PortraitStageKey,
@@ -120,21 +122,22 @@ function resolvePreviewTone(
   return previewVal < restVal ? 'buff' : 'debuff';
 }
 
-function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
-  const minDx = Math.min(0, ...operator.range.map((r) => r.dx));
-  const maxDx = Math.max(0, ...operator.range.map((r) => r.dx));
-  const minDy = Math.min(0, ...operator.range.map((r) => r.dy));
-  const maxDy = Math.max(0, ...operator.range.map((r) => r.dy));
+function AttackRangeGrid({ range, skill = false }: { range: readonly OffsetPos[]; skill?: boolean }) {
+  const minDx = Math.min(0, ...range.map((r) => r.dx));
+  const maxDx = Math.max(0, ...range.map((r) => r.dx));
+  const minDy = Math.min(0, ...range.map((r) => r.dy));
+  const maxDy = Math.max(0, ...range.map((r) => r.dy));
 
   const cols: number[] = [];
   for (let x = minDx; x <= maxDx; x++) cols.push(x);
   const rows: number[] = [];
   for (let y = minDy; y <= maxDy; y++) rows.push(y);
 
-  const rangeSet = new Set(operator.range.map((r) => `${r.dx},${r.dy}`));
+  const rangeSet = new Set(range.map((r) => `${r.dx},${r.dy}`));
+  const label = skill ? '技能范围' : '攻击范围';
 
   return (
-    <div className="inline-flex flex-col gap-0.5 rounded-xl bg-[#FDEBD2]/55 p-1.5">
+    <div role="img" aria-label={label} className="inline-flex flex-col gap-0.5 rounded-xl bg-[#FDEBD2]/55 p-1.5">
       {rows.map((dy) => (
         <div key={dy} className="flex gap-0.5">
           {cols.map((dx) => {
@@ -147,10 +150,10 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
                   isSelf
                     ? 'border border-[#5C3D2E] bg-[#FAD6A5] text-[#5C3D2E]'
                     : inRange
-                      ? 'border border-[#F59E0B] bg-[#FEF08A] text-[#92400E]'
+                      ? skill ? 'border border-[#8B5CF6] bg-[#DDD6FE] text-[#6D28D9]' : 'border border-[#F59E0B] bg-[#FEF08A] text-[#92400E]'
                       : 'bg-[#FFFDF9]/75 text-transparent'
                 }`}
-                title={isSelf ? '干员站位' : inRange ? '攻击范围' : ''}
+                title={isSelf ? '干员站位' : inRange ? label : ''}
               >
                 {isSelf ? '我' : inRange ? '·' : ''}
               </div>
@@ -838,7 +841,7 @@ export function OperatorRosterView({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5" title="攻击范围">
                   <Crosshair className="h-3 w-3 text-[#D97706]" />
-                  <AttackRangeGrid operator={selected} />
+                  <AttackRangeGrid range={selected.range} />
                 </div>
               </div>
 
@@ -1256,6 +1259,7 @@ export function OperatorRosterView({
                     isSlotUnlocked && selectedGrowth.equippedSkillIndices.includes(idx);
                   const skillRank = selectedGrowth.skillLevels[idx] ?? 1;
                   const masteryTier = selectedGrowth.masteries[idx] ?? 0;
+                  const skillRange = getSkillRange(skill, selected.range);
 
                   return (
                     <div
@@ -1324,7 +1328,7 @@ export function OperatorRosterView({
                               {SP_TYPE_LABELS[skill.spType]}
                             </span>
                             <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.2 text-[#9D174D]">
-                              {TRIGGER_LABELS[skill.triggerType]}
+                              {skill.enhanceNextAttack ? '强化下次普攻' : TRIGGER_LABELS[skill.triggerType]}
                             </span>
                             <span className="tabular-nums rounded-md bg-[#FEF3C7] px-1.5 py-0.2 text-[#92400E]">
                               {skill.initSp}/{skill.maxSp} SP
@@ -1345,6 +1349,12 @@ export function OperatorRosterView({
                         <p className="text-[11px] font-medium leading-relaxed text-[#5C3D2E]">
                           {skill.description}
                         </p>
+                        {skillRange && (
+                          <div className="mt-2 flex items-center gap-2 text-[10px] font-bold text-[#6D28D9]">
+                            <span>技能范围</span>
+                            <AttackRangeGrid range={skillRange} skill />
+                          </div>
+                        )}
 
                         {isSlotUnlocked && (
                           <div

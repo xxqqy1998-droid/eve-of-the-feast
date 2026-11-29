@@ -78,7 +78,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     attackDetails: { attackWindup: 0.3 },
     skill: {
       name: '集中斩击', description: '12 秒内攻击力 +40%。',
-      initSp: 8, maxSp: 20, duration: 12, effects: { atkMultiplier: 1.4 },
+      initSp: 8, maxSp: 20, duration: 12, range: 'self', effects: { atkMultiplier: 1.4 },
     },
     talent: { description: '攻击力 +6%。', effects: { atkPct: 0.06 } },
   }),
@@ -98,7 +98,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     attackDetails: { attackWindup: 0.18, projectileSpeed: 9 },
     skill: {
       name: '快速射击', description: '12 秒内攻速 +35。',
-      initSp: 8, maxSp: 18, duration: 12, effects: { aspdBonus: 35 },
+      initSp: 8, maxSp: 18, duration: 12, range: 'self', effects: { aspdBonus: 35 },
     },
     talent: { description: '攻击力 +6%。', effects: { atkPct: 0.06 } },
   }),
@@ -108,7 +108,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     attackDetails: { attackWindup: 0.22, projectileSpeed: 6.5, splashRadius: 0.7 },
     skill: {
       name: '强化法术', description: '12 秒内攻击力 +40%。',
-      initSp: 10, maxSp: 20, duration: 12, effects: { atkMultiplier: 1.4 },
+      initSp: 10, maxSp: 20, duration: 12, range: 'self', effects: { atkMultiplier: 1.4 },
     },
     talent: { description: '攻击力 +6%。', effects: { atkPct: 0.06 } },
   }),
@@ -118,7 +118,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     attackDetails: { attackWindup: 0.22, projectileSpeed: 8 },
     skill: {
       name: '紧急治疗', description: '14 秒内治疗量 +45%。',
-      initSp: 8, maxSp: 18, duration: 14, effects: { atkMultiplier: 1.45 },
+      initSp: 8, maxSp: 18, duration: 14, range: 'self', effects: { atkMultiplier: 1.45 },
     },
     talent: { description: '攻击力 +5%，提高治疗量。', effects: { atkPct: 0.05 } },
   }),

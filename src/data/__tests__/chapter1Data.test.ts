@@ -315,28 +315,34 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
     expect(after!.x).toBeLessThan(before!.x);
   });
 
-  it('applies Cayenne S2 burn damage-over-time to a sardine can', () => {
+  it('makes Cayenne S2 a physical armor-piercing option against a sardine can', () => {
     const stage = CHAPTER1_STAGE_MAP['stage-1-5'];
+    const cayenneDef = OPERATOR_MAP['op-cayenne'];
+    const skill = cayenneDef.skills[1];
     const engine = new BattleEngine(
       { ...stage, initialCost: 99, initialLife: 20 },
-      ['op-cayenne'],
+      [{ operatorId: cayenneDef.id, equippedSkills: [{ ...skill, effects: { ...skill.effects } }] }],
+      { rng: () => 0.99 },
+    );
+    const control = new BattleEngine(
+      { ...stage, initialCost: 99, initialLife: 20 },
+      [{ operatorId: cayenneDef.id, equippedSkills: [{ ...skill, effects: { ...skill.effects, defPenPct: 0 } }] }],
       { rng: () => 0.99 },
     );
     engine.setInvincibleLife(true);
+    control.setInvincibleLife(true);
 
-    const cayenne = deployImmediately(engine, 'op-cayenne', 5, 1, 'LEFT');
-    advance(engine, 9);
-
-    engine.healAndChargeAllOperators();
-    expect(engine.activateSkill(cayenne.instanceId, 1)).toBe(true);
-    advance(engine, 0.7);
-
-    const sardine = engine
-      .getSnapshot()
-      .enemies.find((enemy) => enemy.def.id === 'enemy-can-sardine');
-    expect(sardine).toBeDefined();
-    expect(sardine!.buffs.some((buff) => buff.id === 'buff-cayenne-scorch')).toBe(true);
-    expect(sardine!.buffs.find((buff) => buff.id === 'buff-cayenne-scorch')!.effects.dotPerSec).toBe(160);
+    const sardineHealth = [engine, control].map((battle) => {
+      const cayenne = deployImmediately(battle, cayenneDef.id, 5, 1, 'LEFT');
+      advance(battle, 9);
+      battle.healAndChargeAllOperators();
+      expect(battle.activateSkill(cayenne.instanceId)).toBe(true);
+      advance(battle, 0.7);
+      const sardine = battle.getSnapshot().enemies.find((enemy) => enemy.def.id === 'enemy-can-sardine')!;
+      expect(sardine.buffs).toHaveLength(0);
+      return sardine.hp;
+    });
+    expect(sardineHealth[0]).toBeLessThan(sardineHealth[1]);
   });
 
   it('spawns the ring-pull and canelé bosses from their real stage data', () => {

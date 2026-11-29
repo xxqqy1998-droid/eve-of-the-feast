@@ -4,7 +4,7 @@ import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
-import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
+import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
   BattleEvent,
   BattlefieldDeviceInstance,
@@ -88,6 +88,7 @@ export class DessertBoardRenderer {
   private assetScope: AssetScope;
   private rigBundles: Record<string, LoadedRigBundle> = {};
   private skillTriggeredThisFrame = new Set<string>();
+  private recentSkillRange: { operatorId: string; skillId: string; until: number } | undefined;
   private enemyViews = new Map<string, Container>();
   private crateViews = new Map<string, Graphics>();
   private deviceViews = new Map<string, Container>();
@@ -429,6 +430,7 @@ export class DessertBoardRenderer {
       cratePreview?: CratePreviewState | null;
       selectedCrateId?: string | null;
       selectedDeviceId?: string | null;
+      previewSkillId?: string;
     },
   ): void {
     if (!this.initialized || this.destroyed) return;
@@ -444,6 +446,9 @@ export class DessertBoardRenderer {
     for (const ev of events) {
       if (ev.type === 'skill_activate') {
         this.skillTriggeredThisFrame.add(ev.operatorInstanceId);
+        if (ev.operatorInstanceId === selectedOperatorId) {
+          this.recentSkillRange = { operatorId: ev.operatorInstanceId, skillId: ev.skillId, until: this.pulseTime + 0.65 };
+        }
         const rig = this.operatorRigs.get(ev.operatorInstanceId);
         const clipId = ev.skillId === 'sk-caramel-charge' ? 'skill_charge' : 'skill';
         rig?.play(clipId, { forceRestart: true });
@@ -459,6 +464,7 @@ export class DessertBoardRenderer {
       options?.cratePreview ?? null,
       options?.selectedCrateId ?? null,
       options?.selectedDeviceId ?? null,
+      options?.previewSkillId,
     );
     this.syncCrates(snapshot.crates);
     this.syncDevices(snapshot.devices);
@@ -528,6 +534,7 @@ export class DessertBoardRenderer {
     cratePreview: CratePreviewState | null = null,
     selectedCrateId: string | null = null,
     selectedDeviceId: string | null = null,
+    previewSkillId?: string,
   ): void {
     const g = this.highlightGraphics;
     g.clear();
@@ -610,10 +617,20 @@ export class DessertBoardRenderer {
       if (selectedOp) {
         const isRevealer =
           selectedOp.def.revealsStealth || selectedOp.buffs.some((b) => b.effects.reveal);
+        const selectedSkills = selectedOp.skills;
+        const recent = this.recentSkillRange;
+        const shownSkill = selectedSkills.find((skill) => skill.def.id === previewSkillId) ??
+          selectedSkills.find((skill) => skill.isActive && skill.def.triggerType !== 'auto') ??
+          selectedSkills.find((skill) => skill.isActive) ??
+          selectedSkills.find((skill) => recent?.operatorId === selectedOperatorId &&
+            recent.until > this.pulseTime && skill.def.id === recent.skillId) ??
+          selectedSkills.find((skill) => (skill.charges > 0 || skill.sp >= skill.def.maxSp) &&
+            getSkillRange(skill.def, selectedOp.def.range));
+        const skillRange = shownSkill && getSkillRange(shownSkill.def, selectedOp.def.range);
         const rangeTiles = getOperatorAttackTiles(
           selectedOp.gridX,
           selectedOp.gridY,
-          selectedOp.def.range,
+          skillRange ?? selectedOp.def.range,
           selectedOp.direction,
           this.stageDef.cols,
           this.stageDef.rows,
@@ -623,8 +640,8 @@ export class DessertBoardRenderer {
           const px = BOARD_PAD_X + rt.x * TILE_SIZE + 6;
           const py = BOARD_PAD_Y + rt.y * TILE_SIZE + (tType === 'high' ? -2 : 3);
           g.roundRect(px, py, TILE_SIZE - 12, TILE_SIZE - 12, 10)
-            .fill({ color: isRevealer ? 0x67e8f9 : 0xfef08a, alpha: 0.3 })
-            .stroke({ width: 2, color: isRevealer ? 0x06b6d4 : 0xf59e0b, alpha: 0.7 });
+            .fill({ color: skillRange ? 0xc4b5fd : isRevealer ? 0x67e8f9 : 0xfef08a, alpha: skillRange ? 0.43 : 0.3 })
+            .stroke({ width: skillRange ? 3 : 2, color: skillRange ? 0x7c3aed : isRevealer ? 0x06b6d4 : 0xf59e0b, alpha: 0.8 });
         }
       }
     }

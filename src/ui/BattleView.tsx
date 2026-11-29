@@ -24,7 +24,7 @@ import {
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
-import { canDeployOnTile } from '../core/gridUtils';
+import { canDeployOnTile, getSkillRange } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import type { BattleSnapshot, BattleSquadMember } from '../core/types';
 import type { BattleHookListener } from '../core/HookBus';
@@ -233,6 +233,9 @@ export function BattleView({
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
+  const [skillPreview, setSkillPreview] = useState<{ operatorId: string; skillId: string } | null>(null);
+  const skillPreviewRef = useRef(skillPreview);
+  useEffect(() => { skillPreviewRef.current = skillPreview; }, [skillPreview]);
   const [showStatBreakdown, setShowStatBreakdown] = useState(false);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [showEnemyRanges, setShowEnemyRanges] = useState(false);
@@ -436,7 +439,14 @@ export function BattleView({
 
         for (const ev of events) {
           if (ev.type === 'deploy') soundManager.playDeploy();
-          else if (ev.type === 'skill_activate') soundManager.playSkill();
+          else if (ev.type === 'skill_activate') {
+            soundManager.playSkill();
+            const op = snap.operators.find((operator) => operator.instanceId === ev.operatorInstanceId);
+            const definitionIndex = op?.def.skills.findIndex((skill) => skill.id === ev.skillId);
+            const slot = definitionIndex === 0 ? 'skill1' : definitionIndex === 1 ? 'skill2' : undefined;
+            const line = slot && op?.def.voiceLines?.[slot];
+            if (slot && line && op) soundManager.playVoice(op.def.id, slot, line);
+          }
           else if (ev.type === 'cost_gain') soundManager.playCostGain();
           else if (ev.type === 'enemy_leak') {
             soundManager.playLeak();
@@ -458,6 +468,8 @@ export function BattleView({
             cratePreview: cratePreviewRef.current,
             selectedCrateId: selectedCrateIdRef.current,
             selectedDeviceId: selectedDeviceIdRef.current,
+            previewSkillId: skillPreviewRef.current?.operatorId === selectedOpIdRef.current
+              ? skillPreviewRef.current?.skillId : undefined,
           },
         );
 
@@ -707,6 +719,7 @@ export function BattleView({
       setSelectedCrateId(null);
       setSelectedDeviceId(null);
       setSelectedOpId(clickedOp.instanceId);
+      if (clickedOp.instanceId !== selectedOpIdRef.current) setSkillPreview(null);
       return;
     }
 
@@ -807,20 +820,14 @@ export function BattleView({
   };
 
   const handleActivateSkill = (instanceId: string, skillIndex: number) => {
-    const op = engineRef.current
-      ?.getSnapshot()
-      .operators.find((o) => o.instanceId === instanceId);
-    const activated = engineRef.current?.activateSkill(instanceId, skillIndex);
-    if (activated && op) {
-      const activatedSkillId = op.skills[skillIndex].def.id;
-      const definitionIndex = op.def.skills.findIndex((skill) => skill.id === activatedSkillId);
-      const slot = definitionIndex === 0 ? 'skill1' : definitionIndex === 1 ? 'skill2' : undefined;
-      const line = slot && op.def.voiceLines?.[slot];
-      if (slot && line) {
-        soundManager.playVoice(op.def.id, slot, line);
-      }
+    const engine = engineRef.current;
+    if (!engine) return;
+    const op = engine.getSnapshot().operators.find((o) => o.instanceId === instanceId);
+    const skill = op?.skills[skillIndex];
+    if (skill?.def.triggerType === 'manual' && engine.activateSkill(instanceId, skillIndex)) {
+      setSkillPreview(null);
     }
-    setSnapshot(engineRef.current!.getSnapshot());
+    setSnapshot(engine.getSnapshot());
   };
 
   useEffect(() => {
@@ -1272,7 +1279,9 @@ export function BattleView({
                   const isAutoSkill = skill.def.triggerType === 'auto';
                   const hasChargeReady = skill.charges > 0 || skill.sp >= skill.def.maxSp;
                   const ready = !skill.isActive && hasChargeReady;
-                  const canManualClick = !isAutoSkill && ready;
+                  const manualSkillActive = selectedOperator.skills.some((other) =>
+                    other.isActive && other.def.triggerType === 'manual');
+                  const canManualClick = !isAutoSkill && ready && !manualSkillActive;
                   const chargeCap = Math.max(1, skill.maxCharges);
                   const storedCount = isAutoSkill
                     ? Math.min(chargeCap, Math.max(skill.charges, skill.sp >= skill.def.maxSp ? 1 : 0))
@@ -1301,8 +1310,10 @@ export function BattleView({
                           ? `${skill.def.name} 生效中 (${skill.activeRemaining.toFixed(1)}s)`
                           : isAutoSkill
                             ? storedCount > 0
-                              ? `${skill.def.name} 已蓄能 (${storedCount}/${chargeCap}) · 遇有效目标自动连续释放`
+                              ? `${skill.def.name} 已蓄能 (${storedCount}/${chargeCap}) · ${skill.def.enhanceNextAttack ? '强化下一次普攻' : '遇有效目标自动释放'}`
                               : `${skill.def.name} 自动充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp} · 充能 ${storedCount}/${chargeCap})`
+                            : ready && manualSkillActive
+                              ? `${skill.def.name} 就绪 · 等待生效中的技能结束`
                             : ready
                               ? `释放技能：${skill.def.name}${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
                               : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
@@ -1616,10 +1627,13 @@ export function BattleView({
                   );
                 })()}
 
-                {/* Bottom Read-Only Skill Detail Cards (Opposite Side of Standing Portrait!) */}
+                {/* Bottom Skill Detail Cards (Opposite Side of Standing Portrait!) */}
                 <div className={`mt-auto w-[49%] space-y-2 pt-1 ${drawerOnLeft ? 'ml-auto' : ''}`}>
                   {selectedOperator.skills.map((skill, index) => {
                     const isAutoSkill = skill.def.triggerType === 'auto';
+                    const hasSkillRange = Boolean(getSkillRange(skill.def, selectedOperator.def.range));
+                    const isPreviewed = skillPreview?.operatorId === selectedOperator.instanceId &&
+                      skillPreview.skillId === skill.def.id;
                     const hasChargeReady = skill.charges > 0 || skill.sp >= skill.def.maxSp;
                     const ready = !skill.isActive && hasChargeReady;
                     const chargeCap = Math.max(1, skill.maxCharges);
@@ -1686,7 +1700,7 @@ export function BattleView({
                               ? `生效 ${skill.activeRemaining.toFixed(1)}s`
                               : isAutoSkill
                                 ? storedCount >= chargeCap
-                                  ? `蓄满 ${storedCount}/${chargeCap} · 待目标`
+                                  ? `蓄满 ${storedCount}/${chargeCap} · ${skill.def.enhanceNextAttack ? '待普攻' : '待目标'}`
                                   : storedCount > 0
                                     ? `存 ${storedCount}/${chargeCap} · ${Math.floor(skill.sp)}/${skill.def.maxSp}`
                                     : `${Math.floor(skill.sp)}/${skill.def.maxSp}`
@@ -1698,6 +1712,20 @@ export function BattleView({
                         <p className="mb-1.5 text-[10px] leading-snug text-[#6B4F3B]">
                           {skill.def.description}
                         </p>
+                        {hasSkillRange && (
+                          <button
+                            type="button"
+                            aria-label={`查看${skill.def.name}的范围`}
+                            aria-pressed={isPreviewed}
+                            className={`mb-1.5 cursor-pointer rounded-lg border border-[#A78BFA] px-2 py-0.5 text-[10px] font-black ${isPreviewed ? 'bg-[#7C3AED] text-white' : 'bg-[#F5F3FF] text-[#6D28D9]'}`}
+                            onClick={() => setSkillPreview(isPreviewed ? null : {
+                              operatorId: selectedOperator.instanceId,
+                              skillId: skill.def.id,
+                            })}
+                          >
+                            {isPreviewed ? '关闭范围预览' : '查看技能范围'}
+                          </button>
+                        )}
                         <div className="h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]/85">
                           <div
                             className="h-full rounded-full transition-all"

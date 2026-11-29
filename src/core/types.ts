@@ -135,6 +135,7 @@ export interface OperatorInstance {
   windupRemaining: number;
   windupDuration: number;
   windupTargetIds: string[];
+  windupSkillId?: string;
   /** Real-time 3-stage StatPipeline output + source breakdown */
   computedStats: OperatorComputedStats;
   /** Multi-skill instances supported natively */

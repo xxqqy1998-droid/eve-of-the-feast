@@ -109,9 +109,15 @@ import souffleVoZhSkill2Url from '../assets/audio/vo/souffle/zh/skill2.wav';
 import souffleVoZhVictoryUrl from '../assets/audio/vo/souffle/zh/victory.wav';
 import { BASIC_OPERATORS } from './basicOperators';
 import { CHAPTER1_OPERATORS } from './chapter1Operators';
-import type { OperatorDef, VoiceLineSlot } from './types';
+import type { OffsetPos, OperatorDef, VoiceLineSlot } from './types';
 
 export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
+
+const EXTENDED_THREE_LANE_RANGE: readonly OffsetPos[] = [
+  ...[0, 1, 2, 3].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))),
+  { dx: 4, dy: 0 },
+];
+const MINT_PULL_RANGE: readonly OffsetPos[] = [1, 2, 3, 4].map((dx) => ({ dx, dy: 0 }));
 
 export const OPERATORS: OperatorDef[] = [
   {
@@ -159,24 +165,21 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-caramel-charge',
         name: '焦糖冲锋号',
-        description: '立即获得 12 点甜点费用，并在 8 秒内提升 25% 攻击力。',
+        description: '立即获得 12 点甜点费用。',
         accentColor: '#F59E0B',
         iconUrl: croissantSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
         maxSp: 22,
-        duration: 8,
-        effects: {
-          instantCostGain: 12,
-          atkMultiplier: 1.25,
-        },
+        duration: 0,
+        range: 'self',
+        effects: { instantCostGain: 12 },
       },
       {
         id: 'sk-butter-guard',
         name: '黄油旋风护盾',
-        description:
-          '立即获得 5 点费用并以较大力度（2）推开当前攻击范围内所有地面敌人，同时赋予自身 7 秒护盾：420 点白盾、防御 +35%、攻速 +40、每秒恢复 60 点生命。',
+        description: '立即以力度 1 推开普攻范围内的地面敌人，并获得一个持续最多 7 秒的 420 点护盾。',
         accentColor: '#FB923C',
         iconUrl: croissantSkill2Url,
         spType: 'attack',
@@ -184,12 +187,10 @@ export const OPERATORS: OperatorDef[] = [
         initSp: 3,
         maxSp: 8,
         duration: 7,
-        resetAttackCooldown: true,
         effects: {
-          instantCostGain: 5,
           activationDisplacement: {
             kind: 'push',
-            force: 2,
+            force: 1,
           },
           selfBuff: {
             id: 'buff-butter-guard',
@@ -198,9 +199,6 @@ export const OPERATORS: OperatorDef[] = [
             color: '#FB923C',
             effects: {
               shieldAmount: 420,
-              defMultiplier: 1.35,
-              aspdBonus: 40,
-              hotPerSec: 60,
             },
           },
         },
@@ -348,39 +346,29 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-double-cream',
         name: '双倍鲜奶油',
-        description: '攻击力 +60%、治疗目标数提升至 2 名并进入迷彩状态（免疫远程锁定），持续 15 秒。',
+        description: '12 秒内，单体治疗量提高 45%。',
         accentColor: '#FB7185',
         iconUrl: souffleSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
         maxSp: 26,
-        duration: 15,
-        effects: {
-          atkMultiplier: 1.6,
-          maxTargets: 2,
-          selfBuff: {
-            id: 'buff-cream-camouflage',
-            label: '鲜奶油迷彩',
-            duration: 15,
-            color: '#F472B6',
-            effects: {
-              camouflage: true,
-            },
-          },
-        },
+        duration: 12,
+        range: 'self',
+        effects: { atkMultiplier: 1.45 },
       },
       {
         id: 'sk-souffle-intensive-care',
         name: '浓霜急救',
-        description: '12 秒内单体治疗量 +85%、攻速 +30，专注救治生命告急的队友。',
+        description: '立即治疗技能范围内生命比例最低的一名受伤友军，治疗量为攻击力的 185%。正前方比普攻多 1 格。',
         accentColor: '#F472B6',
         spType: 'auto',
         triggerType: 'manual',
         initSp: 9,
         maxSp: 23,
-        duration: 12,
-        effects: { atkMultiplier: 1.85, aspdBonus: 30 },
+        duration: 0,
+        range: EXTENDED_THREE_LANE_RANGE,
+        effects: { atkMultiplier: 1.85, maxTargets: 1 },
       },
     ],
     voiceLines: {
@@ -528,32 +516,28 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sugar-burst',
         name: '连珠跳跳糖',
-        description: '攻速提升 80%，攻击力提升 20%，攻击无视目标 30% 防御，持续 12 秒。',
+        description: '由普攻回复技力。蓄满后，下一次普攻自动强化至 175% 攻击力。',
         accentColor: '#FACC15',
         iconUrl: macaronSkill1Url,
         spType: 'attack',
-        triggerType: 'manual',
-        initSp: 8,
-        maxSp: 18,
-        duration: 12,
-        resetAttackCooldown: true,
-        effects: {
-          aspdBonus: 80,
-          atkMultiplier: 1.2,
-          defPenPct: 0.3,
-        },
+        triggerType: 'auto',
+        initSp: 1,
+        maxSp: 4,
+        duration: 0,
+        enhanceNextAttack: true,
+        effects: { atkMultiplier: 1.75 },
       },
       {
         id: 'sk-macaron-paired-skewers',
         name: '双签齐射',
-        description: '14 秒内攻击力 +30%，每次最多同时攻击两个不同目标，保持优先对空。',
+        description: '12 秒内攻击力 +15%，每次最多同时攻击两个不同目标，保持优先对空。',
         accentColor: '#A3E635',
         spType: 'auto',
         triggerType: 'manual',
         initSp: 9,
         maxSp: 25,
-        duration: 14,
-        effects: { atkMultiplier: 1.3, maxTargets: 2 },
+        duration: 12,
+        effects: { atkMultiplier: 1.15, maxTargets: 2 },
       },
     ],
     voiceLines: {
@@ -686,7 +670,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-caramel-fortress',
         name: '焦糖铁壁',
-        description: '12 秒内防御力提升 75%，且每秒回复 110 点生命值。',
+        description: '12 秒内防御力提高 60%。',
         accentColor: '#F59E0B',
         iconUrl: puddingSkill1Url,
         spType: 'hit',
@@ -694,37 +678,27 @@ export const OPERATORS: OperatorDef[] = [
         initSp: 5,
         maxSp: 12,
         duration: 12,
-        effects: {
-          selfBuff: {
-            id: 'buff-caramel-fortress',
-            label: '焦糖铁壁',
-            duration: 12,
-            color: '#F59E0B',
-            effects: {
-              defMultiplier: 1.75,
-              hotPerSec: 110,
-            },
-          },
-        },
+        range: 'self',
+        effects: { defMultiplier: 1.6 },
       },
       {
         id: 'sk-pudding-layered-shield',
         name: '千层糖衣盾',
-        description: '立即获得 700 点白盾，并在 14 秒内令防御力 +35%、阻挡数 +1。',
+        description: '阻挡数 +1，持续 12 秒。同时获得一个持续最多 12 秒的 550 点护盾。',
         accentColor: '#D97706',
         spType: 'auto',
         triggerType: 'manual',
         initSp: 12,
         maxSp: 28,
-        duration: 14,
+        duration: 12,
+        range: 'self',
         effects: {
-          instantShield: 700,
           selfBuff: {
             id: 'buff-pudding-layered-shield',
             label: '千层防线',
-            duration: 14,
+            duration: 12,
             color: '#D97706',
-            effects: { defMultiplier: 1.35, blockCountBonus: 1 },
+            effects: { shieldAmount: 550, blockCountBonus: 1 },
           },
         },
       },
@@ -871,7 +845,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-blueberry-meteor',
         name: '爆浆蓝莓雨',
-        description: '12 秒内攻击力 +45%、攻速 +30、溅射范围扩大至 1.5 格、无视 15 点法抗并附加 25% 脆弱。',
+        description: '12 秒内攻击力提高 50%，攻击仍会溅射周围敌人。',
         accentColor: '#6366F1',
         iconUrl: blueberrySkill1Url,
         spType: 'auto',
@@ -879,33 +853,21 @@ export const OPERATORS: OperatorDef[] = [
         initSp: 10,
         maxSp: 24,
         duration: 12,
-        effects: {
-          atkMultiplier: 1.45,
-          aspdBonus: 30,
-          aoeSplashRadius: 1.5,
-          resPenFlat: 15,
-          onHitBuff: {
-            id: 'buff-blueberry-fragile',
-            label: '酥脆脆弱',
-            duration: 3.5,
-            color: '#818CF8',
-            effects: {
-              fragile: 0.25,
-            },
-          },
-        },
+        range: 'self',
+        effects: { atkMultiplier: 1.5 },
       },
       {
         id: 'sk-blueberry-dark-cocoa-burst',
         name: '凝缩黑巧',
-        description: '10 秒内攻击力 +80%，无视目标 35% 法术抗性，维持普通攻击的溅射范围。',
+        description: '12 秒内，正前方攻击距离增加 1 格，无视目标 40% 法术抗性，维持普通攻击的溅射半径。',
         accentColor: '#4F46E5',
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
         maxSp: 26,
-        duration: 10,
-        effects: { atkMultiplier: 1.8, resPenPct: 0.35 },
+        duration: 12,
+        range: EXTENDED_THREE_LANE_RANGE.filter(({ dx, dy }) => dx !== 3 || dy === 0),
+        effects: { resPenPct: 0.4 },
       },
     ],
     voiceLines: {
@@ -1061,55 +1023,33 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-polar-mint',
         name: '极地薄荷冻',
-        description: '10 秒内同时攻击 2 名敌人，攻击 +30%，并附加束缚定身、60% 减速与每秒 90 法术冻伤。',
+        description: '12 秒内攻速 +40，更频繁地施加普通攻击的减速。',
         accentColor: '#14B8A6',
         iconUrl: mintSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 8,
         maxSp: 20,
-        duration: 10,
-        effects: {
-          maxTargets: 2,
-          atkMultiplier: 1.3,
-          onHitBuff: {
-            id: 'buff-polar-frost',
-            label: '极地冻伤',
-            duration: 2.2,
-            color: '#2DD4BF',
-            effects: {
-              bind: true,
-              moveSpeedMultiplier: 0.4,
-              dotPerSec: 90,
-            },
-          },
-        },
+        duration: 12,
+        range: 'self',
+        effects: { aspdBonus: 40 },
       },
       {
         id: 'sk-mint-vortex',
         name: '薄荷飓风牵引',
-        description: '瞬间将范围内所有敌人以较大力度（2）牵引至身前方向，并附加 4.5 秒失重（重量 -1）与 35% 减速。',
+        description: '以力度 2 将正前方 1 至 4 格内的地面敌人拉向自己。',
         accentColor: '#06B6D4',
         iconUrl: mintSkill1Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 6,
-        maxSp: 16,
+        maxSp: 22,
         duration: 0,
+        range: MINT_PULL_RANGE,
         effects: {
           activationDisplacement: {
             kind: 'pull',
             force: 2,
-          },
-          onHitBuff: {
-            id: 'buff-mint-weightless',
-            label: '薄荷失重',
-            duration: 4.5,
-            color: '#38BDF8',
-            effects: {
-              weightFlat: -1,
-              moveSpeedMultiplier: 0.65,
-            },
           },
         },
       },

@@ -206,7 +206,7 @@ describe('operator progression', () => {
     expect(getUnlockedTalents(sera, 2)).toHaveLength(2);
     const rankedS1 = scaleSkill(croissant.skills[0], 5, 1);
     expect(rankedS1.maxSp).toBeLessThan(croissant.skills[0].maxSp);
-    expect(rankedS1.effects.atkMultiplier).toBeGreaterThan(croissant.skills[0].effects.atkMultiplier!);
+    expect(rankedS1.effects.instantCostGain).toBeGreaterThan(croissant.skills[0].effects.instantCostGain!);
   });
 
   it('passes scaled stats and the selected skill order through battle deployment', () => {
