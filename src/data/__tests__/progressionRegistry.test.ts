@@ -231,8 +231,14 @@ describe('operator progression', () => {
     expect(member.equippedSkills?.[0].effects).not.toBe(croissant.skills[1].effects);
     const stats = computeOperatorStats(croissant, member.modifiers!);
     expect(stats.maxHp.final).toBeGreaterThan(croissant.maxHp);
-    expect(stats.atk.sources.map(({ sourceLabel }) => sourceLabel)).toEqual(['等级', '信赖', '模组']);
-    expect(stats.cost.final).toBe(croissant.cost + 1);
+    // 可颂 CRS-X Stage 2 不加攻击百分比，攻击来源仅剩等级与信赖
+    expect(stats.atk.sources.map(({ sourceLabel }) => sourceLabel)).toEqual(['等级', '信赖']);
+    // 模组以「数值阶梯」形式注入防御与攻速，并且可以溯源到「模组」来源
+    const defSources = stats.def.sources.map(({ sourceLabel }) => sourceLabel);
+    expect(defSources).toContain('模组「焦糖起酥底板」');
+    expect(stats.aspd.sources.map(({ sourceLabel }) => sourceLabel)).toContain('模组「焦糖起酥底板」');
+    // 精二 +2 费、潜能 2 −1 费、CRS-X Stage 1 −1 费，最终回到基础费用
+    expect(stats.cost.final).toBe(croissant.cost);
     expect(stats.redeployTime.final).toBeLessThan(croissant.redeployTime);
 
     const engine = new BattleEngine({ ...SANDBOX_STAGE, initialCost: 50 }, [member]);

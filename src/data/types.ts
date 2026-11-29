@@ -75,6 +75,8 @@ export interface OperatorGrowthState {
   masteries: number[];
   /** Equipped module tier (0..3) */
   moduleLevel: number;
+  /** Currently equipped operator module branch (undefined = default first branch) */
+  moduleId?: string;
   /** Indices of equipped skills for deployment (up to 1 at E0/E1, 2 at E2) */
   equippedSkillIndices: number[];
   activeSkinId?: string;

@@ -17,6 +17,7 @@ import {
 import { validateModPackage } from './modRuntime';
 import type { DessertModPackage, InstalledModEntry } from './modTypes';
 import { assembleModPackageFromEntries, importModPackageFromZip } from './modZip';
+import { getOperatorModule } from './operatorModules';
 import { OPERATOR_MAP, OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
 import type {
@@ -71,7 +72,7 @@ export interface GameSaveData {
 }
 
 const SAVE_KEY = DEFAULT_SAVE_STORAGE_KEY;
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 
 const LEGACY_STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 
@@ -167,7 +168,8 @@ function isGrowthState(value: unknown): value is OperatorGrowthState {
     Array.isArray(growth.skillLevels) && growth.skillLevels.every((rank) => isQuantity(rank) && rank >= 1 && rank <= 7) &&
     Array.isArray(growth.masteries) && growth.masteries.every((tier) => isQuantity(tier) && tier <= 3) &&
     Array.isArray(growth.equippedSkillIndices) && growth.equippedSkillIndices.every(isQuantity) &&
-    (growth.activeSkinId === undefined || typeof growth.activeSkinId === 'string')
+    (growth.activeSkinId === undefined || typeof growth.activeSkinId === 'string') &&
+    (growth.moduleId === undefined || typeof growth.moduleId === 'string')
   );
 }
 
@@ -290,6 +292,19 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
           masteries: [...growth.masteries, ...Array<number>(Math.max(0, missingMasteries)).fill(0)],
         };
       }
+    }
+  }
+
+  if (sourceVersion < 7) {
+    // v6 -> v7: operators gained per-branch module ids. Drop ids that no longer
+    // resolve so the operator silently falls back to its default (first) branch
+    // instead of pointing at a module that was renamed or removed.
+    for (const [operatorId, growth] of Object.entries(operatorGrowth)) {
+      if (growth.moduleId === undefined) continue;
+      if (getOperatorModule(operatorId, growth.moduleId)) continue;
+      const cleaned = { ...growth };
+      delete cleaned.moduleId;
+      operatorGrowth[operatorId] = cleaned;
     }
   }
 
