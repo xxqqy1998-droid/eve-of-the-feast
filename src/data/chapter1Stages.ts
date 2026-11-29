@@ -210,6 +210,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     stageKind: 'main',
     recommendedLevel: 'Lv.1-10',
     beforeScriptId: 'ch1-1-1-before',
+    afterScriptId: 'ch1-1-1-after',
     firstClearRewards: FIRST_CLEAR_INTRO,
     repeatRewards: { tokens: 45, drops: REWARD_DROPS_RANK1 },
     challengeRule: {
@@ -243,6 +244,8 @@ export const CHAPTER1_STAGES: StageDef[] = [
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.5-15',
+    beforeScriptId: 'ch1-1-2-before',
+    afterScriptId: 'ch1-1-2-after',
     firstClearRewards: {
       tokens: 170,
       materials: { 'exp-sweet': 5, 'skill-book-basic': 2, 'trust-gift': 1 },
