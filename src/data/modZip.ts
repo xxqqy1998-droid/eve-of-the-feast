@@ -310,9 +310,8 @@ function parseJson<T>(entry: ZipFileEntry): T {
   }
 }
 
-export async function importModPackageFromZip(buffer: ArrayBuffer | Uint8Array): Promise<DessertModPackage> {
-  const entries = await readZipEntries(buffer);
-  const files = new Map(entries.map((entry) => [entry.path, entry]));
+export function assembleModPackageFromEntries(entries: ZipFileEntry[]): DessertModPackage {
+  const files = new Map(entries.map((entry) => [normalizePath(entry.path), entry]));
   const bundleFile = files.get('mod.json') ?? files.get('package.json');
   const bundle = bundleFile && parseJson<DessertModPackage>(bundleFile);
   const manifestFile = files.get('manifest.json');
@@ -366,4 +365,9 @@ export async function importModPackageFromZip(buffer: ArrayBuffer | Uint8Array):
     ...((bundle?.talentBlocks ?? talentBlocks) && { talentBlocks: bundle?.talentBlocks ?? talentBlocks }),
     ...((bundle?.assetDataUrls || files.size > 0) && { assetDataUrls }),
   };
+}
+
+export async function importModPackageFromZip(buffer: ArrayBuffer | Uint8Array): Promise<DessertModPackage> {
+  const entries = await readZipEntries(buffer);
+  return assembleModPackageFromEntries(entries);
 }

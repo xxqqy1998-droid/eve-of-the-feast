@@ -991,7 +991,12 @@ export class BattleEngine {
     this.refreshOperatorStats(instance);
     instance.hp = instance.maxHp;
     this.updateStealthAndCamouflageState();
-    this.hookBus.emit('onDeploy', { operator: instance });
+    const deployCtx: { operator: OperatorInstance; costGain?: number } = { operator: instance };
+    this.hookBus.emit('onDeploy', deployCtx);
+    if (deployCtx.costGain && deployCtx.costGain > 0) {
+      this.cost = Math.min(this.stage.maxCost, this.cost + deployCtx.costGain);
+      this.pendingEvents.push({ type: 'cost_gain', x: gridX, y: gridY, amount: deployCtx.costGain });
+    }
     this.pendingEvents.push({
       type: 'deploy',
       x: gridX,
@@ -2540,13 +2545,30 @@ export class BattleEngine {
         this.applyEnemyDisplacement(enemy, spec, sx, sy, sourceOp?.direction ?? 'RIGHT');
       }
     }
-    this.hookBus.emit('onHit', {
+    const hitCtx: {
+      sourceOperator?: OperatorInstance;
+      targetEnemy: EnemyInstance;
+      damage: number;
+      damageType: 'physical' | 'arts' | 'true';
+      isSplash: boolean;
+      costGain?: number;
+    } = {
       sourceOperator: sourceOp,
       targetEnemy: enemy,
       damage: dmg,
       damageType,
       isSplash,
-    });
+    };
+    this.hookBus.emit('onHit', hitCtx);
+    if (hitCtx.costGain && hitCtx.costGain > 0) {
+      this.cost = Math.min(this.stage.maxCost, this.cost + hitCtx.costGain);
+      this.pendingEvents.push({
+        type: 'cost_gain',
+        x: sourceOp?.gridX ?? enemy.x,
+        y: sourceOp?.gridY ?? enemy.y,
+        amount: hitCtx.costGain,
+      });
+    }
     this.pendingEvents.push({
       type: 'hit',
       x: enemy.x,
@@ -3103,11 +3125,31 @@ export class BattleEngine {
         this.defeatedOrLeakedEnemies += 1;
         const attr = this.killAttribution.get(enemy.instanceId) ?? { cause: 'damage' as const };
         this.killAttribution.delete(enemy.instanceId);
-        this.hookBus.emit('onKill', {
+        const killerDefId = attr.sourceOperatorId
+          ? this.operators.find((o) => o.instanceId === attr.sourceOperatorId)?.def.id
+          : undefined;
+        const killCtx: {
+          enemy: EnemyInstance;
+          sourceOperatorId?: string;
+          sourceOperatorDefId?: string;
+          cause: 'damage' | 'pit' | 'device' | 'burn';
+          costGain?: number;
+        } = {
           enemy,
           sourceOperatorId: attr.sourceOperatorId,
+          sourceOperatorDefId: killerDefId,
           cause: attr.cause,
-        });
+        };
+        this.hookBus.emit('onKill', killCtx);
+        if (killCtx.costGain && killCtx.costGain > 0) {
+          this.cost = Math.min(this.stage.maxCost, this.cost + killCtx.costGain);
+          this.pendingEvents.push({
+            type: 'cost_gain',
+            x: enemy.x,
+            y: enemy.y,
+            amount: killCtx.costGain,
+          });
+        }
         this.pendingEvents.push({
           type: 'enemy_die',
           enemyId: enemy.instanceId,

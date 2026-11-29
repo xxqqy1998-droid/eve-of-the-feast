@@ -411,7 +411,9 @@ function createTalentHookListener(
       return {
         id,
         onKill: (ctx) => {
-          if (ctx.sourceOperatorId === operatorId) addHookCostGain(ctx, block);
+          if (ctx.sourceOperatorDefId === operatorId || ctx.sourceOperatorId === operatorId) {
+            addHookCostGain(ctx, block);
+          }
         },
       };
     case 'onHit':

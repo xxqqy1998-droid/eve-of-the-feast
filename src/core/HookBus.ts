@@ -3,6 +3,7 @@ import type { EnemyInstance, OperatorInstance } from './types';
 
 export interface DeployHookContext {
   operator: OperatorInstance;
+  costGain?: number;
 }
 
 export interface RetreatHookContext {
@@ -13,7 +14,9 @@ export interface RetreatHookContext {
 export interface KillHookContext {
   enemy: EnemyInstance;
   sourceOperatorId?: string;
+  sourceOperatorDefId?: string;
   cause: 'damage' | 'pit' | 'device' | 'burn';
+  costGain?: number;
 }
 
 export interface BeforeAttackHookContext {
@@ -30,6 +33,7 @@ export interface HitHookContext {
   damage: number;
   damageType: Exclude<DamageType, 'heal'>;
   isSplash: boolean;
+  costGain?: number;
 }
 
 export interface TakeDamageHookContext {
