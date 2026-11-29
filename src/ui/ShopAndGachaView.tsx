@@ -480,7 +480,7 @@ export function ShopAndGachaView({
                 已垫 ★3：{threeStarPityCount} / 40
               </span>
               {bannerOdds.tierSummary
-                .filter((t) => t.inPool && t.rarity >= 2)
+                .filter((t) => t.inPool)
                 .map((t) => (
                   <span
                     key={t.rarity}

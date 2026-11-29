@@ -17,7 +17,7 @@ import {
   syncInstalledModsToRuntime,
 } from './data/modRuntime';
 import type { DessertModPackage, InstalledModEntry } from './data/modTypes';
-import { buildBattleSquadMember, createDefaultOperatorGrowth } from './data/progression';
+import { buildBattleSquadMember, createDefaultOperatorGrowth, getOperatorEliteMax, getUnlockedSkillSlots } from './data/progression';
 import {
   applyAnnihilationRewards,
   applyStageRewards,
@@ -222,17 +222,18 @@ export function App() {
           const op = resolveOperatorDef(opId, effectiveOperators);
           if (!op) return null;
           const isOwned = Boolean(saveData.ownedOperators[opId]);
+          const trialElite = getOperatorEliteMax(op);
           const growth = isOwned
             ? (saveData.operatorGrowth[opId] ?? createDefaultOperatorGrowth(op))
             : stage.stageKind === 'trial'
               ? {
                   ...createDefaultOperatorGrowth(op),
                   level: 40,
-                  elite: 2 as const,
+                  elite: trialElite,
                   trust: 100,
                   skillLevels: op.skills.map(() => 7),
-                  moduleLevel: 1,
-                  equippedSkillIndices: op.skills.map((_, i) => i).slice(0, 2),
+                  moduleLevel: trialElite === 2 ? 1 : 0,
+                  equippedSkillIndices: op.skills.map((_, i) => i).slice(0, getUnlockedSkillSlots(trialElite)),
                 }
               : createDefaultOperatorGrowth(op);
           return buildBattleSquadMember(op, growth);

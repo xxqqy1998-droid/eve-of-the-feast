@@ -7,6 +7,7 @@ import {
   type LocalModDiskEntry,
   type StorageAdapter,
 } from '../platform/desktopBridge';
+import { INITIAL_OPERATOR_IDS } from './basicOperators';
 import { resolveRecruitableOperator } from './gacha';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
@@ -70,9 +71,9 @@ export interface GameSaveData {
 }
 
 const SAVE_KEY = DEFAULT_SAVE_STORAGE_KEY;
-export const CURRENT_SAVE_VERSION = 5;
+export const CURRENT_SAVE_VERSION = 6;
 
-const STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
+const LEGACY_STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 
 export function createDefaultSaveData(): GameSaveData {
   return {
@@ -81,7 +82,7 @@ export function createDefaultSaveData(): GameSaveData {
     operatorGrowth: Object.fromEntries(OPERATORS.map((op) => [op.id, createDefaultOperatorGrowth(op)])),
     materialInventory: {},
     progressionTokens: 0,
-    ownedOperators: Object.fromEntries(STARTER_IDS.map((id) => [id, true])),
+    ownedOperators: Object.fromEntries(INITIAL_OPERATOR_IDS.map((id) => [id, true])),
     gachaUnlockTickets: 1,
     sparkTokens: 0,
     unlockedBannerIds: ['banner-starter', 'banner-standard'],
@@ -92,7 +93,7 @@ export function createDefaultSaveData(): GameSaveData {
     clearedChallengeIds: {},
     annihilationRecords: {},
     installedMods: [],
-    lastSquadIds: [...STARTER_IDS],
+    lastSquadIds: [...INITIAL_OPERATOR_IDS],
     assistantOperatorId: 'op-croissant',
     homeWallpaperId: DEFAULT_HOME_WALLPAPER_ID,
     soundMuted: false,
@@ -215,7 +216,7 @@ function readBackupMeta(value: unknown): GameSaveData['saveBackupMeta'] {
 }
 
 /**
- * Explicit v1 -> v2 -> v3 -> v4 -> v5 upgrade path. Every step only fills in
+ * Explicit v1 -> v2 -> v3 -> v4 -> v5 -> v6 upgrade path. Every step only fills in
  * structures that the older format did not know about; unknown fields are left
  * untouched and sanitized by the normalizer below.
  */
@@ -266,6 +267,32 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
     };
   }
 
+  const ownedOperators = readTypedRecord(working.ownedOperators, isBoolean);
+  const operatorGrowth = readTypedRecord(working.operatorGrowth, isGrowthState);
+
+  if (sourceVersion < 6) {
+    // Older saves could rely on implicit ownership of the original starter team.
+    for (const id of LEGACY_STARTER_IDS) {
+      ownedOperators[id] ??= true;
+    }
+
+    // Keep trained ranks and equipped skills when the built-in skill pool grows.
+    for (const op of OPERATORS) {
+      const growth = operatorGrowth[op.id];
+      if (!growth) continue;
+
+      const missingRanks = op.skills.length - growth.skillLevels.length;
+      const missingMasteries = op.skills.length - growth.masteries.length;
+      if (missingRanks > 0 || missingMasteries > 0) {
+        operatorGrowth[op.id] = {
+          ...growth,
+          skillLevels: [...growth.skillLevels, ...Array<number>(Math.max(0, missingRanks)).fill(1)],
+          masteries: [...growth.masteries, ...Array<number>(Math.max(0, missingMasteries)).fill(0)],
+        };
+      }
+    }
+  }
+
   const lastSavedAt = typeof working.lastSavedAt === 'number' && Number.isFinite(working.lastSavedAt)
     ? working.lastSavedAt
     : undefined;
@@ -276,11 +303,11 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
     stageProgress: readTypedRecord(working.stageProgress, isStageProgress),
     operatorGrowth: {
       ...defaults.operatorGrowth,
-      ...readTypedRecord(working.operatorGrowth, isGrowthState),
+      ...operatorGrowth,
     },
     materialInventory: readTypedRecord(working.materialInventory, isQuantity),
     progressionTokens: isQuantity(working.progressionTokens) ? working.progressionTokens : defaults.progressionTokens,
-    ownedOperators: { ...defaults.ownedOperators, ...readTypedRecord(working.ownedOperators, isBoolean) },
+    ownedOperators: { ...defaults.ownedOperators, ...ownedOperators },
     gachaUnlockTickets: isQuantity(working.gachaUnlockTickets) ? working.gachaUnlockTickets : defaults.gachaUnlockTickets,
     sparkTokens: isQuantity(working.sparkTokens) ? working.sparkTokens : defaults.sparkTokens,
     unlockedBannerIds: Array.isArray(working.unlockedBannerIds)
@@ -299,7 +326,7 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
     lastSquadIds:
       Array.isArray(working.lastSquadIds) && working.lastSquadIds.length > 0
         ? working.lastSquadIds.filter((id): id is string => typeof id === 'string')
-        : defaults.lastSquadIds,
+        : sourceVersion < 6 ? [...LEGACY_STARTER_IDS] : defaults.lastSquadIds,
     assistantOperatorId: typeof working.assistantOperatorId === 'string'
       ? working.assistantOperatorId
       : defaults.assistantOperatorId,

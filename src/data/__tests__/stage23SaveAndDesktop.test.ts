@@ -1,6 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { INITIAL_OPERATOR_IDS } from '../basicOperators';
 import { DEFAULT_BATTLE_KEYBINDINGS } from '../keybindings';
 import type { DessertModPackage, InstalledModEntry } from '../modTypes';
 import { buildZipArchive, exportModPackageToZip, readZipEntries } from '../modZip';
@@ -64,7 +65,36 @@ function installedEntry(pkg: DessertModPackage): InstalledModEntry {
   return { pkg, enabled: true, installedAt: 1234, source: 'zip' };
 }
 
-describe('migrateSaveData v1 -> v5', () => {
+describe('migrateSaveData', () => {
+  it('gives new players the eight basic operators and Croissant as the starting squad', () => {
+    const save = loadSaveData();
+    expect(save.lastSquadIds).toHaveLength(9);
+    expect(save.lastSquadIds).toEqual(INITIAL_OPERATOR_IDS);
+    expect(Object.keys(save.ownedOperators)).toEqual(INITIAL_OPERATOR_IDS);
+    expect(save.lastSquadIds.every((id) => save.operatorGrowth[id].level === 1)).toBe(true);
+    expect(migrateSaveData(save)).toEqual(save);
+  });
+
+  it('keeps v5 recruits and the selected squad while adding the new operators and skills', () => {
+    const growth = {
+      level: 25, elite: 2, trust: 42, potential: 1, moduleLevel: 1,
+      skillLevels: [7, 5], masteries: [2, 0], equippedSkillIndices: [0, 1],
+    };
+    const save = migrateSaveData({
+      saveVersion: 5,
+      ownedOperators: { 'op-sera': true },
+      lastSquadIds: ['op-sera', 'op-pudding'],
+      operatorGrowth: { 'op-sera': growth },
+      stageProgress: { 'stage-1-3': { stars: 3, clears: 1 } },
+    });
+    expect(save.lastSquadIds).toEqual(['op-sera', 'op-pudding']);
+    expect(save.ownedOperators).toMatchObject({ 'op-sera': true, 'op-pudding': true });
+    expect(INITIAL_OPERATOR_IDS.every((id) => save.ownedOperators[id])).toBe(true);
+    expect(save.stageProgress['stage-1-3']).toEqual({ stars: 3, clears: 1 });
+    expect(save.operatorGrowth['op-sera']).toEqual({ ...growth, skillLevels: [7, 5, 1], masteries: [2, 0, 0] });
+    expect(migrateSaveData(save)).toEqual(save);
+  });
+
   it('keeps v1 progress and unlocks the starter roster without a saveVersion field', () => {
     const migrated = migrateSaveData({
       stageProgress: { sandbox: { stars: 3, clears: 2 } },
@@ -121,7 +151,7 @@ describe('migrateSaveData v1 -> v5', () => {
     expect(v3.operatorGrowth['not-an-operator']).toBeUndefined();
   });
 
-  it('keeps v4 installed Mods and lastSavedAt while upgrading to v5', () => {
+  it('keeps v4 installed Mods and lastSavedAt while upgrading', () => {
     const pkg = makeModPackage('stage23-v4-mod');
     const v4 = migrateSaveData({
       saveVersion: 4,
@@ -296,7 +326,7 @@ describe('GameSettingsModal save recovery UI', () => {
       isDesktopRuntime: true,
     }));
 
-    expect(html).toContain('存档备份与恢复（Save v5）');
+    expect(html).toContain(`存档备份与恢复（Save v${CURRENT_SAVE_VERSION}）`);
     expect(html).toContain('导出存档 (.json)');
     expect(html).toContain('导入恢复存档');
     expect(html).toContain('桌面原生存储');

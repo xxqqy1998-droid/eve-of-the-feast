@@ -10,7 +10,7 @@ import type {
   OperatorRarity,
 } from './types';
 
-const STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
+const STARTER_BANNER_OPERATOR_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 const SPECIAL_NAMES = new Map([['op-sera', '汐盐·焦浪'], ['op-cayenne', '绯椒·炙刃']]);
 const ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
 const HOSTILE_ID = /(?:^|:)(?:enemy|boss|antagonist)[-_:]/i;
@@ -25,7 +25,7 @@ export const DEFAULT_BANNERS: GachaBannerDef[] = [
     description: '高性价比新人特惠卡池，等概率集结六位 ★2 中坚守护甜品师，十连必出至少一名中坚及以上干员。',
     poolType: 'starter', unlockTicketCost: 0, singlePullCost: 120, tenPullCost: 1000,
     rateUpOperatorIds: [], featuredRarity2Ids: [], featuredRarity3Ids: [],
-    operatorPoolIds: STARTER_IDS, accentColor: '#F59E0B',
+    operatorPoolIds: STARTER_BANNER_OPERATOR_IDS, accentColor: '#F59E0B',
   },
   {
     id: 'banner-standard', name: '常驻风味综合池', subtitle: '全陆旅伴常驻招募',

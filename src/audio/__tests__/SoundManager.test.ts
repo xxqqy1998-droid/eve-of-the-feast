@@ -137,7 +137,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     expect(sm.getAudioState().currentBgmScene).toBe('silent');
   });
 
-  it('cycles 3 distinct bilingual home assistant voice lines and 8 VO slots for all operators', () => {
+  it('cycles bilingual voices for named operators and lets unvoiced starter templates stay silent', () => {
     expect(OPERATORS.length).toBeGreaterThanOrEqual(8);
     const voicedOperatorIds = new Set([
       'op-croissant',
@@ -160,6 +160,11 @@ describe('SoundManager (3-track audio & VO slots)', () => {
 
     const sm = new SoundManager();
     for (const op of OPERATORS) {
+      if (op.id.startsWith('op-basic-')) {
+        expect(op.voiceLines).toBeUndefined();
+        expect(sm.playVoice(op.id, 'deploy', op.voiceLines?.deploy)).toBeNull();
+        continue;
+      }
       const hasRecordedAudio = voicedOperatorIds.has(op.id);
       const zhTexts = HOME_VOICE_SLOTS.map((slot) => {
         const entry = op.voiceLines?.[slot];

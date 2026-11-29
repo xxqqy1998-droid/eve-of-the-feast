@@ -8,6 +8,8 @@ import { CHAPTER1_STAGES, CHAPTER1_STAGE_MAP, CHAPTER1_TRIAL_STAGES } from '../c
 import { ENEMY_MAP } from '../enemies';
 import { MATERIAL_MAP } from '../materials';
 import { OPERATOR_MAP } from '../operators';
+import { buildBattleSquadMember } from '../progression';
+import { createDefaultSaveData } from '../saveStore';
 import { THEATER_SCRIPT_MAP } from '../theaterScripts';
 
 const WALKABLE_TILES = new Set<TileType>(['ground', 'spawn', 'goal', 'no_deploy_ground']);
@@ -230,6 +232,47 @@ describe('Chapter 1 operators', () => {
 });
 
 describe('Chapter 1 BattleEngine smoke simulations', () => {
+  it.each(CHAPTER1_STAGES.slice(0, 3))('clears $code using only level 1 starter recruits', (stage) => {
+    const save = createDefaultSaveData();
+    const squad = save.lastSquadIds.map((id) => buildBattleSquadMember(OPERATOR_MAP[id], save.operatorGrowth[id]));
+    const engine = new BattleEngine(stage, squad, { rng: () => 0.99 });
+
+    deployImmediately(engine, 'op-basic-defender', 4, 1, 'LEFT');
+    deployImmediately(engine, 'op-croissant', 4, 3, 'LEFT');
+    const reserves: [string, number, number, Direction][] = [
+      ['op-basic-caster', 5, 2, 'LEFT'],
+      ['op-basic-medic', 6, 2, 'LEFT'],
+      ['op-basic-sniper', 5, 0, 'DOWN'],
+      ['op-basic-supporter', 5, 4, 'UP'],
+    ];
+    let reserveIndex = 0;
+    for (let tick = 0; tick < 2400 && engine.getSnapshot().phase === 'playing'; tick++) {
+      const reserve = reserves[reserveIndex];
+      if (reserve && engine.deployOperator(...reserve)) reserveIndex++;
+      for (const operator of engine.getSnapshot().operators) {
+        engine.activateSkill(operator.instanceId);
+      }
+      engine.step(0.05);
+    }
+
+    expect(engine.getSnapshot()).toMatchObject({ phase: 'victory', leakedEnemies: 0 });
+  });
+
+  it('lets the level 1 starter marksman shoot down a flying enemy', () => {
+    const stage = CHAPTER1_STAGE_MAP['stage-1-1'];
+    const sniper = OPERATOR_MAP['op-basic-sniper'];
+    const save = createDefaultSaveData();
+    const engine = new BattleEngine({
+      ...stage,
+      routes: [{ ...stage.routes[0], isAirRoute: true }],
+      spawns: [{ ...stage.spawns[0], enemyId: 'enemy-drone', count: 1 }],
+    }, [buildBattleSquadMember(sniper, save.operatorGrowth[sniper.id])]);
+
+    deployImmediately(engine, sniper.id, 4, 0, 'DOWN');
+    advance(engine, 20);
+    expect(engine.getSnapshot()).toMatchObject({ phase: 'victory', defeatedEnemies: 1, leakedEnemies: 0 });
+  });
+
   it('deploys the full trial squad on 1-1, 1-5, 1-10, and the Sera trial', () => {
     for (const stageId of ['stage-1-1', 'stage-1-5', 'stage-1-10', 'stage-trial-sera']) {
       const snapshot = runStageSmoke(stageId);

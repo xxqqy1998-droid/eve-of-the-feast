@@ -16,6 +16,7 @@ import {
   getMaxAffordableLevelDelta,
   getMaxSkillSlotsForOperator,
   getOperatorEliteMax,
+  getOperatorRarity,
   getUnlockedSkillCount,
   getUnlockedTalents,
   giveTrustGift,
@@ -87,7 +88,7 @@ describe('content registry', () => {
       expect(archetype?.deployType).toBe(operator.deployType);
       expect(operator.codename).toBe(operator.codename.toUpperCase());
       expect(operator.title).toMatch(new RegExp(` · ${archetype!.name}$`));
-      expect(operator.eliteMax).toBe(2);
+      expect(operator.eliteMax).toBe(operator.rarity === 1 ? 1 : 2);
       expect(operator.growth?.hpPerLevel).toBeGreaterThan(0);
       expect(defaultContentRegistry.getOperator(operator.id)).toBe(operator);
       expect(defaultContentRegistry.getOperatorsByRole(operator.role)).toContain(operator);
@@ -97,6 +98,23 @@ describe('content registry', () => {
     expect(defaultContentRegistry.list('material')).toEqual(MATERIALS);
     for (const rank of [1, 2, 3, 4] as const) {
       expect(getMaterialsByRank(rank).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives every built-in operator the skills, talents and growth cap for their rarity', () => {
+    const oneStars = OPERATORS.filter(({ rarity }) => rarity === 1);
+    expect(oneStars.map(({ role }) => role).sort()).toEqual(BASE_CLASSES.map(({ id }) => id).sort());
+
+    for (const operator of OPERATORS) {
+      const rarity = getOperatorRarity(operator);
+      const eliteMax = getOperatorEliteMax(operator);
+      expect(operator.skills).toHaveLength(rarity);
+      expect(operator.talents?.map(({ unlockElite }) => unlockElite)).toEqual(rarity === 3 ? [0, 2] : [1]);
+      expect(getLevelCap(operator, eliteMax)).toBe(rarity === 1 ? 60 : rarity === 2 ? 70 : 90);
+      expect(getUnlockedSkillCount(0, undefined, operator)).toBe(1);
+      expect(getUnlockedSkillCount(1, undefined, operator)).toBe(Math.min(rarity, 2));
+      expect(getUnlockedSkillCount(eliteMax, undefined, operator)).toBe(rarity);
+      expect(getUnlockedTalents(operator, eliteMax)).toHaveLength(rarity === 3 ? 2 : 1);
     }
   });
 

@@ -20,6 +20,7 @@ import {
   type BattleHotkeyAction,
   type BattleKeybindings,
 } from '../data/keybindings';
+import { CURRENT_SAVE_VERSION } from '../data/saveStore';
 import type { VoiceLanguage } from '../data/types';
 
 interface GameSettingsModalProps {
@@ -317,7 +318,7 @@ function GameSettingsModalContent({
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 text-sm font-black text-[#4A3728]">
                 <HardDrive className="h-4.5 w-4.5 text-[#0284C7]" />
-                存档备份与恢复（Save v5）
+                {`存档备份与恢复（Save v${CURRENT_SAVE_VERSION}）`}
               </h3>
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${

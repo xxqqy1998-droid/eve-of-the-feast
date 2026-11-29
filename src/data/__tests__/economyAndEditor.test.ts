@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BattleEngine } from '../../core/BattleEngine';
+import { BASIC_OPERATORS } from '../basicOperators';
 import { ENEMIES } from '../enemies';
 import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBanner, computeBannerOdds } from '../gacha';
 import { OPERATORS } from '../operators';
@@ -166,8 +167,10 @@ describe('gacha', () => {
     const save = fundedSave();
     const hit = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.01, 0.99) }));
     expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-cayenne', isNew: true, rarity: 3 });
-    const regular = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.5, 0) }));
+    const regular = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.25, 0) }));
     expect(regular.result.records[0]).toMatchObject({ operatorId: croissant.id, rarity: 2 });
+    const basic = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.5, 0) }));
+    expect(basic.result.records[0]).toMatchObject({ operatorId: BASIC_OPERATORS[0].id, rarity: 1, isNew: false });
   });
 
   it.each([
@@ -267,7 +270,7 @@ describe('shop', () => {
   });
 });
 
-describe('save v4', () => {
+describe('save migration', () => {
   it('migrates v3 growth, items, tokens and clears with the six starter operators owned', () => {
     const legacy = {
       saveVersion: 3,
@@ -285,6 +288,7 @@ describe('save v4', () => {
       customStages: [], clearedChallengeIds: {}, shopPurchases: {},
     });
     expect(migrated.ownedOperators).toEqual({
+      ...Object.fromEntries(BASIC_OPERATORS.map(({ id }) => [id, true])),
       'op-croissant': true, 'op-strawberry': true, 'op-macaron': true,
       'op-pudding': true, 'op-blueberry': true, 'op-mint': true,
     });

@@ -812,9 +812,11 @@ export function BattleView({
       .operators.find((o) => o.instanceId === instanceId);
     const activated = engineRef.current?.activateSkill(instanceId, skillIndex);
     if (activated && op) {
-      const slot = skillIndex === 1 ? 'skill2' : 'skill1';
-      const line = op.def.voiceLines?.[slot];
-      if (line) {
+      const activatedSkillId = op.skills[skillIndex].def.id;
+      const definitionIndex = op.def.skills.findIndex((skill) => skill.id === activatedSkillId);
+      const slot = definitionIndex === 0 ? 'skill1' : definitionIndex === 1 ? 'skill2' : undefined;
+      const line = slot && op.def.voiceLines?.[slot];
+      if (slot && line) {
         soundManager.playVoice(op.def.id, slot, line);
       }
     }

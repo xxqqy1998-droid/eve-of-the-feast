@@ -107,6 +107,7 @@ import souffleVoZhSelectUrl from '../assets/audio/vo/souffle/zh/select.wav';
 import souffleVoZhSkill1Url from '../assets/audio/vo/souffle/zh/skill1.wav';
 import souffleVoZhSkill2Url from '../assets/audio/vo/souffle/zh/skill2.wav';
 import souffleVoZhVictoryUrl from '../assets/audio/vo/souffle/zh/victory.wav';
+import { BASIC_OPERATORS } from './basicOperators';
 import { CHAPTER1_OPERATORS } from './chapter1Operators';
 import type { OperatorDef, VoiceLineSlot } from './types';
 
@@ -369,6 +370,18 @@ export const OPERATORS: OperatorDef[] = [
           },
         },
       },
+      {
+        id: 'sk-souffle-intensive-care',
+        name: '浓霜急救',
+        description: '12 秒内单体治疗量 +85%、攻速 +30，专注救治生命告急的队友。',
+        accentColor: '#F472B6',
+        spType: 'auto',
+        triggerType: 'manual',
+        initSp: 9,
+        maxSp: 23,
+        duration: 12,
+        effects: { atkMultiplier: 1.85, aspdBonus: 30 },
+      },
     ],
     voiceLines: {
       homeTap: {
@@ -530,6 +543,18 @@ export const OPERATORS: OperatorDef[] = [
           defPenPct: 0.3,
         },
       },
+      {
+        id: 'sk-macaron-paired-skewers',
+        name: '双签齐射',
+        description: '14 秒内攻击力 +30%，每次最多同时攻击两个不同目标，保持优先对空。',
+        accentColor: '#A3E635',
+        spType: 'auto',
+        triggerType: 'manual',
+        initSp: 9,
+        maxSp: 25,
+        duration: 14,
+        effects: { atkMultiplier: 1.3, maxTargets: 2 },
+      },
     ],
     voiceLines: {
       homeTap: {
@@ -679,6 +704,27 @@ export const OPERATORS: OperatorDef[] = [
               defMultiplier: 1.75,
               hotPerSec: 110,
             },
+          },
+        },
+      },
+      {
+        id: 'sk-pudding-layered-shield',
+        name: '千层糖衣盾',
+        description: '立即获得 700 点白盾，并在 14 秒内令防御力 +35%、阻挡数 +1。',
+        accentColor: '#D97706',
+        spType: 'auto',
+        triggerType: 'manual',
+        initSp: 12,
+        maxSp: 28,
+        duration: 14,
+        effects: {
+          instantShield: 700,
+          selfBuff: {
+            id: 'buff-pudding-layered-shield',
+            label: '千层防线',
+            duration: 14,
+            color: '#D97706',
+            effects: { defMultiplier: 1.35, blockCountBonus: 1 },
           },
         },
       },
@@ -848,6 +894,18 @@ export const OPERATORS: OperatorDef[] = [
             },
           },
         },
+      },
+      {
+        id: 'sk-blueberry-dark-cocoa-burst',
+        name: '凝缩黑巧',
+        description: '10 秒内攻击力 +80%，无视目标 35% 法术抗性，维持普通攻击的溅射范围。',
+        accentColor: '#4F46E5',
+        spType: 'auto',
+        triggerType: 'manual',
+        initSp: 10,
+        maxSp: 26,
+        duration: 10,
+        effects: { atkMultiplier: 1.8, resPenPct: 0.35 },
       },
     ],
     voiceLines: {
@@ -1143,6 +1201,7 @@ export const OPERATORS: OperatorDef[] = [
     },
   },
   ...CHAPTER1_OPERATORS,
+  ...BASIC_OPERATORS,
 ];
 
 export const OPERATOR_MAP: Record<string, OperatorDef> = Object.fromEntries(
