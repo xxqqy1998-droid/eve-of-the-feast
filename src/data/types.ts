@@ -314,6 +314,7 @@ export type VoiceLineSlot =
   | 'select'
   | 'skill1'
   | 'skill2'
+  | 'skill3'
   | 'victory'
   | 'homeTap'
   | 'homeTap2'

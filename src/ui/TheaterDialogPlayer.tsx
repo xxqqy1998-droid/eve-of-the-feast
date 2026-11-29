@@ -386,7 +386,6 @@ function TheaterBackdrop({ backdropId }: { backdropId?: string }) {
   }, [backdropId]);
 
   const url = loaded?.id === backdropId ? loaded?.url : undefined;
-  const useWarmLight = backdropId === 'bakery-counter-dusk' || backdropId === 'frost-border-gate-dawn';
 
   return (
     <div
@@ -396,12 +395,7 @@ function TheaterBackdrop({ backdropId }: { backdropId?: string }) {
           'radial-gradient(circle at 50% 24%, #FFFDF9 0%, #FFF4E4 48%, #EED0AB 100%)',
       }}
     >
-      {url && (
-        <>
-          <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />
-          {useWarmLight && <div className="absolute inset-0 bg-[#FFB65E]/20 mix-blend-soft-light" />}
-        </>
-      )}
+      {url && <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { getArchetype, getBaseClass } from './archetypes';
+import { getStarterVoiceLines, STARTER_OPERATOR_PROFILES } from './starterOperatorProfiles';
 import type {
   OperatorDef,
   OperatorGrowthSpec,
@@ -14,6 +15,13 @@ type BasicKit = Pick<OperatorDef, 'cost' | 'maxHp' | 'atk' | 'def' | 'res' | 're
   attackDetails?: Pick<OperatorDef, 'attackWindup' | 'projectileSpeed' | 'splashRadius' | 'onHitBuff'>;
 };
 
+const starterArt = import.meta.glob<string>([
+  '../assets/characters/basic-*/avatar.webp',
+  '../assets/characters/basic-*/skill_s1.webp',
+], {
+  eager: true, query: '?url', import: 'default',
+});
+
 function basicOperator(role: OperatorRole, archetypeId: string, kit: BasicKit): OperatorDef {
   const archetype = getArchetype(archetypeId);
   const baseClass = getBaseClass(role);
@@ -22,11 +30,16 @@ function basicOperator(role: OperatorRole, archetypeId: string, kit: BasicKit): 
   }
 
   const { growth, skill, talent, attackDetails, cost, ...stats } = kit;
+  const { name, codename, title } = STARTER_OPERATOR_PROFILES[role];
+  const assetId = 'basic-' + role;
+  const avatarUrl = starterArt[`../assets/characters/${assetId}/avatar.webp`];
+  const iconUrl = starterArt[`../assets/characters/${assetId}/skill_s1.webp`];
+  if (!avatarUrl || !iconUrl) throw new Error(`Incomplete starter art delivery: ${assetId}`);
   return {
     id: 'op-basic-' + role,
-    name: '基础' + baseClass.name,
-    codename: 'BASIC-' + role.toUpperCase(),
-    title: '基础模板 · ' + archetype.name,
+    name,
+    codename,
+    title,
     role,
     archetypeId,
     rarity: 1,
@@ -46,13 +59,18 @@ function basicOperator(role: OperatorRole, archetypeId: string, kit: BasicKit): 
     ...attackDetails,
     skills: [{
       id: 'sk-basic-' + role,
+      iconUrl,
       accentColor: baseClass.accentColor,
       spType: 'auto',
       triggerType: 'manual',
       ...skill,
     }],
+    voiceLines: getStarterVoiceLines(role),
     visual: {
       motif: 'custom',
+      avatarUrl,
+      portraitId: assetId,
+      rigId: assetId,
       primaryColor: baseClass.accentColor,
       secondaryColor: '#FFF3E4',
       outlineColor: '#5C3D2E',

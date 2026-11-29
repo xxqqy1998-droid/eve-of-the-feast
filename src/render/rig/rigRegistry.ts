@@ -1,4 +1,5 @@
 import { CROISSANT_RIG_DEF } from './croissantRigData';
+import { DELIVERED_RIG_DEFS } from './deliveredRigData';
 import {
   BLUEBERRY_RIG_DEF,
   MACARON_RIG_DEF,
@@ -15,6 +16,7 @@ export const RIG_DEF_REGISTRY: Record<string, RigCharacterDef> = {
   pudding: PUDDING_RIG_DEF,
   blueberry: BLUEBERRY_RIG_DEF,
   mint: MINT_RIG_DEF,
+  ...DELIVERED_RIG_DEFS,
 };
 
 const BUILTIN_RIG_IDS = new Set(Object.keys(RIG_DEF_REGISTRY));

@@ -1,23 +1,27 @@
 import blueberryAvatarUrl from '../assets/characters/blueberry/avatar.webp';
 import blueberrySkill1Url from '../assets/characters/blueberry/skill_s1.webp';
+import blueberrySkill2Url from '../assets/characters/blueberry/skill_s2.webp';
 import croissantAvatarUrl from '../assets/characters/croissant/avatar.webp';
 import croissantSkill1Url from '../assets/characters/croissant/skill_s1.webp';
 import croissantSkill2Url from '../assets/characters/croissant/skill_s2.webp';
 import macaronAvatarUrl from '../assets/characters/macaron/avatar.webp';
 import macaronSkill1Url from '../assets/characters/macaron/skill_s1.webp';
+import macaronSkill2Url from '../assets/characters/macaron/skill_s2.webp';
 import mintAvatarUrl from '../assets/characters/mint/avatar.webp';
 import mintSkill1Url from '../assets/characters/mint/skill_s1.webp';
+import mintSkill2Url from '../assets/characters/mint/skill_s2.webp';
 import puddingAvatarUrl from '../assets/characters/pudding/avatar.webp';
 import puddingSkill1Url from '../assets/characters/pudding/skill_s1.webp';
+import puddingSkill2Url from '../assets/characters/pudding/skill_s2.webp';
 import souffleAvatarUrl from '../assets/characters/souffle/avatar.webp';
 import souffleSkill1Url from '../assets/characters/souffle/skill_s1.webp';
+import souffleSkill2Url from '../assets/characters/souffle/skill_s2.webp';
 import blueberryVoJaDeployUrl from '../assets/audio/vo/blueberry/ja/deploy.wav';
 import blueberryVoJaHomeTapUrl from '../assets/audio/vo/blueberry/ja/homeTap.wav';
 import blueberryVoJaHomeTap2Url from '../assets/audio/vo/blueberry/ja/homeTap2.wav';
 import blueberryVoJaHomeTap3Url from '../assets/audio/vo/blueberry/ja/homeTap3.wav';
 import blueberryVoJaSelectUrl from '../assets/audio/vo/blueberry/ja/select.wav';
 import blueberryVoJaSkill1Url from '../assets/audio/vo/blueberry/ja/skill1.wav';
-import blueberryVoJaSkill2Url from '../assets/audio/vo/blueberry/ja/skill2.wav';
 import blueberryVoJaVictoryUrl from '../assets/audio/vo/blueberry/ja/victory.wav';
 import blueberryVoZhDeployUrl from '../assets/audio/vo/blueberry/zh/deploy.wav';
 import blueberryVoZhHomeTapUrl from '../assets/audio/vo/blueberry/zh/homeTap.wav';
@@ -25,7 +29,6 @@ import blueberryVoZhHomeTap2Url from '../assets/audio/vo/blueberry/zh/homeTap2.w
 import blueberryVoZhHomeTap3Url from '../assets/audio/vo/blueberry/zh/homeTap3.wav';
 import blueberryVoZhSelectUrl from '../assets/audio/vo/blueberry/zh/select.wav';
 import blueberryVoZhSkill1Url from '../assets/audio/vo/blueberry/zh/skill1.wav';
-import blueberryVoZhSkill2Url from '../assets/audio/vo/blueberry/zh/skill2.wav';
 import blueberryVoZhVictoryUrl from '../assets/audio/vo/blueberry/zh/victory.wav';
 import croissantVoJaDeployUrl from '../assets/audio/vo/croissant/ja/deploy.wav';
 import croissantVoJaHomeTapUrl from '../assets/audio/vo/croissant/ja/homeTap.wav';
@@ -49,7 +52,6 @@ import macaronVoJaHomeTap2Url from '../assets/audio/vo/macaron/ja/homeTap2.wav';
 import macaronVoJaHomeTap3Url from '../assets/audio/vo/macaron/ja/homeTap3.wav';
 import macaronVoJaSelectUrl from '../assets/audio/vo/macaron/ja/select.wav';
 import macaronVoJaSkill1Url from '../assets/audio/vo/macaron/ja/skill1.wav';
-import macaronVoJaSkill2Url from '../assets/audio/vo/macaron/ja/skill2.wav';
 import macaronVoJaVictoryUrl from '../assets/audio/vo/macaron/ja/victory.wav';
 import macaronVoZhDeployUrl from '../assets/audio/vo/macaron/zh/deploy.wav';
 import macaronVoZhHomeTapUrl from '../assets/audio/vo/macaron/zh/homeTap.wav';
@@ -57,7 +59,6 @@ import macaronVoZhHomeTap2Url from '../assets/audio/vo/macaron/zh/homeTap2.wav';
 import macaronVoZhHomeTap3Url from '../assets/audio/vo/macaron/zh/homeTap3.wav';
 import macaronVoZhSelectUrl from '../assets/audio/vo/macaron/zh/select.wav';
 import macaronVoZhSkill1Url from '../assets/audio/vo/macaron/zh/skill1.wav';
-import macaronVoZhSkill2Url from '../assets/audio/vo/macaron/zh/skill2.wav';
 import macaronVoZhVictoryUrl from '../assets/audio/vo/macaron/zh/victory.wav';
 import mintVoJaDeployUrl from '../assets/audio/vo/mint/ja/deploy.wav';
 import mintVoJaHomeTapUrl from '../assets/audio/vo/mint/ja/homeTap.wav';
@@ -65,7 +66,6 @@ import mintVoJaHomeTap2Url from '../assets/audio/vo/mint/ja/homeTap2.wav';
 import mintVoJaHomeTap3Url from '../assets/audio/vo/mint/ja/homeTap3.wav';
 import mintVoJaSelectUrl from '../assets/audio/vo/mint/ja/select.wav';
 import mintVoJaSkill1Url from '../assets/audio/vo/mint/ja/skill1.wav';
-import mintVoJaSkill2Url from '../assets/audio/vo/mint/ja/skill2.wav';
 import mintVoJaVictoryUrl from '../assets/audio/vo/mint/ja/victory.wav';
 import mintVoZhDeployUrl from '../assets/audio/vo/mint/zh/deploy.wav';
 import mintVoZhHomeTapUrl from '../assets/audio/vo/mint/zh/homeTap.wav';
@@ -73,7 +73,6 @@ import mintVoZhHomeTap2Url from '../assets/audio/vo/mint/zh/homeTap2.wav';
 import mintVoZhHomeTap3Url from '../assets/audio/vo/mint/zh/homeTap3.wav';
 import mintVoZhSelectUrl from '../assets/audio/vo/mint/zh/select.wav';
 import mintVoZhSkill1Url from '../assets/audio/vo/mint/zh/skill1.wav';
-import mintVoZhSkill2Url from '../assets/audio/vo/mint/zh/skill2.wav';
 import mintVoZhVictoryUrl from '../assets/audio/vo/mint/zh/victory.wav';
 import puddingVoJaDeployUrl from '../assets/audio/vo/pudding/ja/deploy.wav';
 import puddingVoJaHomeTapUrl from '../assets/audio/vo/pudding/ja/homeTap.wav';
@@ -81,7 +80,6 @@ import puddingVoJaHomeTap2Url from '../assets/audio/vo/pudding/ja/homeTap2.wav';
 import puddingVoJaHomeTap3Url from '../assets/audio/vo/pudding/ja/homeTap3.wav';
 import puddingVoJaSelectUrl from '../assets/audio/vo/pudding/ja/select.wav';
 import puddingVoJaSkill1Url from '../assets/audio/vo/pudding/ja/skill1.wav';
-import puddingVoJaSkill2Url from '../assets/audio/vo/pudding/ja/skill2.wav';
 import puddingVoJaVictoryUrl from '../assets/audio/vo/pudding/ja/victory.wav';
 import puddingVoZhDeployUrl from '../assets/audio/vo/pudding/zh/deploy.wav';
 import puddingVoZhHomeTapUrl from '../assets/audio/vo/pudding/zh/homeTap.wav';
@@ -89,7 +87,6 @@ import puddingVoZhHomeTap2Url from '../assets/audio/vo/pudding/zh/homeTap2.wav';
 import puddingVoZhHomeTap3Url from '../assets/audio/vo/pudding/zh/homeTap3.wav';
 import puddingVoZhSelectUrl from '../assets/audio/vo/pudding/zh/select.wav';
 import puddingVoZhSkill1Url from '../assets/audio/vo/pudding/zh/skill1.wav';
-import puddingVoZhSkill2Url from '../assets/audio/vo/pudding/zh/skill2.wav';
 import puddingVoZhVictoryUrl from '../assets/audio/vo/pudding/zh/victory.wav';
 import souffleVoJaDeployUrl from '../assets/audio/vo/souffle/ja/deploy.wav';
 import souffleVoJaHomeTapUrl from '../assets/audio/vo/souffle/ja/homeTap.wav';
@@ -97,7 +94,6 @@ import souffleVoJaHomeTap2Url from '../assets/audio/vo/souffle/ja/homeTap2.wav';
 import souffleVoJaHomeTap3Url from '../assets/audio/vo/souffle/ja/homeTap3.wav';
 import souffleVoJaSelectUrl from '../assets/audio/vo/souffle/ja/select.wav';
 import souffleVoJaSkill1Url from '../assets/audio/vo/souffle/ja/skill1.wav';
-import souffleVoJaSkill2Url from '../assets/audio/vo/souffle/ja/skill2.wav';
 import souffleVoJaVictoryUrl from '../assets/audio/vo/souffle/ja/victory.wav';
 import souffleVoZhDeployUrl from '../assets/audio/vo/souffle/zh/deploy.wav';
 import souffleVoZhHomeTapUrl from '../assets/audio/vo/souffle/zh/homeTap.wav';
@@ -105,10 +101,10 @@ import souffleVoZhHomeTap2Url from '../assets/audio/vo/souffle/zh/homeTap2.wav';
 import souffleVoZhHomeTap3Url from '../assets/audio/vo/souffle/zh/homeTap3.wav';
 import souffleVoZhSelectUrl from '../assets/audio/vo/souffle/zh/select.wav';
 import souffleVoZhSkill1Url from '../assets/audio/vo/souffle/zh/skill1.wav';
-import souffleVoZhSkill2Url from '../assets/audio/vo/souffle/zh/skill2.wav';
 import souffleVoZhVictoryUrl from '../assets/audio/vo/souffle/zh/victory.wav';
 import { BASIC_OPERATORS } from './basicOperators';
 import { CHAPTER1_OPERATORS } from './chapter1Operators';
+import { getUpdatedSkill2Voice } from './starterOperatorProfiles';
 import type { OffsetPos, OperatorDef, VoiceLineSlot } from './types';
 
 export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
@@ -362,6 +358,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '浓霜急救',
         description: '立即治疗技能范围内生命比例最低的一名受伤友军，治疗量为攻击力的 185%。正前方比普攻多 1 格。',
         accentColor: '#F472B6',
+        iconUrl: souffleSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 9,
@@ -420,14 +417,7 @@ export const OPERATORS: OperatorDef[] = [
           ja: souffleVoJaSkill1Url,
         },
       },
-      skill2: {
-        text: '草莓糖霜治愈礼赞——谁都不许倒下哦！',
-        textJa: 'ストロベリー・ヒールエール！誰ひとり倒れさせたりしませんから！',
-        audioUrls: {
-          zh: souffleVoZhSkill2Url,
-          ja: souffleVoJaSkill2Url,
-        },
-      },
+      skill2: getUpdatedSkill2Voice('souffle'),
       victory: {
         text: '大家都平安无事真是太好了，一起喝杯热草莓牛奶吧！',
         textJa: 'みんな無事で本当によかったです！温かいイチゴミルクでほっと一息つきましょう！',
@@ -532,6 +522,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '双签齐射',
         description: '12 秒内攻击力 +15%，每次最多同时攻击两个不同目标，保持优先对空。',
         accentColor: '#A3E635',
+        iconUrl: macaronSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 9,
@@ -589,14 +580,7 @@ export const OPERATORS: OperatorDef[] = [
           ja: macaronVoJaSkill1Url,
         },
       },
-      skill2: {
-        text: '超酸柠檬穿甲弹，一发直接打穿糖壳！',
-        textJa: 'サワーレモン・ブレイクショット！硬いシュガーアーマーごと撃ち抜くよ！',
-        audioUrls: {
-          zh: macaronVoZhSkill2Url,
-          ja: macaronVoJaSkill2Url,
-        },
-      },
+      skill2: getUpdatedSkill2Voice('macaron'),
       victory: {
         text: '全数命中！我可是连空中飞的棉花糖都不会放过的哦！',
         textJa: '全弾命中！空飛ぶマシュマロだって一匹も逃がさないんだから！',
@@ -686,6 +670,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '千层糖衣盾',
         description: '阻挡数 +1，持续 12 秒。同时获得一个持续最多 12 秒的 550 点护盾。',
         accentColor: '#D97706',
+        iconUrl: puddingSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 12,
@@ -752,14 +737,7 @@ export const OPERATORS: OperatorDef[] = [
           ja: puddingVoJaSkill1Url,
         },
       },
-      skill2: {
-        text: '千层金盾守护展开！大家尽管躲在我身后吧！',
-        textJa: 'ゴールデン・ミルフィーユガード！みなさん、わたしの後ろにいてください！',
-        audioUrls: {
-          zh: puddingVoZhSkill2Url,
-          ja: puddingVoJaSkill2Url,
-        },
-      },
+      skill2: getUpdatedSkill2Voice('pudding'),
       victory: {
         text: '呼……盾牌一点也没裂开呢，真是圆满的防守！',
         textJa: 'ふぅ……シールドにひびひとつありませんね。完璧な守りでした！',
@@ -861,6 +839,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '凝缩黑巧',
         description: '12 秒内，正前方攻击距离增加 1 格，无视目标 40% 法术抗性，维持普通攻击的溅射半径。',
         accentColor: '#4F46E5',
+        iconUrl: blueberrySkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 10,
@@ -919,14 +898,7 @@ export const OPERATORS: OperatorDef[] = [
           ja: blueberryVoJaSkill1Url,
         },
       },
-      skill2: {
-        text: '暗夜黑巧终章，沉溺在莓果的深紫漩涡中吧！',
-        textJa: 'ミッドナイト・カカオフィナーレ！深紫のベリーの渦に沈みなさい！',
-        audioUrls: {
-          zh: blueberryVoZhSkill2Url,
-          ja: blueberryVoJaSkill2Url,
-        },
-      },
+      skill2: getUpdatedSkill2Voice('blueberry'),
       victory: {
         text: '呵呵，这场胜利的味道，就像九成黑巧一样醇厚呢。',
         textJa: 'ふふっ、この勝利の味はハイカカオみたいに濃厚で上出来ね。',
@@ -1039,7 +1011,7 @@ export const OPERATORS: OperatorDef[] = [
         name: '薄荷飓风牵引',
         description: '以力度 2 将正前方 1 至 4 格内的地面敌人拉向自己。',
         accentColor: '#06B6D4',
-        iconUrl: mintSkill1Url,
+        iconUrl: mintSkill2Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 6,
@@ -1103,14 +1075,7 @@ export const OPERATORS: OperatorDef[] = [
           ja: mintVoJaSkill1Url,
         },
       },
-      skill2: {
-        text: '雪花圣代冰封协奏曲，时间仿佛也慢下来了呢！',
-        textJa: 'スノーフレーク・サンデーコンチェルト！時間までゆっくり凍りつくようですね！',
-        audioUrls: {
-          zh: mintVoZhSkill2Url,
-          ja: mintVoJaSkill2Url,
-        },
-      },
+      skill2: getUpdatedSkill2Voice('mint'),
       victory: {
         text: '清清爽爽地大获全胜！店长，来干一杯薄荷气泡水吧~',
         textJa: '爽やかに大勝利ですね！店長さん、ミントソーダで乾杯しましょう！',

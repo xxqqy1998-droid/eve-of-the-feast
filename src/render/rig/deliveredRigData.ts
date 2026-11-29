@@ -1,0 +1,131 @@
+import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
+import { buildRigDefFromJson } from './rigConfigLoader';
+import type { BoneName, BoneNodeDef, RigCharacterDef } from './types';
+
+type Point = readonly [x: number, y: number];
+type Part = 'head' | 'hairBack' | 'hat' | 'torso' | 'armFront' | 'armBack' | 'legFront' | 'legBack' | 'weapon' | 'shield';
+
+interface RigFit {
+  sizes: Record<Part, Point>;
+  weaponGrip: Point;
+  offHandGrip: Point;
+  frontArm?: readonly [shoulder: Point, hand: Point];
+  backArm?: readonly [shoulder: Point, hand: Point];
+  hatX?: number;
+}
+
+// Display sizes preserve the proportions of each trimmed source piece. Grip coordinates are normalized.
+const RIG_FITS: Record<string, RigFit> = {
+  'basic-vanguard': {
+    sizes: { head: [63, 66], hairBack: [72, 68], hat: [26, 22], torso: [42, 47], armFront: [23, 32],
+      armBack: [22, 31], legFront: [18, 34], legBack: [17, 34], weapon: [36, 37], shield: [35, 24] },
+    weaponGrip: [0.63, 0.24], offHandGrip: [0.49, 0.46],
+  },
+  'basic-guard': {
+    sizes: { head: [70, 66], hairBack: [49, 68], hat: [24, 25], torso: [42, 47], armFront: [21, 32],
+      armBack: [20, 31], legFront: [17, 34], legBack: [17, 34], weapon: [39, 52], shield: [24, 30] },
+    weaponGrip: [0.24, 0.80], offHandGrip: [0.53, 0.22],
+  },
+  'basic-defender': {
+    sizes: { head: [71, 66], hairBack: [52, 68], hat: [24, 22], torso: [43, 47], armFront: [21, 32],
+      armBack: [18, 31], legFront: [19, 34], legBack: [18, 34], weapon: [38, 46], shield: [37, 42] },
+    weaponGrip: [0.49, 0.55], offHandGrip: [0.53, 0.35],
+    frontArm: [[0.74, 0.15], [0.26, 0.84]], backArm: [[0.69, 0.17], [0.27, 0.86]], hatX: -12,
+  },
+  'basic-sniper': {
+    sizes: { head: [64, 66], hairBack: [66, 68], hat: [21, 27], torso: [45, 47], armFront: [20, 32],
+      armBack: [20, 31], legFront: [17, 34], legBack: [18, 34], weapon: [45, 39], shield: [21, 34] },
+    weaponGrip: [0.28, 0.74], offHandGrip: [0.49, 0.43],
+    frontArm: [[0.53, 0.18], [0.77, 0.88]], hatX: -18,
+  },
+  'basic-caster': {
+    sizes: { head: [63, 66], hairBack: [62, 68], hat: [27, 31], torso: [48, 47], armFront: [21, 32],
+      armBack: [19, 31], legFront: [17, 34], legBack: [17, 34], weapon: [34, 42], shield: [30, 31] },
+    weaponGrip: [0.36, 0.23], offHandGrip: [0.44, 0.22],
+    hatX: -17,
+  },
+  'basic-medic': {
+    sizes: { head: [66, 66], hairBack: [78, 68], hat: [29, 25], torso: [44, 47], armFront: [19, 32],
+      armBack: [19, 31], legFront: [17, 34], legBack: [16, 34], weapon: [38, 48], shield: [18, 34] },
+    weaponGrip: [0.73, 0.31], offHandGrip: [0.63, 0.20],
+    hatX: -1,
+  },
+  'basic-supporter': {
+    sizes: { head: [59, 66], hairBack: [73, 68], hat: [23, 25], torso: [46, 47], armFront: [22, 32],
+      armBack: [20, 31], legFront: [19, 34], legBack: [17, 34], weapon: [46, 46], shield: [26, 30] },
+    weaponGrip: [0.23, 0.76], offHandGrip: [0.54, 0.30],
+  },
+  'basic-specialist': {
+    sizes: { head: [68, 66], hairBack: [79, 68], hat: [32, 20], torso: [43, 47], armFront: [25, 32],
+      armBack: [23, 31], legFront: [17, 34], legBack: [16, 34], weapon: [44, 48], shield: [28, 27] },
+    weaponGrip: [0.23, 0.80], offHandGrip: [0.47, 0.50],
+    frontArm: [[0.72, 0.22], [0.20, 0.85]], backArm: [[0.29, 0.20], [0.81, 0.85]], hatX: -2,
+  },
+  'sera': {
+    sizes: { head: [80, 66], hairBack: [55, 68], hat: [27, 32], torso: [38, 47], armFront: [23, 32],
+      armBack: [22, 31], legFront: [15, 34], legBack: [14, 34], weapon: [46, 55], shield: [33, 34] },
+    weaponGrip: [0.27, 0.71], offHandGrip: [0.59, 0.46],
+    frontArm: [[0.31, 0.63], [0.82, 0.14]], backArm: [[0.73, 0.14], [0.72, 0.65]], hatX: 15,
+  },
+  'cayenne': {
+    sizes: { head: [65, 66], hairBack: [65, 68], hat: [37, 35], torso: [49, 47], armFront: [22, 32],
+      armBack: [22, 31], legFront: [19, 34], legBack: [19, 34], weapon: [48, 59], shield: [27, 30] },
+    weaponGrip: [0.25, 0.80], offHandGrip: [0.46, 0.43],
+    frontArm: [[0.69, 0.14], [0.75, 0.87]], backArm: [[0.71, 0.15], [0.75, 0.89]], hatX: -1,
+  },
+};
+
+function buildDeliveredRig(id: string, name: string, codename: string): RigCharacterDef {
+  const fit = RIG_FITS[id];
+  const makeBone = (name: BoneName, parent: BoneName | null, [restX, restY]: Point, zIndex: number): BoneNodeDef =>
+    ({ name, label: name, parent, restX, restY, restRotation: 0, zIndex });
+  const part = (name: Part, parent: BoneName, offset: Point, zIndex: number, anchor: Point): BoneNodeDef => ({
+    ...makeBone(name, parent, offset, zIndex),
+    partId: name,
+    anchorX: anchor[0],
+    anchorY: anchor[1],
+    width: fit.sizes[name][0],
+    height: fit.sizes[name][1],
+  });
+  const gripOffset = (arm: 'armFront' | 'armBack', shoulder: Point, hand: Point): Point =>
+    [(hand[0] - shoulder[0]) * fit.sizes[arm][0], (hand[1] - shoulder[1]) * fit.sizes[arm][1]];
+
+  const [frontShoulder, frontHand] = fit.frontArm ?? [[0.29, 0.18], [0.73, 0.83]];
+  const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
+  const bones: BoneNodeDef[] = [
+    makeBone('root', null, [0, 0], 0),
+    makeBone('pelvis', 'root', [0, -29], 5),
+    part('legBack', 'pelvis', [8, 0], 20, [0.49, 0.16]),
+    part('legFront', 'pelvis', [-7, 1], 40, [0.49, 0.16]),
+    part('torso', 'pelvis', [0, 0], 50, [0.50, 0.73]),
+    part('hairBack', 'head', [-1, -44], 10, [0.52, 0.24]),
+    part('head', 'torso', [0, -31], 60, [0.51, 0.87]),
+    part('hat', 'head', [fit.hatX ?? -13, -45], 68, [0.50, 0.72]),
+    part('armBack', 'torso', [14, -22], 30, backShoulder),
+    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
+    part('armFront', 'torso', [-14, -22], 73, frontShoulder),
+    part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
+  ];
+
+  return buildRigDefFromJson({
+    id: 'rig-' + id,
+    name,
+    codename,
+    bones,
+    defaultVariant: {
+      id: 'standard',
+      label: '标准动作',
+      description: '适用于本角色拆件的待机、攻击、技能和退场动作。',
+      params: { tempoMultiplier: 1, bounceAmplitude: 1, swingAmplitude: 1 },
+    },
+  });
+}
+
+export const DELIVERED_RIG_DEFS = {
+  ...Object.fromEntries(Object.entries(STARTER_OPERATOR_PROFILES).map(([role, { name, codename }]) => {
+    const id = 'basic-' + role;
+    return [id, buildDeliveredRig(id, name, codename)];
+  })),
+  sera: buildDeliveredRig('sera', '汐盐·焦浪', 'SERA'),
+  cayenne: buildDeliveredRig('cayenne', '绯椒·炙刃', 'CAYENNE'),
+};

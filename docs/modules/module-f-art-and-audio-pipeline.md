@@ -72,7 +72,7 @@
    - 存放于 `src/assets/audio/sfx/`（附 [LICENSE-KENNEY-CC0.txt](../../src/assets/audio/sfx/LICENSE-KENNEY-CC0.txt)），由 [defaultSfxPack.ts](../../src/audio/defaultSfxPack.ts) 预加载解码至 Web Audio 内存池，保留程序化合成作为无文件兜底。
 3. **角色中/日双语配音轨道（本地 `Qwen3-TTS` 工作流）**：
    - **本地工具路径**：`E:\ai work\gpt\game-voice-tts`（`TTS.cmd doctor` 验证 CUDA / BF16 -> `TTS.cmd design` 为角色设计并固化 6~7s 中文参考音色 -> `TTS.cmd render` 使用同一参考音色跨语种克隆输出 `zh` 与 `ja` 全套语音）。
-   - **8 个标准 VO 槽位（`VoiceLineSlot`）**：
+   - **标准 VO 槽位（`VoiceLineSlot`）**随技能数显示。通用 7 槽，二、三技能各增加 1 槽。
      | 槽位键（TS） | TTS `event` 名 | 用途与匹配规则 |
      | :--- | :--- | :--- |
      | `homeTap` | `hometap` | 大厅看板第 1 句问候（图文语音 1:1 同步） |
@@ -81,7 +81,8 @@
      | `deploy` | `deploy` | 战场部署登场 |
      | `select` | `select` | 战斗点击选中待命 |
      | `skill1` | `skill1` | 一技能发动 |
-     | `skill2` | `skill2` | 二技能发动（单技能干员可暂留空或提前预录） |
+     | `skill2` | `skill2` | 二技能发动 |
+     | `skill3` | `skill3` | 三技能发动 |
      | `victory` | `victory` | 作战胜利结算 |
    - **统一音频后处理脚本**：使用 [scripts/process_vo_assets.py](../../scripts/process_vo_assets.py) 批量裁除多余首尾静音（保留 45ms 前导 / 65ms 尾音 + 5ms 淡入淡出）并归一化至 `-1.5 dBFS`（RMS ≤ `-14 dBFS`），输出 24kHz 16-bit 单声道 PCM `.wav` 至 `src/assets/audio/vo/<assetId>/{zh,ja}/<slot>.wav`。
    - **双语字幕展示规范**：玩家可通过大厅或图鉴的 `配音：中文 / 日本語` 开关实时切换语音（存档记忆在 `saveStore.ts`）；**图鉴试听卡片内随语种预览 `textJa` 日语台词，主大厅气泡与战斗触发事件始终输出中文可读台词 `text`**，兼顾原汁原味日配听感与中文玩家无障碍阅读。

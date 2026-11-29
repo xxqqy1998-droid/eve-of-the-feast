@@ -443,7 +443,8 @@ export function BattleView({
             soundManager.playSkill();
             const op = snap.operators.find((operator) => operator.instanceId === ev.operatorInstanceId);
             const definitionIndex = op?.def.skills.findIndex((skill) => skill.id === ev.skillId);
-            const slot = definitionIndex === 0 ? 'skill1' : definitionIndex === 1 ? 'skill2' : undefined;
+            const skillVoiceSlots = ['skill1', 'skill2', 'skill3'] as const;
+            const slot = definitionIndex === undefined ? undefined : skillVoiceSlots[definitionIndex];
             const line = slot && op?.def.voiceLines?.[slot];
             if (slot && line && op) soundManager.playVoice(op.def.id, slot, line);
           }

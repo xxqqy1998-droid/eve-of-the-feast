@@ -98,6 +98,7 @@ const VO_SLOT_META: { slot: VoiceLineSlot; label: string }[] = [
   { slot: 'select', label: '选中待命回应' },
   { slot: 'skill1', label: '一技能发动' },
   { slot: 'skill2', label: '二技能发动' },
+  { slot: 'skill3', label: '三技能发动' },
   { slot: 'victory', label: '作战胜利欢呼' },
 ];
 
@@ -1424,7 +1425,10 @@ export function OperatorRosterView({
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
-                {VO_SLOT_META.map(({ slot, label }) => {
+                {VO_SLOT_META.filter(({ slot }) =>
+                  (slot !== 'skill2' || selected.skills.length >= 2) &&
+                  (slot !== 'skill3' || selected.skills.length >= 3),
+                ).map(({ slot, label }) => {
                   const entry = selected.voiceLines?.[slot];
                   const hasLangAudio = Boolean(entry?.audioUrls?.[voiceLanguage] ?? entry?.audioUrl);
                   const isActive = activeVoSlot === slot;

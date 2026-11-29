@@ -179,26 +179,19 @@ const WALLPAPER_LOADERS: Record<HomeWallpaperId, WallpaperLoader> = {
 
 const THEATER_BACKDROP_LOADERS: Record<string, WallpaperLoader> = {
   'bakery-kitchen-warm': makeLazyImageLoader(() => import('./ui/backdrops/bg_bakery_kitchen_warm.webp')),
+  'bakery-counter-dusk': makeLazyImageLoader(() => import('./ui/backdrops/bg_bakery_counter_dusk.webp')),
+  'bakery-counter-night': makeLazyImageLoader(() => import('./ui/backdrops/bg_bakery_counter_night.webp')),
   'bakery-street-morning': makeLazyImageLoader(() => import('./ui/backdrops/bg_bakery_street_morning.webp')),
   'border-outpost-night': makeLazyImageLoader(() => import('./ui/backdrops/bg_border_outpost_night.webp')),
   'cream-alley-morning': makeLazyImageLoader(() => import('./ui/backdrops/bg_cream_alley_morning.webp')),
   'freight-yard-dusk': makeLazyImageLoader(() => import('./ui/backdrops/bg_freight_yard_dusk.webp')),
   'frost-border-gate': makeLazyImageLoader(() => import('./ui/backdrops/bg_frost_border_gate.webp')),
+  'frost-border-gate-dawn': makeLazyImageLoader(() => import('./ui/backdrops/bg_frost_border_gate_dawn.webp')),
   'salt-canal-lock': makeLazyImageLoader(() => import('./ui/backdrops/bg_salt_canal_lock.webp')),
   'spice-market-border': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_market_border.webp')),
 };
 
 export async function acquireTheaterBackdrop(scope: AssetScope, backdropId: string): Promise<string | null> {
-  switch (backdropId) {
-    case 'bakery-counter-dusk':
-      return acquireHomeWallpaper(scope, 'patisserie-day');
-    case 'bakery-counter-night':
-      return acquireHomeWallpaper(scope, 'patisserie-evening');
-    case 'frost-border-gate-dawn':
-      backdropId = 'frost-border-gate';
-      break;
-  }
-
   if (!Object.hasOwn(THEATER_BACKDROP_LOADERS, backdropId)) return null;
   return scope.acquire('theater-backdrop:' + backdropId, THEATER_BACKDROP_LOADERS[backdropId], {
     eviction: 'lru',

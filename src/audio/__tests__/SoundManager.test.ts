@@ -137,7 +137,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     expect(sm.getAudioState().currentBgmScene).toBe('silent');
   });
 
-  it('cycles bilingual voices for named operators and lets unvoiced starter templates stay silent', () => {
+  it('plays delivered bilingual starter and skill voices and preserves the elites’ earlier subtitles', () => {
     expect(OPERATORS.length).toBeGreaterThanOrEqual(8);
     const voicedOperatorIds = new Set([
       'op-croissant',
@@ -160,12 +160,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
 
     const sm = new SoundManager();
     for (const op of OPERATORS) {
-      if (op.id.startsWith('op-basic-')) {
-        expect(op.voiceLines).toBeUndefined();
-        expect(sm.playVoice(op.id, 'deploy', op.voiceLines?.deploy)).toBeNull();
-        continue;
-      }
-      const hasRecordedAudio = voicedOperatorIds.has(op.id);
+      const hasRecordedAudio = voicedOperatorIds.has(op.id) || op.id.startsWith('op-basic-');
       const zhTexts = HOME_VOICE_SLOTS.map((slot) => {
         const entry = op.voiceLines?.[slot];
         expect(entry).toBeDefined();
@@ -184,7 +179,8 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       expect(new Set(zhTexts).size).toBe(3);
 
       sm.setVoiceLanguage('ja');
-      for (const slot of allSlots) {
+      const slots = allSlots.filter((slot) => slot !== 'skill2' || op.skills.length >= 2);
+      for (const slot of slots) {
         const entry = op.voiceLines?.[slot];
         expect(entry?.text).toBeTruthy();
         expect(entry?.textJa).toBeTruthy();
@@ -194,6 +190,12 @@ describe('SoundManager (3-track audio & VO slots)', () => {
         }
         const ev = sm.playVoice(op.id, slot, entry);
         expect(ev?.hasAudio).toBe(hasRecordedAudio);
+      }
+      if (op.skills.length === 3) {
+        const third = op.voiceLines?.skill3;
+        expect(third?.audioUrls?.zh).toBeTruthy();
+        expect(third?.textJa).toBeTruthy();
+        expect(sm.playVoice(op.id, 'skill3', third)).toMatchObject({ slot: 'skill3', hasAudio: true });
       }
       sm.setVoiceLanguage('zh');
     }

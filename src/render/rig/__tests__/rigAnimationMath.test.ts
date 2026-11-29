@@ -112,9 +112,14 @@ describe('rigAnimationMath', () => {
     expect(endPelvis.scaleX).toBeGreaterThan(0.95);
   });
 
-  it('resolves inherited rig definitions for all 6 starter operators without breaking bone parents', () => {
+  it('resolves all built-in rigs and preserves bone parents and inherited animations', () => {
     const rigIds = getRegisteredRigIds();
-    expect(rigIds).toEqual(['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint']);
+    const original = ['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint'];
+    expect(rigIds).toEqual([
+      ...original,
+      'basic-vanguard', 'basic-guard', 'basic-defender', 'basic-sniper', 'basic-caster',
+      'basic-medic', 'basic-supporter', 'basic-specialist', 'sera', 'cayenne',
+    ]);
 
     const skillFxStyles = new Set<string>();
     const projectileStyles = new Set<string>();
@@ -133,10 +138,14 @@ describe('rigAnimationMath', () => {
       expect(attackTracks.weapon?.length).toBeGreaterThan(0);
       expect(skillTracks.pelvis?.length).toBeGreaterThan(0);
 
-      expect(def.skillFx?.style).toBeTruthy();
-      expect(def.projectileStyle).toBeTruthy();
-      skillFxStyles.add(def.skillFx!.style);
-      projectileStyles.add(def.projectileStyle!);
+      expect(def.bones).toHaveLength(12);
+      expect(def.bones.filter((bone) => bone.partId)).toHaveLength(10);
+      if (original.includes(rigId)) {
+        expect(def.skillFx?.style).toBeTruthy();
+        expect(def.projectileStyle).toBeTruthy();
+        skillFxStyles.add(def.skillFx!.style);
+        projectileStyles.add(def.projectileStyle!);
+      }
     }
 
     expect(skillFxStyles.size).toBe(6);

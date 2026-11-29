@@ -1,9 +1,12 @@
 import cayenneAvatarUrl from '../assets/characters/cayenne/avatar.webp';
 import cayenneSkill1Url from '../assets/characters/cayenne/skill_s1.webp';
 import cayenneSkill2Url from '../assets/characters/cayenne/skill_s2.webp';
+import cayenneSkill3Url from '../assets/characters/cayenne/skill_s3.webp';
 import seraAvatarUrl from '../assets/characters/sera/avatar.webp';
 import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
 import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
+import seraSkill3Url from '../assets/characters/sera/skill_s3.webp';
+import { getDeliveredSkill3Voice } from './starterOperatorProfiles';
 import type { OffsetPos, OperatorDef } from './types';
 
 const BREAKWATER_RANGE: readonly OffsetPos[] = [
@@ -106,6 +109,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         name: '黑盐破潮线',
         description: '立即以力度 3 推开技能范围内的地面敌人。随后 14 秒保持扩大范围，攻击力 +65%，每次最多攻击两个目标。',
         accentColor: '#0369A1',
+        iconUrl: seraSkill3Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 15,
@@ -149,6 +153,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         text: '破浪掀锅斩！连锅带浪，一起掀翻。',
         textJa: '破浪・鍋返し斬り！鍋ごと波ごと、まとめてひっくり返すわ！',
       },
+      skill3: getDeliveredSkill3Voice('sera'),
       victory: {
         text: '账本上又添一笔……今天也算没白干。',
         textJa: '帳簿にもう一ページ……今日も無駄働きじゃなかったわね。',
@@ -162,6 +167,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       motif: 'sera',
       avatarUrl: seraAvatarUrl,
       portraitId: 'sera',
+      rigId: 'sera',
       expressionPortraitIds: {
         normal: 'sera:expr_normal',
         happy: 'sera:expr_happy',
@@ -268,6 +274,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         name: '炽焰环切',
         description: '16 秒内扩大前方攻击范围，攻击力 +75%，每次最多攻击三个不同目标，造成法术伤害。',
         accentColor: '#F97316',
+        iconUrl: cayenneSkill3Url,
         spType: 'auto',
         triggerType: 'manual',
         initSp: 14,
@@ -307,6 +314,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         text: '熔芯炙刃，白炽的刀锋会记住你的味道。',
         textJa: '溶芯・炙り刃、白熱の刃はあなたの味を覚えるわ。',
       },
+      skill3: getDeliveredSkill3Voice('cayenne'),
       victory: {
         text: '火候刚好，这一盘……合你胃口吗？',
         textJa: '火加減はちょうどいい。この一皿……あなたの口に合った？',
@@ -320,6 +328,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       motif: 'cayenne',
       avatarUrl: cayenneAvatarUrl,
       portraitId: 'cayenne',
+      rigId: 'cayenne',
       expressionPortraitIds: {
         normal: 'cayenne:expr_normal',
         happy: 'cayenne:expr_happy',

@@ -1,5 +1,6 @@
 import { defaultContentRegistry } from '../data/contentRegistry';
 import { OPERATOR_MAP } from '../data/operators';
+import { DELIVERED_RIG_IDS } from '../data/starterOperatorProfiles';
 import type { LoadedRigBundle } from '../render/rig/rigCutoutLoader';
 import type { AssetScope } from './AssetLifecycleManager';
 
@@ -22,7 +23,12 @@ function makeLazyPortraitLoader(importer: () => Promise<{ default: string }>): P
   };
 }
 
+const starterPortraitImporters = import.meta.glob<{ default: string }>('./characters/basic-*/portrait.webp');
+
 const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
+  ...Object.fromEntries(Object.entries(starterPortraitImporters).map(([path, importer]) => [
+    path.split('/')[2], makeLazyPortraitLoader(importer),
+  ])),
   croissant: makeLazyPortraitLoader(() => import('./characters/croissant/portrait.webp')),
   'croissant:e2': makeLazyPortraitLoader(() => import('./characters/croissant/portrait_e2.webp')),
   souffle: makeLazyPortraitLoader(() => import('./characters/souffle/portrait.webp')),
@@ -114,6 +120,10 @@ const RIG_LOADERS: Record<string, RigBundleLoader> = {
     const mod = await import('../render/rig/operatorCutoutAssets');
     return mod.loadOperatorRigBundle('mint');
   },
+  ...Object.fromEntries(DELIVERED_RIG_IDS.map((rigId) => [rigId, async () => {
+    const { loadDeliveredRigBundle } = await import('../render/rig/deliveredRigAssets');
+    return loadDeliveredRigBundle(rigId);
+  }])),
 };
 
 const BUILTIN_PORTRAIT_IDS = new Set(Object.keys(PORTRAIT_LOADERS));
