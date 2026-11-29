@@ -26,6 +26,7 @@ import {
   pickRecruitVoiceLine,
   RARITY_GIFT_THEMES,
 } from './gachaVisuals';
+import { GachaStageVfx } from './GachaStageVfx';
 import { OperatorPortrait } from './OperatorPortrait';
 
 export interface GachaRecruitOverlayProps {
@@ -115,6 +116,7 @@ export function GachaRecruitOverlay({
   }, []);
 
   useEffect(() => {
+    void soundManager.preloadRegisteredSfx();
     soundManager.playGachaBoxAppear(highestRarity);
     return () => {
       clearBurstTimer();
@@ -134,20 +136,34 @@ export function GachaRecruitOverlay({
 
   useEffect(() => {
     if (phase !== 'reveal' || !activeOperator || !activeVoice) return;
-    soundManager.playVoice(activeOperator.id, activeVoice.slot, activeVoice.line);
-  }, [phase, revealIndex, activeOperator, activeVoice]);
+    if (typeof window === 'undefined' || !activeRecord || activeRecord.rarity < 3) {
+      soundManager.playVoice(activeOperator.id, activeVoice.slot, activeVoice.line);
+      return;
+    }
+    const voiceDelay = window.setTimeout(() => {
+      soundManager.playVoice(activeOperator.id, activeVoice.slot, activeVoice.line);
+    }, 260);
+    return () => window.clearTimeout(voiceDelay);
+  }, [phase, revealIndex, activeOperator, activeVoice, activeRecord]);
 
-  const finalizeOpenToIndex = useCallback((idx: number) => {
-    clearBurstTimer();
-    setBurstIndex(null);
-    setOpenedSet((prev) => {
-      const next = new Set(prev);
-      next.add(idx);
-      return next;
-    });
-    setRevealIndex(idx);
-    setPhase('reveal');
-  }, [clearBurstTimer]);
+  const finalizeOpenToIndex = useCallback(
+    (idx: number) => {
+      clearBurstTimer();
+      setBurstIndex(null);
+      setOpenedSet((prev) => {
+        const next = new Set(prev);
+        next.add(idx);
+        return next;
+      });
+      const rec = records[idx];
+      if (rec && rec.rarity >= 3) {
+        soundManager.playGachaEliteReveal();
+      }
+      setRevealIndex(idx);
+      setPhase('reveal');
+    },
+    [clearBurstTimer, records],
+  );
 
   const triggerBoxOpen = useCallback(
     (idx: number) => {
@@ -168,9 +184,10 @@ export function GachaRecruitOverlay({
         finalizeOpenToIndex(idx);
         return;
       }
+      const burstMs = target.rarity >= 3 ? 460 : 390;
       burstTimerRef.current = window.setTimeout(() => {
         finalizeOpenToIndex(idx);
-      }, 420);
+      }, burstMs);
     },
     [clearBurstTimer, finalizeOpenToIndex, openedSet, records],
   );
@@ -378,19 +395,11 @@ export function GachaRecruitOverlay({
                     isOpened ? 'opacity-65' : ''
                   }`}
                 >
-                  {/* Spinning Radiance Beams Behind Tier 2 & 3 Boxes */}
-                  {!isOpened && rec.rarity >= 2 && (
+                  {/* Smooth Edge-Free Radial Halo Inside Gift Card */}
+                  {!isOpened && (
                     <div
-                      className="animate-gacha-rays-spin pointer-events-none absolute -inset-10 opacity-75"
-                      style={{ backgroundImage: theme.beamCss }}
-                    />
-                  )}
-
-                  {/* Burst Shockwave Ring on Open */}
-                  {isBursting && (
-                    <span
-                      className="animate-gacha-burst-ring pointer-events-none absolute inset-4 rounded-full border-4"
-                      style={{ borderColor: theme.ringColor }}
+                      className="pointer-events-none absolute inset-1 rounded-2xl opacity-90"
+                      style={{ background: theme.coreHaloCss }}
                     />
                   )}
 
@@ -444,23 +453,31 @@ export function GachaRecruitOverlay({
               {records.length === 1 ? '轻拆礼盒 ✨' : '从头逐盒拆封 ✨'}
             </button>
           </div>
+
+          {/* Full-Viewport Non-Clipped Burst Overlay While Opening a Gift Box */}
+          {burstIndex !== null && records[burstIndex] && (
+            <GachaStageVfx
+              rarity={records[burstIndex].rarity}
+              mode="burst"
+              effectKey={`burst-${records[burstIndex].id}`}
+            />
+          )}
         </main>
       )}
 
       {/* ──────────────── PHASE 2: SEQUENTIAL OPERATOR REVEAL ──────────────── */}
       {phase === 'reveal' && activeRecord && (
         <main className="relative z-20 flex flex-1 flex-col overflow-hidden">
-          {/* Rarity Specific Stage Glow */}
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-            <div
-              className="animate-gacha-rays-spin h-[68rem] w-[68rem] opacity-70"
-              style={{ backgroundImage: RARITY_GIFT_THEMES[activeRecord.rarity].beamCss }}
-            />
-          </div>
+          {/* Seamless Edge-Free Volumetric Stage Lighting & Astrolabe Crest */}
+          <GachaStageVfx
+            rarity={activeRecord.rarity}
+            mode="reveal"
+            effectKey={`reveal-${activeRecord.id}`}
+          />
 
           {/* Sequential Progress Dots (Top Center) */}
           {records.length > 1 && (
-            <div className="relative z-20 flex items-center justify-center gap-1.5 pt-1">
+            <div className="relative z-30 flex items-center justify-center gap-1.5 pt-1">
               {records.map((rec, idx) => {
                 const active = idx === revealIndex;
                 const opened = openedSet.has(idx);
@@ -487,15 +504,36 @@ export function GachaRecruitOverlay({
             </div>
           )}
 
-          {/* Main Reveal Canvas */}
-          <div className="relative z-20 mx-auto flex w-full max-w-[90rem] flex-1 flex-col items-center justify-end px-6 pb-6 lg:flex-row lg:items-end lg:justify-between">
-            {/* Watermark English Codename */}
-            <div className="pointer-events-none absolute inset-x-0 top-12 text-center text-7xl font-black tracking-[0.28em] text-white/[0.06] sm:text-9xl">
-              {activeOperator?.codename ?? 'DESSERT'}
+          {/* Main Reveal Canvas — Portrait Anchored Symmetrically Dead-Center */}
+          <div className="relative z-20 flex flex-1 flex-col justify-end overflow-hidden px-6 pb-6 lg:block">
+            {/* True Screen-Centered Codename & Standing Portrait Layer */}
+            <div className="pointer-events-none relative flex h-[22rem] w-full items-end justify-center sm:h-[30rem] lg:absolute lg:inset-0 lg:h-full lg:items-end lg:justify-center lg:pb-4">
+              <div className="pointer-events-none absolute inset-x-0 top-10 text-center text-7xl font-black tracking-[0.28em] text-white/[0.06] sm:text-9xl">
+                {activeOperator?.codename ?? 'DESSERT'}
+              </div>
+
+              {activeOperator ? (
+                <div
+                  key={activeRecord.id}
+                  className={`relative z-10 flex h-full max-h-[82vh] items-end justify-center ${
+                    activeRecord.rarity >= 3
+                      ? 'animate-gacha-portrait-elite'
+                      : 'animate-gacha-portrait-reveal'
+                  }`}
+                >
+                  <OperatorPortrait
+                    portraitId={activeOperator.visual.portraitId}
+                    visual={activeOperator.visual}
+                    name={activeOperator.name}
+                    className="max-h-full w-auto object-contain drop-shadow-[0_20px_42px_rgba(0,0,0,0.68)]"
+                    fallbackSize={240}
+                  />
+                </div>
+              ) : null}
             </div>
 
-            {/* Left Operator Identity Card */}
-            <div className="z-20 mb-4 flex max-w-md flex-col gap-2.5 lg:mb-10">
+            {/* Bottom-Left Operator Identity & Voice Quote Card */}
+            <div className="relative z-20 mb-4 flex max-w-md flex-col gap-2.5 lg:absolute lg:bottom-7 lg:left-7 lg:mb-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full border px-3 py-0.5 text-xs font-black ${
@@ -548,7 +586,7 @@ export function GachaRecruitOverlay({
               </div>
 
               {/* Signature Voice Line Quote Box */}
-              <div className="mt-1 rounded-3xl border border-[#FDE68A]/45 bg-[#26160F]/82 p-4 backdrop-blur-md shadow-xl">
+              <div className="mt-1 rounded-3xl border border-[#FDE68A]/45 bg-[#26160F]/84 p-4 backdrop-blur-md shadow-xl">
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black text-[#FDE68A]">
                   <span className="flex items-center gap-1.5">
                     <Volume2 className="h-3.5 w-3.5" />
@@ -576,21 +614,8 @@ export function GachaRecruitOverlay({
               </div>
             </div>
 
-            {/* Center/Right Full Standing Portrait Showcase */}
-            <div className="animate-gacha-portrait-reveal pointer-events-none relative z-10 flex h-[22rem] flex-1 items-end justify-center sm:h-[31rem] lg:h-[82vh]">
-              {activeOperator ? (
-                <OperatorPortrait
-                  portraitId={activeOperator.visual.portraitId}
-                  visual={activeOperator.visual}
-                  name={activeOperator.name}
-                  className="max-h-full w-auto object-contain drop-shadow-[0_18px_36px_rgba(0,0,0,0.6)]"
-                  fallbackSize={240}
-                />
-              ) : null}
-            </div>
-
             {/* Bottom-Right Sequential Navigation Controls */}
-            <div className="z-30 mt-3 flex flex-wrap items-center justify-end gap-2.5 lg:mb-8">
+            <div className="relative z-30 mt-3 flex flex-wrap items-center justify-end gap-2.5 lg:absolute lg:right-7 lg:bottom-7 lg:mt-0">
               {/* Manual skip is offered specifically for repeat non-elite pulls */}
               {canSkipCurrent && remainingUnopenedCount > 0 && (
                 <button

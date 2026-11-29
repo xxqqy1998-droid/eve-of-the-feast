@@ -298,29 +298,92 @@ body,
 
 @keyframes gacha-rays-spin {
   0% {
-    transform: rotate(0deg) scale(0.98);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.04);
+    transform: rotate(0deg);
   }
   100% {
-    transform: rotate(360deg) scale(0.98);
+    transform: rotate(360deg);
   }
 }
 
 .animate-gacha-rays-spin {
-  animation: gacha-rays-spin 18s linear infinite;
+  animation: gacha-rays-spin 22s linear infinite;
+}
+
+@keyframes gacha-rays-counter {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-gacha-rays-counter {
+  animation: gacha-rays-counter 34s linear infinite;
+}
+
+@keyframes gacha-reveal-flash {
+  0% {
+    opacity: 0.92;
+  }
+  45% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-gacha-reveal-flash {
+  animation: gacha-reveal-flash 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes gacha-ember-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.5);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-160px) scale(1.1);
+  }
+}
+
+.animate-gacha-ember-rise {
+  animation: gacha-ember-rise var(--ember-dur, 4.4s) ease-in-out var(--ember-delay, 0s) infinite;
+}
+
+@keyframes gacha-aura-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-gacha-aura-pulse {
+  animation: gacha-aura-pulse 3.4s ease-in-out infinite;
 }
 
 @keyframes gacha-portrait-reveal {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.92);
-    filter: brightness(1.65) saturate(0.7);
+    transform: translateY(22px) scale(0.92);
+    filter: brightness(1.75) saturate(0.65);
   }
   55% {
     opacity: 1;
-    filter: brightness(1.12) saturate(1.08);
+    filter: brightness(1.14) saturate(1.1);
   }
   100% {
     opacity: 1;
@@ -330,7 +393,29 @@ body,
 }
 
 .animate-gacha-portrait-reveal {
-  animation: gacha-portrait-reveal 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gacha-portrait-reveal 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gacha-portrait-elite {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.84);
+    filter: brightness(2.6) saturate(0.2) contrast(1.25);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.025);
+    filter: brightness(1.32) saturate(1.22);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+.animate-gacha-portrait-elite {
+  animation: gacha-portrait-elite 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes gacha-poster-float {
@@ -357,7 +442,12 @@ body,
   .animate-gacha-box-open,
   .animate-gacha-burst-ring,
   .animate-gacha-rays-spin,
+  .animate-gacha-rays-counter,
+  .animate-gacha-reveal-flash,
+  .animate-gacha-ember-rise,
+  .animate-gacha-aura-pulse,
   .animate-gacha-portrait-reveal,
+  .animate-gacha-portrait-elite,
   .animate-gacha-poster-float,
   .dessert-skill-ready,
   .dessert-btn-shine-auto::after {

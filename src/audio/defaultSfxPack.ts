@@ -1,6 +1,11 @@
 import costGainUrl from '../assets/audio/sfx/cost_gain.ogg';
 import defeatUrl from '../assets/audio/sfx/defeat.wav';
 import deployUrl from '../assets/audio/sfx/deploy.wav';
+import gachaBoxAppearUrl from '../assets/audio/sfx/gacha_box_appear.wav';
+import gachaOpenR1Url from '../assets/audio/sfx/gacha_open_r1.wav';
+import gachaOpenR2Url from '../assets/audio/sfx/gacha_open_r2.wav';
+import gachaOpenR3Url from '../assets/audio/sfx/gacha_open_r3.wav';
+import gachaRevealR3Url from '../assets/audio/sfx/gacha_reveal_r3.wav';
 import hitArtsUrl from '../assets/audio/sfx/hit_arts.ogg';
 import hitHealUrl from '../assets/audio/sfx/hit_heal.wav';
 import hitPhysicalUrl from '../assets/audio/sfx/hit_physical.ogg';
@@ -23,6 +28,11 @@ export const DEFAULT_KENNEY_SFX_PACK: Record<SfxKey, string> = {
   leak: leakUrl,
   victory: victoryUrl,
   defeat: defeatUrl,
+  gacha_box_appear: gachaBoxAppearUrl,
+  gacha_open_r1: gachaOpenR1Url,
+  gacha_open_r2: gachaOpenR2Url,
+  gacha_open_r3: gachaOpenR3Url,
+  gacha_reveal_r3: gachaRevealR3Url,
 };
 
 export function registerDefaultSfxPack(manager: SoundManager): void {

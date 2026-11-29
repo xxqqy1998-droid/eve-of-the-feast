@@ -13,7 +13,12 @@ export type SfxKey =
   | 'leak'
   | 'victory'
   | 'defeat'
-  | 'ui_click';
+  | 'ui_click'
+  | 'gacha_box_appear'
+  | 'gacha_open_r1'
+  | 'gacha_open_r2'
+  | 'gacha_open_r3'
+  | 'gacha_reveal_r3';
 
 export interface VoiceTriggerEvent {
   operatorId: string;
@@ -652,6 +657,13 @@ export class SoundManager {
   }
 
   public playGachaBoxAppear(highestRarity: 1 | 2 | 3): void {
+    const playedFile = this.playSfxFileIfRegistered('gacha_box_appear');
+    if (playedFile) {
+      if (highestRarity === 3) {
+        this.playTone(1174.66, 1479.98, 0.28, 'sine', 0.06, 0.14);
+      }
+      return;
+    }
     if (highestRarity === 3) {
       this.playTone(523.25, 523.25, 0.14, 'triangle', 0.07, 0);
       this.playTone(659.25, 659.25, 0.14, 'triangle', 0.07, 0.08);
@@ -668,20 +680,41 @@ export class SoundManager {
   }
 
   public playGachaBoxOpen(rarity: 1 | 2 | 3): void {
+    const sfxKey: SfxKey =
+      rarity === 3 ? 'gacha_open_r3' : rarity === 2 ? 'gacha_open_r2' : 'gacha_open_r1';
+    if (this.playSfxFileIfRegistered(sfxKey)) return;
+
     if (rarity === 3) {
-      this.playTone(523.25, 523.25, 0.14, 'triangle', 0.08, 0);
-      this.playTone(659.25, 659.25, 0.14, 'triangle', 0.08, 0.06);
-      this.playTone(783.99, 783.99, 0.16, 'triangle', 0.09, 0.12);
-      this.playTone(1046.5, 1046.5, 0.24, 'sine', 0.1, 0.18);
-      this.playTone(1318.51, 1567.98, 0.36, 'sine', 0.09, 0.26);
+      // Ornate clasp ring + sub anticipation swell + shimmer arpeggio fallback
+      this.playTone(1960, 2960, 0.08, 'triangle', 0.08, 0);
+      this.playTone(65, 130, 0.36, 'sine', 0.1, 0.04);
+      this.playTone(587.33, 739.99, 0.14, 'triangle', 0.07, 0.08);
+      this.playTone(880, 1174.66, 0.18, 'triangle', 0.08, 0.17);
+      this.playTone(1479.98, 1760, 0.24, 'sine', 0.08, 0.26);
       return;
     }
     if (rarity === 2) {
       this.playTone(587.33, 659.25, 0.12, 'sine', 0.06, 0);
       this.playTone(880, 987.77, 0.2, 'sine', 0.075, 0.07);
+      this.playTone(1318.51, 1567.98, 0.24, 'sine', 0.05, 0.14);
       return;
     }
-    this.playTone(659.25, 783.99, 0.11, 'sine', 0.05, 0);
+    this.playTone(523.25, 659.25, 0.11, 'sine', 0.05, 0);
+    this.playTone(659.25, 783.99, 0.12, 'sine', 0.05, 0.07);
+  }
+
+  /**
+   * Independent high-impact entrance drop fanfare reserved exclusively for ★3 Elite Operators.
+   */
+  public playGachaEliteReveal(): void {
+    if (this.playSfxFileIfRegistered('gacha_reveal_r3')) return;
+    this.playTone(110, 38, 0.42, 'sine', 0.16, 0);
+    this.playTone(146.83, 146.83, 0.65, 'triangle', 0.09, 0.01);
+    this.playTone(293.66, 293.66, 0.72, 'triangle', 0.09, 0.02);
+    this.playTone(369.99, 369.99, 0.72, 'triangle', 0.08, 0.03);
+    this.playTone(659.25, 659.25, 0.75, 'sine', 0.07, 0.04);
+    this.playTone(880, 1174.66, 0.28, 'sine', 0.08, 0.06);
+    this.playTone(1479.98, 2349.32, 0.48, 'sine', 0.07, 0.13);
   }
 }
 

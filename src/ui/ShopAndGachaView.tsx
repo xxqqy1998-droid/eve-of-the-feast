@@ -141,6 +141,12 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
   const recentHistory = saveData.gachaHistory.slice().reverse().slice(0, 20);
   const threeStarPityCount = bannerState?.pullsSinceThreeStar ?? bannerState?.pullsSinceSixStar ?? 0;
 
+  useEffect(() => {
+    if (tab === 'recruit') {
+      void soundManager.preloadRegisteredSfx();
+    }
+  }, [tab]);
+
   const handleUnlock = () => {
     soundManager.playUiClick();
     const result = unlockBanner(activeBanner.id, saveData);

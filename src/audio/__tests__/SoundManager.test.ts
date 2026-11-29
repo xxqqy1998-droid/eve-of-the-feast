@@ -75,6 +75,11 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       sm.playSkill();
       sm.playRetreat();
       sm.playVictory();
+      sm.playGachaBoxAppear(3);
+      sm.playGachaBoxOpen(1);
+      sm.playGachaBoxOpen(2);
+      sm.playGachaBoxOpen(3);
+      sm.playGachaEliteReveal();
     }).not.toThrow();
     await expect(sm.preloadRegisteredSfx()).resolves.toBeUndefined();
     expect(spy).not.toHaveBeenCalled();

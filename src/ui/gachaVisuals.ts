@@ -111,7 +111,7 @@ export interface RarityGiftTheme {
   cardBg: string;
   borderColor: string;
   glowRgba: string;
-  beamCss: string;
+  coreHaloCss: string;
   badgeClass: string;
   ringColor: string;
 }
@@ -123,7 +123,8 @@ export const RARITY_GIFT_THEMES: Record<OperatorRarity, RarityGiftTheme> = {
     cardBg: 'from-[#FFFDF8] via-[#FEF5E7] to-[#F7E3C6]',
     borderColor: 'border-[#D9A773]',
     glowRgba: 'rgba(217, 155, 86, 0.36)',
-    beamCss: 'conic-gradient(from 0deg, transparent 0deg 35deg, rgba(251,191,36,0.28) 45deg, transparent 60deg 145deg, rgba(251,191,36,0.22) 155deg, transparent 175deg)',
+    coreHaloCss:
+      'radial-gradient(circle at 50% 45%, rgba(251,191,36,0.28) 0%, rgba(253,230,138,0.12) 44%, transparent 72%)',
     badgeClass: 'bg-[#FDEBD2] text-[#785A43] border-[#D9A773]',
     ringColor: '#F59E0B',
   },
@@ -133,8 +134,8 @@ export const RARITY_GIFT_THEMES: Record<OperatorRarity, RarityGiftTheme> = {
     cardBg: 'from-[#FFF7FA] via-[#FFE9F0] to-[#FDE68A]/55',
     borderColor: 'border-[#EC4899]',
     glowRgba: 'rgba(236, 72, 153, 0.45)',
-    beamCss:
-      'conic-gradient(from 0deg, transparent 0deg 25deg, rgba(244,114,182,0.34) 40deg, transparent 65deg 130deg, rgba(251,191,36,0.32) 150deg, transparent 180deg)',
+    coreHaloCss:
+      'radial-gradient(circle at 50% 44%, rgba(244,114,182,0.42) 0%, rgba(253,224,71,0.22) 38%, transparent 72%)',
     badgeClass: 'bg-[#FCE7F3] text-[#9D174D] border-[#F472B6]',
     ringColor: '#EC4899',
   },
@@ -144,8 +145,8 @@ export const RARITY_GIFT_THEMES: Record<OperatorRarity, RarityGiftTheme> = {
     cardBg: 'from-[#2A1019] via-[#581C2C] to-[#92400E]',
     borderColor: 'border-[#FACC15]',
     glowRgba: 'rgba(250, 204, 21, 0.72)',
-    beamCss:
-      'conic-gradient(from 0deg, rgba(250,204,21,0.52) 0deg 18deg, transparent 36deg 72deg, rgba(251,113,133,0.42) 90deg 108deg, transparent 126deg 162deg, rgba(250,204,21,0.5) 180deg 198deg, transparent 216deg 252deg, rgba(253,186,116,0.44) 270deg 288deg, transparent 306deg 360deg)',
+    coreHaloCss:
+      'radial-gradient(circle at 50% 44%, rgba(254,240,138,0.62) 0%, rgba(251,113,133,0.34) 36%, rgba(153,27,27,0.12) 58%, transparent 76%)',
     badgeClass: 'bg-gradient-to-r from-[#FACC15] to-[#F97316] text-[#451A03] border-[#FEF08A]',
     ringColor: '#FACC15',
   },

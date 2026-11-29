@@ -13,6 +13,7 @@ import {
   validateStageDef,
 } from '../../data/stageEditor';
 import { GachaRecruitOverlay } from '../GachaRecruitOverlay';
+import { GachaStageVfx } from '../GachaStageVfx';
 import { ShopAndGachaView } from '../ShopAndGachaView';
 import { StageWorkbenchView } from '../StageWorkbenchView';
 import { HomeView } from '../HomeView';
@@ -158,6 +159,20 @@ describe('ShopAndGachaView', () => {
     expect(tenPullHtml).toContain('十份风味礼盒已送达');
     expect(tenPullHtml).toContain('牛皮烘焙小食盒');
     expect(tenPullHtml).toContain('草莓奶油缎带礼盒');
+    expect(tenPullHtml).not.toContain('h-[68rem]');
+
+    const vfxR3 = renderToStaticMarkup(
+      createElement(GachaStageVfx, { rarity: 3, mode: 'reveal', effectKey: 'r3' }),
+    );
+    expect(vfxR3).toContain('mask-image:radial-gradient');
+    expect(vfxR3).toContain('170vmax');
+    expect(vfxR3).toContain('<svg');
+    expect(vfxR3).toContain('animate-gacha-reveal-flash');
+
+    const vfxBurst = renderToStaticMarkup(
+      createElement(GachaStageVfx, { rarity: 3, mode: 'burst', effectKey: 'b3' }),
+    );
+    expect(vfxBurst).toContain('animate-gacha-burst-ring');
   });
 
   it('keeps the gacha roster playable and priced for every default banner', () => {
