@@ -3,6 +3,7 @@ import { defaultContentRegistry } from '../data/contentRegistry';
 import { OPERATOR_MAP } from '../data/operators';
 import { getUnlockedSkillSlots } from '../data/progression';
 import type {
+  AnnihilationStageRule,
   BuffDef,
   DamageType,
   Direction,
@@ -97,6 +98,8 @@ interface ScheduledSpawn {
   routeId: string;
   spawnTime: number;
   spawned: boolean;
+  waveIndex: number;
+  waveModifiers?: StatModifier[];
 }
 
 function buildChallengeStageModifiers(stage: StageDef): StatModifier[] {
@@ -164,6 +167,10 @@ export class BattleEngine {
   private revealedEnemyIds = new Set<string>();
   private scheduledSpawns: ScheduledSpawn[] = [];
   private defeatedOrLeakedEnemies = 0;
+  private defeatedEnemies = 0;
+  private leakedEnemies = 0;
+  private currentWave = 1;
+  private generatedWaveCount = 1;
   private pendingEvents: BattleEvent[] = [];
 
   constructor(
@@ -376,7 +383,11 @@ export class BattleEngine {
   }
 
   private collectEnemyModifiers(enemy: EnemyInstance): StatModifier[] {
-    const mods: StatModifier[] = [...this.stageModifiers, ...this.externalModifiers];
+    const mods: StatModifier[] = [
+      ...this.stageModifiers,
+      ...this.externalModifiers,
+      ...(enemy.waveModifiers ?? []),
+    ];
 
     // Strongest slow buff applies (non-stacking Arknights slow rule)
     let strongestSlowBuff: BuffInstance | null = null;
@@ -478,6 +489,76 @@ export class BattleEngine {
     return count;
   }
 
+  private get isEndlessMode(): boolean {
+    const rule = this.stage.annihilationRule;
+    return rule ? rule.mode === 'endless' : this.stage.stageKind === 'endless';
+  }
+
+  private buildWaveModifiers(waveIndex: number, rule: AnnihilationStageRule): StatModifier[] {
+    if (waveIndex <= 1) return [];
+
+    const delta = waveIndex - 1;
+    const { hpPctPerWave, atkPctPerWave, defPctPerWave, moveSpeedPctPerWave, maxScale } = rule.escalation;
+    const scale = (pct: number): number => Math.min(1 + delta * (pct / 100), maxScale ?? Infinity);
+    const pairs: [StatKey, number][] = [
+      ['maxHp', scale(hpPctPerWave)],
+      ['atk', scale(atkPctPerWave)],
+      ['def', scale(defPctPerWave)],
+      ['moveSpeed', moveSpeedPctPerWave ? scale(moveSpeedPctPerWave) : 1],
+    ];
+    const modifiers: StatModifier[] = [];
+    for (const [stat, multiplier] of pairs) {
+      if (multiplier !== 1) {
+        modifiers.push({
+          id: `stage:annihilation:${waveIndex}:${stat}`,
+          stat,
+          sourceKind: 'stage',
+          sourceLabel: `第${waveIndex}波强化`,
+          targetSide: 'enemy',
+          multiplier,
+        });
+      }
+    }
+    return modifiers;
+  }
+
+  private enqueueAnnihilationWave(waveIndex: number, baseStartTime: number): number {
+    const rule = this.stage.annihilationRule;
+    if (!rule?.waveTemplates.length) return baseStartTime;
+
+    const tpl = rule.waveTemplates[(waveIndex - 2) % rule.waveTemplates.length];
+    const waveModifiers = this.buildWaveModifiers(waveIndex, rule);
+    let latestSpawnTime = baseStartTime;
+    for (const entry of tpl.entries) {
+      for (let i = 0; i < entry.count; i++) {
+        const spawnTime = baseStartTime + entry.delaySec + i * entry.interval;
+        this.scheduledSpawns.push({
+          enemyId: entry.enemyId,
+          routeId: entry.routeId,
+          spawnTime,
+          spawned: false,
+          waveIndex,
+          waveModifiers,
+        });
+        latestSpawnTime = Math.max(latestSpawnTime, spawnTime);
+      }
+    }
+    if (tpl.bossEveryNWaves && tpl.bossEnemyId && tpl.bossRouteId && waveIndex % tpl.bossEveryNWaves === 0) {
+      const spawnTime = baseStartTime + 4;
+      this.scheduledSpawns.push({
+        enemyId: tpl.bossEnemyId,
+        routeId: tpl.bossRouteId,
+        spawnTime,
+        spawned: false,
+        waveIndex,
+        waveModifiers,
+      });
+      latestSpawnTime = Math.max(latestSpawnTime, spawnTime);
+    }
+    this.generatedWaveCount = Math.max(this.generatedWaveCount, waveIndex);
+    return latestSpawnTime;
+  }
+
   private initBattle(): void {
     this.phase = 'playing';
     this.elapsedTime = 0;
@@ -496,6 +577,10 @@ export class BattleEngine {
     this.projectiles = [];
     this.revealedEnemyIds.clear();
     this.defeatedOrLeakedEnemies = 0;
+    this.defeatedEnemies = 0;
+    this.leakedEnemies = 0;
+    this.currentWave = 1;
+    this.generatedWaveCount = 1;
     this.pendingEvents = [];
     this.memberMap.clear();
 
@@ -565,15 +650,27 @@ export class BattleEngine {
     }
 
     this.scheduledSpawns = [];
+    let latestSpawnTime = 0;
     for (const wave of this.stage.spawns) {
       for (let i = 0; i < wave.count; i++) {
+        const spawnTime = wave.startTime + i * wave.interval;
         this.scheduledSpawns.push({
           enemyId: wave.enemyId,
           routeId: wave.routeId,
-          spawnTime: wave.startTime + i * wave.interval,
+          spawnTime,
           spawned: false,
+          waveIndex: 1,
         });
+        latestSpawnTime = Math.max(latestSpawnTime, spawnTime);
       }
+    }
+    const rule = this.stage.annihilationRule;
+    if (rule?.mode === 'multi_wave') {
+      for (let waveIndex = 2; waveIndex <= (rule.maxWaves ?? 1); waveIndex++) {
+        latestSpawnTime = this.enqueueAnnihilationWave(waveIndex, latestSpawnTime + rule.wavePrepIntervalSec);
+      }
+    } else if (this.isEndlessMode && rule?.waveTemplates.length) {
+      this.enqueueAnnihilationWave(2, latestSpawnTime + rule.wavePrepIntervalSec);
     }
     this.scheduledSpawns.sort((a, b) => a.spawnTime - b.spawnTime);
   }
@@ -625,6 +722,7 @@ export class BattleEngine {
   }
 
   public triggerNextWaveNow(): boolean {
+    // Endless waves are queued ahead, so the same shift applies to either mode.
     const nextPending = this.scheduledSpawns.find((s) => !s.spawned);
     if (!nextPending) return false;
     const shift = Math.max(0, nextPending.spawnTime - this.elapsedTime);
@@ -1174,8 +1272,14 @@ export class BattleEngine {
     for (const item of this.scheduledSpawns) {
       if (!item.spawned && this.elapsedTime >= item.spawnTime) {
         item.spawned = true;
-        this.spawnEnemy(item.enemyId, item.routeId);
+        this.currentWave = Math.max(this.currentWave, item.waveIndex);
+        this.spawnEnemy(item.enemyId, item.routeId, item.waveIndex, item.waveModifiers);
       }
+    }
+    const rule = this.stage.annihilationRule;
+    if (this.isEndlessMode && rule?.waveTemplates.length && this.scheduledSpawns.every((s) => s.spawned)) {
+      this.enqueueAnnihilationWave(this.generatedWaveCount + 1, this.elapsedTime + (rule.wavePrepIntervalSec ?? 6));
+      this.scheduledSpawns.sort((a, b) => a.spawnTime - b.spawnTime);
     }
 
     // 3. Update operator timers, skills, blocking, terrain traits, devices & stealth zones
@@ -1455,7 +1559,7 @@ export class BattleEngine {
     }
   }
 
-  private spawnEnemy(enemyId: string, routeId: string): void {
+  private spawnEnemy(enemyId: string, routeId: string, waveIndex = 1, waveModifiers?: StatModifier[]): void {
     const def = ENEMY_MAP[enemyId];
     const baseRoute = this.stage.routes.find((r) => r.id === routeId);
     const activeRoute = this.dynamicRoutes.find((r) => r.id === routeId) ?? baseRoute;
@@ -1464,13 +1568,19 @@ export class BattleEngine {
     const checkpoints = baseRoute ? resolveRouteCheckpoints(baseRoute) : activeRoute.waypoints;
     const start = activeRoute.waypoints[0];
     const nextIdx = activeRoute.waypoints.length > 1 ? 1 : 0;
-    const initialStats = computeEnemyStats(def, [...this.stageModifiers, ...this.externalModifiers]);
+    const initialStats = computeEnemyStats(def, [
+      ...this.stageModifiers,
+      ...this.externalModifiers,
+      ...(waveModifiers ?? []),
+    ]);
     const initShield = Math.max(0, def.initialShield ?? 0);
 
     const enemy: EnemyInstance = {
       instanceId: `en-inst-${++this.instanceSeq}`,
       def,
       routeId,
+      waveIndex,
+      waveModifiers,
       waypoints: activeRoute.waypoints,
       nextWaypointIndex: nextIdx,
       remainingCheckpoints: checkpoints.slice(1).map((p) => ({ ...p })),
@@ -2989,6 +3099,7 @@ export class BattleEngine {
     const survivingEnemies: EnemyInstance[] = [];
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) {
+        this.defeatedEnemies += 1;
         this.defeatedOrLeakedEnemies += 1;
         const attr = this.killAttribution.get(enemy.instanceId) ?? { cause: 'damage' as const };
         this.killAttribution.delete(enemy.instanceId);
@@ -3011,6 +3122,7 @@ export class BattleEngine {
         if (!this.invincibleLife) {
           this.life = Math.max(0, this.life - enemy.def.lifePointCost);
         }
+        this.leakedEnemies += 1;
         this.defeatedOrLeakedEnemies += 1;
         this.pendingEvents.push({
           type: 'enemy_leak',
@@ -3029,13 +3141,18 @@ export class BattleEngine {
       return;
     }
 
-    const allSpawned = this.scheduledSpawns.every((s) => s.spawned);
-    if (this.scheduledSpawns.length > 0 && allSpawned && this.enemies.length === 0) {
+    if (
+      !this.isEndlessMode &&
+      this.enemies.length === 0 &&
+      this.scheduledSpawns.length > 0 &&
+      this.scheduledSpawns.every((s) => s.spawned)
+    ) {
       this.phase = 'victory';
     }
   }
 
   public getSnapshot(): BattleSnapshot {
+    const rule = this.stage.annihilationRule;
     const pendingByGroup = new Map<string, UpcomingWaveSummary>();
     for (const s of this.scheduledSpawns) {
       if (s.spawned) continue;
@@ -3074,6 +3191,11 @@ export class BattleEngine {
       deploymentLimit: this.deploymentLimit,
       totalEnemies: this.scheduledSpawns.length,
       defeatedOrLeakedEnemies: this.defeatedOrLeakedEnemies,
+      defeatedEnemies: this.defeatedEnemies,
+      leakedEnemies: this.leakedEnemies,
+      currentWave: this.currentWave,
+      maxWaves: rule?.mode === 'multi_wave' ? (rule.maxWaves ?? this.generatedWaveCount) : null,
+      isEndless: this.isEndlessMode,
       remainingPendingSpawns: this.scheduledSpawns.filter((s) => !s.spawned).length,
       upcomingWaves,
       isPaused: this.isPaused,

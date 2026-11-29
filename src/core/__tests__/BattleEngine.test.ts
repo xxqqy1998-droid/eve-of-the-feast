@@ -11,7 +11,7 @@ import {
   SHIELD_TRIAL_STAGE,
   WORKSHOP_FINALE_STAGE,
 } from '../../data/stages';
-import type { SkillDef, StageDef } from '../../data/types';
+import type { AnnihilationStageRule, SkillDef, StageDef } from '../../data/types';
 import type { BattleSquadMember } from '../types';
 import { BattleEngine } from '../BattleEngine';
 
@@ -49,6 +49,35 @@ function createCustomStage(overrides: Partial<StageDef> = {}): StageDef {
   };
 }
 
+function createAnnihilationStage(rule: Partial<AnnihilationStageRule> = {}): StageDef {
+  return createCustomStage({
+    spawns: [
+      { id: 'wave-one', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0, count: 1, interval: 0 },
+    ],
+    annihilationRule: {
+      difficultyTier: 3,
+      difficultyLabel: 'Extreme',
+      resourceFocus: ['currency'],
+      mode: 'multi_wave',
+      maxWaves: 3,
+      wavePrepIntervalSec: 1,
+      escalation: {
+        hpPctPerWave: 50,
+        atkPctPerWave: 25,
+        defPctPerWave: 25,
+        moveSpeedPctPerWave: 20,
+        maxScale: 1.75,
+      },
+      waveTemplates: [{
+        waveLabel: 'Reinforcements',
+        entries: [{ enemyId: 'enemy-gingerbread', routeId: 'r-main', delaySec: 0, count: 1, interval: 0 }],
+      }],
+      killRewardTiers: [],
+      ...rule,
+    },
+  });
+}
+
 function advanceEngine(engine: BattleEngine, seconds: number, stepSize = 0.05): void {
   const steps = Math.round(seconds / stepSize);
   for (let i = 0; i < steps; i++) {
@@ -57,6 +86,143 @@ function advanceEngine(engine: BattleEngine, seconds: number, stepSize = 0.05): 
 }
 
 describe('BattleEngine core rules & regression simulations', () => {
+  it('counts kills and leaks separately and excludes skipped spawns from kills', () => {
+    const stage = createCustomStage({
+      spawns: [
+        { id: 'three-enemies', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0, count: 3, interval: 12 },
+      ],
+    });
+    const engine = new BattleEngine(stage, [{
+      operatorId: 'op-sera',
+      overrides: { elite: 2, level: 90, atkBonus: 3000 },
+    }]);
+
+    advanceEngine(engine, 9);
+    expect(engine.getSnapshot()).toMatchObject({
+      life: 4, defeatedEnemies: 0, leakedEnemies: 1, defeatedOrLeakedEnemies: 1,
+    });
+
+    expect(engine.deployOperator('op-sera', 1, 1, 'LEFT')).not.toBeNull();
+    advanceEngine(engine, 7);
+    expect(engine.getSnapshot()).toMatchObject({
+      defeatedEnemies: 1, leakedEnemies: 1, defeatedOrLeakedEnemies: 2, remainingPendingSpawns: 1,
+    });
+
+    engine.forceVictoryTest();
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: 'victory', defeatedEnemies: 1, leakedEnemies: 1, defeatedOrLeakedEnemies: 3,
+    });
+
+    engine.reset();
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: 'playing', defeatedEnemies: 0, leakedEnemies: 0, defeatedOrLeakedEnemies: 0,
+    });
+  });
+
+  it('keeps capped wave modifiers on wave two and three enemies through stat refreshes', () => {
+    const engine = new BattleEngine(createAnnihilationStage(), []);
+    const base = ENEMY_MAP['enemy-gingerbread'];
+    const expectedStats = [
+      [1, base.maxHp, base.atk, base.def, base.moveSpeed],
+      [2, Math.round(base.maxHp * 1.5), Math.round(base.atk * 1.25), Math.round(base.def * 1.25), 0.78],
+      [3, Math.round(base.maxHp * 1.75), Math.round(base.atk * 1.5), Math.round(base.def * 1.5), 0.91],
+    ];
+
+    advanceEngine(engine, 2.05);
+    for (let i = 0; i < 2; i++) {
+      const stats = engine.getSnapshot().enemies.map((enemy) => [
+        enemy.waveIndex,
+        enemy.maxHp,
+        enemy.computedStats.atk.final,
+        enemy.computedStats.def.final,
+        enemy.computedStats.moveSpeed.final,
+      ]);
+      expect(stats).toEqual(expectedStats);
+      advanceEngine(engine, 0.5);
+    }
+  });
+
+  it('schedules every finite wave and wins only after clearing the final wave', () => {
+    const stage = createAnnihilationStage({
+      waveTemplates: [
+        {
+          waveLabel: 'Boss wave',
+          entries: [{ enemyId: 'enemy-gingerbread', routeId: 'r-main', delaySec: 0, count: 2, interval: 1 }],
+          bossEveryNWaves: 2,
+          bossEnemyId: 'enemy-boss',
+          bossRouteId: 'r-main',
+        },
+        {
+          waveLabel: 'Final wave',
+          entries: [{ enemyId: 'enemy-knight', routeId: 'r-main', delaySec: 0.5, count: 1, interval: 0 }],
+        },
+      ],
+    });
+    const engine = new BattleEngine(stage, []);
+
+    expect(engine.getSnapshot()).toMatchObject({
+      currentWave: 1, maxWaves: 3, isEndless: false, totalEnemies: 5, remainingPendingSpawns: 5,
+    });
+    advanceEngine(engine, 0.5);
+    engine.clearAllActiveEnemies();
+    expect(engine.getSnapshot().phase).toBe('playing');
+
+    advanceEngine(engine, 5);
+    expect(engine.getSnapshot().enemies.map((enemy) => [enemy.def.id, enemy.waveIndex])).toEqual([
+      ['enemy-gingerbread', 2],
+      ['enemy-gingerbread', 2],
+      ['enemy-boss', 2],
+    ]);
+    engine.clearAllActiveEnemies();
+    expect(engine.getSnapshot()).toMatchObject({ phase: 'playing', currentWave: 2, remainingPendingSpawns: 1 });
+
+    advanceEngine(engine, 1.1);
+    expect(engine.getSnapshot().enemies.map((enemy) => [enemy.def.id, enemy.waveIndex])).toEqual([
+      ['enemy-knight', 3],
+    ]);
+    engine.clearAllActiveEnemies();
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: 'victory', currentWave: 3, maxWaves: 3, defeatedEnemies: 5, remainingPendingSpawns: 0,
+    });
+  });
+
+  it('queues and accelerates escalating endless waves until the Blue Gate falls', () => {
+    const stage = createAnnihilationStage({ mode: 'endless' });
+    const engine = new BattleEngine({ ...stage, initialLife: 1 }, []);
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: 'playing', currentWave: 1, maxWaves: null, isEndless: true, remainingPendingSpawns: 2,
+    });
+
+    engine.step(0.05);
+    engine.clearAllActiveEnemies();
+    expect(engine.getSnapshot()).toMatchObject({ phase: 'playing', currentWave: 1, defeatedEnemies: 1 });
+    expect(engine.getSnapshot().upcomingWaves[0].nextSpawnInSec).toBeCloseTo(0.95);
+
+    expect(engine.triggerNextWaveNow()).toBe(true);
+    engine.step(0.05);
+    const waveTwo = engine.getSnapshot();
+    expect(waveTwo).toMatchObject({ phase: 'playing', currentWave: 2, remainingPendingSpawns: 1 });
+    expect(waveTwo.upcomingWaves[0].nextSpawnInSec).toBeCloseTo(1);
+    engine.clearAllActiveEnemies();
+    expect(engine.getSnapshot().phase).toBe('playing');
+
+    expect(engine.triggerNextWaveNow()).toBe(true);
+    engine.step(0.05);
+    const waveThree = engine.getSnapshot();
+    expect(waveThree).toMatchObject({ phase: 'playing', currentWave: 3, remainingPendingSpawns: 1 });
+    expect(waveThree.enemies[0].maxHp).toBeGreaterThan(waveTwo.enemies[0].maxHp);
+    expect(waveThree.enemies[0].computedStats.atk.final).toBeGreaterThan(waveTwo.enemies[0].computedStats.atk.final);
+    expect(waveThree.upcomingWaves[0].nextSpawnInSec).toBeCloseTo(1);
+
+    advanceEngine(engine, 10);
+    expect(engine.getSnapshot()).toMatchObject({ phase: 'defeat', life: 0, defeatedEnemies: 2, leakedEnemies: 1 });
+
+    engine.reset();
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: 'playing', currentWave: 1, totalEnemies: 2, defeatedEnemies: 0, leakedEnemies: 0,
+    });
+  });
+
   it('regenerates DP up to maxCost, refunds 50% on retreat, and enforces redeploy cooldown', () => {
     const stage = createCustomStage({ initialCost: 15, maxCost: 30, costRegenPerSec: 2 });
     const engine = new BattleEngine(stage, ['op-croissant']);
