@@ -551,6 +551,61 @@ export interface StageChallengeModifier {
   extraSpawns?: SpawnWaveItem[];
 }
 
+export type AnnihilationResourceFocus = 'currency' | 'exp' | 'skill' | 'module';
+
+export interface AnnihilationWaveEscalation {
+  hpPctPerWave: number;
+  atkPctPerWave: number;
+  defPctPerWave: number;
+  moveSpeedPctPerWave?: number;
+  maxScale?: number;
+}
+
+export interface AnnihilationWaveEntry {
+  enemyId: string;
+  routeId: string;
+  delaySec: number;
+  count: number;
+  interval: number;
+}
+
+export interface AnnihilationWaveTemplate {
+  waveLabel: string;
+  entries: AnnihilationWaveEntry[];
+  /** Injects an optional boss/elite enemy every N waves */
+  bossEveryNWaves?: number;
+  bossEnemyId?: string;
+  bossRouteId?: string;
+}
+
+export interface AnnihilationRewardTier {
+  minKills: number;
+  label: string;
+  tokens: number;
+  materials?: Record<string, number>;
+}
+
+export interface AnnihilationStageRule {
+  difficultyTier: 1 | 2 | 3;
+  difficultyLabel: string;
+  resourceFocus: AnnihilationResourceFocus[];
+  mode: 'multi_wave' | 'endless';
+  /** Preset extreme wave target for multi_wave mode */
+  maxWaves?: number;
+  wavePrepIntervalSec: number;
+  escalation: AnnihilationWaveEscalation;
+  waveTemplates: AnnihilationWaveTemplate[];
+  killRewardTiers: AnnihilationRewardTier[];
+  killCap?: number;
+}
+
+export interface AnnihilationStageRecord {
+  bestKills: number;
+  bestWave: number;
+  runs: number;
+  clears: number;
+}
+
 export interface StageDef {
   id: string;
   code: string;
@@ -576,6 +631,8 @@ export interface StageDef {
   repeatRewards?: StageRepeatReward;
   /** Optional Challenge Mode affix overlay applied when playing challenge difficulty */
   challengeRule?: StageChallengeModifier;
+  /** Optional multi-wave / endless annihilation farming configuration (Module C-2) */
+  annihilationRule?: AnnihilationStageRule;
   cols: number;
   rows: number;
   initialCost: number;
