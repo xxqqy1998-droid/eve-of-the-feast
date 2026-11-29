@@ -36,7 +36,7 @@ import {
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
 import { OPERATOR_MAP } from '../data/operators';
-import { calculateClearStars } from '../data/saveStore';
+import { calculateClearStars, resolveAnnihilationTierSummary } from '../data/saveStore';
 import type { Direction, StageDef, VoiceLanguage } from '../data/types';
 import {
   BOARD_PAD_X,
@@ -52,12 +52,33 @@ import { OperatorPortrait } from './OperatorPortrait';
 import { getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
 
+export interface StageBattleEndOutcome {
+  stageId: string;
+  phase: 'victory' | 'defeat';
+  stars: number;
+  defeatedEnemies: number;
+  leakedEnemies: number;
+  currentWave: number;
+}
+
+export interface AnnihilationBattleRewardInfo {
+  defeatedEnemies: number;
+  leakedEnemies: number;
+  reachedWave: number;
+  reachedTierLabel?: string;
+  nextTierMinKills?: number;
+  bestKills: number;
+  bestWave: number;
+  isNewRecord: boolean;
+}
+
 export interface StageVictoryRewardSummary {
   firstClear: boolean;
   gainedTokens: number;
   gainedTickets: number;
   unlockedOperatorId?: string;
   gainedMaterials: Record<string, number>;
+  annihilation?: AnnihilationBattleRewardInfo;
 }
 
 interface BattleViewProps {
@@ -81,6 +102,7 @@ interface BattleViewProps {
   onResetKeybindings?: () => void;
   onExit?: () => void;
   onVictory?: (stageId: string, stars: number) => void;
+  onBattleEnd?: (outcome: StageBattleEndOutcome) => void;
 }
 
 function computeDirectionFromDelta(dx: number, dy: number): Direction {
@@ -157,12 +179,14 @@ export function BattleView({
   onResetKeybindings,
   onExit,
   onVictory,
+  onBattleEnd,
 }: BattleViewProps) {
   const [engine] = useState(
     () => new BattleEngine(stage, squadMembers && squadMembers.length > 0 ? squadMembers : squadIds),
   );
   const engineRef = useRef<BattleEngine>(engine);
   const victoryReportedRef = useRef(false);
+  const battleEndReportedRef = useRef(false);
   const defeatSoundPlayedRef = useRef(false);
   const [leakFlash, setLeakFlash] = useState(false);
   const leakTimeoutRef = useRef<number | null>(null);
@@ -752,6 +776,7 @@ export function BattleView({
 
   const handleRestart = () => {
     victoryReportedRef.current = false;
+    battleEndReportedRef.current = false;
     defeatSoundPlayedRef.current = false;
     setLeakFlash(false);
     engineRef.current?.reset();
@@ -792,6 +817,10 @@ export function BattleView({
   });
 
   useEffect(() => {
+    if (snapshot.phase === 'playing') return;
+    const stars =
+      snapshot.phase === 'victory' ? calculateClearStars(snapshot.life, snapshot.maxLife) : 0;
+
     if (snapshot.phase === 'victory' && !victoryReportedRef.current) {
       victoryReportedRef.current = true;
       soundManager.playVictory();
@@ -805,13 +834,35 @@ export function BattleView({
           victorySpeaker.voiceLines.victory,
         );
       }
-      const stars = calculateClearStars(snapshot.life, snapshot.maxLife);
       onVictory?.(stage.id, stars);
     } else if (snapshot.phase === 'defeat' && !defeatSoundPlayedRef.current) {
       defeatSoundPlayedRef.current = true;
       soundManager.playDefeat();
     }
-  }, [snapshot.phase, snapshot.life, snapshot.maxLife, stage.id, squadIds, onVictory]);
+
+    if (!battleEndReportedRef.current) {
+      battleEndReportedRef.current = true;
+      onBattleEnd?.({
+        stageId: stage.id,
+        phase: snapshot.phase,
+        stars,
+        defeatedEnemies: snapshot.defeatedEnemies,
+        leakedEnemies: snapshot.leakedEnemies,
+        currentWave: snapshot.currentWave,
+      });
+    }
+  }, [
+    snapshot.phase,
+    snapshot.life,
+    snapshot.maxLife,
+    snapshot.defeatedEnemies,
+    snapshot.leakedEnemies,
+    snapshot.currentWave,
+    stage.id,
+    squadIds,
+    onVictory,
+    onBattleEnd,
+  ]);
 
   const lockedOpDef = deployPreview?.lockedTile
     ? OPERATOR_MAP[deployPreview.operatorId]
@@ -894,14 +945,41 @@ export function BattleView({
           <div className="flex items-center gap-2 px-3.5 py-1">
             <img
               src={UI_ICONS.hudWaveCrest}
-              alt="敌方波次"
+              alt={stage.stageKind === 'endless' ? '剿灭进度' : '敌方波次'}
               className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
               draggable={false}
             />
-            <span className="text-xs font-bold text-[#785A43]">敌方波次</span>
-            <span className="tabular-nums text-sm font-black text-[#78350F]">
-              {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
-            </span>
+            {stage.stageKind === 'endless' ? (
+              <>
+                <span className="text-xs font-bold text-[#785A43]">
+                  第 {snapshot.currentWave}
+                  {snapshot.maxWaves ? `/${snapshot.maxWaves}` : ''} 波
+                </span>
+                <span className="tabular-nums text-sm font-black text-[#78350F]">
+                  剿灭 {snapshot.defeatedEnemies}
+                </span>
+                {stage.annihilationRule && (() => {
+                  const summary = resolveAnnihilationTierSummary(
+                    stage.annihilationRule,
+                    snapshot.defeatedEnemies,
+                  );
+                  return (
+                    <span className="hidden rounded-full border border-[#F59E0B]/45 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E] sm:inline">
+                      {summary.nextTier
+                        ? `距 ${summary.nextTier.minKills} 杀差 ${summary.nextTier.minKills - snapshot.defeatedEnemies}`
+                        : '已达满档赏格'}
+                    </span>
+                  );
+                })()}
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-bold text-[#785A43]">敌方波次</span>
+                <span className="tabular-nums text-sm font-black text-[#78350F]">
+                  {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 rounded-r-xl px-3.5 py-1">
@@ -1966,74 +2044,122 @@ export function BattleView({
                   />
                 </div>
               )}
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] px-3 py-1 text-xs font-extrabold text-[#92400E]">
-                <Shield className="h-3.5 w-3.5" />
-                {snapshot.phase === 'victory' ? '守店大成功' : '甜品屋失守了'}
-              </div>
-              {snapshot.phase === 'victory' && (
-                <div className="my-2 flex items-center justify-center gap-2">
-                  {[1, 2, 3].map((idx) => {
-                    const earned = idx <= calculateClearStars(snapshot.life, snapshot.maxLife);
-                    return (
-                      <Star
-                        key={idx}
-                        className={`h-8 w-8 transition-transform ${
-                          earned
-                            ? 'scale-105 fill-[#FACC15] text-[#D97706] drop-shadow-xs'
-                            : 'fill-[#EFE2D2] text-[#D6BFA8]'
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-              <h2 className="mb-1 text-2xl font-black text-[#4A3728]">
-                {snapshot.phase === 'victory' ? '甜品屋守住啦！' : '差一点点喵...'}
-              </h2>
-              <p className="mb-3 text-xs font-medium text-[#8C6D56]">
-                {snapshot.phase === 'victory'
-                  ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
-                  : '重新调整一下高台与前厅侍者站位试试看吧~'}
-              </p>
-              {snapshot.phase === 'victory' && victoryRewards && (
-                <div className="mb-3 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE]/90 p-3 text-left">
-                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-[#9A5B25]">
-                    <span>{victoryRewards.firstClear ? '首次通关奖赏' : '重复作战掉落'}</span>
-                    {victoryRewards.unlockedOperatorId && (
-                      <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] text-[#15803D]">
-                        新伙伴入队：{OPERATOR_MAP[victoryRewards.unlockedOperatorId]?.name ?? victoryRewards.unlockedOperatorId}
-                      </span>
+              {(() => {
+                const isEndlessStage = stage.stageKind === 'endless';
+                const annihInfo = victoryRewards?.annihilation;
+                const badgeText = isEndlessStage
+                  ? snapshot.phase === 'victory'
+                    ? '剿灭极限通关'
+                    : '剿灭作战结算'
+                  : snapshot.phase === 'victory'
+                    ? '守店大成功'
+                    : '甜品屋失守了';
+                const titleText = isEndlessStage
+                  ? snapshot.phase === 'victory'
+                    ? '极限波次守住了！'
+                    : '防线终幕 · 战果已结算'
+                  : snapshot.phase === 'victory'
+                    ? '甜品屋守住啦！'
+                    : '差一点点喵...';
+                const subtitleText = isEndlessStage
+                  ? `坚持至第 ${annihInfo?.reachedWave ?? snapshot.currentWave} 波 · 真实剿灭 ${
+                      annihInfo?.defeatedEnemies ?? snapshot.defeatedEnemies
+                    } 敌 · 漏怪 ${annihInfo?.leakedEnemies ?? snapshot.leakedEnemies} 只（不计入赏格）`
+                  : snapshot.phase === 'victory'
+                    ? `剩余防线生命 ${snapshot.life}/${snapshot.maxLife} · 击退全部敌人`
+                    : '重新调整一下高台与前厅侍者站位试试看吧~';
+                const showRewardBox = Boolean(
+                  victoryRewards && (snapshot.phase === 'victory' || isEndlessStage),
+                );
+                const hasRewardItems =
+                  Boolean(victoryRewards) &&
+                  ((victoryRewards?.gainedTokens ?? 0) > 0 ||
+                    (victoryRewards?.gainedTickets ?? 0) > 0 ||
+                    Object.keys(victoryRewards?.gainedMaterials ?? {}).length > 0);
+                return (
+                  <>
+                    <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#FEF08A] px-3 py-1 text-xs font-extrabold text-[#92400E]">
+                      <Shield className="h-3.5 w-3.5" />
+                      {badgeText}
+                    </div>
+                    {snapshot.phase === 'victory' && !isEndlessStage && (
+                      <div className="my-2 flex items-center justify-center gap-2">
+                        {[1, 2, 3].map((idx) => {
+                          const earned = idx <= calculateClearStars(snapshot.life, snapshot.maxLife);
+                          return (
+                            <Star
+                              key={idx}
+                              className={`h-8 w-8 transition-transform ${
+                                earned
+                                  ? 'scale-105 fill-[#FACC15] text-[#D97706] drop-shadow-xs'
+                                  : 'fill-[#EFE2D2] text-[#D6BFA8]'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
                     )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[#4A3728]">
-                    {victoryRewards.gainedTokens > 0 && (
-                      <span className="flex items-center gap-1 rounded-xl border border-[#F59E0B]/60 bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
-                        <img src={UI_MATERIAL_ICONS['progression-token']} alt="" className="h-4 w-4 object-contain" />
-                        +{victoryRewards.gainedTokens} 代币
-                      </span>
-                    )}
-                    {victoryRewards.gainedTickets > 0 && (
-                      <span className="rounded-xl border border-[#38BDF8] bg-[#E0F2FE] px-2 py-0.5 text-[#0369A1]">
-                        +{victoryRewards.gainedTickets} 卡池解锁券
-                      </span>
-                    )}
-                    {Object.entries(victoryRewards.gainedMaterials).map(([matId, count]) => {
-                      const mat = getMaterial(matId);
-                      return (
-                        <span
-                          key={matId}
-                          className="flex items-center gap-1 rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-2 py-0.5 text-[#5C3D2E]"
-                        >
-                          {UI_MATERIAL_ICONS[matId] && (
-                            <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-4 w-4 object-contain" />
+                    <h2 className="mb-1 text-2xl font-black text-[#4A3728]">{titleText}</h2>
+                    <p className="mb-3 text-xs font-medium text-[#8C6D56]">{subtitleText}</p>
+                    {showRewardBox && victoryRewards && (
+                      <div className="mb-3 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE]/90 p-3 text-left">
+                        <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black text-[#9A5B25]">
+                          <span>
+                            {isEndlessStage
+                              ? `赏格档位：${annihInfo?.reachedTierLabel ?? '未达首档赏格'}`
+                              : victoryRewards.firstClear
+                                ? '首次通关奖赏'
+                                : '重复作战掉落'}
+                          </span>
+                          {isEndlessStage && annihInfo?.isNewRecord && (
+                            <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] text-[#15803D]">
+                              新纪录 · 最佳 {annihInfo.bestKills} 杀
+                            </span>
                           )}
-                          <span>{mat?.name ?? matId} ×{count}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                          {victoryRewards.unlockedOperatorId && (
+                            <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] text-[#15803D]">
+                              新伙伴入队：{OPERATOR_MAP[victoryRewards.unlockedOperatorId]?.name ?? victoryRewards.unlockedOperatorId}
+                            </span>
+                          )}
+                        </div>
+                        {hasRewardItems ? (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[#4A3728]">
+                            {victoryRewards.gainedTokens > 0 && (
+                              <span className="flex items-center gap-1 rounded-xl border border-[#F59E0B]/60 bg-[#FEF3C7] px-2 py-0.5 text-[#92400E]">
+                                <img src={UI_MATERIAL_ICONS['progression-token']} alt="" className="h-4 w-4 object-contain" />
+                                +{victoryRewards.gainedTokens} 代币
+                              </span>
+                            )}
+                            {victoryRewards.gainedTickets > 0 && (
+                              <span className="rounded-xl border border-[#38BDF8] bg-[#E0F2FE] px-2 py-0.5 text-[#0369A1]">
+                                +{victoryRewards.gainedTickets} 卡池解锁券
+                              </span>
+                            )}
+                            {Object.entries(victoryRewards.gainedMaterials).map(([matId, count]) => {
+                              const mat = getMaterial(matId);
+                              return (
+                                <span
+                                  key={matId}
+                                  className="flex items-center gap-1 rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-2 py-0.5 text-[#5C3D2E]"
+                                >
+                                  {UI_MATERIAL_ICONS[matId] && (
+                                    <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-4 w-4 object-contain" />
+                                  )}
+                                  <span>{mat?.name ?? matId} ×{count}</span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] font-semibold text-[#8C6D56]">
+                            本次击杀数未达到最低赏格门槛，再调整防线多坚持几波试试看喵~
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
               <div className="mb-4 flex justify-center">
                 <img
                   src={UI_DECORS.creamDivider}
@@ -2111,7 +2237,7 @@ export function BattleView({
             <span className="tabular-nums text-4xl font-black leading-none tracking-tight text-[#78350F] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
               {Math.floor(snapshot.cost)}
             </span>
-            <span className="text-[10px] font-extrabold text-[#B45309]">/ 99</span>
+            <span className="text-[10px] font-extrabold text-[#B45309]">/ {snapshot.maxCost}</span>
           </div>
 
           <div className="space-y-1">

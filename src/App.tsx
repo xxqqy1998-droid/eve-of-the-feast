@@ -13,6 +13,7 @@ import {
 import { OPERATOR_MAP, OPERATORS } from './data/operators';
 import { buildBattleSquadMember, createDefaultOperatorGrowth } from './data/progression';
 import {
+  applyAnnihilationRewards,
   applyStageRewards,
   clearSaveData,
   deleteCustomStageSave,
@@ -25,7 +26,11 @@ import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOn
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
-import { BattleView, type StageVictoryRewardSummary } from './ui/BattleView';
+import {
+  BattleView,
+  type StageBattleEndOutcome,
+  type StageVictoryRewardSummary,
+} from './ui/BattleView';
 import { HomeView } from './ui/HomeView';
 import { OperatorRosterView } from './ui/OperatorRosterView';
 import { RigLabView } from './ui/RigLabView';
@@ -73,7 +78,12 @@ export function App() {
     } else if (screen === 'battle') {
       const hasBoss =
         Boolean(activeStage.isBossStage) ||
-        activeStage.spawns.some((s) => s.enemyId.includes('boss'));
+        activeStage.spawns.some((s) => s.enemyId.includes('boss')) ||
+        Boolean(
+          activeStage.annihilationRule?.waveTemplates.some((tpl) =>
+            tpl.bossEnemyId?.includes('boss'),
+          ),
+        );
       soundManager.setBgmScene(hasBoss ? 'boss' : 'battle');
     } else {
       soundManager.setBgmScene('stages');
@@ -211,6 +221,41 @@ export function App() {
     [activeStage],
   );
 
+  const handleBattleEnd = useCallback(
+    (outcome: StageBattleEndOutcome) => {
+      if (activeStage.stageKind === 'endless') {
+        const res = applyAnnihilationRewards(activeStage, {
+          phase: outcome.phase,
+          defeatedEnemies: outcome.defeatedEnemies,
+          leakedEnemies: outcome.leakedEnemies,
+          reachedWave: outcome.currentWave,
+        });
+        setSaveData(res.save);
+        setBattleRewards({
+          firstClear: false,
+          gainedTokens: res.gainedTokens,
+          gainedTickets: 0,
+          gainedMaterials: res.gainedMaterials,
+          annihilation: {
+            defeatedEnemies: outcome.defeatedEnemies,
+            leakedEnemies: outcome.leakedEnemies,
+            reachedWave: outcome.currentWave,
+            reachedTierLabel: res.reachedTier?.label,
+            nextTierMinKills: res.nextTier?.minKills,
+            bestKills: res.bestKills,
+            bestWave: res.bestWave,
+            isNewRecord: res.isNewRecord,
+          },
+        });
+        return;
+      }
+      if (outcome.phase === 'victory') {
+        handleVictory(outcome.stageId, outcome.stars);
+      }
+    },
+    [activeStage, handleVictory],
+  );
+
   const handleSaveCustomStage = useCallback((stage: StageDef) => {
     setSaveData(upsertCustomStageSave(stage));
   }, []);
@@ -341,7 +386,7 @@ export function App() {
           onChangeKeybindings={handleChangeKeybindings}
           onResetKeybindings={handleResetKeybindings}
           onExit={() => setScreen(battleReturnScreen)}
-          onVictory={handleVictory}
+          onBattleEnd={handleBattleEnd}
         />
         {activePostScriptId && THEATER_SCRIPT_MAP[activePostScriptId] && (
           <TheaterDialogPlayer
