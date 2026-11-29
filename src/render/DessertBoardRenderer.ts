@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { preloadBattleRigs } from '../assets/characterAssets';
+import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles } from '../core/gridUtils';
@@ -133,7 +134,7 @@ export class DessertBoardRenderer {
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
     const initialResolution = this.computeTargetResolution(containerEl.clientWidth);
-    const [, rigBundles] = await Promise.all([
+    const [, rigBundles, tileTextures] = await Promise.all([
       this.app.init({
         width,
         height,
@@ -142,7 +143,12 @@ export class DessertBoardRenderer {
         resolution: initialResolution,
         autoDensity: true,
       }),
-      preloadBattleRigs(this.assetScope, this.squadIds),
+      preloadBattleRigs(this.assetScope, this.squadIds).catch((error: unknown) => {
+        // Leaving the scene cancels pending asset leases.
+        if (!this.destroyed) throw error;
+        return {};
+      }),
+      loadMapTileTextures(this.assetScope),
     ]);
 
     if (this.destroyed) {
@@ -184,7 +190,7 @@ export class DessertBoardRenderer {
     this.highlightLayer.addChild(this.highlightGraphics);
     this.overlayLayer.addChild(this.previewGraphics);
 
-    this.drawStaticBoard();
+    this.drawStaticBoard(tileTextures);
     this.initialized = true;
     this.syncDisplayResolution(containerEl.clientWidth);
   }
@@ -265,7 +271,7 @@ export class DessertBoardRenderer {
     };
   }
 
-  private drawStaticBoard(): void {
+  private drawStaticBoard(tileTextures: MapTileTextures): void {
     this.mapLayer.removeChildren();
     const g = new Graphics();
 
@@ -285,7 +291,7 @@ export class DessertBoardRenderer {
 
         if (tile === 'wall') {
           g.roundRect(px, py, size, size, 14)
-            .fill({ color: 0xead7c3 })
+            .fill({ color: 0xead7c3, texture: tileTextures.wall, textureSpace: 'local' })
             .stroke({ width: 2, color: 0xd6bfa8 });
           // Tiny cocoa sprinkles
           g.circle(px + 18, py + 18, 3).fill({ color: 0xd5b89e });
@@ -294,25 +300,25 @@ export class DessertBoardRenderer {
           // Cream puff road tile
           g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xe3c7a7 });
           g.roundRect(px, py, size, size - 4, 14)
-            .fill({ color: 0xfffaf2 })
+            .fill({ color: 0xfffaf2, texture: tileTextures.ground, textureSpace: 'local' })
             .stroke({ width: 2.5, color: 0xe6cdb2 });
           g.circle(px + size / 2, py + size / 2 - 2, 4).fill({ color: 0xf3e1cc });
         } else if (tile === 'no_deploy_ground') {
           // Stone wafer path (passable by enemies, non-deployable for operators/crates)
-          g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xc2b09c });
+          g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xc5b2c9 });
           g.roundRect(px, py, size, size - 4, 14)
-            .fill({ color: 0xe3d7c8 })
-            .stroke({ width: 2, color: 0xb09a82 });
+            .fill({ color: 0xe9dcea, texture: tileTextures.no_deploy_ground, textureSpace: 'local' })
+            .stroke({ width: 2, color: 0xad96b5 });
           g.moveTo(px + 18, py + 16)
             .lineTo(px + size - 18, py + size - 20)
             .moveTo(px + size - 18, py + 16)
             .lineTo(px + 18, py + size - 20)
-            .stroke({ width: 2, color: 0x9c826c, alpha: 0.48 });
+            .stroke({ width: 2, color: 0x816687, alpha: 0.65 });
         } else if (tile === 'high') {
           // Crispy waffle biscuit high ground (visually elevated)
           g.roundRect(px, py + 3, size, size - 1, 14).fill({ color: 0xc2834f });
           g.roundRect(px, py - 5, size, size - 3, 14)
-            .fill({ color: 0xf9dfb8 })
+            .fill({ color: 0xf9dfb8, texture: tileTextures.high, textureSpace: 'local' })
             .stroke({ width: 2.5, color: 0xd49661 });
           // Waffle grid accent
           g.roundRect(px + 10, py + 5, size - 20, size - 24, 8).stroke({

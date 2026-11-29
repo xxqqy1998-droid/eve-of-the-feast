@@ -1,0 +1,8 @@
+Greyscale Cartoon Textures by OzMaister
+https://ozmaister.itch.io/greyscale-cartoon-textures
+
+Published by the author as CC0 / Public Domain.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Included here: fabric, marble, plaster_wall and stone_patio.
+The original greyscale JPEGs were converted to WebP. Colors are applied in the battle renderer.
