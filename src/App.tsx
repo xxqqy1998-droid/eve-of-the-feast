@@ -23,11 +23,16 @@ import {
   applyStageRewards,
   clearSaveData,
   deleteCustomStageSave,
+  exportSaveJson,
+  hydrateDesktopSave,
+  importSaveJson,
+  loadDesktopLocalMods,
   loadSaveData,
   upsertCustomStageSave,
   writeSaveData,
   type GameSaveData,
 } from './data/saveStore';
+import { fileSystemAdapter, storageAdapter } from './platform/desktopBridge';
 import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from './data/stages';
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
@@ -98,6 +103,67 @@ export function App() {
   useEffect(() => {
     soundManager.setVoiceLanguage(saveData.voiceLanguage);
   }, [saveData.voiceLanguage]);
+
+  useEffect(() => {
+    let cancelled = false;
+    hydrateDesktopSave()
+      .then((restored) => {
+        if (cancelled || !restored) return;
+        setSaveData((prev) => {
+          const previousTime = prev.lastSavedAt ?? 0;
+          const restoredTime = restored.lastSavedAt ?? 0;
+          return restoredTime >= previousTime ? restored : prev;
+        });
+      })
+      .catch(() => {
+        // Desktop hydration is best-effort; localStorage remains usable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!fileSystemAdapter.isDesktop) return;
+    let cancelled = false;
+    loadDesktopLocalMods()
+      .then((packages) => {
+        if (cancelled || packages.length === 0) return;
+        setSaveData((prev) => {
+          const installedMods = [...prev.installedMods];
+          let changed = false;
+          for (const pkg of packages) {
+            const index = installedMods.findIndex((mod) => mod.pkg.manifest.id === pkg.manifest.id);
+            if (index >= 0) {
+              const existing = installedMods[index];
+              installedMods[index] = {
+                ...existing,
+                pkg,
+                source: 'directory',
+              };
+            } else {
+              installedMods.push({
+                pkg,
+                source: 'directory',
+                enabled: true,
+                installedAt: Date.now(),
+              });
+            }
+            changed = true;
+          }
+          if (!changed) return prev;
+          const updated = { ...prev, installedMods };
+          writeSaveData(updated);
+          return updated;
+        });
+      })
+      .catch(() => {
+        // Ignore unreadable local mods directories.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (screen === 'home') {
@@ -361,6 +427,35 @@ export function App() {
     handleChangeKeybindings({ ...DEFAULT_BATTLE_KEYBINDINGS });
   }, [handleChangeKeybindings]);
 
+  const handleExportSave = useCallback(() => {
+    try {
+      const blob = new Blob([exportSaveJson(saveData)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'eve-of-the-feast-save-v5.json';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      // Download can fail in restricted embeds; the save itself is untouched.
+    }
+  }, [saveData]);
+
+  const handleImportSaveJson = useCallback((jsonText: string) => {
+    const result = importSaveJson(jsonText);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    setSaveData(result.save);
+    setActiveSquadIds(result.save.lastSquadIds);
+    return {
+      ok: true,
+      message: `存档已恢复：v${result.sourceVersion} → v${result.save.saveVersion}，共 ${Object.keys(result.save.stageProgress).length} 关进度。`,
+    };
+  }, []);
+
   const renderStoryModals = () => (
     <>
       {pendingPreBattle &&
@@ -555,6 +650,9 @@ export function App() {
       onChangeKeybindings={handleChangeKeybindings}
       onResetKeybindings={handleResetKeybindings}
       onResetSave={handleResetSave}
+      onExportSave={handleExportSave}
+      onImportSaveJson={handleImportSaveJson}
+      isDesktopRuntime={storageAdapter.isDesktop}
     />
   );
 }

@@ -38,6 +38,9 @@ interface HomeViewProps {
   onChangeKeybindings: (next: BattleKeybindings) => void;
   onResetKeybindings: () => void;
   onResetSave: () => void;
+  onExportSave?: () => void;
+  onImportSaveJson?: (jsonText: string) => { ok: boolean; message: string };
+  isDesktopRuntime?: boolean;
 }
 
 const ASSISTANT_LINES: Record<string, string[]> = {
@@ -98,6 +101,9 @@ export function HomeView({
   onChangeKeybindings,
   onResetKeybindings,
   onResetSave,
+  onExportSave,
+  onImportSaveJson,
+  isDesktopRuntime = false,
 }: HomeViewProps) {
   const [lineIndex, setLineIndex] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -898,6 +904,9 @@ export function HomeView({
         onToggleBgmMute={onToggleBgmMute}
         voiceLanguage={saveData.voiceLanguage}
         onToggleVoiceLanguage={onToggleVoiceLanguage}
+        onExportSave={onExportSave}
+        onImportSaveJson={onImportSaveJson}
+        isDesktopRuntime={isDesktopRuntime}
       />
     </div>
   );

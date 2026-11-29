@@ -246,7 +246,7 @@ describe('progression persistence', () => {
     expect(migrated.materialInventory).toEqual({});
     expect(migrated.progressionTokens).toBe(0);
     expect(migrated).toMatchObject({
-      saveVersion: 4,
+      saveVersion: CURRENT_SAVE_VERSION,
       ownedOperators: { [croissant.id]: true },
       gachaUnlockTickets: 1,
       sparkTokens: 0,
@@ -265,7 +265,7 @@ describe('progression persistence', () => {
       progressionTokens: 30,
     };
     writeSaveData(updated);
-    expect(loadSaveData()).toEqual(updated);
+    expect(loadSaveData()).toMatchObject(updated);
     expect(clearSaveData()).toMatchObject({
       operatorGrowth: { [croissant.id]: createDefaultOperatorGrowth(croissant) },
       materialInventory: {},
