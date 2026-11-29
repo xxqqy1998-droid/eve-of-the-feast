@@ -19,21 +19,35 @@ import { getMaterial } from '../data/materials';
 import { OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { applyChallengeModifier } from '../data/stageEditor';
-import { SANDBOX_STAGES, STAGES, isStoryOnlyStage, resolveStoryOnlyScriptId } from '../data/stages';
+import {
+  ENDLESS_STAGES,
+  SANDBOX_STAGES,
+  STAGES,
+  isStoryOnlyStage,
+  resolveStoryOnlyScriptId,
+} from '../data/stages';
 import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
-import type { StageDef, TileType } from '../data/types';
+import type { AnnihilationResourceFocus, StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 import { OperatorAvatar } from './OperatorAvatar';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
 
-type StageCategoryTab = 'main' | 'trial' | 'sandbox' | 'custom';
+type StageCategoryTab = 'main' | 'endless' | 'trial' | 'sandbox' | 'custom';
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
   onBack: () => void;
   onStartBattle: (stage: StageDef, squadIds: string[]) => void;
   onOpenWorkbench?: () => void;
+  initialCategory?: StageCategoryTab;
 }
+
+const RESOURCE_FOCUS_LABELS: Record<AnnihilationResourceFocus, string> = {
+  currency: '甜点代币',
+  exp: '经验糖果',
+  skill: '技能书',
+  module: '模组方块',
+};
 
 const TILE_MINI_CLASS: Record<TileType, string> = {
   wall: 'bg-[#E6D1BC]',
@@ -84,8 +98,9 @@ export function StageSelectView({
   onBack,
   onStartBattle,
   onOpenWorkbench,
+  initialCategory = 'main',
 }: StageSelectViewProps) {
-  const [category, setCategory] = useState<StageCategoryTab>('main');
+  const [category, setCategory] = useState<StageCategoryTab>(initialCategory);
   const [selectedStageId, setSelectedStageId] = useState<string>(CHAPTER1_STAGES[0]?.id ?? STAGES[0].id);
   const [isChallengeMode, setIsChallengeMode] = useState(false);
   const [activeScriptId, setActiveScriptId] = useState<string | null>(null);
@@ -95,6 +110,7 @@ export function StageSelectView({
 
   const stageGroups: Record<StageCategoryTab, StageDef[]> = {
     main: CHAPTER1_STAGES,
+    endless: ENDLESS_STAGES,
     trial: CHAPTER1_TRIAL_STAGES,
     sandbox: SANDBOX_STAGES,
     custom: saveData.customStages,
@@ -104,7 +120,7 @@ export function StageSelectView({
     visibleStages.find((s) => s.id === selectedStageId) ?? visibleStages[0] ?? STAGES[0];
   const progress = saveData.stageProgress[selectedStage.id];
   const challengeCleared = Boolean(saveData.clearedChallengeIds[selectedStage.id]);
-  const hasChallenge = Boolean(selectedStage.challengeRule);
+  const hasChallenge = Boolean(selectedStage.challengeRule) && selectedStage.stageKind !== 'endless';
   const effectiveStage =
     isChallengeMode && hasChallenge ? applyChallengeModifier(selectedStage) : selectedStage;
   const isTrialStage = selectedStage.stageKind === 'trial';
@@ -129,11 +145,17 @@ export function StageSelectView({
     return selectableOperators.slice(0, 6).map((op) => op.id);
   }, [squadIds, selectableOperators]);
 
-  const stageEnemies = effectiveStage.spawns
-    .map((s) => s.enemyId)
-    .filter((id, index, arr) => arr.indexOf(id) === index)
-    .map((id) => ENEMY_MAP[id])
-    .filter(Boolean);
+  const stageEnemyIds: string[] = [];
+  const collectEnemyId = (enemyId: string) => {
+    if (!stageEnemyIds.includes(enemyId)) stageEnemyIds.push(enemyId);
+  };
+  effectiveStage.spawns.forEach((spawn) => collectEnemyId(spawn.enemyId));
+  effectiveStage.annihilationRule?.waveTemplates.forEach((template) => {
+    template.entries.forEach((entry) => collectEnemyId(entry.enemyId));
+    if (template.bossEnemyId) collectEnemyId(template.bossEnemyId);
+  });
+
+  const stageEnemies = stageEnemyIds.map((id) => ENEMY_MAP[id]).filter(Boolean);
 
   const toggleSquadMember = (opId: string) => {
     if (!isTrialStage && !saveData.ownedOperators[opId]) return;
@@ -173,6 +195,7 @@ export function StageSelectView({
           {(
             [
               { id: 'main', label: `第一章主线 (${CHAPTER1_STAGES.length})` },
+              { id: 'endless', label: `无尽剿灭 (${ENDLESS_STAGES.length})` },
               { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
               { id: 'sandbox', label: `机制沙盒 (${SANDBOX_STAGES.length})` },
               { id: 'custom', label: `工坊自制 (${saveData.customStages.length})` },
@@ -233,6 +256,7 @@ export function StageSelectView({
             const active = stage.id === selectedStage.id;
             const stProg = saveData.stageProgress[stage.id];
             const earnedStars = stProg?.stars ?? 0;
+            const annihilationRecord = saveData.annihilationRecords[stage.id];
 
             return (
               <button
@@ -271,18 +295,34 @@ export function StageSelectView({
                       </span>
                     )}
                   </span>
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3].map((i) => (
-                      <Star
-                        key={i}
-                        className={`h-4 w-4 ${
-                          i <= earnedStars
-                            ? 'fill-[#FACC15] text-[#D97706]'
-                            : 'fill-[#EFE2D2] text-[#D6BFA8]'
-                        }`}
-                      />
-                    ))}
-                  </div>
+                  {stage.annihilationRule ? (
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      <span className="rounded bg-[#EDE9FE] px-1.5 py-0.5 text-[9px] font-black text-[#5B21B6]">
+                        {stage.annihilationRule.difficultyLabel}
+                      </span>
+                      {stage.annihilationRule.resourceFocus.map((focus) => (
+                        <span
+                          key={focus}
+                          className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-black text-[#92400E]"
+                        >
+                          {RESOURCE_FOCUS_LABELS[focus]}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3].map((i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i <= earnedStars
+                              ? 'fill-[#FACC15] text-[#D97706]'
+                              : 'fill-[#EFE2D2] text-[#D6BFA8]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <div className="text-base font-black text-[#4A3728]">{stage.name}</div>
@@ -311,6 +351,18 @@ export function StageSelectView({
                     </>
                   )}
                 </div>
+                {stage.annihilationRule && (
+                  <div className="tabular-nums flex flex-wrap items-center gap-2 text-[10px] font-black">
+                    <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[#065F46]">
+                      {annihilationRecord
+                        ? `最高 ${annihilationRecord.bestKills} 杀 · 第 ${annihilationRecord.bestWave} 波`
+                        : '尚未出击'}
+                    </span>
+                    <span className="rounded bg-[#E0F2FE] px-1.5 py-0.5 text-[#0369A1]">
+                      部署上限 {stage.deploymentLimit ?? 8}
+                    </span>
+                  </div>
+                )}
               </button>
             );
           })
@@ -397,6 +449,77 @@ export function StageSelectView({
                         （禁用职业：{selectedStage.challengeRule.banRoles.map((r) => ROLE_SHORT_LABELS[r]).join('、')}）
                       </span>
                     )}
+                  </div>
+                )}
+
+                {selectedStage.annihilationRule && (
+                  <div className="mt-3 rounded-2xl border-2 border-[#C084FC] bg-[#FAF5FF]/95 p-3.5">
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <h3 className="mr-1 text-xs font-black text-[#5B21B6]">
+                        无尽剿灭规则与击杀赏格阶梯
+                      </h3>
+                      <span className="rounded-lg bg-[#F3E8FF] px-2 py-0.5 text-[10px] font-black text-[#6B21A8]">
+                        {selectedStage.annihilationRule.mode === 'multi_wave'
+                          ? `多波次极限 · 共 ${selectedStage.annihilationRule.maxWaves ?? '?'} 波`
+                          : '真无尽防线 · 波次持续强化'}
+                      </span>
+                      <span className="tabular-nums rounded-lg bg-[#E0F2FE] px-2 py-0.5 text-[10px] font-black text-[#0369A1]">
+                        部署上限 {selectedStage.deploymentLimit ?? 8} 人
+                      </span>
+                      {selectedStage.annihilationRule.resourceFocus.map((focus) => (
+                        <span
+                          key={focus}
+                          className="rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]"
+                        >
+                          {RESOURCE_FOCUS_LABELS[focus]}
+                        </span>
+                      ))}
+                      {saveData.annihilationRecords[selectedStage.id] && (
+                        <span className="tabular-nums rounded-lg bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-black text-[#065F46]">
+                          最佳纪录：{saveData.annihilationRecords[selectedStage.id].bestKills} 杀 / 第{' '}
+                          {saveData.annihilationRecords[selectedStage.id].bestWave} 波
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] font-semibold leading-relaxed text-[#6B4F3B]">
+                      蓝门失守或全波次守住后，严格按真实击杀数结算最高达成档位（漏怪不计）。
+                    </p>
+                    <div className="mt-2 space-y-1.5">
+                      {selectedStage.annihilationRule.killRewardTiers.map((tier) => (
+                        <div
+                          key={tier.minKills}
+                          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E9D5FF] bg-white/80 px-2 py-1.5 text-[10px] font-bold text-[#6B4F3B]"
+                        >
+                          <span className="font-black text-[#7E22CE]">≥ {tier.minKills} 杀</span>
+                          <span className="rounded bg-[#F3E8FF] px-1.5 py-0.5 text-[#6B21A8]">
+                            {tier.label}
+                          </span>
+                          <span className="flex items-center gap-1 rounded bg-[#FEF9C3] px-1.5 py-0.5 text-[#854D0E]">
+                            <img
+                              src={UI_MATERIAL_ICONS['progression-token']}
+                              alt=""
+                              className="h-3.5 w-3.5 object-contain"
+                            />
+                            +{tier.tokens} 代币
+                          </span>
+                          {Object.entries(tier.materials ?? {}).map(([matId, cnt]) => (
+                            <span
+                              key={matId}
+                              className="flex items-center gap-1 rounded border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5"
+                            >
+                              {UI_MATERIAL_ICONS[matId] && (
+                                <img
+                                  src={UI_MATERIAL_ICONS[matId]}
+                                  alt=""
+                                  className="h-3.5 w-3.5 object-contain"
+                                />
+                              )}
+                              {getMaterial(matId)?.name ?? matId} ×{cnt}
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
@@ -682,7 +805,11 @@ export function StageSelectView({
                 />
               )}
               <span>
-                {isStoryNode ? `观看剧情剧场 · ${effectiveStage.code}` : `开始作战 · ${effectiveStage.code}`}
+                {isStoryNode
+                  ? `观看剧情剧场 · ${effectiveStage.code}`
+                  : selectedStage.stageKind === 'endless'
+                    ? `开始剿灭作战 · ${effectiveStage.code}`
+                    : `开始作战 · ${effectiveStage.code}`}
               </span>
             </button>
           </div>

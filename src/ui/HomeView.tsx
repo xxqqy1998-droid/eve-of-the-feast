@@ -160,12 +160,14 @@ export function HomeView({
   const activeHomeEntry = homeEntries[safeLineIndex];
   const currentLine = activeHomeEntry.line.text;
 
-  const totalStarsEarned = STAGES.reduce(
+  const starStages = STAGES.filter((st) => st.stageKind !== 'endless');
+  const totalStarsEarned = starStages.reduce(
     (sum, st) => sum + (saveData.stageProgress[st.id]?.stars ?? 0),
     0,
   );
-  const totalStarsMax = STAGES.length * 3;
+  const totalStarsMax = starStages.length * 3;
   const starProgressPct = totalStarsMax > 0 ? Math.round((totalStarsEarned / totalStarsMax) * 100) : 0;
+  const clearedStarStages = starStages.filter((st) => Boolean(saveData.stageProgress[st.id])).length;
 
   const handleCycleAssistant = () => {
     const ownedPool = OPERATORS.filter((o) => saveData.ownedOperators[o.id]);
@@ -636,7 +638,7 @@ export function HomeView({
                 </div>
                 <h2 className="text-2xl font-black text-[#4A3728] drop-shadow-2xs">选择关卡出击</h2>
                 <p className="mt-1 text-xs font-semibold text-[#6B4F3B]">
-                  已开放 {STAGES.length} 张测试与试炼地图 · 内置沙盒调试盒
+                  已开放 {STAGES.length} 张战役、试炼与剿灭地图 · 内置沙盒调试盒
                 </p>
               </div>
 
@@ -798,7 +800,7 @@ export function HomeView({
               <div className="flex items-center justify-between text-[11px] font-bold text-[#6B4F3B]">
                 <span>干员阵容：{OPERATORS.length} 名全职业</span>
                 <span>
-                  战区进度：{Object.keys(saveData.stageProgress).length}/{STAGES.length} 关已破
+                  战区进度：{clearedStarStages}/{starStages.length} 关已破
                 </span>
               </div>
               <div className="mt-2 flex justify-center">
