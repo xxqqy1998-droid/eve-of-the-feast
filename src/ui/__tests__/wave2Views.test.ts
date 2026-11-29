@@ -424,7 +424,10 @@ describe('save storage fixture', () => {
     const legacyTheaterHtml = renderToStaticMarkup(
       createElement(TheaterDialogPlayer, {
         isOpen: true,
-        script: CHAPTER1_SCRIPTS.find((script) => script.id === 'ch1-1-2-before')!,
+        script: {
+          ...CHAPTER1_SCRIPTS[0],
+          lines: [{ ...CHAPTER1_SCRIPTS[0].lines[0], portraitId: 'croissant' }],
+        },
         onClose: noop,
       }),
     );

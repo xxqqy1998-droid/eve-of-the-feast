@@ -26,6 +26,10 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       outlineColor: '#451A03',
       cheekColor: '#FCA5A5',
       motif: 'can_biscuit',
+      expressionPortraitIds: {
+        focus: 'can_biscuit:expr_focus',
+        hurt: 'can_biscuit:expr_hurt',
+      },
     },
   },
   {
@@ -211,6 +215,12 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       cheekColor: '#BFDBFE',
       motif: 'boss_canele',
       portraitId: 'enemy-boss-canele',
+      expressionPortraitIds: {
+        normal: 'boss_canele:expr_normal',
+        focus: 'boss_canele:expr_focus',
+        hurt: 'boss_canele:expr_hurt',
+        surprised: 'boss_canele:expr_surprised',
+      },
     },
   },
 ];
