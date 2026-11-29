@@ -283,7 +283,9 @@ export interface CharacterVisualDef {
     | 'can_hotpot'
     | 'can_surstromming'
     | 'boss_ringpull'
-    | 'boss_canele';
+    | 'boss_canele'
+    | 'custom'
+    | (string & {});
   /** Lightweight square avatar thumbnail (<=128x128) including hair/headgear */
   avatarUrl?: string;
   /** Lazy-load identifier for default/E1 standing portrait */
@@ -402,6 +404,8 @@ export interface OperatorDef {
   /** Reserved VO slots for deploy / select / skills / victory / homeTap (Module F) */
   voiceLines?: Partial<Record<VoiceLineSlot, VoiceLineDef>>;
   visual: CharacterVisualDef;
+  /** Optional source tag ('builtin' | modId) for registry conflict & cleanup tracking */
+  source?: string;
 }
 
 export interface EnemyDef {
@@ -633,6 +637,8 @@ export interface StageDef {
   challengeRule?: StageChallengeModifier;
   /** Optional multi-wave / endless annihilation farming configuration (Module C-2) */
   annihilationRule?: AnnihilationStageRule;
+  /** Optional source tag ('builtin' | 'custom' | modId) */
+  source?: string;
   cols: number;
   rows: number;
   initialCost: number;

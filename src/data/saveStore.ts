@@ -6,6 +6,7 @@ import {
 } from './keybindings';
 import { OPERATOR_MAP, OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
+import type { InstalledModEntry } from './modTypes';
 import type {
   AnnihilationRewardTier,
   AnnihilationStageRecord,
@@ -45,6 +46,7 @@ export interface GameSaveData {
   customStages: StageDef[];
   clearedChallengeIds: Record<string, boolean>;
   annihilationRecords: Record<string, AnnihilationStageRecord>;
+  installedMods: InstalledModEntry[];
   lastSquadIds: string[];
   assistantOperatorId: string;
   homeWallpaperId: HomeWallpaperId;
@@ -76,6 +78,7 @@ function createDefaultSave(): GameSaveData {
     customStages: [],
     clearedChallengeIds: {},
     annihilationRecords: {},
+    installedMods: [],
     lastSquadIds: [...STARTER_IDS],
     assistantOperatorId: 'op-croissant',
     homeWallpaperId: DEFAULT_HOME_WALLPAPER_ID,
@@ -156,6 +159,23 @@ function isAnnihilationRecord(value: unknown): value is AnnihilationStageRecord 
     isQuantity(record.runs) && isQuantity(record.clears);
 }
 
+function isInstalledModEntry(value: unknown): value is InstalledModEntry {
+  const entry = readRecord(value);
+  const pkg = readRecord(entry.pkg);
+  const manifest = readRecord(pkg.manifest);
+  return (
+    typeof entry.enabled === 'boolean' &&
+    typeof entry.installedAt === 'number' &&
+    pkg.formatVersion === 1 &&
+    typeof manifest.id === 'string' &&
+    typeof manifest.name === 'string' &&
+    Array.isArray(pkg.operators) &&
+    Array.isArray(pkg.rigs) &&
+    Array.isArray(pkg.banners) &&
+    Array.isArray(pkg.stages)
+  );
+}
+
 export function loadSaveData(): GameSaveData {
   const defaults = createDefaultSave();
   try {
@@ -184,6 +204,9 @@ export function loadSaveData(): GameSaveData {
         ? parsed.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],
       clearedChallengeIds: readTypedRecord(parsed.clearedChallengeIds, isBoolean),
       annihilationRecords: readTypedRecord(parsed.annihilationRecords, isAnnihilationRecord),
+      installedMods: Array.isArray(parsed.installedMods)
+        ? parsed.installedMods.filter(isInstalledModEntry)
+        : [],
       lastSquadIds:
         Array.isArray(parsed.lastSquadIds) && parsed.lastSquadIds.length > 0
           ? parsed.lastSquadIds

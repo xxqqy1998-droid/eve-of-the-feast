@@ -120,6 +120,31 @@ export class ContentRegistry {
     return Array.from(this.entries[kind].values(), ({ definition }) => definition);
   }
 
+  unregisterBySource(source: string): number {
+    if (source === 'builtin') return 0;
+    let removed = 0;
+    for (const kind of Object.keys(this.entries) as ContentKind[]) {
+      for (const [id, entry] of this.entries[kind].entries()) {
+        if (entry.source === source) {
+          this.entries[kind].delete(id);
+          removed += 1;
+        }
+      }
+    }
+    return removed;
+  }
+
+  clearExternal(): void {
+    for (const kind of Object.keys(this.entries) as ContentKind[]) {
+      for (const [id, entry] of this.entries[kind].entries()) {
+        if (entry.source !== 'builtin') {
+          this.entries[kind].delete(id);
+        }
+      }
+    }
+    this.conflicts.length = 0;
+  }
+
   listConflicts(): ContentConflict[] {
     return this.conflicts.map((conflict) => ({ ...conflict }));
   }

@@ -17,6 +17,21 @@ export const RIG_DEF_REGISTRY: Record<string, RigCharacterDef> = {
   mint: MINT_RIG_DEF,
 };
 
+const BUILTIN_RIG_IDS = new Set(Object.keys(RIG_DEF_REGISTRY));
+
+export function registerRuntimeRigDef(rigId: string, rigDef: RigCharacterDef): void {
+  if (!rigId || BUILTIN_RIG_IDS.has(rigId)) return;
+  RIG_DEF_REGISTRY[rigId] = rigDef;
+}
+
+export function clearRuntimeRigDefs(): void {
+  for (const key of Object.keys(RIG_DEF_REGISTRY)) {
+    if (!BUILTIN_RIG_IDS.has(key)) {
+      delete RIG_DEF_REGISTRY[key];
+    }
+  }
+}
+
 /**
  * Resolves the skeletal rig definition for a given rigId,
  * falling back to CROISSANT_RIG_DEF when omitted or unknown.

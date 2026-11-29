@@ -1,3 +1,4 @@
+import { defaultContentRegistry } from '../data/contentRegistry';
 import { OPERATOR_MAP } from '../data/operators';
 import type { LoadedRigBundle } from '../render/rig/rigCutoutLoader';
 import type { AssetScope } from './AssetLifecycleManager';
@@ -73,6 +74,32 @@ const RIG_LOADERS: Record<string, RigBundleLoader> = {
   },
 };
 
+const BUILTIN_PORTRAIT_IDS = new Set(Object.keys(PORTRAIT_LOADERS));
+const BUILTIN_RIG_IDS = new Set(Object.keys(RIG_LOADERS));
+
+export function registerRuntimePortrait(portraitId: string, url: string): void {
+  if (!portraitId || !url || BUILTIN_PORTRAIT_IDS.has(portraitId)) return;
+  PORTRAIT_LOADERS[portraitId] = async () => url;
+}
+
+export function registerRuntimeRigLoader(rigId: string, loader: RigBundleLoader): void {
+  if (!rigId || BUILTIN_RIG_IDS.has(rigId)) return;
+  RIG_LOADERS[rigId] = loader;
+}
+
+export function getBuiltinRigLoader(rigId: string): RigBundleLoader | undefined {
+  return BUILTIN_RIG_IDS.has(rigId) ? RIG_LOADERS[rigId] : undefined;
+}
+
+export function clearRuntimeAssetLoaders(): void {
+  for (const id of Object.keys(PORTRAIT_LOADERS)) {
+    if (!BUILTIN_PORTRAIT_IDS.has(id)) delete PORTRAIT_LOADERS[id];
+  }
+  for (const id of Object.keys(RIG_LOADERS)) {
+    if (!BUILTIN_RIG_IDS.has(id)) delete RIG_LOADERS[id];
+  }
+}
+
 export function hasPortraitLoader(portraitId?: string): boolean {
   return Boolean(portraitId && PORTRAIT_LOADERS[portraitId]);
 }
@@ -121,7 +148,12 @@ export async function preloadBattleRigs(
   const neededRigIds = Array.from(
     new Set(
       squadIds
-        .map((opId) => OPERATOR_MAP[opId]?.visual.rigId)
+        .map((opId) => {
+          const def = Object.hasOwn(OPERATOR_MAP, opId)
+            ? OPERATOR_MAP[opId]
+            : defaultContentRegistry.getOperator(opId);
+          return def?.visual.rigId;
+        })
         .filter((rigId): rigId is string => Boolean(rigId && (loaderOverrides?.[rigId] ?? RIG_LOADERS[rigId]))),
     ),
   );
