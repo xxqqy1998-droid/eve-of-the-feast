@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { BattleEngine } from '../../core/BattleEngine';
 import { HookBus, type BeforeAttackHookContext, type KillHookContext } from '../../core/HookBus';
 import { RIG_DEF_REGISTRY } from '../../render/rig/rigRegistry';
 import { ARCHETYPE_MAP } from '../archetypes';
 import { defaultContentRegistry } from '../contentRegistry';
+import { rollGacha } from '../gacha';
+import { loadSaveData } from '../saveStore';
 import type { DessertModPackage, InstalledModEntry, ModRigConfig, SkillBlockRule, TalentBlockRule } from '../modTypes';
 import {
   buildModBattleHooks,
@@ -23,7 +26,7 @@ import {
   OFFICIAL_VFX_PRESETS,
 } from '../officialCreationKit';
 import { createEmptyStageTemplate } from '../stageEditor';
-import type { GachaBannerDef } from '../types';
+import type { GachaBannerDef, StageDef } from '../types';
 
 const MOD_ID = 'unit-test-mod';
 const OPERATOR_ID = 'op-unit-test-hero';
@@ -326,5 +329,64 @@ describe('mod runtime sync', () => {
     } as unknown as BeforeAttackHookContext;
     bus.emit('onBeforeAttack', attackContext);
     expect(attackContext.atk).toBe(150);
+  });
+
+  it('deploys a synced mod operator in BattleEngine for onKill DP gain and rolls it in its custom banner', () => {
+    const entry = createTestEntry();
+    const synced = syncInstalledModsToRuntime([entry]);
+    const modOp = getEffectiveOperatorCatalog([entry]).find(({ id }) => id === OPERATOR_ID);
+    expect(modOp).toBeDefined();
+
+    const save = {
+      ...loadSaveData(),
+      progressionTokens: 2000,
+      gachaUnlockTickets: 1,
+    };
+    const customBanner = synced.banners.find(({ id }) => id === BANNER_ID);
+    expect(customBanner).toBeDefined();
+    const pull = rollGacha({
+      banner: customBanner!,
+      save,
+      count: 1,
+      operatorCatalog: getEffectiveOperatorCatalog([entry]),
+      rng: () => 0.2,
+    });
+    expect(pull.ok).toBe(true);
+    if (pull.ok) {
+      expect(pull.result.records[0]?.operatorId).toBe(OPERATOR_ID);
+    }
+
+    const stage: StageDef = {
+      ...createEmptyStageTemplate('mod-live-dp-stage'),
+      initialCost: modOp!.cost,
+      maxCost: 99,
+      costRegenPerSec: 0,
+      spawns: [
+        {
+          id: 'single-ginger',
+          enemyId: 'enemy-gingerbread',
+          routeId: 'corridor',
+          startTime: 0,
+          count: 1,
+          interval: 5,
+        },
+      ],
+    };
+
+    const engine = new BattleEngine(
+      stage,
+      [{ operatorId: OPERATOR_ID, overrides: { atkBonus: 3000 } }],
+      { externalHooks: synced.hookListeners },
+    );
+    expect(engine.deployOperator(OPERATOR_ID, 2, 2, 'DOWN')).not.toBeNull();
+    expect(engine.getSnapshot().cost).toBe(0);
+
+    for (let i = 0; i < 80; i++) {
+      engine.step(0.05);
+      if (engine.getSnapshot().defeatedEnemies > 0) break;
+    }
+
+    expect(engine.getSnapshot().defeatedEnemies).toBe(1);
+    expect(engine.getSnapshot().cost).toBe(4);
   });
 });

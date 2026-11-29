@@ -11,12 +11,14 @@ import {
   MAX_TRUST,
 } from '../data/progression';
 import type { GameSaveData } from '../data/saveStore';
+import type { OperatorDef } from '../data/types';
 
 export interface GmDebugModalProps {
   isOpen: boolean;
   onClose: () => void;
   saveData: GameSaveData;
   onUpdateSave: (nextSave: GameSaveData) => void;
+  operatorCatalog?: OperatorDef[];
 }
 
 export function GmDebugModal({ isOpen, ...rest }: GmDebugModalProps) {
@@ -28,8 +30,10 @@ function GmDebugModalContent({
   onClose,
   saveData,
   onUpdateSave,
+  operatorCatalog,
 }: Omit<GmDebugModalProps, 'isOpen'>) {
-  const [targetOpId, setTargetOpId] = useState<string>(OPERATORS[0].id);
+  const catalog = operatorCatalog && operatorCatalog.length > 0 ? operatorCatalog : OPERATORS;
+  const [targetOpId, setTargetOpId] = useState<string>(catalog[0].id);
   const [log, setLog] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,7 +95,7 @@ function GmDebugModalContent({
   const unlockAllOperators = () => {
     const ownedOperators = { ...saveData.ownedOperators };
     const operatorGrowth = { ...saveData.operatorGrowth };
-    for (const op of OPERATORS) {
+    for (const op of catalog) {
       ownedOperators[op.id] = true;
       if (!operatorGrowth[op.id]) {
         operatorGrowth[op.id] = createDefaultOperatorGrowth(op);
@@ -99,12 +103,12 @@ function GmDebugModalContent({
     }
     applyPatch(
       { ...saveData, ownedOperators, operatorGrowth },
-      `已解锁全部 ${OPERATORS.length} 位干员入队！`,
+      `已解锁全部 ${catalog.length} 位干员入队！`,
     );
   };
 
   const maxTargetOperator = () => {
-    const op = OPERATORS.find((o) => o.id === targetOpId) ?? OPERATORS[0];
+    const op = catalog.find((o) => o.id === targetOpId) ?? catalog[0];
     const eliteMax = getOperatorEliteMax(op);
     const levelCap = getLevelCap(op, eliteMax);
     const equipped = op.skills.map((_, idx) => idx).slice(0, eliteMax === 2 ? 2 : 1);
@@ -290,7 +294,7 @@ function GmDebugModalContent({
                 onChange={(e) => setTargetOpId(e.target.value)}
                 className="rounded-xl border border-[#E6CDB2] bg-white px-2.5 py-1.5 font-black text-[#4A3728]"
               >
-                {OPERATORS.map((op) => (
+                {catalog.map((op) => (
                   <option key={op.id} value={op.id}>
                     ★{op.rarity ?? 2} {op.name}
                   </option>

@@ -27,6 +27,7 @@ import { BattleEngine } from '../core/BattleEngine';
 import { canDeployOnTile } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import type { BattleSnapshot, BattleSquadMember } from '../core/types';
+import type { BattleHookListener } from '../core/HookBus';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
   formatKeyCodeLabel,
@@ -35,9 +36,9 @@ import {
 } from '../data/keybindings';
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
-import { OPERATOR_MAP } from '../data/operators';
+import { resolveOperatorDef } from '../data/modRuntime';
 import { calculateClearStars, resolveAnnihilationTierSummary } from '../data/saveStore';
-import type { Direction, StageDef, VoiceLanguage } from '../data/types';
+import type { Direction, OperatorDef, StageDef, VoiceLanguage } from '../data/types';
 import {
   BOARD_PAD_X,
   BOARD_PAD_Y,
@@ -85,6 +86,8 @@ interface BattleViewProps {
   stage: StageDef;
   squadIds: string[];
   squadMembers?: BattleSquadMember[];
+  operatorCatalog?: OperatorDef[];
+  modHooks?: BattleHookListener[];
   victoryRewards?: StageVictoryRewardSummary | null;
   hasAfterScript?: boolean;
   onWatchAfterScript?: () => void;
@@ -162,6 +165,8 @@ export function BattleView({
   stage,
   squadIds,
   squadMembers,
+  operatorCatalog,
+  modHooks,
   victoryRewards,
   hasAfterScript = false,
   onWatchAfterScript,
@@ -182,7 +187,12 @@ export function BattleView({
   onBattleEnd,
 }: BattleViewProps) {
   const [engine] = useState(
-    () => new BattleEngine(stage, squadMembers && squadMembers.length > 0 ? squadMembers : squadIds),
+    () =>
+      new BattleEngine(
+        stage,
+        squadMembers && squadMembers.length > 0 ? squadMembers : squadIds,
+        modHooks && modHooks.length > 0 ? { externalHooks: modHooks } : undefined,
+      ),
   );
   const engineRef = useRef<BattleEngine>(engine);
   const victoryReportedRef = useRef(false);
@@ -540,7 +550,7 @@ export function BattleView({
             );
             setDeployPreview(null);
             if (deployed) {
-              const opDef = OPERATOR_MAP[current.operatorId];
+              const opDef = resolveOperatorDef(current.operatorId, operatorCatalog);
               if (opDef?.voiceLines?.deploy) {
                 soundManager.playVoice(opDef.id, 'deploy', opDef.voiceLines.deploy);
               }
@@ -591,7 +601,7 @@ export function BattleView({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [draggingCardId, isDraggingDirection]);
+  }, [draggingCardId, isDraggingDirection, operatorCatalog]);
 
   const selectedOperator = useMemo(
     () => snapshot.operators.find((op) => op.instanceId === selectedOpId) ?? null,
@@ -747,7 +757,7 @@ export function BattleView({
     setDraggingCardId(null);
     setPointerPos(null);
     if (deployed) {
-      const opDef = OPERATOR_MAP[deployPreview.operatorId];
+      const opDef = resolveOperatorDef(deployPreview.operatorId, operatorCatalog);
       if (opDef?.voiceLines?.deploy) {
         soundManager.playVoice(opDef.id, 'deploy', opDef.voiceLines.deploy);
       }
@@ -825,7 +835,7 @@ export function BattleView({
       victoryReportedRef.current = true;
       soundManager.playVictory();
       const victorySpeaker = squadIds
-        .map((id) => OPERATOR_MAP[id])
+        .map((id) => resolveOperatorDef(id, operatorCatalog))
         .find((op) => Boolean(op?.voiceLines?.victory));
       if (victorySpeaker?.voiceLines?.victory) {
         soundManager.playVoice(
@@ -860,14 +870,15 @@ export function BattleView({
     snapshot.currentWave,
     stage.id,
     squadIds,
+    operatorCatalog,
     onVictory,
     onBattleEnd,
   ]);
 
   const lockedOpDef = deployPreview?.lockedTile
-    ? OPERATOR_MAP[deployPreview.operatorId]
+    ? resolveOperatorDef(deployPreview.operatorId, operatorCatalog)
     : null;
-  const draggingOpDef = draggingCardId ? OPERATOR_MAP[draggingCardId] : null;
+  const draggingOpDef = draggingCardId ? resolveOperatorDef(draggingCardId, operatorCatalog) : null;
   const isHoveringDeployableTile = Boolean(
     draggingOpDef &&
       deployPreview?.hoverTile &&
@@ -2008,7 +2019,7 @@ export function BattleView({
         {voiceSubtitle && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#E59856] bg-[#FFFDF9]/95 px-4 py-1.5 text-xs font-extrabold text-[#5C3D2E] shadow-lg backdrop-blur-xs">
             <span className="rounded-full bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
-              {OPERATOR_MAP[voiceSubtitle.operatorId]?.name ?? voiceSubtitle.operatorId}
+              {resolveOperatorDef(voiceSubtitle.operatorId, operatorCatalog)?.name ?? voiceSubtitle.operatorId}
             </span>
             <span>“{voiceSubtitle.text}”</span>
           </div>
@@ -2118,7 +2129,7 @@ export function BattleView({
                           )}
                           {victoryRewards.unlockedOperatorId && (
                             <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] text-[#15803D]">
-                              新伙伴入队：{OPERATOR_MAP[victoryRewards.unlockedOperatorId]?.name ?? victoryRewards.unlockedOperatorId}
+                              新伙伴入队：{resolveOperatorDef(victoryRewards.unlockedOperatorId, operatorCatalog)?.name ?? victoryRewards.unlockedOperatorId}
                             </span>
                           )}
                         </div>

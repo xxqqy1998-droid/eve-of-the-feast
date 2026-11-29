@@ -5,10 +5,11 @@ import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, acquireHomeWallpaper } from '..
 import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
 import type { BattleKeybindings } from '../data/keybindings';
-import { HOME_VOICE_SLOTS, OPERATOR_MAP, OPERATORS } from '../data/operators';
+import { resolveOperatorDef } from '../data/modRuntime';
+import { HOME_VOICE_SLOTS, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
-import type { VoiceLineDef, VoiceLineSlot } from '../data/types';
+import type { OperatorDef, VoiceLineDef, VoiceLineSlot } from '../data/types';
 import {
   HOME_WALLPAPERS,
   getHomeWallpaperDef,
@@ -22,6 +23,7 @@ import { WarehouseModal } from './WarehouseModal';
 
 interface HomeViewProps {
   saveData: GameSaveData;
+  operatorCatalog?: OperatorDef[];
   onUpdateSave?: (nextSave: GameSaveData) => void;
   onGoStages: () => void;
   onGoOperators: () => void;
@@ -81,6 +83,7 @@ const ASSISTANT_LINES: Record<string, string[]> = {
 
 export function HomeView({
   saveData,
+  operatorCatalog,
   onUpdateSave,
   onGoStages,
   onGoOperators,
@@ -141,7 +144,8 @@ export function HomeView({
     };
   }, [activeWallpaper.id]);
 
-  const assistant = OPERATOR_MAP[saveData.assistantOperatorId] ?? OPERATORS[0];
+  const catalog = operatorCatalog && operatorCatalog.length > 0 ? operatorCatalog : OPERATORS;
+  const assistant = resolveOperatorDef(saveData.assistantOperatorId, catalog) ?? catalog[0];
   const configuredHomeEntries = HOME_VOICE_SLOTS.map((slot) => {
     const line = assistant.voiceLines?.[slot];
     return line ? { slot, line } : null;
@@ -170,8 +174,8 @@ export function HomeView({
   const clearedStarStages = starStages.filter((st) => Boolean(saveData.stageProgress[st.id])).length;
 
   const handleCycleAssistant = () => {
-    const ownedPool = OPERATORS.filter((o) => saveData.ownedOperators[o.id]);
-    const pool = ownedPool.length > 0 ? ownedPool : OPERATORS;
+    const ownedPool = catalog.filter((o) => saveData.ownedOperators[o.id]);
+    const pool = ownedPool.length > 0 ? ownedPool : catalog;
     const idx = pool.findIndex((o) => o.id === assistant.id);
     const next = pool[(idx + 1) % pool.length];
     soundManager.playUiClick();
@@ -686,7 +690,7 @@ export function HomeView({
                 </div>
                 <h2 className="text-xl font-black text-[#4A3728] drop-shadow-2xs">干员档案列表</h2>
                 <p className="mt-0.5 text-xs font-semibold text-[#785A43]">
-                  已收录 {OPERATORS.length} 位店员 · 八大烹饪职业集结
+                  已收录 {catalog.length} 位店员 · 八大烹饪职业集结
                 </p>
               </div>
               <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-white/90 bg-gradient-to-br from-[#FFE4E6] via-[#FFF1F2] to-[#FBCFE8] shadow-[0_4px_12px_rgba(244,63,94,0.18)]">
@@ -798,7 +802,7 @@ export function HomeView({
                 />
               </div>
               <div className="flex items-center justify-between text-[11px] font-bold text-[#6B4F3B]">
-                <span>干员阵容：{OPERATORS.length} 名全职业</span>
+                <span>干员阵容：{catalog.length} 名全职业</span>
                 <span>
                   战区进度：{clearedStarStages}/{starStages.length} 关已破
                 </span>
@@ -878,6 +882,7 @@ export function HomeView({
           onClose={() => setShowGmModal(false)}
           saveData={saveData}
           onUpdateSave={onUpdateSave}
+          operatorCatalog={catalog}
         />
       )}
 

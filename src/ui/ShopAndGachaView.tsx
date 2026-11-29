@@ -26,6 +26,7 @@ import {
 } from '../data/gacha';
 import { ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
+import { resolveOperatorDef } from '../data/modRuntime';
 import { OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { purchaseShopItem, SHOP_ITEMS } from '../data/shop';
@@ -48,6 +49,8 @@ import { WarehouseModal } from './WarehouseModal';
 
 export interface ShopAndGachaViewProps {
   saveData: GameSaveData;
+  operatorCatalog?: OperatorDef[];
+  banners?: GachaBannerDef[];
   onUpdateSave: (nextSave: GameSaveData) => void;
   onBack: () => void;
 }
@@ -68,8 +71,8 @@ const SHOP_FILTERS: { id: ShopFilter; label: string }[] = [
   { id: 'spark', label: '晶核直兑 (溢彩晶核)' },
 ];
 
-function operatorFor(id: string): OperatorDef | undefined {
-  return OPERATORS.find((operator) => operator.id === id);
+function operatorFor(id: string, catalog?: OperatorDef[]): OperatorDef | undefined {
+  return resolveOperatorDef(id, catalog);
 }
 
 function RarityStars({ rarity }: { rarity: OperatorRarity }) {
@@ -94,9 +97,17 @@ function matchesShopFilter(item: ShopItemDef, filter: ShopFilter): boolean {
   return item.category === 'material' || item.category === 'ticket';
 }
 
-export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGachaViewProps) {
+export function ShopAndGachaView({
+  saveData,
+  operatorCatalog,
+  banners,
+  onUpdateSave,
+  onBack,
+}: ShopAndGachaViewProps) {
+  const catalog = operatorCatalog && operatorCatalog.length > 0 ? operatorCatalog : OPERATORS;
+  const bannerPool = banners && banners.length > 0 ? banners : DEFAULT_BANNERS;
   const [tab, setTab] = useState<ViewTab>('recruit');
-  const [selectedBannerId, setSelectedBannerId] = useState<string>(DEFAULT_BANNERS[0].id);
+  const [selectedBannerId, setSelectedBannerId] = useState<string>(bannerPool[0].id);
   const [shopFilter, setShopFilter] = useState<ShopFilter>('all');
   const [pullResult, setPullResult] = useState<GachaPullResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -109,24 +120,34 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
   );
 
   const activeBanner: GachaBannerDef =
-    DEFAULT_BANNERS.find((banner) => banner.id === selectedBannerId) ?? DEFAULT_BANNERS[0];
+    bannerPool.find((banner) => banner.id === selectedBannerId) ?? bannerPool[0];
   const bannerState = saveData.bannerStates[activeBanner.id];
   const isLocked =
     activeBanner.unlockTicketCost > 0 && !saveData.unlockedBannerIds.includes(activeBanner.id);
 
   const bannerOdds = useMemo(
-    () => computeBannerOdds(activeBanner, OPERATORS, bannerState),
-    [activeBanner, bannerState],
+    () => computeBannerOdds(activeBanner, catalog, bannerState),
+    [activeBanner, bannerState, catalog],
   );
   const themeMeta = useMemo(() => getBannerThemeMeta(activeBanner), [activeBanner]);
 
   const compositePortraits = useMemo(() => {
-    if (activeBanner.poolType === 'rate_up') return [];
     if (activeBanner.id === 'banner-starter') {
-      return [OPERATORS[0], OPERATORS[1]].filter(Boolean);
+      return [catalog[0], catalog[1]].filter(Boolean);
     }
-    return [OPERATORS[4], OPERATORS[5]].filter(Boolean);
-  }, [activeBanner.id, activeBanner.poolType]);
+    if (activeBanner.id === 'banner-standard') {
+      return [catalog[4], catalog[5]].filter(Boolean);
+    }
+    if (activeBanner.poolType === 'rate_up') {
+      const isBuiltinBanner = DEFAULT_BANNERS.some((banner) => banner.id === activeBanner.id);
+      if (isBuiltinBanner) return [];
+      return activeBanner.rateUpOperatorIds
+        .map((id) => resolveOperatorDef(id, catalog))
+        .filter((op): op is OperatorDef => Boolean(op))
+        .slice(0, 2);
+    }
+    return [catalog[4], catalog[5]].filter(Boolean);
+  }, [activeBanner.id, activeBanner.poolType, activeBanner.rateUpOperatorIds, catalog]);
 
   const visibleShopItems = useMemo(
     () => SHOP_ITEMS.filter((item) => matchesShopFilter(item, shopFilter)),
@@ -143,7 +164,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
 
   const handleUnlock = () => {
     soundManager.playUiClick();
-    const result = unlockBanner(activeBanner.id, saveData);
+    const result = unlockBanner(activeBanner, saveData);
     if (result.ok) {
       onUpdateSave(result.nextSave);
       setNotice(null);
@@ -154,7 +175,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
 
   const handlePull = (count: 1 | 10) => {
     soundManager.playUiClick();
-    const result = rollGacha({ banner: activeBanner, save: saveData, count, operatorCatalog: OPERATORS });
+    const result = rollGacha({ banner: activeBanner, save: saveData, count, operatorCatalog: catalog });
     if (result.ok) {
       onUpdateSave(result.nextSave);
       setPullResult(result.result);
@@ -166,7 +187,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
 
   const executeConfirmedPurchase = (item: ShopItemDef, quantity: number) => {
     soundManager.playUiClick();
-    const result = purchaseShopItem(saveData, item.id, quantity, OPERATORS);
+    const result = purchaseShopItem(saveData, item.id, quantity, catalog);
     if (result.ok) {
       onUpdateSave(result.nextSave);
       setConfirmItem(null);
@@ -285,7 +306,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
       >
         {/* Left Banner Cards List (Pinned Flush Left) */}
         <section className="dessert-scroll-subtle flex w-full shrink-0 flex-row gap-2.5 overflow-x-auto pb-1 lg:w-64 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible lg:pb-0 lg:pr-1 xl:w-68">
-          {DEFAULT_BANNERS.map((banner) => {
+          {bannerPool.map((banner) => {
             const locked =
               banner.unlockTicketCost > 0 && !saveData.unlockedBannerIds.includes(banner.id);
             const active = banner.id === activeBanner.id;
@@ -565,7 +586,9 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
             const remaining =
               item.maxPurchases === undefined ? Infinity : Math.max(0, item.maxPurchases - purchased);
             const balance = saveData[item.currency];
-            const operator = item.rewardOperatorId ? operatorFor(item.rewardOperatorId) : undefined;
+            const operator = item.rewardOperatorId
+              ? operatorFor(item.rewardOperatorId, catalog)
+              : undefined;
             const material = item.rewardMaterialId ? getMaterial(item.rewardMaterialId) : undefined;
             const iconUrl = item.rewardMaterialId
               ? UI_MATERIAL_ICONS[item.rewardMaterialId] ?? material?.iconUrl
@@ -689,7 +712,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
           result={pullResult}
           banner={activeBanner}
           voiceLanguage={saveData.voiceLanguage}
-          operatorCatalog={OPERATORS}
+          operatorCatalog={catalog}
           onClose={() => setPullResult(null)}
         />
       )}
@@ -732,6 +755,7 @@ export function ShopAndGachaView({ saveData, onUpdateSave, onBack }: ShopAndGach
           onClose={() => setShowGmModal(false)}
           saveData={saveData}
           onUpdateSave={onUpdateSave}
+          operatorCatalog={catalog}
         />
       )}
     </div>

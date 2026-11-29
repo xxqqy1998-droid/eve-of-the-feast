@@ -16,7 +16,8 @@ import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from '../data/chapter1Stages';
 import { ENEMY_MAP } from '../data/enemies';
 import { ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
-import { OPERATOR_MAP, OPERATORS } from '../data/operators';
+import { resolveOperatorDef } from '../data/modRuntime';
+import { OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { applyChallengeModifier } from '../data/stageEditor';
 import {
@@ -27,7 +28,7 @@ import {
   resolveStoryOnlyScriptId,
 } from '../data/stages';
 import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
-import type { AnnihilationResourceFocus, StageDef, TileType } from '../data/types';
+import type { AnnihilationResourceFocus, OperatorDef, StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 import { OperatorAvatar } from './OperatorAvatar';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
@@ -36,6 +37,8 @@ type StageCategoryTab = 'main' | 'endless' | 'trial' | 'sandbox' | 'custom';
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
+  operatorCatalog?: OperatorDef[];
+  modStages?: StageDef[];
   onBack: () => void;
   onStartBattle: (stage: StageDef, squadIds: string[]) => void;
   onOpenWorkbench?: () => void;
@@ -95,17 +98,29 @@ function StageMiniMap({ stage }: { stage: StageDef }) {
 
 export function StageSelectView({
   saveData,
+  operatorCatalog,
+  modStages,
   onBack,
   onStartBattle,
   onOpenWorkbench,
   initialCategory = 'main',
 }: StageSelectViewProps) {
+  const catalog = operatorCatalog && operatorCatalog.length > 0 ? operatorCatalog : OPERATORS;
+  const customStagePool = useMemo(() => {
+    const byId = new Map<string, StageDef>();
+    for (const st of saveData.customStages) byId.set(st.id, st);
+    for (const st of modStages ?? []) {
+      if (!byId.has(st.id)) byId.set(st.id, st);
+    }
+    return Array.from(byId.values());
+  }, [modStages, saveData.customStages]);
+
   const [category, setCategory] = useState<StageCategoryTab>(initialCategory);
   const [selectedStageId, setSelectedStageId] = useState<string>(CHAPTER1_STAGES[0]?.id ?? STAGES[0].id);
   const [isChallengeMode, setIsChallengeMode] = useState(false);
   const [activeScriptId, setActiveScriptId] = useState<string | null>(null);
   const [squadIds, setSquadIds] = useState<string[]>(() =>
-    saveData.lastSquadIds.length > 0 ? saveData.lastSquadIds : OPERATORS.map((o) => o.id),
+    saveData.lastSquadIds.length > 0 ? saveData.lastSquadIds : catalog.map((o) => o.id),
   );
 
   const stageGroups: Record<StageCategoryTab, StageDef[]> = {
@@ -113,7 +128,7 @@ export function StageSelectView({
     endless: ENDLESS_STAGES,
     trial: CHAPTER1_TRIAL_STAGES,
     sandbox: SANDBOX_STAGES,
-    custom: saveData.customStages,
+    custom: customStagePool,
   };
   const visibleStages = stageGroups[category];
   const selectedStage =
@@ -134,8 +149,8 @@ export function StageSelectView({
     : undefined;
 
   const selectableOperators = useMemo(
-    () => (isTrialStage ? OPERATORS : OPERATORS.filter((op) => saveData.ownedOperators[op.id])),
-    [isTrialStage, saveData.ownedOperators],
+    () => (isTrialStage ? catalog : catalog.filter((op) => saveData.ownedOperators[op.id])),
+    [catalog, isTrialStage, saveData.ownedOperators],
   );
 
   const activeSquadIds = useMemo(() => {
@@ -198,7 +213,7 @@ export function StageSelectView({
               { id: 'endless', label: `无尽剿灭 (${ENDLESS_STAGES.length})` },
               { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
               { id: 'sandbox', label: `机制沙盒 (${SANDBOX_STAGES.length})` },
-              { id: 'custom', label: `工坊自制 (${saveData.customStages.length})` },
+              { id: 'custom', label: `工坊自制 (${customStagePool.length})` },
             ] as { id: StageCategoryTab; label: string }[]
           ).map((tab) => (
             <button
@@ -222,7 +237,7 @@ export function StageSelectView({
           ))}
           <span className="flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
             <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
-            共 {STAGES.length + saveData.customStages.length} 关
+            共 {STAGES.length + customStagePool.length} 关
           </span>
         </div>
       </header>
@@ -589,7 +604,7 @@ export function StageSelectView({
                     )}
                     {selectedStage.firstClearRewards.unlocksOperatorId && (
                       <span className="rounded bg-[#DCFCE7] px-1.5 py-0.5 text-[#15803D]">
-                        赠予：{OPERATOR_MAP[selectedStage.firstClearRewards.unlocksOperatorId]?.name ?? selectedStage.firstClearRewards.unlocksOperatorId}
+                        赠予：{resolveOperatorDef(selectedStage.firstClearRewards.unlocksOperatorId, catalog)?.name ?? selectedStage.firstClearRewards.unlocksOperatorId}
                       </span>
                     )}
                     {Object.entries(selectedStage.firstClearRewards.materials ?? {}).map(([matId, cnt]) => (
@@ -717,7 +732,7 @@ export function StageSelectView({
                 )}
               </div>
               <div className="flex flex-wrap gap-2.5">
-                {OPERATORS.map((op) => {
+                {catalog.map((op) => {
                   const unlockedForStage = isTrialStage || Boolean(saveData.ownedOperators[op.id]);
                   const selected = unlockedForStage && activeSquadIds.includes(op.id);
                   return (

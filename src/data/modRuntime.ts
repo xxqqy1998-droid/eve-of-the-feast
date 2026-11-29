@@ -499,3 +499,18 @@ export function syncInstalledModsToRuntime(entries: InstalledModEntry[]): ModRun
     conflicts: defaultContentRegistry.listConflicts(),
   };
 }
+
+/** Resolve any operator definition across built-in constants, caller catalogs, and runtime mod registries. */
+export function resolveOperatorDef(
+  operatorId: string,
+  catalog?: OperatorDef[],
+): OperatorDef | undefined {
+  if (Object.hasOwn(OPERATOR_MAP, operatorId)) {
+    return OPERATOR_MAP[operatorId];
+  }
+  if (catalog) {
+    const match = catalog.find((entry) => entry.id === operatorId);
+    if (match) return match;
+  }
+  return defaultContentRegistry.getOperator(operatorId);
+}

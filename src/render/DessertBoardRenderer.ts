@@ -13,7 +13,7 @@ import type {
   OperatorInstance,
   ProjectileEntity,
 } from '../core/types';
-import { OPERATOR_MAP } from '../data/operators';
+import { resolveOperatorDef } from '../data/modRuntime';
 import type { DamageType, Direction, EnemyRoute, GridPos, StageDef } from '../data/types';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
 import { getRigDef } from './rig/rigRegistry';
@@ -548,7 +548,7 @@ export class DessertBoardRenderer {
 
     // 1. Highlight deployable tiles when dragging an operator card
     if (deployPreview) {
-      const opDef = OPERATOR_MAP[deployPreview.operatorId];
+      const opDef = resolveOperatorDef(deployPreview.operatorId);
       if (opDef) {
         for (let y = 0; y < this.stageDef.rows; y++) {
           for (let x = 0; x < this.stageDef.cols; x++) {
@@ -686,7 +686,7 @@ export class DessertBoardRenderer {
     }
     if (!deployPreview) return;
 
-    const opDef = OPERATOR_MAP[deployPreview.operatorId];
+    const opDef = resolveOperatorDef(deployPreview.operatorId);
     if (!opDef) return;
 
     const target = deployPreview.lockedTile ?? deployPreview.hoverTile;
@@ -1606,7 +1606,7 @@ export class DessertBoardRenderer {
     for (const p of projectiles) {
       let gfx = this.projectileViews.get(p.id);
       const sourceOpId = this.operatorDefIdByInstance.get(p.sourceInstanceId);
-      const rigId = sourceOpId ? OPERATOR_MAP[sourceOpId]?.visual.rigId : undefined;
+      const rigId = sourceOpId ? resolveOperatorDef(sourceOpId)?.visual.rigId : undefined;
       const projStyle = rigId ? getRigDef(rigId).projectileStyle : undefined;
       if (!gfx) {
         gfx = new Graphics();
@@ -1741,7 +1741,7 @@ export class DessertBoardRenderer {
       } else if (ev.type === 'skill_activate') {
         const pos = this.tileToPixel(ev.x, ev.y);
         const sourceOpId = this.operatorDefIdByInstance.get(ev.operatorInstanceId);
-        const rigId = sourceOpId ? OPERATOR_MAP[sourceOpId]?.visual.rigId : undefined;
+        const rigId = sourceOpId ? resolveOperatorDef(sourceOpId)?.visual.rigId : undefined;
         const skillFx = rigId ? getRigDef(rigId).skillFx : undefined;
         const pColor = hexToNum(skillFx?.primaryColor ?? ev.color);
         const sColor = hexToNum(skillFx?.secondaryColor ?? '#FFFFFF');

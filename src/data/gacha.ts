@@ -118,8 +118,13 @@ function defaultBannerState(): GachaBannerState {
 
 type SaveTransaction = { ok: true; nextSave: GameSaveData } | { ok: false; reason: string };
 
-export function unlockBanner(bannerId: string, save: GameSaveData, registry = defaultGachaRegistry): SaveTransaction {
-  const banner = registry.getBanner(bannerId);
+export function unlockBanner(
+  bannerOrId: string | GachaBannerDef,
+  save: GameSaveData,
+  registry = defaultGachaRegistry,
+): SaveTransaction {
+  const banner = typeof bannerOrId === 'string' ? registry.getBanner(bannerOrId) : bannerOrId;
+  const bannerId = banner?.id ?? (typeof bannerOrId === 'string' ? bannerOrId : '');
   if (!banner) return { ok: false, reason: 'Unknown banner.' };
   if (save.unlockedBannerIds.includes(bannerId)) return { ok: false, reason: 'Banner is already unlocked.' };
   if (!Number.isSafeInteger(banner.unlockTicketCost) || banner.unlockTicketCost < 0) {

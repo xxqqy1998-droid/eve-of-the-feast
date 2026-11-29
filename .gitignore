@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Python & Rust build artifacts
+__pycache__/
+*.pyc
+src-tauri/target/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -81,6 +81,7 @@ const ROLE_ACTIVE_RING: Record<OperatorRole, string> = {
 
 interface OperatorRosterViewProps {
   saveData?: GameSaveData;
+  operatorCatalog?: OperatorDef[];
   onUpdateSave?: (nextSave: GameSaveData) => void;
   voiceLanguage: VoiceLanguage;
   onToggleVoiceLanguage: () => void;
@@ -163,11 +164,13 @@ function AttackRangeGrid({ operator }: { operator: OperatorDef }) {
 
 export function OperatorRosterView({
   saveData: externalSaveData,
+  operatorCatalog,
   onUpdateSave,
   voiceLanguage,
   onToggleVoiceLanguage,
   onBack,
 }: OperatorRosterViewProps) {
+  const catalog = operatorCatalog && operatorCatalog.length > 0 ? operatorCatalog : OPERATORS;
   const [fallbackSaveData, setFallbackSaveData] = useState<GameSaveData>(() => loadSaveData());
   const saveData = externalSaveData ?? fallbackSaveData;
   const applySaveUpdate = (nextSave: GameSaveData) => {
@@ -177,7 +180,7 @@ export function OperatorRosterView({
 
   const [growthFeedback, setGrowthFeedback] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
-  const [selectedId, setSelectedId] = useState<string>(OPERATORS[0].id);
+  const [selectedId, setSelectedId] = useState<string>(catalog[0].id);
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
   const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
   const [previewSkillIndex, setPreviewSkillIndex] = useState<number | null>(null);
@@ -196,17 +199,17 @@ export function OperatorRosterView({
   });
 
   const availableRoles = useMemo(
-    () => Array.from(new Set(OPERATORS.map((o) => o.role))),
-    [],
+    () => Array.from(new Set(catalog.map((o) => o.role))),
+    [catalog],
   );
 
   const filteredOperators = useMemo(
-    () => (roleFilter === 'all' ? OPERATORS : OPERATORS.filter((o) => o.role === roleFilter)),
-    [roleFilter],
+    () => (roleFilter === 'all' ? catalog : catalog.filter((o) => o.role === roleFilter)),
+    [catalog, roleFilter],
   );
 
   const selected =
-    filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? OPERATORS[0];
+    filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? catalog[0];
 
   const isOwned = Boolean(saveData.ownedOperators[selected.id]);
   const selectedGrowth = useMemo(
@@ -498,7 +501,7 @@ export function OperatorRosterView({
             <span>背包仓库</span>
           </button>
           <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
-            共收录 {OPERATORS.length} 位甜品师
+            共收录 {catalog.length} 位甜品师
           </span>
         </div>
       </header>
@@ -1545,8 +1548,8 @@ export function OperatorRosterView({
               soundManager.playUiClick();
               setRoleFilter('all');
             }}
-            title={`全部职业 (${OPERATORS.length})`}
-            aria-label={`全部职业 (${OPERATORS.length})`}
+            title={`全部职业 (${catalog.length})`}
+            aria-label={`全部职业 (${catalog.length})`}
             className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 p-1 shadow-xs ${
               roleFilter === 'all'
                 ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] ring-2 ring-[#F59E0B]/35'
@@ -1560,7 +1563,7 @@ export function OperatorRosterView({
               draggable={false}
             />
             <span className="tabular-nums absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#D97706] px-1 text-[9px] font-black text-white shadow-2xs">
-              {OPERATORS.length}
+              {catalog.length}
             </span>
           </button>
 
@@ -1654,6 +1657,7 @@ export function OperatorRosterView({
           onClose={() => setActiveModal(null)}
           saveData={saveData}
           onUpdateSave={applySaveUpdate}
+          operatorCatalog={catalog}
         />
       )}
     </div>

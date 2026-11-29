@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { registerDefaultBgmPack } from './audio/defaultBgmPack';
 import { registerDefaultSfxPack } from './audio/defaultSfxPack';
 import { soundManager } from './audio/SoundManager';
@@ -10,7 +10,13 @@ import {
   DEFAULT_BATTLE_KEYBINDINGS,
   type BattleKeybindings,
 } from './data/keybindings';
-import { OPERATOR_MAP, OPERATORS } from './data/operators';
+import {
+  getEffectiveModStages,
+  getEffectiveOperatorCatalog,
+  resolveOperatorDef,
+  syncInstalledModsToRuntime,
+} from './data/modRuntime';
+import type { DessertModPackage, InstalledModEntry } from './data/modTypes';
 import { buildBattleSquadMember, createDefaultOperatorGrowth } from './data/progression';
 import {
   applyAnnihilationRewards,
@@ -36,7 +42,7 @@ import { OperatorRosterView } from './ui/OperatorRosterView';
 import { RigLabView } from './ui/RigLabView';
 import { ShopAndGachaView } from './ui/ShopAndGachaView';
 import { StageSelectView } from './ui/StageSelectView';
-import { StageWorkbenchView } from './ui/StageWorkbenchView';
+import { SweetWorkshopView } from './ui/SweetWorkshopView';
 import { TheaterDialogPlayer } from './ui/TheaterDialogPlayer';
 
 type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab' | 'shop' | 'workbench';
@@ -59,6 +65,27 @@ export function App() {
     stage: StageDef;
     squadIds: string[];
   } | null>(null);
+
+  const modRuntime = useMemo(
+    () => syncInstalledModsToRuntime(saveData.installedMods),
+    [saveData.installedMods],
+  );
+  const effectiveOperators = useMemo(
+    () => getEffectiveOperatorCatalog(saveData.installedMods),
+    [saveData.installedMods],
+  );
+  const effectiveModStages = useMemo(
+    () => getEffectiveModStages(saveData.installedMods),
+    [saveData.installedMods],
+  );
+  const allCustomStages = useMemo(() => {
+    const byId = new Map<string, StageDef>();
+    for (const s of saveData.customStages) byId.set(s.id, s);
+    for (const s of effectiveModStages) {
+      if (!byId.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [effectiveModStages, saveData.customStages]);
 
   useEffect(() => {
     soundManager.setMuted(saveData.soundMuted);
@@ -126,7 +153,7 @@ export function App() {
     (stage: StageDef, squadIds: string[], returnTo: 'stages' | 'workbench' = 'stages') => {
       const members: BattleSquadMember[] = squadIds
         .map((opId) => {
-          const op = OPERATOR_MAP[opId];
+          const op = resolveOperatorDef(opId, effectiveOperators);
           if (!op) return null;
           const isOwned = Boolean(saveData.ownedOperators[opId]);
           const growth = isOwned
@@ -154,7 +181,7 @@ export function App() {
       setActiveSquadMembers(members);
       setScreen('battle');
     },
-    [saveData.operatorGrowth, saveData.ownedOperators],
+    [effectiveOperators, saveData.operatorGrowth, saveData.ownedOperators],
   );
 
   const handleStartBattle = useCallback(
@@ -186,28 +213,34 @@ export function App() {
     [launchStageBattle],
   );
 
-  const completeStoryOnlyStage = useCallback((storyStage: StageDef) => {
-    const res = applyStageRewards(storyStage, 3, {
-      isChallenge: false,
-      operatorCatalog: OPERATORS,
-    });
-    setSaveData(res.save);
-  }, []);
+  const completeStoryOnlyStage = useCallback(
+    (storyStage: StageDef) => {
+      const res = applyStageRewards(storyStage, 3, {
+        isChallenge: false,
+        operatorCatalog: effectiveOperators,
+      });
+      setSaveData(res.save);
+    },
+    [effectiveOperators],
+  );
 
   const handlePlaytestCustomStage = useCallback(
     (stage: StageDef) => {
-      const owned = OPERATORS.filter((op) => saveData.ownedOperators[op.id]).map((op) => op.id);
-      const squad = owned.length > 0 ? owned : OPERATORS.slice(0, 6).map((op) => op.id);
+      const owned = effectiveOperators
+        .filter((op) => saveData.ownedOperators[op.id])
+        .map((op) => op.id);
+      const squad =
+        owned.length > 0 ? owned : effectiveOperators.slice(0, 6).map((op) => op.id);
       launchStageBattle(stage, squad, 'workbench');
     },
-    [launchStageBattle, saveData.ownedOperators],
+    [effectiveOperators, launchStageBattle, saveData.ownedOperators],
   );
 
   const handleVictory = useCallback(
     (_stageId: string, stars: number) => {
       const res = applyStageRewards(activeStage, stars, {
         isChallenge: activeStage.stageKind === 'challenge',
-        operatorCatalog: OPERATORS,
+        operatorCatalog: effectiveOperators,
       });
       setSaveData(res.save);
       setBattleRewards({
@@ -218,7 +251,7 @@ export function App() {
         gainedMaterials: res.gainedMaterials,
       });
     },
-    [activeStage],
+    [activeStage, effectiveOperators],
   );
 
   const handleBattleEnd = useCallback(
@@ -262,6 +295,36 @@ export function App() {
 
   const handleDeleteCustomStage = useCallback((stageId: string) => {
     setSaveData(deleteCustomStageSave(stageId));
+  }, []);
+
+  const handleSaveModPackage = useCallback(
+    (pkg: DessertModPackage, source: 'workbench' | 'zip' | 'directory') => {
+      setSaveData((prev) => {
+        const modId = pkg.manifest.id;
+        const existingIndex = prev.installedMods.findIndex((m) => m.pkg.manifest.id === modId);
+        const now = Date.now();
+        const nextEntry: InstalledModEntry =
+          existingIndex >= 0
+            ? { ...prev.installedMods[existingIndex], pkg, source, enabled: true }
+            : { pkg, source, enabled: true, installedAt: now };
+        const installedMods =
+          existingIndex >= 0
+            ? prev.installedMods.map((entry, idx) => (idx === existingIndex ? nextEntry : entry))
+            : [...prev.installedMods, nextEntry];
+        const updated = { ...prev, installedMods };
+        writeSaveData(updated);
+        return updated;
+      });
+    },
+    [],
+  );
+
+  const handleUpdateMods = useCallback((installedMods: InstalledModEntry[]) => {
+    setSaveData((prev) => {
+      const updated = { ...prev, installedMods };
+      writeSaveData(updated);
+      return updated;
+    });
   }, []);
 
   const handleChangeAssistant = useCallback((operatorId: string) => {
@@ -321,7 +384,7 @@ export function App() {
         const storyId = resolveStoryOnlyScriptId(activeStoryNode.stage);
         const script = storyId ? THEATER_SCRIPT_MAP[storyId] : undefined;
         if (!script) return null;
-        const nextStage = getNextStageInSequence(activeStoryNode.stage, saveData.customStages);
+        const nextStage = getNextStageInSequence(activeStoryNode.stage, allCustomStages);
         return (
           <TheaterDialogPlayer
             isOpen
@@ -353,7 +416,7 @@ export function App() {
     const postScript = activeStage.afterScriptId
       ? THEATER_SCRIPT_MAP[activeStage.afterScriptId]
       : undefined;
-    const nextStage = getNextStageInSequence(activeStage, saveData.customStages);
+    const nextStage = getNextStageInSequence(activeStage, allCustomStages);
     return (
       <>
         <BattleView
@@ -361,6 +424,8 @@ export function App() {
           stage={activeStage}
           squadIds={activeSquadIds}
           squadMembers={activeSquadMembers}
+          operatorCatalog={effectiveOperators}
+          modHooks={modRuntime.hookListeners}
           victoryRewards={battleRewards}
           hasAfterScript={Boolean(postScript)}
           onWatchAfterScript={() => {
@@ -418,6 +483,8 @@ export function App() {
       <>
         <StageSelectView
           saveData={saveData}
+          operatorCatalog={effectiveOperators}
+          modStages={effectiveModStages}
           onBack={() => setScreen('home')}
           onStartBattle={handleStartBattle}
           onOpenWorkbench={() => setScreen('workbench')}
@@ -431,6 +498,7 @@ export function App() {
     return (
       <OperatorRosterView
         saveData={saveData}
+        operatorCatalog={effectiveOperators}
         onUpdateSave={handleUpdateSave}
         voiceLanguage={saveData.voiceLanguage}
         onToggleVoiceLanguage={handleToggleVoiceLanguage}
@@ -447,6 +515,8 @@ export function App() {
     return (
       <ShopAndGachaView
         saveData={saveData}
+        operatorCatalog={effectiveOperators}
+        banners={modRuntime.banners}
         onUpdateSave={handleUpdateSave}
         onBack={() => setScreen('home')}
       />
@@ -455,11 +525,13 @@ export function App() {
 
   if (screen === 'workbench') {
     return (
-      <StageWorkbenchView
+      <SweetWorkshopView
         saveData={saveData}
         onSaveCustomStage={handleSaveCustomStage}
         onDeleteCustomStage={handleDeleteCustomStage}
         onPlaytestStage={handlePlaytestCustomStage}
+        onSaveModPackage={handleSaveModPackage}
+        onUpdateMods={handleUpdateMods}
         onBack={() => setScreen('home')}
       />
     );
@@ -468,6 +540,7 @@ export function App() {
   return (
     <HomeView
       saveData={saveData}
+      operatorCatalog={effectiveOperators}
       onUpdateSave={handleUpdateSave}
       onGoStages={() => setScreen('stages')}
       onGoOperators={() => setScreen('operators')}
