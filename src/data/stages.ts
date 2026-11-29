@@ -1,4 +1,5 @@
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from './chapter1Stages';
+import { ENDLESS_STAGES } from './endlessStages';
 import type { StageDef } from './types';
 
 export const SANDBOX_STAGE: StageDef = {
@@ -935,7 +936,10 @@ export const STAGES: StageDef[] = [
   ...SANDBOX_STAGES,
   ...CHAPTER1_STAGES,
   ...CHAPTER1_TRIAL_STAGES,
+  ...ENDLESS_STAGES,
 ];
+
+export { ENDLESS_STAGES };
 
 export function isStoryOnlyStage(stage: StageDef): boolean {
   return Boolean(stage.isStoryOnly);
@@ -956,6 +960,7 @@ export function getNextStageInSequence(
     CHAPTER1_STAGES,
     CHAPTER1_TRIAL_STAGES,
     SANDBOX_STAGES,
+    ENDLESS_STAGES,
     customStages,
   ];
   for (const track of tracks) {

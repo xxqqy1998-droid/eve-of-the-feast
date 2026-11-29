@@ -5,10 +5,13 @@ import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBann
 import { OPERATORS } from '../operators';
 import { createDefaultOperatorGrowth } from '../progression';
 import {
-  applyStageRewards, clearSaveData, deleteCustomStageSave, loadSaveData, upsertCustomStageSave, writeSaveData,
+  applyAnnihilationRewards, applyStageRewards, clearSaveData, deleteCustomStageSave, loadSaveData,
+  resolveAnnihilationTierSummary, upsertCustomStageSave, writeSaveData,
 } from '../saveStore';
 import { purchaseShopItem, SHOP_ITEMS } from '../shop';
 import { CHAPTER1_STAGES } from '../chapter1Stages';
+import { ENDLESS_STAGES } from '../endlessStages';
+import { MATERIALS } from '../materials';
 import { getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from '../stages';
 import { applyChallengeModifier, createEmptyStageTemplate, exportStageJson, importStageJson, validateStageDef } from '../stageEditor';
 import type { GachaBannerDef, GachaBannerState, OperatorDef, StageDef } from '../types';
@@ -475,5 +478,148 @@ describe('stage editor', () => {
 
     expect(getNextStageInSequence(CHAPTER1_STAGES[0])?.id).toBe(CHAPTER1_STAGES[1].id);
     expect(getNextStageInSequence(CHAPTER1_STAGES[CHAPTER1_STAGES.length - 1])).toBeUndefined();
+  });
+});
+
+const MATERIAL_TOKEN_VALUE: Record<string, number> = {
+  'exp-sweet': 20,
+  'exp-sweet-deluxe': 60,
+  'skill-book-basic': 30,
+  'skill-book-advanced': 75,
+  'skill-book-mastery': 150,
+  'module-block': 180,
+  'elite-badge-1': 200,
+  'elite-badge-2': 300,
+  'trust-gift': 40,
+};
+
+function materialsValue(materials: Record<string, number> = {}): number {
+  return Object.entries(materials).reduce(
+    (sum, [id, count]) => sum + (MATERIAL_TOKEN_VALUE[id] ?? 0) * count,
+    0,
+  );
+}
+
+function chapterStage(code: string): StageDef {
+  const stage = CHAPTER1_STAGES.find((entry) => entry.code === code);
+  if (!stage) throw new Error(`Missing chapter stage ${code}`);
+  return stage;
+}
+
+function repeatRewardValue(stage: StageDef): number {
+  const repeat = stage.repeatRewards;
+  if (!repeat) return 0;
+  const drops = repeat.drops.reduce(
+    (sum, drop) => sum + drop.chance * ((drop.minCount + drop.maxCount) / 2) * (MATERIAL_TOKEN_VALUE[drop.materialId] ?? 0),
+    0,
+  );
+  return repeat.tokens + drops;
+}
+
+function firstClearRewardValue(stage: StageDef): number {
+  const first = stage.firstClearRewards;
+  if (!first) return 0;
+  return first.tokens + materialsValue(first.materials);
+}
+
+function endlessByCode(code: string): StageDef {
+  const stage = ENDLESS_STAGES.find((entry) => entry.code === code);
+  if (!stage) throw new Error(`Missing endless stage ${code}`);
+  return stage;
+}
+
+describe('endless annihilation stages', () => {
+  it('validates all endless stages, references and reward yields between repeat and first-clear value', () => {
+    expect(ENDLESS_STAGES).toHaveLength(3);
+    const materialIds = new Set(MATERIALS.map(({ id }) => id));
+    for (const stage of ENDLESS_STAGES) {
+      const validation = validateStageDef(stage, enemyIds);
+      expect(validation.valid).toBe(true);
+      expect(validation.issues).toEqual([]);
+      expect(stage.stageKind).toBe('endless');
+      expect(stage.deploymentLimit ?? 0).toBeGreaterThan(8);
+      const rule = stage.annihilationRule;
+      expect(rule).toBeDefined();
+      if (!rule) continue;
+      expect(rule.waveTemplates.length).toBeGreaterThan(0);
+      expect(rule.killRewardTiers.length).toBeGreaterThan(0);
+      const routeIds = new Set(stage.routes.map(({ id }) => id));
+      for (const template of rule.waveTemplates) {
+        if (template.bossEnemyId) expect(enemyIds.has(template.bossEnemyId)).toBe(true);
+        if (template.bossRouteId) expect(routeIds.has(template.bossRouteId)).toBe(true);
+        for (const entry of template.entries) {
+          expect(enemyIds.has(entry.enemyId)).toBe(true);
+          expect(routeIds.has(entry.routeId)).toBe(true);
+        }
+      }
+      let previousMinKills = 0;
+      for (const tier of rule.killRewardTiers) {
+        expect(tier.minKills).toBeGreaterThan(previousMinKills);
+        previousMinKills = tier.minKills;
+        for (const materialId of Object.keys(tier.materials ?? {})) {
+          expect(materialIds.has(materialId)).toBe(true);
+        }
+      }
+    }
+
+    const assertTopTierBetween = (code: string, repeatStages: string[], firstStages: string[]) => {
+      const rule = endlessByCode(code).annihilationRule!;
+      const topTier = rule.killRewardTiers.at(-1)!;
+      const topValue = topTier.tokens + materialsValue(topTier.materials);
+      const maxRepeat = Math.max(...repeatStages.map((id) => repeatRewardValue(chapterStage(id))));
+      const minFirstClear = Math.min(...firstStages.map((id) => firstClearRewardValue(chapterStage(id))));
+      expect(topValue).toBeGreaterThan(maxRepeat);
+      expect(topValue).toBeLessThan(minFirstClear);
+    };
+
+    assertTopTierBetween('AN-01', ['1-1', '1-2', '1-3'], ['1-1', '1-2', '1-3']);
+    assertTopTierBetween('AN-02', ['1-4', '1-6', '1-7', '1-8'], ['1-4', '1-6', '1-7', '1-8']);
+    assertTopTierBetween('AN-03', ['1-9', '1-10'], ['1-10']);
+  });
+
+  it('settles defeat rewards strictly from defeated enemies and persists annihilation records', () => {
+    const stage = endlessByCode('AN-02');
+    const rule = stage.annihilationRule!;
+    const empty = resolveAnnihilationTierSummary(rule, 0);
+    expect(empty).toEqual({ reachedTier: undefined, nextTier: rule.killRewardTiers[0], tokens: 0, materials: {} });
+
+    const defeat = applyAnnihilationRewards(stage, {
+      phase: 'defeat',
+      defeatedEnemies: 95,
+      leakedEnemies: 999,
+      reachedWave: 9,
+    });
+    expect(defeat).toMatchObject({
+      gainedTokens: 125,
+      gainedMaterials: { 'skill-book-basic': 1, 'skill-book-advanced': 2 },
+      isNewRecord: true,
+      bestKills: 95,
+      bestWave: 9,
+    });
+    expect(defeat.reachedTier?.minKills).toBe(90);
+    expect(defeat.nextTier?.minKills).toBe(130);
+    expect(defeat.save.progressionTokens).toBe(125);
+    expect(defeat.save.annihilationRecords[stage.id]).toEqual({ bestKills: 95, bestWave: 9, runs: 1, clears: 0 });
+    expect(loadSaveData().annihilationRecords[stage.id]).toEqual({ bestKills: 95, bestWave: 9, runs: 1, clears: 0 });
+
+    const victory = applyAnnihilationRewards(stage, {
+      phase: 'victory',
+      defeatedEnemies: 60,
+      leakedEnemies: 999,
+      reachedWave: 6,
+    });
+    expect(victory).toMatchObject({
+      gainedTokens: 95,
+      gainedMaterials: { 'skill-book-basic': 2, 'skill-book-advanced': 1 },
+      isNewRecord: false,
+      bestKills: 95,
+      bestWave: 9,
+    });
+    expect(victory.save.annihilationRecords[stage.id]).toEqual({ bestKills: 95, bestWave: 9, runs: 2, clears: 1 });
+    expect(loadSaveData()).toMatchObject({
+      progressionTokens: 220,
+      materialInventory: { 'skill-book-basic': 3, 'skill-book-advanced': 3 },
+      annihilationRecords: { [stage.id]: { bestKills: 95, bestWave: 9, runs: 2, clears: 1 } },
+    });
   });
 });

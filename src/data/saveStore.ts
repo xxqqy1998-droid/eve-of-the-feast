@@ -7,6 +7,9 @@ import {
 import { OPERATOR_MAP, OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
 import type {
+  AnnihilationRewardTier,
+  AnnihilationStageRecord,
+  AnnihilationStageRule,
   GachaBannerState,
   GachaPullRecord,
   OperatorDef,
@@ -41,6 +44,7 @@ export interface GameSaveData {
   shopPurchases: Record<string, number>;
   customStages: StageDef[];
   clearedChallengeIds: Record<string, boolean>;
+  annihilationRecords: Record<string, AnnihilationStageRecord>;
   lastSquadIds: string[];
   assistantOperatorId: string;
   homeWallpaperId: HomeWallpaperId;
@@ -71,6 +75,7 @@ function createDefaultSave(): GameSaveData {
     shopPurchases: {},
     customStages: [],
     clearedChallengeIds: {},
+    annihilationRecords: {},
     lastSquadIds: [...STARTER_IDS],
     assistantOperatorId: 'op-croissant',
     homeWallpaperId: DEFAULT_HOME_WALLPAPER_ID,
@@ -145,6 +150,12 @@ function isGrowthState(value: unknown): value is OperatorGrowthState {
   );
 }
 
+function isAnnihilationRecord(value: unknown): value is AnnihilationStageRecord {
+  const record = readRecord(value);
+  return isQuantity(record.bestKills) && isQuantity(record.bestWave) &&
+    isQuantity(record.runs) && isQuantity(record.clears);
+}
+
 export function loadSaveData(): GameSaveData {
   const defaults = createDefaultSave();
   try {
@@ -172,6 +183,7 @@ export function loadSaveData(): GameSaveData {
       customStages: Array.isArray(parsed.customStages)
         ? parsed.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],
       clearedChallengeIds: readTypedRecord(parsed.clearedChallengeIds, isBoolean),
+      annihilationRecords: readTypedRecord(parsed.annihilationRecords, isAnnihilationRecord),
       lastSquadIds:
         Array.isArray(parsed.lastSquadIds) && parsed.lastSquadIds.length > 0
           ? parsed.lastSquadIds
@@ -295,6 +307,93 @@ export function applyStageRewards(stage: StageDef, stars: number, {
   };
   writeSaveData(save);
   return { save, firstClear, gainedTokens, gainedTickets, unlockedOperatorId, gainedMaterials: Object.fromEntries(gainedMaterials) };
+}
+
+export interface AnnihilationTierSummary {
+  reachedTier?: AnnihilationRewardTier;
+  nextTier?: AnnihilationRewardTier;
+  tokens: number;
+  materials: Record<string, number>;
+}
+
+export function resolveAnnihilationTierSummary(
+  rule: AnnihilationStageRule,
+  defeatedEnemies: number,
+): AnnihilationTierSummary {
+  const tiers = rule.killRewardTiers;
+  const defeated = Number.isFinite(defeatedEnemies) ? Math.max(0, Math.floor(defeatedEnemies)) : 0;
+  const reachedTier = [...tiers].reverse().find((tier) => tier.minKills <= defeated);
+  const nextTier = tiers.find((tier) => tier.minKills > defeated);
+  return {
+    reachedTier,
+    nextTier,
+    tokens: reachedTier?.tokens ?? 0,
+    materials: { ...(reachedTier?.materials ?? {}) },
+  };
+}
+
+export interface AnnihilationRewardOutcome {
+  phase: 'victory' | 'defeat';
+  defeatedEnemies: number;
+  leakedEnemies: number;
+  reachedWave: number;
+}
+
+export function applyAnnihilationRewards(stage: StageDef, outcome: AnnihilationRewardOutcome): {
+  save: GameSaveData;
+  gainedTokens: number;
+  gainedMaterials: Record<string, number>;
+  reachedTier?: AnnihilationRewardTier;
+  nextTier?: AnnihilationRewardTier;
+  isNewRecord: boolean;
+  bestKills: number;
+  bestWave: number;
+} {
+  const current = loadSaveData();
+  const rule = stage.annihilationRule;
+  const summary = rule
+    ? resolveAnnihilationTierSummary(rule, outcome.defeatedEnemies)
+    : { reachedTier: undefined, nextTier: undefined, tokens: 0, materials: {} };
+  const gainedTokens = summary.tokens;
+  const gainedMaterials = { ...summary.materials };
+
+  const previous = current.annihilationRecords[stage.id];
+  const previousBestKills = previous?.bestKills ?? 0;
+  const previousBestWave = previous?.bestWave ?? 0;
+  const bestKills = Math.max(previousBestKills, outcome.defeatedEnemies);
+  const bestWave = Math.max(previousBestWave, outcome.reachedWave);
+  const isNewRecord = bestKills > previousBestKills || bestWave > previousBestWave;
+
+  const save: GameSaveData = {
+    ...current,
+    progressionTokens: current.progressionTokens + gainedTokens,
+    materialInventory: {
+      ...current.materialInventory,
+      ...Object.fromEntries(Object.entries(gainedMaterials).map(([id, count]) => [
+        id, count + (Object.hasOwn(current.materialInventory, id) ? current.materialInventory[id] : 0),
+      ])),
+    },
+    annihilationRecords: {
+      ...current.annihilationRecords,
+      [stage.id]: {
+        bestKills,
+        bestWave,
+        runs: (previous?.runs ?? 0) + 1,
+        clears: (previous?.clears ?? 0) + (outcome.phase === 'victory' ? 1 : 0),
+      },
+    },
+  };
+  writeSaveData(save);
+  return {
+    save,
+    gainedTokens,
+    gainedMaterials,
+    reachedTier: summary.reachedTier,
+    nextTier: summary.nextTier,
+    isNewRecord,
+    bestKills,
+    bestWave,
+  };
 }
 
 export function upsertCustomStageSave(stage: StageDef): GameSaveData {
