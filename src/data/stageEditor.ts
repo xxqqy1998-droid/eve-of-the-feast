@@ -1,5 +1,6 @@
 import { computeRemainingRouteDistance } from '../core/gridUtils';
 import { computeCheckpointPath, gridKey, isGroundTilePassable, resolveRouteCheckpoints } from '../core/Pathfinding';
+import { MATERIAL_MAP } from './materials';
 import type { GridPos, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
 
 const TILE_TYPES = new Set<TileType>(['ground', 'high', 'wall', 'spawn', 'goal', 'pit', 'no_deploy_ground']);
@@ -256,6 +257,84 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
         error('INVALID_CHALLENGE_SETTING', 'Deployment limit must be a non-negative integer.', 'challengeRule.deploymentLimitOverride');
       }
       if (challenge.extraSpawns !== undefined) validateSpawns(challenge.extraSpawns, 'challengeRule.extraSpawns', true);
+    }
+  }
+
+  const annihilation = stage.annihilationRule;
+  if (stage.stageKind === 'endless' && annihilation === undefined) {
+    error('MISSING_ANNIHILATION_RULE', 'Endless stages must define an annihilation rule.', 'annihilationRule');
+  }
+  if (annihilation !== undefined) {
+    if (!isObject(annihilation)) {
+      error('INVALID_ANNIHILATION_RULE', 'Annihilation rule must be an object.', 'annihilationRule');
+    } else {
+      if (annihilation.mode !== 'multi_wave' && annihilation.mode !== 'endless') {
+        error('INVALID_ANNIHILATION_RULE', 'Annihilation mode must be multi_wave or endless.', 'annihilationRule.mode');
+      }
+      if (!isNonNegativeNumber(annihilation.wavePrepIntervalSec)) {
+        error('INVALID_ANNIHILATION_RULE', 'Wave prep interval must be non-negative.', 'annihilationRule.wavePrepIntervalSec');
+      }
+      if (!Array.isArray(annihilation.waveTemplates) || annihilation.waveTemplates.length === 0) {
+        error('INVALID_ANNIHILATION_WAVES', 'Annihilation rule needs at least one wave template.', 'annihilationRule.waveTemplates');
+      } else {
+        for (const [index, template] of annihilation.waveTemplates.entries()) {
+          const path = `annihilationRule.waveTemplates[${index}]`;
+          if (!isObject(template) || !isNonEmptyString(template.waveLabel) ||
+              !Array.isArray(template.entries) || template.entries.length === 0) {
+            error('INVALID_ANNIHILATION_WAVE', 'Wave template needs a label and at least one entry.', path);
+            continue;
+          }
+          if (template.bossEnemyId !== undefined &&
+              (!isNonEmptyString(template.bossEnemyId) || (knownEnemyIds && !knownEnemyIds.has(template.bossEnemyId)))) {
+            error('UNKNOWN_ANNIHILATION_ENEMY', 'Boss wave references an unknown enemy.', `${path}.bossEnemyId`);
+          }
+          if (template.bossRouteId !== undefined && !routeIds.has(template.bossRouteId)) {
+            error('UNKNOWN_ANNIHILATION_ROUTE', 'Boss wave references an unknown route.', `${path}.bossRouteId`);
+          }
+          for (const [entryIndex, entry] of template.entries.entries()) {
+            const entryPath = `${path}.entries[${entryIndex}]`;
+            if (!isObject(entry) || !isNonNegativeNumber(entry.delaySec) ||
+                !isQuantity(entry.count) || entry.count < 1 || !isPositiveNumber(entry.interval)) {
+              error('INVALID_ANNIHILATION_WAVE', 'Wave entry needs a valid delay, count and interval.', entryPath);
+              continue;
+            }
+            if (!isNonEmptyString(entry.enemyId) || (knownEnemyIds && !knownEnemyIds.has(entry.enemyId))) {
+              error('UNKNOWN_ANNIHILATION_ENEMY', 'Wave entry references an unknown enemy.', `${entryPath}.enemyId`);
+            }
+            if (!routeIds.has(entry.routeId)) {
+              error('UNKNOWN_ANNIHILATION_ROUTE', 'Wave entry references an unknown route.', `${entryPath}.routeId`);
+            }
+          }
+        }
+      }
+      if (!Array.isArray(annihilation.killRewardTiers) || annihilation.killRewardTiers.length === 0) {
+        error('INVALID_ANNIHILATION_TIERS', 'Annihilation rule needs at least one reward tier.', 'annihilationRule.killRewardTiers');
+      } else {
+        let previousMinKills = 0;
+        for (const [index, tier] of annihilation.killRewardTiers.entries()) {
+          const path = `annihilationRule.killRewardTiers[${index}]`;
+          if (!isObject(tier) || !isQuantity(tier.minKills) || tier.minKills <= 0 ||
+              tier.minKills <= previousMinKills || !isQuantity(tier.tokens) || typeof tier.label !== 'string') {
+            error('INVALID_ANNIHILATION_TIER', 'Reward tiers need strictly ascending positive kill counts and token values.', path);
+            continue;
+          }
+          previousMinKills = tier.minKills;
+          if (tier.materials !== undefined) {
+            if (!isObject(tier.materials)) {
+              error('INVALID_ANNIHILATION_TIER', 'Reward tier materials must be an object.', `${path}.materials`);
+            } else {
+              for (const materialId of Object.keys(tier.materials)) {
+                if (!MATERIAL_MAP.has(materialId)) {
+                  error('UNKNOWN_ANNIHILATION_MATERIAL', 'Reward tier references an unknown material.', `${path}.materials.${materialId}`);
+                }
+              }
+            }
+          }
+        }
+      }
+      if (annihilation.mode === 'multi_wave' && (!isQuantity(annihilation.maxWaves) || (annihilation.maxWaves ?? 0) < 1)) {
+        error('INVALID_ANNIHILATION_MAX_WAVES', 'Multi-wave annihilation needs at least one max wave.', 'annihilationRule.maxWaves');
+      }
     }
   }
   return { valid: issues.every(({ severity }) => severity !== 'error'), issues };
