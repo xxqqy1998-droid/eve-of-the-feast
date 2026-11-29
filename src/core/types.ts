@@ -66,6 +66,9 @@ export interface BattleEngineOptions {
 export interface SkillInstance {
   def: SkillDef;
   sp: number;
+  charges: number;
+  maxCharges: number;
+  chainCooldownRemaining?: number;
   isActive: boolean;
   activeRemaining: number;
 }

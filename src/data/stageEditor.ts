@@ -70,6 +70,14 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
     error('INVALID_STAGE_METADATA', 'Stage ID, code, name, subtitle and description must be valid text.');
   }
 
+  if (stage.isStoryOnly) {
+    const scriptId = stage.storyScriptId ?? stage.beforeScriptId ?? stage.afterScriptId;
+    if (!isNonEmptyString(scriptId)) {
+      error('MISSING_STORY_SCRIPT', 'Story-only stages must specify a storyScriptId.', 'storyScriptId');
+    }
+    return { valid: issues.every(({ severity }) => severity !== 'error'), issues };
+  }
+
   const validSize = Number.isInteger(stage.cols) && stage.cols >= 4 && stage.cols <= 20 &&
     Number.isInteger(stage.rows) && stage.rows >= 3 && stage.rows <= 14;
   if (!validSize) error('INVALID_MAP_SIZE', 'Map size must be 4–20 columns by 3–14 rows.', 'tiles');

@@ -59,13 +59,14 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sera-tide-shovel',
         name: '回潮垫铲',
-        description: '顺手挥出大铲，造成 170% 攻击力的物理伤害，并以力度 1 将命中的敌人推向前方。',
+        description: '可充能 2 次。有可攻击目标进入范围时自动挥出大铲，造成 170% 攻击力的物理伤害，并以力度 1 将命中的敌人推向前方。',
         accentColor: '#0EA5E9',
         iconUrl: seraSkill1Url,
         spType: 'auto',
         triggerType: 'auto',
         initSp: 0,
         maxSp: 6,
+        maxCharges: 2,
         duration: 0,
         effects: {
           atkMultiplier: 1.7,

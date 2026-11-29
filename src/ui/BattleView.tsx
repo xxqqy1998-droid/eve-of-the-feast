@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Clock,
   Coins,
   Heart,
@@ -66,6 +67,9 @@ interface BattleViewProps {
   victoryRewards?: StageVictoryRewardSummary | null;
   hasAfterScript?: boolean;
   onWatchAfterScript?: () => void;
+  nextStageCode?: string;
+  nextStageName?: string;
+  onNextStage?: () => void;
   soundMuted?: boolean;
   onToggleMute?: () => void;
   bgmMuted?: boolean;
@@ -139,6 +143,9 @@ export function BattleView({
   victoryRewards,
   hasAfterScript = false,
   onWatchAfterScript,
+  nextStageCode,
+  nextStageName,
+  onNextStage,
   soundMuted = false,
   onToggleMute,
   bgmMuted,
@@ -1171,35 +1178,52 @@ export function BattleView({
                 className="animate-dessert-pop pointer-events-auto absolute flex flex-col gap-2"
               >
                 {selectedOperator.skills.map((skill, index) => {
-                  const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
+                  const isAutoSkill = skill.def.triggerType === 'auto';
+                  const hasChargeReady = skill.charges > 0 || skill.sp >= skill.def.maxSp;
+                  const ready = !skill.isActive && hasChargeReady;
+                  const canManualClick = !isAutoSkill && ready;
+                  const chargeCap = Math.max(1, skill.maxCharges);
+                  const storedCount = isAutoSkill
+                    ? Math.min(chargeCap, Math.max(skill.charges, skill.sp >= skill.def.maxSp ? 1 : 0))
+                    : ready
+                      ? 1
+                      : 0;
                   const hotkeyCode =
                     index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
                   const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
                   const progressPct = skill.isActive
                     ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
-                    : (skill.sp / skill.def.maxSp) * 100;
+                    : isAutoSkill && storedCount >= chargeCap
+                      ? 100
+                      : (skill.sp / skill.def.maxSp) * 100;
                   return (
                     <button
                       key={skill.def.id}
                       type="button"
-                      disabled={!ready}
+                      disabled={!canManualClick}
                       onClick={(e) => {
                         e.currentTarget.blur();
-                        handleActivateSkill(selectedOperator.instanceId, index);
+                        if (canManualClick) handleActivateSkill(selectedOperator.instanceId, index);
                       }}
                       title={
                         skill.isActive
                           ? `${skill.def.name} 生效中 (${skill.activeRemaining.toFixed(1)}s)`
-                          : ready
-                            ? `释放技能：${skill.def.name}${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
-                            : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
+                          : isAutoSkill
+                            ? storedCount > 0
+                              ? `${skill.def.name} 已蓄能 (${storedCount}/${chargeCap}) · 遇有效目标自动连续释放`
+                              : `${skill.def.name} 自动充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp} · 充能 ${storedCount}/${chargeCap})`
+                            : ready
+                              ? `释放技能：${skill.def.name}${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
+                              : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
                       }
                       className={`group relative flex h-13 w-13 flex-col items-center justify-center overflow-hidden rounded-2xl border-3 p-1 shadow-[0_8px_18px_rgba(74,55,40,0.28)] backdrop-blur-xs transition ${
-                        ready
+                        canManualClick
                           ? 'dessert-btn-jelly dessert-btn-shine dessert-skill-ready cursor-pointer border-[#D97706] bg-gradient-to-br from-[#FEF08A] via-[#FDE047] to-[#FAD6A5]'
-                          : skill.isActive
-                            ? 'cursor-default border-[#FB7185] bg-[#FFF1F2]/94'
-                            : 'cursor-not-allowed border-[#E6CDB2]/95 bg-[#FFFDF9]/88'
+                          : isAutoSkill && storedCount > 0
+                            ? 'cursor-default border-[#0EA5E9] bg-gradient-to-br from-[#E0F2FE] to-[#FEF3C7]'
+                            : skill.isActive
+                              ? 'cursor-default border-[#FB7185] bg-[#FFF1F2]/94'
+                              : 'cursor-not-allowed border-[#E6CDB2]/95 bg-[#FFFDF9]/88'
                       }`}
                     >
                       {skill.def.iconUrl ? (
@@ -1217,16 +1241,20 @@ export function BattleView({
                         />
                       )}
 
-                      {hotkeyLabel && (
+                      {hotkeyLabel && !isAutoSkill && (
                         <span className="pointer-events-none absolute top-0 left-0 rounded-br-lg bg-[#4A3728]/88 px-1 py-0.2 text-[8px] font-black text-[#FEF08A] shadow-2xs">
                           {hotkeyLabel}
                         </span>
                       )}
 
                       {/* Status Pill / Bottom Progress Micro-Gauge */}
-                      {ready ? (
+                      {canManualClick ? (
                         <span className="pointer-events-none absolute -top-0.5 right-0.5 rounded-full bg-[#D97706] px-1 py-0.2 text-[8px] font-black text-white shadow-2xs">
                           就绪
+                        </span>
+                      ) : isAutoSkill && storedCount > 0 ? (
+                        <span className="pointer-events-none absolute -top-0.5 right-0.5 rounded-full bg-[#0284C7] px-1 py-0.2 text-[8px] font-black text-white shadow-2xs">
+                          {chargeCap > 1 ? `${storedCount}/${chargeCap}` : '蓄满'}
                         </span>
                       ) : skill.isActive ? (
                         <span className="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded-md bg-[#E11D48]/90 px-0.5 text-center text-[9px] font-black text-white">
@@ -1500,13 +1528,23 @@ export function BattleView({
                 {/* Bottom Read-Only Skill Detail Cards (Opposite Side of Standing Portrait!) */}
                 <div className={`mt-auto w-[49%] space-y-2 pt-1 ${drawerOnLeft ? 'ml-auto' : ''}`}>
                   {selectedOperator.skills.map((skill, index) => {
-                    const ready = !skill.isActive && skill.sp >= skill.def.maxSp;
+                    const isAutoSkill = skill.def.triggerType === 'auto';
+                    const hasChargeReady = skill.charges > 0 || skill.sp >= skill.def.maxSp;
+                    const ready = !skill.isActive && hasChargeReady;
+                    const chargeCap = Math.max(1, skill.maxCharges);
+                    const storedCount = isAutoSkill
+                      ? Math.min(chargeCap, Math.max(skill.charges, skill.sp >= skill.def.maxSp ? 1 : 0))
+                      : ready
+                        ? 1
+                        : 0;
                     const hotkeyCode =
                       index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
                     const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
                     const progressPct = skill.isActive
                       ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
-                      : (skill.sp / skill.def.maxSp) * 100;
+                      : isAutoSkill && storedCount >= chargeCap
+                        ? 100
+                        : (skill.sp / skill.def.maxSp) * 100;
                     return (
                       <div
                         key={skill.def.id}
@@ -1533,7 +1571,12 @@ export function BattleView({
                               />
                             )}
                             <span className="truncate">{skill.def.name}</span>
-                            {hotkeyLabel && (
+                            {isAutoSkill && chargeCap > 1 && (
+                              <span className="shrink-0 rounded bg-[#E0F2FE] px-1 py-0.2 text-[9px] font-black text-[#0369A1]">
+                                蓄 {storedCount}/{chargeCap}
+                              </span>
+                            )}
+                            {hotkeyLabel && !isAutoSkill && (
                               <span className="shrink-0 rounded bg-[#4A3728]/85 px-1 py-0.2 text-[9px] font-black text-[#FEF08A]">
                                 {hotkeyLabel}
                               </span>
@@ -1550,9 +1593,15 @@ export function BattleView({
                           >
                             {skill.isActive
                               ? `生效 ${skill.activeRemaining.toFixed(1)}s`
-                              : ready
-                                ? 'SP 就绪'
-                                : `${Math.floor(skill.sp)}/${skill.def.maxSp}`}
+                              : isAutoSkill
+                                ? storedCount >= chargeCap
+                                  ? `蓄满 ${storedCount}/${chargeCap} · 待目标`
+                                  : storedCount > 0
+                                    ? `存 ${storedCount}/${chargeCap} · ${Math.floor(skill.sp)}/${skill.def.maxSp}`
+                                    : `${Math.floor(skill.sp)}/${skill.def.maxSp}`
+                                : ready
+                                  ? 'SP 就绪'
+                                  : `${Math.floor(skill.sp)}/${skill.def.maxSp}`}
                           </span>
                         </div>
                         <p className="mb-1.5 text-[10px] leading-snug text-[#6B4F3B]">
@@ -1998,7 +2047,7 @@ export function BattleView({
                   <button
                     type="button"
                     onClick={onExit}
-                    className="dessert-chip-pill flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs hover:bg-[#FDEBD2]"
+                    className="dessert-chip-pill flex min-w-28 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs hover:bg-[#FDEBD2]"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     返回选关
@@ -2008,7 +2057,7 @@ export function BattleView({
                   <button
                     type="button"
                     onClick={onWatchAfterScript}
-                    className="dessert-btn-jelly flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] to-[#FBCFE8] py-2.5 text-sm font-black text-[#5B21B6] shadow-sm"
+                    className="dessert-btn-jelly flex min-w-28 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] to-[#FBCFE8] py-2.5 text-sm font-black text-[#5B21B6] shadow-sm"
                   >
                     <Sparkles className="h-4 w-4" />
                     观看战后剧场
@@ -2017,11 +2066,22 @@ export function BattleView({
                 <button
                   type="button"
                   onClick={handleRestart}
-                  className="dessert-btn-jelly dessert-btn-shine flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FAD6A5] to-[#FEF08A] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-sm"
+                  className="dessert-btn-jelly flex min-w-28 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E59856] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs hover:bg-[#FDEBD2]"
                 >
                   <RotateCcw className="h-4 w-4" />
                   再玩一局
                 </button>
+                {snapshot.phase === 'victory' && onNextStage && nextStageCode && (
+                  <button
+                    type="button"
+                    onClick={onNextStage}
+                    title={nextStageName ? `前往 ${nextStageCode} · ${nextStageName}` : `继续下一关 ${nextStageCode}`}
+                    className="dessert-btn-jelly dessert-btn-shine flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#F59E0B] py-3 text-sm font-black text-[#451A03] shadow-md"
+                  >
+                    <span>继续下一关作战 · {nextStageCode}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
           </div>

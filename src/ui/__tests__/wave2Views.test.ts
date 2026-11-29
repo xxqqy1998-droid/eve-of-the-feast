@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ENEMIES } from '../../data/enemies';
 import { DEFAULT_BANNERS } from '../../data/gacha';
 import { OPERATORS } from '../../data/operators';
+import { CHAPTER1_STAGES } from '../../data/chapter1Stages';
+import { CHAPTER1_SCRIPTS } from '../../data/chapter1Scripts';
 import { loadSaveData, type GameSaveData } from '../../data/saveStore';
 import { SHOP_ITEMS } from '../../data/shop';
 import {
@@ -20,6 +22,7 @@ import { StageWorkbenchView } from '../StageWorkbenchView';
 import { HomeView } from '../HomeView';
 import { OperatorRosterView } from '../OperatorRosterView';
 import { StageSelectView } from '../StageSelectView';
+import { TheaterDialogPlayer } from '../TheaterDialogPlayer';
 import {
   OperatorLevelModal,
   OperatorSkillUpgradeModal,
@@ -401,5 +404,36 @@ describe('save storage fixture', () => {
     expect(warehouseHtml).toContain('经验糖果');
     expect(warehouseHtml).toContain('×12');
     expect(warehouseHtml).toContain('×3');
+
+    const theaterHtml = renderToStaticMarkup(
+      createElement(TheaterDialogPlayer, {
+        isOpen: true,
+        script: CHAPTER1_SCRIPTS[0],
+        nextStageLabel: '1-2',
+        onClose: noop,
+        onContinueNext: noop,
+      }),
+    );
+    expect(theaterHtml).toContain('max-w-7xl');
+    expect(theaterHtml).toContain('md:h-[33rem]');
+    expect(theaterHtml).toContain(CHAPTER1_SCRIPTS[0].title);
+
+    const storyStage = {
+      ...CHAPTER1_STAGES[0],
+      id: 'stage-story-test',
+      code: 'ST-01',
+      name: '序幕：风味启程',
+      isStoryOnly: true,
+      storyScriptId: CHAPTER1_SCRIPTS[0].id,
+      spawns: [],
+    };
+    const storySelectHtml = renderToStaticMarkup(
+      createElement(StageSelectView, {
+        saveData: { ...saveData, customStages: [storyStage] },
+        onBack: noop,
+        onStartBattle: noop,
+      }),
+    );
+    expect(storySelectHtml).toContain('作战关卡选择');
   });
 });

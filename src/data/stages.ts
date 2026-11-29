@@ -936,3 +936,33 @@ export const STAGES: StageDef[] = [
   ...CHAPTER1_STAGES,
   ...CHAPTER1_TRIAL_STAGES,
 ];
+
+export function isStoryOnlyStage(stage: StageDef): boolean {
+  return Boolean(stage.isStoryOnly);
+}
+
+export function resolveStoryOnlyScriptId(stage: StageDef): string | undefined {
+  return stage.storyScriptId ?? stage.beforeScriptId ?? stage.afterScriptId;
+}
+
+/**
+ * Finds the next stage within the matching campaign/trial/sandbox/custom track.
+ */
+export function getNextStageInSequence(
+  currentStage: StageDef,
+  customStages: StageDef[] = [],
+): StageDef | undefined {
+  const tracks: StageDef[][] = [
+    CHAPTER1_STAGES,
+    CHAPTER1_TRIAL_STAGES,
+    SANDBOX_STAGES,
+    customStages,
+  ];
+  for (const track of tracks) {
+    const idx = track.findIndex((entry) => entry.id === currentStage.id);
+    if (idx >= 0 && idx + 1 < track.length) {
+      return track[idx + 1];
+    }
+  }
+  return undefined;
+}

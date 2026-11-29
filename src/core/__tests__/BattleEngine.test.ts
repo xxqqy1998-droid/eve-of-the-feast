@@ -267,6 +267,75 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(op.skills[1].sp).toBeGreaterThan(0);
   });
 
+  it('banks auto-trigger charges up to maxCharges without targets and unleashes consecutively on arrival', () => {
+    const [croissantSkill] = OPERATOR_MAP['op-croissant'].skills;
+    const chargedStrike: SkillDef = {
+      ...croissantSkill,
+      id: 'sk-test-charged-strike',
+      name: '糖霜蓄能斩',
+      spType: 'auto',
+      triggerType: 'auto',
+      initSp: 0,
+      maxSp: 4,
+      maxCharges: 3,
+      duration: 0,
+      effects: { atkMultiplier: 1.5 },
+    };
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [
+        { id: 'late-wave', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 13.0, count: 1, interval: 1 },
+      ],
+    });
+    const engine = new BattleEngine(stage, [{
+      operatorId: 'op-croissant',
+      overrides: { elite: 2, atkBonus: 0 },
+      equippedSkills: [chargedStrike],
+    }]);
+    const op = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+    expect(op.skills[0].charges).toBe(0);
+
+    // Advance 12.2s with zero enemies on stage -> charges bank 0 -> 1 -> 2 -> 3 without firing
+    advanceEngine(engine, 12.2);
+    expect(op.skills[0].charges).toBe(3);
+    expect(op.skills[0].sp).toBe(4);
+    expect(engine.consumeEvents().filter((e) => e.type === 'skill_activate')).toHaveLength(0);
+
+    // Advance until enemy walks onto (2,1) / (1,1) into LEFT attackTiles -> consecutive auto casts fire
+    advanceEngine(engine, 6.0);
+    const skillEvents = engine
+      .consumeEvents()
+      .filter((e) => e.type === 'skill_activate' && e.skillId === 'sk-test-charged-strike');
+    expect(skillEvents.length).toBeGreaterThanOrEqual(2);
+    expect(op.skills[0].charges).toBeLessThan(3);
+  });
+
+  it('keeps unused stored auto-charges intact if the first strike kills the only enemy in range', () => {
+    const sera = OPERATOR_MAP['op-sera'];
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [
+        { id: 'single-fragile', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 12.5, count: 1, interval: 1 },
+      ],
+    });
+    const engine = new BattleEngine(stage, [{
+      operatorId: sera.id,
+      overrides: { elite: 2, level: 90, atkBonus: 300 },
+      equippedSkills: [sera.skills[0]],
+    }]);
+    const op = engine.deployOperator(sera.id, 1, 1, 'RIGHT')!;
+
+    // Charge to maxCharges = 2 before enemy arrives
+    advanceEngine(engine, 12.2);
+    expect(op.skills[0].charges).toBe(2);
+
+    // Enemy steps into (1,1) around 13.3s; 170% S1 strike defeats it in Charge #1, preserving Charge #2!
+    advanceEngine(engine, 2.0);
+    expect(engine.getSnapshot().defeatedOrLeakedEnemies).toBe(1);
+    expect(engine.getSnapshot().phase).toBe('victory');
+    expect(op.skills[0].charges).toBeGreaterThanOrEqual(1);
+  });
+
   it('applies slow, splash AOE, and boss stun buffs accurately', () => {
     // 1. Supporter (op-mint) slows enemies cleanly
     const baseStage = createCustomStage({

@@ -224,6 +224,10 @@ export interface SkillDef {
   triggerType: SkillTriggerType;
   initSp: number;
   maxSp: number;
+  /** Max stored activation charges for auto-trigger skills (defaults to 1). */
+  maxCharges?: number;
+  /** Optional explicit override determining whether auto-trigger waits for a valid target in range. */
+  requiresTarget?: boolean;
   /** Duration in seconds; 0 means instant trigger */
   duration: number;
   /** Immediately resets basic attack windup/cooldown upon skill activation (Module A §1) */
@@ -286,12 +290,16 @@ export interface CharacterVisualDef {
   portraitId?: string;
   /** Optional E2 promotion standing portrait identifier */
   portraitE2Id?: string;
+  /** Optional expression-specific half-body portrait IDs for AVG theater closeups */
+  expressionPortraitIds?: Partial<Record<TheaterSpeakerExpression, string>>;
   /** Optional alternative skins */
   skins?: OperatorSkinDef[];
   /** Lazy-load identifier for 2D skeletal rig bundle (resolved via AssetLifecycleManager) */
   rigId?: string;
   /** Reserved for future external URL override */
   portraitUrl?: string;
+  /** Optional expression-specific portrait URLs for AVG theater closeups */
+  expressionPortraitUrls?: Partial<Record<TheaterSpeakerExpression, string>>;
   spriteUrl?: string;
 }
 
@@ -555,6 +563,10 @@ export interface StageDef {
   stageKind?: StageKind;
   recommendedLevel?: string;
   isBossStage?: boolean;
+  /** Marks a pure AVG theater node without tactical combat encounters. */
+  isStoryOnly?: boolean;
+  /** Explicit AVG theater script ID used for pure story-only stage nodes. */
+  storyScriptId?: string;
   /** Theater script IDs triggered before/after entering or clearing this stage */
   beforeScriptId?: string;
   afterScriptId?: string;
@@ -693,6 +705,7 @@ export interface TheaterLineDef {
   speakerName: string;
   side?: TheaterSpeakerSide;
   expression?: TheaterSpeakerExpression;
+  portraitId?: string;
   portraitUrl?: string;
   text: string;
   shake?: boolean;

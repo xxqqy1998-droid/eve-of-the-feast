@@ -1326,6 +1326,11 @@ export function OperatorRosterView({
                             <span className="tabular-nums rounded-md bg-[#FEF3C7] px-1.5 py-0.2 text-[#92400E]">
                               {skill.initSp}/{skill.maxSp} SP
                             </span>
+                            {skill.triggerType === 'auto' && (skill.maxCharges ?? 1) > 1 && (
+                              <span className="tabular-nums rounded-md bg-[#E0F2FE] px-1.5 py-0.2 text-[#0369A1]">
+                                可充能 ×{skill.maxCharges}
+                              </span>
+                            )}
                             {skill.duration > 0 && (
                               <span className="tabular-nums rounded-md bg-[#ECFDF5] px-1.5 py-0.2 text-[#065F46]">
                                 {skill.duration}s

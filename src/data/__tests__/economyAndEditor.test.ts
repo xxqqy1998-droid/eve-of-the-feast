@@ -8,6 +8,8 @@ import {
   applyStageRewards, clearSaveData, deleteCustomStageSave, loadSaveData, upsertCustomStageSave, writeSaveData,
 } from '../saveStore';
 import { purchaseShopItem, SHOP_ITEMS } from '../shop';
+import { CHAPTER1_STAGES } from '../chapter1Stages';
+import { getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from '../stages';
 import { applyChallengeModifier, createEmptyStageTemplate, exportStageJson, importStageJson, validateStageDef } from '../stageEditor';
 import type { GachaBannerDef, GachaBannerState, OperatorDef, StageDef } from '../types';
 
@@ -444,5 +446,34 @@ describe('stage editor', () => {
     expect(stage.tiles[0][0]).toBe('wall');
     expect(stage.challengeRule.extraSpawns?.[0].count).toBe(1);
     expect(stage.spawns).toHaveLength(1);
+  });
+
+  it('validates pure story-only AVG stage nodes and resolves next-stage sequence links cleanly', () => {
+    const baseStory: StageDef = {
+      ...createEmptyStageTemplate('story-prologue', 'ST-00'),
+      isStoryOnly: true,
+      storyScriptId: 'ch1-1-1-before',
+      routes: [],
+      spawns: [],
+      tiles: [
+        ['wall', 'wall', 'wall', 'wall'],
+        ['wall', 'ground', 'ground', 'wall'],
+        ['wall', 'wall', 'wall', 'wall'],
+      ],
+      cols: 4,
+      rows: 3,
+    };
+    expect(isStoryOnlyStage(baseStory)).toBe(true);
+    expect(resolveStoryOnlyScriptId(baseStory)).toBe('ch1-1-1-before');
+    expect(validateStageDef(baseStory).valid).toBe(true);
+
+    const missingScript = { ...baseStory, storyScriptId: undefined, beforeScriptId: undefined, afterScriptId: undefined };
+    expect(validateStageDef(missingScript)).toMatchObject({
+      valid: false,
+      issues: expect.arrayContaining([expect.objectContaining({ code: 'MISSING_STORY_SCRIPT' })]),
+    });
+
+    expect(getNextStageInSequence(CHAPTER1_STAGES[0])?.id).toBe(CHAPTER1_STAGES[1].id);
+    expect(getNextStageInSequence(CHAPTER1_STAGES[CHAPTER1_STAGES.length - 1])).toBeUndefined();
   });
 });

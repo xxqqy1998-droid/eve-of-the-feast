@@ -19,7 +19,7 @@ import { getMaterial } from '../data/materials';
 import { OPERATOR_MAP, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { applyChallengeModifier } from '../data/stageEditor';
-import { SANDBOX_STAGES, STAGES } from '../data/stages';
+import { SANDBOX_STAGES, STAGES, isStoryOnlyStage, resolveStoryOnlyScriptId } from '../data/stages';
 import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
 import type { StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
@@ -108,6 +108,8 @@ export function StageSelectView({
   const effectiveStage =
     isChallengeMode && hasChallenge ? applyChallengeModifier(selectedStage) : selectedStage;
   const isTrialStage = selectedStage.stageKind === 'trial';
+  const isStoryNode = isStoryOnlyStage(selectedStage);
+  const storyNodeScriptId = resolveStoryOnlyScriptId(selectedStage);
   const beforeScript = selectedStage.beforeScriptId
     ? THEATER_SCRIPT_MAP[selectedStage.beforeScriptId]
     : undefined;
@@ -263,6 +265,11 @@ export function StageSelectView({
                         头目
                       </span>
                     )}
+                    {isStoryOnlyStage(stage) && (
+                      <span className="rounded bg-[#EDE9FE] px-1 text-[9px] font-black text-[#6B21A8]">
+                        AVG 剧情
+                      </span>
+                    )}
                   </span>
                   <div className="flex items-center gap-0.5">
                     {[1, 2, 3].map((i) => (
@@ -282,9 +289,15 @@ export function StageSelectView({
                   <div className="text-xs font-semibold text-[#8C6D56]">{stage.subtitle}</div>
                 </div>
                 <div className="tabular-nums flex items-center gap-2.5 text-[11px] font-bold text-[#9A5B25]">
-                  <span>初始费用 {stage.initialCost}</span>
-                  <span>·</span>
-                  <span>防线 {stage.initialLife}</span>
+                  {isStoryOnlyStage(stage) ? (
+                    <span className="text-[#7E22CE]">纯剧情剧场 · 无战斗</span>
+                  ) : (
+                    <>
+                      <span>初始费用 {stage.initialCost}</span>
+                      <span>·</span>
+                      <span>防线 {stage.initialLife}</span>
+                    </>
+                  )}
                   {saveData.clearedChallengeIds[stage.id] && (
                     <>
                       <span>·</span>
@@ -387,37 +400,55 @@ export function StageSelectView({
                   </div>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                  <span className="rounded-lg bg-[#FFF1F2] px-2.5 py-1 text-[#BE123C]">
-                    红门出怪 · 蓝门守备 {effectiveStage.initialLife}
-                  </span>
-                  <span className="tabular-nums rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
-                    初始费用 {effectiveStage.initialCost} (+{effectiveStage.costRegenPerSec.toFixed(1)}/s)
-                  </span>
-                  <span className="tabular-nums rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[#0369A1]">
-                    部署上限 {effectiveStage.deploymentLimit ?? 8}
-                  </span>
-                  {(effectiveStage.initialCrateStock ?? 0) > 0 && (
-                    <span className="tabular-nums rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[#92400E]">
-                      糖霜路障箱 ×{effectiveStage.initialCrateStock}
+                {isStoryNode ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                    <span className="rounded-lg bg-[#EDE9FE] px-2.5 py-1 text-[#5B21B6]">
+                      独立剧情节点 · 播映后自动解锁后续关卡
                     </span>
-                  )}
-                  {(effectiveStage.terrainTraits?.length ?? 0) > 0 && (
-                    <span className="tabular-nums rounded-lg bg-[#EDE9FE] px-2.5 py-1 text-[#5B21B6]">
-                      特殊地形 ×{effectiveStage.terrainTraits!.length}
+                    {storyNodeScriptId && THEATER_SCRIPT_MAP[storyNodeScriptId] && (
+                      <span className="rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[#92400E]">
+                        收录台本：{THEATER_SCRIPT_MAP[storyNodeScriptId].title}
+                      </span>
+                    )}
+                    {progress && (
+                      <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
+                        已观看 ✓
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                    <span className="rounded-lg bg-[#FFF1F2] px-2.5 py-1 text-[#BE123C]">
+                      红门出怪 · 蓝门守备 {effectiveStage.initialLife}
                     </span>
-                  )}
-                  {(effectiveStage.initialDevices?.length ?? 0) > 0 && (
-                    <span className="tabular-nums rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-[#166534]">
-                      战场装置 ×{effectiveStage.initialDevices!.length}
+                    <span className="tabular-nums rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
+                      初始费用 {effectiveStage.initialCost} (+{effectiveStage.costRegenPerSec.toFixed(1)}/s)
                     </span>
-                  )}
-                  {progress && (
-                    <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
-                      最佳纪录：{progress.stars} 星
+                    <span className="tabular-nums rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[#0369A1]">
+                      部署上限 {effectiveStage.deploymentLimit ?? 8}
                     </span>
-                  )}
-                </div>
+                    {(effectiveStage.initialCrateStock ?? 0) > 0 && (
+                      <span className="tabular-nums rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[#92400E]">
+                        糖霜路障箱 ×{effectiveStage.initialCrateStock}
+                      </span>
+                    )}
+                    {(effectiveStage.terrainTraits?.length ?? 0) > 0 && (
+                      <span className="tabular-nums rounded-lg bg-[#EDE9FE] px-2.5 py-1 text-[#5B21B6]">
+                        特殊地形 ×{effectiveStage.terrainTraits!.length}
+                      </span>
+                    )}
+                    {(effectiveStage.initialDevices?.length ?? 0) > 0 && (
+                      <span className="tabular-nums rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-[#166534]">
+                        战场装置 ×{effectiveStage.initialDevices!.length}
+                      </span>
+                    )}
+                    {progress && (
+                      <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-1 text-[#065F46]">
+                        最佳纪录：{progress.stars} 星
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {selectedStage.firstClearRewards && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold text-[#6B4F3B]">
@@ -453,20 +484,24 @@ export function StageSelectView({
                 )}
               </div>
 
-              <div className="flex flex-col items-end gap-1.5">
-                <span className="flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
-                  <MapPin className="h-3.5 w-3.5 text-[#FB7185]" />
-                  战场地形预览
-                </span>
-                <StageMiniMap stage={effectiveStage} />
-              </div>
+              {!isStoryNode && (
+                <div className="flex flex-col items-end gap-1.5">
+                  <span className="flex items-center gap-1 text-[11px] font-bold text-[#8C6D56]">
+                    <MapPin className="h-3.5 w-3.5 text-[#FB7185]" />
+                    战场地形预览
+                  </span>
+                  <StageMiniMap stage={effectiveStage} />
+                </div>
+              )}
             </div>
 
-            {/* Enemy Intel */}
-            <div>
-              <h3 className="mb-2 text-xs font-black tracking-wide text-[#8C6D56]">
-                本关出没敌方甜点（共 {stageEnemies.length} 种）
-              </h3>
+            {/* Enemy Intel & Squad (Combat stages only) */}
+            {!isStoryNode && (
+              <>
+                <div>
+                  <h3 className="mb-2 text-xs font-black tracking-wide text-[#8C6D56]">
+                    本关出没敌方甜点（共 {stageEnemies.length} 种）
+                  </h3>
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
                 {stageEnemies.map((enemy) => (
                   <div
@@ -612,9 +647,11 @@ export function StageSelectView({
                 })}
               </div>
             </div>
+              </>
+            )}
           </div>
 
-          {/* Launch Battle Button */}
+          {/* Launch Battle / Theater Button */}
           <div className="flex items-center justify-between border-t-2 border-[#F3E1CC] pt-4">
             <img
               src={UI_DECORS.creamDivider}
@@ -628,15 +665,25 @@ export function StageSelectView({
                 soundManager.playUiClick();
                 onStartBattle(effectiveStage, activeSquadIds);
               }}
-              className="dessert-btn-jelly dessert-btn-shine dessert-btn-shine-auto group flex cursor-pointer items-center gap-2.5 rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] px-7 py-2.5 text-base font-black text-[#5C3D2E] shadow-md hover:shadow-lg"
+              className={`dessert-btn-jelly dessert-btn-shine dessert-btn-shine-auto group flex cursor-pointer items-center gap-2.5 rounded-2xl border-3 px-7 py-2.5 text-base font-black shadow-md hover:shadow-lg ${
+                isStoryNode
+                  ? 'border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] via-[#FCE7F3] to-[#FEF3C7] text-[#4C1D95]'
+                  : 'border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] text-[#5C3D2E]'
+              }`}
             >
-              <img
-                src={UI_ICONS.battleEmblem}
-                alt=""
-                className="h-7 w-7 object-contain drop-shadow-2xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
-                draggable={false}
-              />
-              <span>开始作战 · {effectiveStage.code}</span>
+              {isStoryNode ? (
+                <BookOpen className="h-6 w-6 text-[#7E22CE]" />
+              ) : (
+                <img
+                  src={UI_ICONS.battleEmblem}
+                  alt=""
+                  className="h-7 w-7 object-contain drop-shadow-2xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+                  draggable={false}
+                />
+              )}
+              <span>
+                {isStoryNode ? `观看剧情剧场 · ${effectiveStage.code}` : `开始作战 · ${effectiveStage.code}`}
+              </span>
             </button>
           </div>
         </section>

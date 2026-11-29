@@ -21,7 +21,7 @@ import {
   writeSaveData,
   type GameSaveData,
 } from './data/saveStore';
-import { SANDBOX_STAGE } from './data/stages';
+import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from './data/stages';
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
@@ -45,6 +45,15 @@ export function App() {
   const [battleRewards, setBattleRewards] = useState<StageVictoryRewardSummary | null>(null);
   const [battleReturnScreen, setBattleReturnScreen] = useState<'stages' | 'workbench'>('stages');
   const [activePostScriptId, setActivePostScriptId] = useState<string | null>(null);
+  const [pendingPreBattle, setPendingPreBattle] = useState<{
+    stage: StageDef;
+    squadIds: string[];
+    returnTo: 'stages' | 'workbench';
+  } | null>(null);
+  const [activeStoryNode, setActiveStoryNode] = useState<{
+    stage: StageDef;
+    squadIds: string[];
+  } | null>(null);
 
   useEffect(() => {
     soundManager.setMuted(saveData.soundMuted);
@@ -147,10 +156,33 @@ export function App() {
           return updated;
         });
       }
+
+      if (isStoryOnlyStage(stage)) {
+        const storyId = resolveStoryOnlyScriptId(stage);
+        if (storyId && THEATER_SCRIPT_MAP[storyId]) {
+          setActiveStoryNode({ stage, squadIds });
+          return;
+        }
+      }
+
+      const preId = stage.beforeScriptId;
+      if (preId && THEATER_SCRIPT_MAP[preId]) {
+        setPendingPreBattle({ stage, squadIds, returnTo: 'stages' });
+        return;
+      }
+
       launchStageBattle(stage, squadIds, 'stages');
     },
     [launchStageBattle],
   );
+
+  const completeStoryOnlyStage = useCallback((storyStage: StageDef) => {
+    const res = applyStageRewards(storyStage, 3, {
+      isChallenge: false,
+      operatorCatalog: OPERATORS,
+    });
+    setSaveData(res.save);
+  }, []);
 
   const handlePlaytestCustomStage = useCallback(
     (stage: StageDef) => {
@@ -221,10 +253,62 @@ export function App() {
     handleChangeKeybindings({ ...DEFAULT_BATTLE_KEYBINDINGS });
   }, [handleChangeKeybindings]);
 
+  const renderStoryModals = () => (
+    <>
+      {pendingPreBattle &&
+        pendingPreBattle.stage.beforeScriptId &&
+        THEATER_SCRIPT_MAP[pendingPreBattle.stage.beforeScriptId] && (
+          <TheaterDialogPlayer
+            isOpen
+            script={THEATER_SCRIPT_MAP[pendingPreBattle.stage.beforeScriptId]}
+            primaryFinishLabel="立即进入作战"
+            onClose={() => setPendingPreBattle(null)}
+            onComplete={() => {
+              const pending = pendingPreBattle;
+              setPendingPreBattle(null);
+              if (pending) {
+                launchStageBattle(pending.stage, pending.squadIds, pending.returnTo);
+              }
+            }}
+          />
+        )}
+      {activeStoryNode && (() => {
+        const storyId = resolveStoryOnlyScriptId(activeStoryNode.stage);
+        const script = storyId ? THEATER_SCRIPT_MAP[storyId] : undefined;
+        if (!script) return null;
+        const nextStage = getNextStageInSequence(activeStoryNode.stage, saveData.customStages);
+        return (
+          <TheaterDialogPlayer
+            isOpen
+            script={script}
+            primaryFinishLabel="完成剧情"
+            nextStageLabel={nextStage?.code}
+            onClose={() => setActiveStoryNode(null)}
+            onComplete={() => {
+              completeStoryOnlyStage(activeStoryNode.stage);
+              setActiveStoryNode(null);
+            }}
+            onContinueNext={
+              nextStage
+                ? () => {
+                    const { stage, squadIds } = activeStoryNode;
+                    completeStoryOnlyStage(stage);
+                    setActiveStoryNode(null);
+                    handleStartBattle(nextStage, squadIds);
+                  }
+                : undefined
+            }
+          />
+        );
+      })()}
+    </>
+  );
+
   if (screen === 'battle') {
     const postScript = activeStage.afterScriptId
       ? THEATER_SCRIPT_MAP[activeStage.afterScriptId]
       : undefined;
+    const nextStage = getNextStageInSequence(activeStage, saveData.customStages);
     return (
       <>
         <BattleView
@@ -237,6 +321,16 @@ export function App() {
           onWatchAfterScript={() => {
             if (postScript) setActivePostScriptId(postScript.id);
           }}
+          nextStageCode={nextStage?.code}
+          nextStageName={nextStage?.name}
+          onNextStage={
+            nextStage
+              ? () => {
+                  setActivePostScriptId(null);
+                  handleStartBattle(nextStage, activeSquadIds);
+                }
+              : undefined
+          }
           soundMuted={saveData.soundMuted}
           onToggleMute={handleToggleMute}
           bgmMuted={saveData.bgmMuted}
@@ -253,25 +347,38 @@ export function App() {
           <TheaterDialogPlayer
             isOpen
             script={THEATER_SCRIPT_MAP[activePostScriptId]}
+            nextStageLabel={nextStage?.code}
             onClose={() => setActivePostScriptId(null)}
             onComplete={() => {
               setActivePostScriptId(null);
               setScreen(battleReturnScreen);
             }}
+            onContinueNext={
+              nextStage
+                ? () => {
+                    setActivePostScriptId(null);
+                    handleStartBattle(nextStage, activeSquadIds);
+                  }
+                : undefined
+            }
           />
         )}
+        {renderStoryModals()}
       </>
     );
   }
 
   if (screen === 'stages') {
     return (
-      <StageSelectView
-        saveData={saveData}
-        onBack={() => setScreen('home')}
-        onStartBattle={handleStartBattle}
-        onOpenWorkbench={() => setScreen('workbench')}
-      />
+      <>
+        <StageSelectView
+          saveData={saveData}
+          onBack={() => setScreen('home')}
+          onStartBattle={handleStartBattle}
+          onOpenWorkbench={() => setScreen('workbench')}
+        />
+        {renderStoryModals()}
+      </>
     );
   }
 

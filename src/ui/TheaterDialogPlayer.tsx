@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
 import { ENEMY_MAP } from '../data/enemies';
 import { OPERATOR_MAP } from '../data/operators';
 import type {
@@ -10,11 +10,16 @@ import type {
 } from '../data/types';
 import { OperatorPortrait } from './OperatorPortrait';
 
-interface TheaterDialogPlayerProps {
+export interface TheaterDialogPlayerProps {
   isOpen: boolean;
   script: TheaterScriptDef;
   onClose: () => void;
   onComplete?: () => void;
+  /** Custom label for completion button (e.g. '开始作战' for pre-battle AVG). */
+  primaryFinishLabel?: string;
+  /** Optional direct transition to the next stage after story completion. */
+  nextStageLabel?: string;
+  onContinueNext?: () => void;
 }
 
 const EXPRESSION_LABELS: Record<TheaterSpeakerExpression, string> = {
@@ -24,6 +29,15 @@ const EXPRESSION_LABELS: Record<TheaterSpeakerExpression, string> = {
   hurt: '受伤',
   blink: '眨眼',
   surprised: '惊讶',
+};
+
+const EXPRESSION_MOOD_CLASS: Record<TheaterSpeakerExpression, string> = {
+  normal: 'border-[#E6CDB2] bg-[#FDF1E0] text-[#9A5B25]',
+  happy: 'border-[#FBBF24] bg-[#FEF3C7] text-[#B45309]',
+  focus: 'border-[#60A5FA] bg-[#EFF6FF] text-[#1D4ED8]',
+  hurt: 'border-[#FB7185] bg-[#FFE4E6] text-[#BE123C]',
+  blink: 'border-[#C084FC] bg-[#F5F3FF] text-[#6B21A8]',
+  surprised: 'border-[#F97316] bg-[#FFEDD5] text-[#C2410C]',
 };
 
 const FALLBACK_LINE: TheaterLineDef = {
@@ -58,6 +72,9 @@ function TheaterDialogPlayerContent({
   script,
   onClose,
   onComplete,
+  primaryFinishLabel = '完成并返回',
+  nextStageLabel,
+  onContinueNext,
 }: Omit<TheaterDialogPlayerProps, 'isOpen'>) {
   const lines = script.lines.length > 0 ? script.lines : [FALLBACK_LINE];
   const [lineIndex, setLineIndex] = useState(0);
@@ -101,10 +118,18 @@ function TheaterDialogPlayerContent({
     setShowSummary(true);
   }, [showSummary, isRevealed, line.text.length, isLastLine]);
 
-  const handleFinish = () => {
+  const handleFinish = useCallback(() => {
     onComplete?.();
     onClose();
-  };
+  }, [onClose, onComplete]);
+
+  const handleNext = useCallback(() => {
+    if (onContinueNext) {
+      onContinueNext();
+    } else {
+      handleFinish();
+    }
+  }, [handleFinish, onContinueNext]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -116,20 +141,24 @@ function TheaterDialogPlayerContent({
       }
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
         e.preventDefault();
-        handleAdvance();
+        if (showSummary) {
+          handleFinish();
+        } else {
+          handleAdvance();
+        }
       }
     };
     window.addEventListener('keydown', handleKey, { capture: true });
     return () => window.removeEventListener('keydown', handleKey, { capture: true });
-  }, [handleAdvance, onClose]);
+  }, [handleAdvance, handleFinish, onClose, showSummary]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E1C12]/60 p-3 backdrop-blur-xs sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#24140D]/72 p-2.5 backdrop-blur-sm sm:p-5">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`剧场剧情：${script.title}`}
-        className="animate-dessert-pop relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] shadow-[0_28px_70px_rgba(46,28,18,0.42)]"
+        className="animate-dessert-pop relative flex h-[88vh] max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] shadow-[0_30px_80px_rgba(32,18,10,0.52)]"
       >
         <style>{`
           @keyframes theater-line-shake {
@@ -144,19 +173,22 @@ function TheaterDialogPlayerContent({
           }
         `}</style>
 
-        <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-4 py-3 sm:px-6 sm:py-4">
+        {/* Top Theater Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-5 py-3 sm:px-7 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25] shadow-xs">
               <Sparkles className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="truncate text-base font-black text-[#4A3728] sm:text-lg">{script.title}</h2>
-                <span className="shrink-0 rounded-full bg-[#FDF1E0] px-2 py-0.5 text-[10px] font-black text-[#9A5B25]">
+                <h2 className="truncate text-base font-black text-[#4A3728] sm:text-xl">
+                  {script.title}
+                </h2>
+                <span className="shrink-0 rounded-full bg-[#FDF1E0] px-2.5 py-0.5 text-[11px] font-black text-[#9A5B25]">
                   第 {script.chapter} 章
                 </span>
                 {script.timing && (
-                  <span className="hidden shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E] sm:inline">
+                  <span className="hidden shrink-0 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-black text-[#92400E] sm:inline">
                     {script.timing === 'before' ? '战前' : script.timing === 'after' ? '战后' : '间章'}
                   </span>
                 )}
@@ -171,7 +203,7 @@ function TheaterDialogPlayerContent({
             <button
               type="button"
               onClick={() => setShowSummary(true)}
-              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#E6CDB2] bg-[#FFFDF9] px-2.5 py-1.5 text-[11px] font-extrabold text-[#785A43] hover:border-[#E59856] hover:text-[#4A3728]"
+              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1.5 text-xs font-extrabold text-[#785A43] hover:border-[#E59856] hover:text-[#4A3728]"
             >
               <SkipForward className="h-3.5 w-3.5" />
               跳过剧情
@@ -187,36 +219,41 @@ function TheaterDialogPlayerContent({
           </div>
         </div>
 
-        <div className="relative min-h-[230px] flex-1 overflow-hidden sm:min-h-[300px]">
+        {/* Enlarged Half-Body Character Bust Stage */}
+        <div className="relative min-h-[21rem] flex-1 overflow-hidden sm:min-h-[26rem]">
           <div
             className="absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 50% 24%, #FFFDF9 0%, #FFF4E4 44%, #EFD3B0 100%)',
+                'radial-gradient(circle at 50% 24%, #FFFDF9 0%, #FFF4E4 48%, #EED0AB 100%)',
             }}
           />
-          <div className="absolute inset-0 shadow-[inset_0_0_120px_rgba(74,55,40,0.22)]" />
-          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#FFFDF9]/80 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_130px_rgba(74,55,40,0.20)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9]/80 to-transparent" />
 
           {leftLine && (
-            <div className="absolute bottom-0 left-1 sm:left-4">
+            <div className="absolute -bottom-6 left-1 sm:left-6 md:left-10">
               <SpeakerStage line={leftLine} active={currentSide === 'left'} />
             </div>
           )}
           {rightLine && (
-            <div className="absolute bottom-0 right-1 sm:right-4">
+            <div className="absolute -bottom-6 right-1 sm:right-6 md:right-10">
               <SpeakerStage line={rightLine} active={currentSide === 'right'} />
             </div>
           )}
           {centerLine && (
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
+            <div className="absolute -bottom-6 left-1/2 -translate-x-1/2">
               <SpeakerStage line={centerLine} active />
             </div>
           )}
+
+          {/* Soft Ground Mist Gradient Connecting Upper-Body Portraits to Dialogue Box */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-25 h-16 bg-gradient-to-t from-[#FFF8EE] via-[#FFF8EE]/65 to-transparent" />
         </div>
 
-        <div className="relative z-10 border-t border-[#EEDCC5] bg-gradient-to-b from-[#FFFDF9]/95 via-[#FFF8EE] to-[#FDF1E0] px-3 pb-3 pt-2.5 sm:px-5 sm:pb-5 sm:pt-3">
-          <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#F1E1CE]">
+        {/* Larger Cinema Dialogue Console */}
+        <div className="relative z-30 border-t border-[#EEDCC5] bg-gradient-to-b from-[#FFFDF9]/98 via-[#FFF8EE] to-[#FDF1E0] px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-3.5">
+          <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-[#F1E1CE]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] via-[#E59856] to-[#FB923C] transition-all duration-300"
               style={{ width: `${((lineIndex + 1) / lines.length) * 100}%` }}
@@ -226,15 +263,21 @@ function TheaterDialogPlayerContent({
           <button
             type="button"
             onClick={handleAdvance}
-            className="w-full cursor-pointer rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9] px-4 py-3 text-left shadow-xs transition hover:border-[#E59856] sm:px-5 sm:py-4"
+            className="w-full cursor-pointer rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9] px-5 py-4 text-left shadow-xs transition hover:border-[#E59856] sm:px-6 sm:py-5"
           >
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="text-sm font-black text-[#4A3728]">{line.speakerName}</span>
-              <span className="inline-flex items-center rounded-full border border-[#E6CDB2] bg-[#FDF1E0] px-2 py-0.5 text-[10px] font-black text-[#9A5B25]">
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
+              <span className="text-base font-black text-[#4A3728] sm:text-lg">
+                {line.speakerName}
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-black ${
+                  EXPRESSION_MOOD_CLASS[line.expression ?? 'normal']
+                }`}
+              >
                 {EXPRESSION_LABELS[line.expression ?? 'normal']}
               </span>
               {line.highlightTag && (
-                <span className="inline-flex items-center rounded-full border border-[#FCD34D] bg-[#FEF9C3] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                <span className="inline-flex items-center rounded-full border border-[#FCD34D] bg-[#FEF9C3] px-2.5 py-0.5 text-[11px] font-black text-[#92400E]">
                   {line.highlightTag}
                 </span>
               )}
@@ -242,7 +285,7 @@ function TheaterDialogPlayerContent({
 
             <p
               key={line.id}
-              className={`min-h-11 text-sm font-semibold leading-relaxed text-[#5C4433] sm:min-h-12 sm:text-[15px] ${
+              className={`min-h-14 text-[15px] font-semibold leading-relaxed text-[#5C4433] sm:min-h-16 sm:text-base ${
                 line.shake ? 'theater-line-shake' : ''
               }`}
             >
@@ -250,11 +293,11 @@ function TheaterDialogPlayerContent({
               {!isRevealed && <span className="ml-0.5 animate-pulse text-[#E59856]">▌</span>}
             </p>
 
-            <div className="mt-2 flex items-center justify-end gap-1 text-[10px] font-extrabold text-[#A18066]">
+            <div className="mt-2.5 flex items-center justify-end gap-1 text-[11px] font-extrabold text-[#A18066]">
               {isRevealed ? (
                 <>
                   <span>{isLastLine ? '点击或按 Space 结束剧情' : '点击或按 Space 继续'}</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-4 w-4" />
                 </>
               ) : (
                 <span>点击立即显示全部文字</span>
@@ -263,28 +306,31 @@ function TheaterDialogPlayerContent({
           </button>
         </div>
 
+        {/* Completion Summary & Direct Stage Transition */}
         {showSummary && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#3B261A]/45 p-4 backdrop-blur-xs">
-            <div className="animate-dessert-pop w-full max-w-md rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] p-5 shadow-[0_24px_60px_rgba(74,55,40,0.34)] sm:p-6">
-              <div className="mb-3 flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25]">
-                  <Sparkles className="h-4.5 w-4.5" />
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#3B261A]/50 p-4 backdrop-blur-xs">
+            <div className="animate-dessert-pop w-full max-w-lg rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] p-6 shadow-[0_24px_60px_rgba(74,55,40,0.38)] sm:p-7">
+              <div className="mb-3 flex items-center gap-2.5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25]">
+                  <Sparkles className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-black tracking-wide text-[#9A5B25]">剧情摘要 · 第 {script.chapter} 章</p>
-                  <h3 className="text-sm font-black text-[#4A3728]">{script.title}</h3>
+                  <p className="text-[11px] font-black tracking-wide text-[#9A5B25]">
+                    剧情摘要 · 第 {script.chapter} 章
+                  </p>
+                  <h3 className="text-base font-black text-[#4A3728]">{script.title}</h3>
                 </div>
               </div>
 
-              <p className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/90 px-3.5 py-3 text-xs font-semibold leading-relaxed text-[#6B4F3B]">
+              <p className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/90 px-4 py-3.5 text-sm font-semibold leading-relaxed text-[#6B4F3B]">
                 {script.summary}
               </p>
 
-              <p className="mt-2 text-[11px] font-bold text-[#8C6D56]">
+              <p className="mt-2.5 text-xs font-bold text-[#8C6D56]">
                 共 {lines.length} 句台词 · 完整剧情会收录进剧情回放图鉴
               </p>
 
-              <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <div className="mt-5 flex flex-wrap justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowSummary(false)}
@@ -295,10 +341,20 @@ function TheaterDialogPlayerContent({
                 <button
                   type="button"
                   onClick={handleFinish}
-                  className="dessert-chip-pill cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-b from-[#FDE68A] to-[#F59E0B] px-4 py-2 text-xs font-black text-[#4A3728] shadow-sm hover:from-[#FEF08A] hover:to-[#F59E0B]"
+                  className="dessert-chip-pill cursor-pointer rounded-2xl border-2 border-[#D97706] bg-[#FFF8EC] px-4 py-2 text-xs font-black text-[#5C3D2E] hover:bg-[#FDEBD2]"
                 >
-                  完成并返回
+                  {primaryFinishLabel}
                 </button>
+                {onContinueNext && nextStageLabel && (
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    className="dessert-btn-jelly dessert-btn-shine flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#F59E0B] px-5 py-2 text-xs font-black text-[#4A3728] shadow-sm"
+                  >
+                    <span>下一关作战 · {nextStageLabel}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -308,36 +364,57 @@ function TheaterDialogPlayerContent({
   );
 }
 
+/**
+ * Renders a zoomed upper-body / facial-focus half-body character portrait with optional
+ * expression portrait overrides and facial mood badge.
+ */
 function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean }) {
   const character = line.speakerId
     ? (OPERATOR_MAP[line.speakerId] ?? ENEMY_MAP[line.speakerId])
     : undefined;
   const visual = character?.visual;
   const expression = line.expression ?? 'normal';
+  const resolvedPortraitId =
+    line.portraitId ?? visual?.expressionPortraitIds?.[expression] ?? visual?.portraitId;
+  const resolvedDirectUrl =
+    line.portraitUrl ?? visual?.expressionPortraitUrls?.[expression] ?? visual?.portraitUrl;
 
   return (
     <div
-      className={`flex flex-col items-center gap-1.5 transition-all duration-300 ${
-        active ? 'scale-100 opacity-100' : 'scale-95 opacity-45 saturate-50'
+      className={`relative flex flex-col items-center transition-all duration-300 ${
+        active
+          ? 'z-20 scale-[1.03] opacity-100'
+          : 'z-10 scale-95 opacity-45 saturate-50'
       }`}
     >
-      <div className={line.shake && active ? 'theater-line-shake' : ''}>
+      {/* Half-body / bust closeup viewport focusing on face, expression, and upper costume */}
+      <div
+        className={`relative flex h-[22rem] w-56 items-start justify-center overflow-hidden sm:h-[29rem] sm:w-80 md:h-[33rem] md:w-[25rem] ${
+          line.shake && active ? 'theater-line-shake' : ''
+        }`}
+      >
         {visual ? (
           <OperatorPortrait
-            portraitId={visual.portraitId}
-            directUrl={line.portraitUrl ?? visual.portraitUrl}
+            portraitId={resolvedPortraitId}
+            directUrl={resolvedDirectUrl}
             visual={visual}
             name={line.speakerName}
-            className="h-44 w-auto select-none object-contain sm:h-64 md:h-72"
-            fallbackSize={148}
+            className="h-[158%] w-auto max-w-none translate-y-[3%] select-none object-contain drop-shadow-[0_14px_28px_rgba(74,55,40,0.22)]"
+            fallbackSize={200}
           />
         ) : (
-          <SpeakerEmblem name={line.speakerName} />
+          <div className="mt-10">
+            <SpeakerEmblem name={line.speakerName} />
+          </div>
         )}
       </div>
 
       {active && (
-        <span className="rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/90 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] shadow-2xs">
+        <span
+          className={`absolute bottom-8 z-30 rounded-full border px-3 py-0.5 text-[11px] font-black shadow-sm ${
+            EXPRESSION_MOOD_CLASS[expression]
+          }`}
+        >
           {EXPRESSION_LABELS[expression]}
         </span>
       )}
@@ -347,11 +424,11 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
 
 function SpeakerEmblem({ name }: { name: string }) {
   return (
-    <div className="flex h-44 w-28 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[#D9B48C] bg-[#FFF8EE]/85 px-3 text-center sm:h-64 sm:w-36">
-      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#FDE68A] to-[#E59856] text-[#6B4423] shadow-inner">
-        <UserRound className="h-7 w-7" />
+    <div className="flex h-60 w-40 flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-[#D9B48C] bg-[#FFF8EE]/90 px-4 text-center shadow-sm sm:h-72 sm:w-48">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#FDE68A] to-[#E59856] text-[#6B4423] shadow-inner">
+        <UserRound className="h-8 w-8" />
       </div>
-      <span className="text-xs font-black text-[#6B4423]">{name}</span>
+      <span className="text-sm font-black text-[#6B4423]">{name}</span>
     </div>
   );
 }
