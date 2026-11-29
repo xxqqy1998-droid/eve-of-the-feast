@@ -295,17 +295,20 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
     }
   }
 
-  if (sourceVersion < 7) {
-    // v6 -> v7: operators gained per-branch module ids. Drop ids that no longer
-    // resolve so the operator silently falls back to its default (first) branch
-    // instead of pointing at a module that was renamed or removed.
-    for (const [operatorId, growth] of Object.entries(operatorGrowth)) {
-      if (growth.moduleId === undefined) continue;
-      if (getOperatorModule(operatorId, growth.moduleId)) continue;
-      const cleaned = { ...growth };
-      delete cleaned.moduleId;
-      operatorGrowth[operatorId] = cleaned;
-    }
+  // v6 -> v7: operators gained per-branch module ids. Drop ids that no longer
+  // resolve so the operator silently falls back to its default (first) branch
+  // instead of pointing at a module that was renamed or removed.
+  //
+  // This runs unconditionally (not gated on sourceVersion) because it is cheap
+  // and idempotent: whatever version the incoming save claims, a module id that
+  // does not resolve is always wrong. Keeping it version-independent also makes
+  // the step safe if another feature claims the same save version number.
+  for (const [operatorId, growth] of Object.entries(operatorGrowth)) {
+    if (growth.moduleId === undefined) continue;
+    if (getOperatorModule(operatorId, growth.moduleId)) continue;
+    const cleaned = { ...growth };
+    delete cleaned.moduleId;
+    operatorGrowth[operatorId] = cleaned;
   }
 
   const lastSavedAt = typeof working.lastSavedAt === 'number' && Number.isFinite(working.lastSavedAt)
