@@ -5,8 +5,8 @@ import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBann
 import { OPERATORS } from '../operators';
 import { createDefaultOperatorGrowth } from '../progression';
 import {
-  applyAnnihilationRewards, applyStageRewards, clearSaveData, deleteCustomStageSave, loadSaveData,
-  resolveAnnihilationTierSummary, upsertCustomStageSave, writeSaveData,
+  applyAnnihilationRewards, applyStageRewards, clearSaveData, CURRENT_SAVE_VERSION, deleteCustomStageSave,
+  loadSaveData, resolveAnnihilationTierSummary, upsertCustomStageSave, writeSaveData,
 } from '../saveStore';
 import { purchaseShopItem, SHOP_ITEMS } from '../shop';
 import { CHAPTER1_STAGES } from '../chapter1Stages';
@@ -280,7 +280,7 @@ describe('save v4', () => {
     storage.set(SAVE_KEY, JSON.stringify(legacy));
     const migrated = loadSaveData();
     expect(migrated).toMatchObject({
-      ...legacy, saveVersion: 4, gachaUnlockTickets: 1, sparkTokens: 0,
+      ...legacy, saveVersion: CURRENT_SAVE_VERSION, gachaUnlockTickets: 1, sparkTokens: 0,
       unlockedBannerIds: ['banner-starter', 'banner-standard'], bannerStates: {}, gachaHistory: [],
       customStages: [], clearedChallengeIds: {}, shopPurchases: {},
     });
@@ -289,7 +289,7 @@ describe('save v4', () => {
       'op-pudding': true, 'op-blueberry': true, 'op-mint': true,
     });
     writeSaveData(migrated);
-    expect(loadSaveData()).toEqual(migrated);
+    expect(loadSaveData()).toMatchObject(migrated);
     expect(clearSaveData()).toMatchObject({ progressionTokens: 0, stageProgress: {}, voiceLanguage: 'ja' });
   });
 

@@ -1,5 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Keyboard, LogOut, RotateCcw, Settings, Volume2, VolumeX, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Download,
+  HardDrive,
+  Keyboard,
+  LogOut,
+  RotateCcw,
+  Settings,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
 import {
   BATTLE_HOTKEY_META,
@@ -26,6 +37,9 @@ interface GameSettingsModalProps {
   inBattle?: boolean;
   onRestartBattle?: () => void;
   onExitBattle?: () => void;
+  onExportSave?: () => void;
+  onImportSaveJson?: (jsonText: string) => { ok: boolean; message: string };
+  isDesktopRuntime?: boolean;
 }
 
 export function GameSettingsModal(props: GameSettingsModalProps) {
@@ -47,9 +61,14 @@ function GameSettingsModalContent({
   inBattle = false,
   onRestartBattle,
   onExitBattle,
+  onExportSave,
+  onImportSaveJson,
+  isDesktopRuntime = false,
 }: GameSettingsModalProps) {
   const [listeningAction, setListeningAction] = useState<BattleHotkeyAction | null>(null);
   const [swapNotice, setSwapNotice] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<{ ok: boolean; message: string } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!listeningAction) return;
@@ -101,6 +120,17 @@ function GameSettingsModalContent({
     window.addEventListener('keydown', handleEsc, { capture: true });
     return () => window.removeEventListener('keydown', handleEsc, { capture: true });
   }, [listeningAction, onClose]);
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = onImportSaveJson?.(text) ?? { ok: false, message: '当前环境不支持导入存档' };
+      setImportNotice(result);
+    } catch {
+      setImportNotice({ ok: false, message: '读取存档文件失败，请重试' });
+    }
+  };
 
   return (
     <div
@@ -282,7 +312,78 @@ function GameSettingsModalContent({
             </div>
           </section>
 
-          {/* Section 3: In-Battle Menu Quick Actions */}
+          {/* Section 3: Save Backup & Restore */}
+          <section className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/90 p-4 shadow-2xs">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-black text-[#4A3728]">
+                <HardDrive className="h-4.5 w-4.5 text-[#0284C7]" />
+                存档备份与恢复（Save v5）
+              </h3>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
+                  isDesktopRuntime
+                    ? 'border-[#7DD3FC] bg-[#E0F2FE] text-[#0369A1]'
+                    : 'border-[#E2D5C5] bg-[#F5EFE6] text-[#8C6D56]'
+                }`}
+              >
+                {isDesktopRuntime ? '桌面原生存储' : '浏览器本地存储'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  onExportSave?.();
+                }}
+                disabled={!onExportSave}
+                className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#38BDF8] bg-[#E0F2FE] px-4 py-2 text-xs font-extrabold text-[#0369A1] hover:bg-[#BAE6FD] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                导出存档 (.json)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setImportNotice(null);
+                  importInputRef.current?.click();
+                }}
+                disabled={!onImportSaveJson}
+                className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#34D399] bg-[#ECFDF5] px-4 py-2 text-xs font-extrabold text-[#065F46] hover:bg-[#D1FAE5] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                导入恢复存档
+              </button>
+
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  void handleImportFile(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+
+            {importNotice && (
+              <div
+                className={`mt-3 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                  importNotice.ok
+                    ? 'border-[#6EE7B7] bg-[#ECFDF5] text-[#065F46]'
+                    : 'border-[#FDA4AF] bg-[#FFF1F2] text-[#9F1239]'
+                }`}
+              >
+                {importNotice.message}
+              </div>
+            )}
+          </section>
+
+          {/* Section 4: In-Battle Menu Quick Actions */}
           {inBattle && (onRestartBattle || onExitBattle) && (
             <section className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/90 p-4 shadow-2xs">
               <h3 className="mb-3 text-sm font-black text-[#4A3728]">战局控制</h3>

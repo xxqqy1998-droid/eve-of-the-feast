@@ -1,12 +1,23 @@
+import {
+  DEFAULT_SAVE_STORAGE_KEY,
+  createStorageAdapter,
+  fileSystemAdapter,
+  storageAdapter,
+  type FileSystemAdapter,
+  type LocalModDiskEntry,
+  type StorageAdapter,
+} from '../platform/desktopBridge';
 import { resolveRecruitableOperator } from './gacha';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
   normalizeKeybindings,
   type BattleKeybindings,
 } from './keybindings';
+import { validateModPackage } from './modRuntime';
+import type { DessertModPackage, InstalledModEntry } from './modTypes';
+import { assembleModPackageFromEntries, importModPackageFromZip } from './modZip';
 import { OPERATOR_MAP, OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
-import type { InstalledModEntry } from './modTypes';
 import type {
   AnnihilationRewardTier,
   AnnihilationStageRecord,
@@ -54,14 +65,16 @@ export interface GameSaveData {
   bgmMuted: boolean;
   voiceLanguage: VoiceLanguage;
   battleKeybindings: BattleKeybindings;
+  lastSavedAt?: number;
+  saveBackupMeta?: { formatVersion: number; source: 'web' | 'desktop' | 'import' };
 }
 
-const SAVE_KEY = 'dessert_defense_save_v1';
-export const CURRENT_SAVE_VERSION = 4;
+const SAVE_KEY = DEFAULT_SAVE_STORAGE_KEY;
+export const CURRENT_SAVE_VERSION = 5;
 
 const STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 
-function createDefaultSave(): GameSaveData {
+export function createDefaultSaveData(): GameSaveData {
   return {
     saveVersion: CURRENT_SAVE_VERSION,
     stageProgress: {},
@@ -89,8 +102,12 @@ function createDefaultSave(): GameSaveData {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 function readRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return isRecord(value) ? value : {};
 }
 
 function isQuantity(value: unknown): value is number {
@@ -176,59 +193,274 @@ function isInstalledModEntry(value: unknown): value is InstalledModEntry {
   );
 }
 
-export function loadSaveData(): GameSaveData {
-  const defaults = createDefaultSave();
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<GameSaveData>;
-    return {
-      saveVersion: CURRENT_SAVE_VERSION,
-      stageProgress: parsed.stageProgress ?? {},
-      operatorGrowth: {
-        ...defaults.operatorGrowth,
-        ...readTypedRecord(parsed.operatorGrowth, isGrowthState),
-      },
-      materialInventory: readTypedRecord(parsed.materialInventory, isQuantity),
-      progressionTokens: isQuantity(parsed.progressionTokens) ? parsed.progressionTokens : defaults.progressionTokens,
-      ownedOperators: { ...defaults.ownedOperators, ...readTypedRecord(parsed.ownedOperators, isBoolean) },
-      gachaUnlockTickets: isQuantity(parsed.gachaUnlockTickets) ? parsed.gachaUnlockTickets : defaults.gachaUnlockTickets,
-      sparkTokens: isQuantity(parsed.sparkTokens) ? parsed.sparkTokens : defaults.sparkTokens,
-      unlockedBannerIds: Array.isArray(parsed.unlockedBannerIds)
-        ? parsed.unlockedBannerIds.filter((id) => typeof id === 'string') : defaults.unlockedBannerIds,
-      bannerStates: readTypedRecord(parsed.bannerStates, isBannerState),
-      gachaHistory: Array.isArray(parsed.gachaHistory)
-        ? parsed.gachaHistory.filter(isPullRecord).map(normalizePullRecord).slice(-200) : [],
-      shopPurchases: readTypedRecord(parsed.shopPurchases, isQuantity),
-      customStages: Array.isArray(parsed.customStages)
-        ? parsed.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],
-      clearedChallengeIds: readTypedRecord(parsed.clearedChallengeIds, isBoolean),
-      annihilationRecords: readTypedRecord(parsed.annihilationRecords, isAnnihilationRecord),
-      installedMods: Array.isArray(parsed.installedMods)
-        ? parsed.installedMods.filter(isInstalledModEntry)
-        : [],
-      lastSquadIds:
-        Array.isArray(parsed.lastSquadIds) && parsed.lastSquadIds.length > 0
-          ? parsed.lastSquadIds
-          : defaults.lastSquadIds,
-      assistantOperatorId: parsed.assistantOperatorId ?? defaults.assistantOperatorId,
-      homeWallpaperId: normalizeHomeWallpaperId(parsed.homeWallpaperId),
-      soundMuted: Boolean(parsed.soundMuted),
-      bgmMuted: Boolean(parsed.bgmMuted),
-      voiceLanguage: parsed.voiceLanguage === 'ja' ? 'ja' : 'zh',
-      battleKeybindings: normalizeKeybindings(parsed.battleKeybindings),
+function isStageProgress(value: unknown): value is StageProgress {
+  const record = readRecord(value);
+  return typeof record.stars === 'number' && Number.isFinite(record.stars) &&
+    record.stars >= 0 && record.stars <= 3 && isQuantity(record.clears);
+}
+
+function readSaveSourceVersion(record: Record<string, unknown>): number {
+  const version = record.saveVersion;
+  return typeof version === 'number' && Number.isFinite(version) && version > 0
+    ? Math.floor(version)
+    : 1;
+}
+
+function readBackupMeta(value: unknown): GameSaveData['saveBackupMeta'] {
+  const meta = readRecord(value);
+  const source = meta.source;
+  if (typeof meta.formatVersion !== 'number' || !Number.isFinite(meta.formatVersion)) return undefined;
+  if (source !== 'web' && source !== 'desktop' && source !== 'import') return undefined;
+  return { formatVersion: meta.formatVersion, source };
+}
+
+/**
+ * Explicit v1 -> v2 -> v3 -> v4 -> v5 upgrade path. Every step only fills in
+ * structures that the older format did not know about; unknown fields are left
+ * untouched and sanitized by the normalizer below.
+ */
+export function migrateSaveData(rawInput: unknown): GameSaveData {
+  const defaults = createDefaultSaveData();
+  if (!isRecord(rawInput)) return defaults;
+
+  const sourceVersion = readSaveSourceVersion(rawInput);
+  let working: Record<string, unknown> = { ...rawInput };
+
+  if (sourceVersion < 2) {
+    // v1 -> v2: gacha economy fields were introduced alongside banners.
+    working = {
+      ...working,
+      gachaUnlockTickets: isQuantity(working.gachaUnlockTickets) ? working.gachaUnlockTickets : defaults.gachaUnlockTickets,
+      sparkTokens: isQuantity(working.sparkTokens) ? working.sparkTokens : defaults.sparkTokens,
+      bannerStates: readRecord(working.bannerStates),
+      gachaHistory: Array.isArray(working.gachaHistory) ? working.gachaHistory : [],
     };
+  }
+  if (sourceVersion < 3) {
+    // v2 -> v3: operator ownership and progression tokens became persisted state.
+    working = {
+      ...working,
+      ownedOperators: readRecord(working.ownedOperators),
+      progressionTokens: isQuantity(working.progressionTokens) ? working.progressionTokens : defaults.progressionTokens,
+      materialInventory: readRecord(working.materialInventory),
+    };
+  }
+  if (sourceVersion < 4) {
+    // v3 -> v4: custom stages, challenge clears and annihilation records were added.
+    working = {
+      ...working,
+      customStages: Array.isArray(working.customStages) ? working.customStages : [],
+      clearedChallengeIds: readRecord(working.clearedChallengeIds),
+      annihilationRecords: readRecord(working.annihilationRecords),
+      shopPurchases: readRecord(working.shopPurchases),
+    };
+  }
+  if (sourceVersion < 5) {
+    // v4 -> v5: installed Mods and desktop backup metadata join the save payload.
+    working = {
+      ...working,
+      installedMods: Array.isArray(working.installedMods) ? working.installedMods : [],
+      lastSavedAt: typeof working.lastSavedAt === 'number' && Number.isFinite(working.lastSavedAt)
+        ? working.lastSavedAt
+        : undefined,
+    };
+  }
+
+  const lastSavedAt = typeof working.lastSavedAt === 'number' && Number.isFinite(working.lastSavedAt)
+    ? working.lastSavedAt
+    : undefined;
+  const backupMeta = readBackupMeta(working.saveBackupMeta);
+
+  return {
+    saveVersion: CURRENT_SAVE_VERSION,
+    stageProgress: readTypedRecord(working.stageProgress, isStageProgress),
+    operatorGrowth: {
+      ...defaults.operatorGrowth,
+      ...readTypedRecord(working.operatorGrowth, isGrowthState),
+    },
+    materialInventory: readTypedRecord(working.materialInventory, isQuantity),
+    progressionTokens: isQuantity(working.progressionTokens) ? working.progressionTokens : defaults.progressionTokens,
+    ownedOperators: { ...defaults.ownedOperators, ...readTypedRecord(working.ownedOperators, isBoolean) },
+    gachaUnlockTickets: isQuantity(working.gachaUnlockTickets) ? working.gachaUnlockTickets : defaults.gachaUnlockTickets,
+    sparkTokens: isQuantity(working.sparkTokens) ? working.sparkTokens : defaults.sparkTokens,
+    unlockedBannerIds: Array.isArray(working.unlockedBannerIds)
+      ? working.unlockedBannerIds.filter((id) => typeof id === 'string') : defaults.unlockedBannerIds,
+    bannerStates: readTypedRecord(working.bannerStates, isBannerState),
+    gachaHistory: Array.isArray(working.gachaHistory)
+      ? working.gachaHistory.filter(isPullRecord).map(normalizePullRecord).slice(-200) : [],
+    shopPurchases: readTypedRecord(working.shopPurchases, isQuantity),
+    customStages: Array.isArray(working.customStages)
+      ? working.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],
+    clearedChallengeIds: readTypedRecord(working.clearedChallengeIds, isBoolean),
+    annihilationRecords: readTypedRecord(working.annihilationRecords, isAnnihilationRecord),
+    installedMods: Array.isArray(working.installedMods)
+      ? working.installedMods.filter(isInstalledModEntry)
+      : [],
+    lastSquadIds:
+      Array.isArray(working.lastSquadIds) && working.lastSquadIds.length > 0
+        ? working.lastSquadIds.filter((id): id is string => typeof id === 'string')
+        : defaults.lastSquadIds,
+    assistantOperatorId: typeof working.assistantOperatorId === 'string'
+      ? working.assistantOperatorId
+      : defaults.assistantOperatorId,
+    homeWallpaperId: normalizeHomeWallpaperId(working.homeWallpaperId),
+    soundMuted: Boolean(working.soundMuted),
+    bgmMuted: Boolean(working.bgmMuted),
+    voiceLanguage: working.voiceLanguage === 'ja' ? 'ja' : 'zh',
+    battleKeybindings: normalizeKeybindings(readRecord(working.battleKeybindings)),
+    ...(lastSavedAt !== undefined ? { lastSavedAt } : {}),
+    ...(backupMeta ? { saveBackupMeta: backupMeta } : {}),
+  };
+}
+
+export function loadSaveData(): GameSaveData {
+  try {
+    const raw = storageAdapter.readSavePayload();
+    if (!raw) return createDefaultSaveData();
+    return migrateSaveData(JSON.parse(raw) as unknown);
   } catch {
-    return defaults;
+    return createDefaultSaveData();
   }
 }
 
 export function writeSaveData(data: GameSaveData): void {
+  const payload: GameSaveData = {
+    ...data,
+    saveVersion: CURRENT_SAVE_VERSION,
+    lastSavedAt: Date.now(),
+  };
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+    storageAdapter.writeSavePayload(JSON.stringify(payload));
   } catch {
     // Ignore quota or storage restriction errors
   }
+}
+
+export function exportSaveJson(save?: GameSaveData): string {
+  const data: GameSaveData = {
+    ...(save ?? loadSaveData()),
+    saveVersion: CURRENT_SAVE_VERSION,
+  };
+  return JSON.stringify({
+    format: 'eve-of-the-feast-save',
+    saveVersion: CURRENT_SAVE_VERSION,
+    exportedAt: new Date().toISOString(),
+    data,
+  }, null, 2);
+}
+
+function hasSaveSignature(record: Record<string, unknown>): boolean {
+  const version = record.saveVersion;
+  if (typeof version === 'number' && Number.isFinite(version) && version > 0) return true;
+  return ['stageProgress', 'operatorGrowth', 'ownedOperators', 'progressionTokens']
+    .some((key) => Object.hasOwn(record, key));
+}
+
+export function importSaveJson(jsonText: string): {
+  ok: true;
+  save: GameSaveData;
+  sourceVersion: number;
+} | { ok: false; reason: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText) as unknown;
+  } catch {
+    return { ok: false, reason: '存档文件不是有效的 JSON 文本' };
+  }
+  if (!isRecord(parsed)) {
+    return { ok: false, reason: '存档文件必须是一个 JSON 对象' };
+  }
+
+  let candidate: Record<string, unknown> = parsed;
+  if (isRecord(parsed.data) && (hasSaveSignature(parsed.data) || !hasSaveSignature(parsed))) {
+    candidate = parsed.data;
+  }
+  if (!hasSaveSignature(candidate)) {
+    return { ok: false, reason: '存档缺少 saveVersion 或可识别的游戏进度字段' };
+  }
+
+  const sourceVersion = readSaveSourceVersion(candidate);
+  const migrated = migrateSaveData(candidate);
+  const save: GameSaveData = {
+    ...migrated,
+    saveBackupMeta: { formatVersion: CURRENT_SAVE_VERSION, source: 'import' },
+  };
+  writeSaveData(save);
+  return { ok: true, save, sourceVersion };
+}
+
+const localOnlySaveAdapter = createStorageAdapter(SAVE_KEY, null);
+
+export async function hydrateDesktopSave(
+  adapter: StorageAdapter = storageAdapter,
+): Promise<GameSaveData | null> {
+  if (!adapter.isDesktop) return null;
+  let raw: string | null = null;
+  try {
+    raw = await adapter.readSavePayloadAsync();
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+
+  const save: GameSaveData = {
+    ...migrateSaveData(parsed),
+    saveBackupMeta: { formatVersion: CURRENT_SAVE_VERSION, source: 'desktop' },
+  };
+
+  let localSavedAt = 0;
+  try {
+    const localRaw = localOnlySaveAdapter.readSavePayload();
+    const localParsed = localRaw ? JSON.parse(localRaw) as unknown : null;
+    if (isRecord(localParsed) && typeof localParsed.lastSavedAt === 'number') {
+      localSavedAt = localParsed.lastSavedAt;
+    }
+  } catch {
+    localSavedAt = 0;
+  }
+
+  if ((save.lastSavedAt ?? 0) >= localSavedAt) {
+    try {
+      localOnlySaveAdapter.writeSavePayload(JSON.stringify(save));
+    } catch {
+      // Keep going even when localStorage is unavailable.
+    }
+  }
+  return save;
+}
+
+export async function loadDesktopLocalMods(
+  fsAdapter: FileSystemAdapter = fileSystemAdapter,
+): Promise<DessertModPackage[]> {
+  let entries: LocalModDiskEntry[] = [];
+  try {
+    entries = await fsAdapter.scanLocalMods();
+  } catch {
+    return [];
+  }
+
+  const packages: DessertModPackage[] = [];
+  for (const entry of entries) {
+    try {
+      const pkg = entry.kind === 'zip'
+        ? await importModPackageFromZip(Uint8Array.from(entry.bytes))
+        : assembleModPackageFromEntries(
+            entry.files.map((file) => ({ path: file.path, bytes: Uint8Array.from(file.bytes) })),
+          );
+      if (validateModPackage(pkg, packages).valid) packages.push(pkg);
+    } catch {
+      // Skip unreadable or invalid local Mod bundles.
+    }
+  }
+  return packages;
 }
 
 export function calculateClearStars(life: number, maxLife: number): number {
@@ -260,7 +492,7 @@ export function recordStageClear(stageId: string, stars: number): GameSaveData {
 export function clearSaveData(): GameSaveData {
   const prev = loadSaveData();
   const fresh: GameSaveData = {
-    ...createDefaultSave(),
+    ...createDefaultSaveData(),
     homeWallpaperId: prev.homeWallpaperId,
     soundMuted: prev.soundMuted,
     bgmMuted: prev.bgmMuted,
