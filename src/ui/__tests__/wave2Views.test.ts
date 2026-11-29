@@ -14,6 +14,7 @@ import {
 } from '../../data/stageEditor';
 import { GachaRecruitOverlay } from '../GachaRecruitOverlay';
 import { GachaStageVfx } from '../GachaStageVfx';
+import { RarityStarsBadge } from '../RarityStarsBadge';
 import { ShopAndGachaView } from '../ShopAndGachaView';
 import { StageWorkbenchView } from '../StageWorkbenchView';
 import { HomeView } from '../HomeView';
@@ -173,6 +174,14 @@ describe('ShopAndGachaView', () => {
       createElement(GachaStageVfx, { rarity: 3, mode: 'burst', effectKey: 'b3' }),
     );
     expect(vfxBurst).toContain('animate-gacha-burst-ring');
+
+    const star2Html = renderToStaticMarkup(createElement(RarityStarsBadge, { rarity: 2 }));
+    const star3Html = renderToStaticMarkup(createElement(RarityStarsBadge, { rarity: 3 }));
+    expect(star2Html).toContain('2 星稀有度');
+    expect(star2Html).not.toContain('border-[#FACC15]');
+    expect(star3Html).toContain('3 星稀有度');
+    expect(star3Html).toContain('border-[#FACC15]');
+    expect(star3Html).toContain('fill="#FFFDF9"');
   });
 
   it('keeps the gacha roster playable and priced for every default banner', () => {

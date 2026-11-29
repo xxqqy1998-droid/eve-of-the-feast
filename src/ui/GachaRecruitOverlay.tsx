@@ -5,7 +5,6 @@ import {
   RotateCcw,
   SkipForward,
   Sparkles,
-  Star,
   Volume2,
   X,
 } from 'lucide-react';
@@ -28,6 +27,7 @@ import {
 } from './gachaVisuals';
 import { GachaStageVfx } from './GachaStageVfx';
 import { OperatorPortrait } from './OperatorPortrait';
+import { RarityStarsBadge } from './RarityStarsBadge';
 
 export interface GachaRecruitOverlayProps {
   result: GachaPullResult;
@@ -38,17 +38,6 @@ export interface GachaRecruitOverlayProps {
 }
 
 type RecruitPhase = 'boxes' | 'reveal' | 'summary';
-
-function RarityStarsBadge({ rarity, size = 'sm' }: { rarity: OperatorRarity; size?: 'sm' | 'lg' }) {
-  const iconClass = size === 'lg' ? 'h-4.5 w-4.5' : 'h-3 w-3';
-  return (
-    <span className="inline-flex items-center gap-0.5 text-[#FACC15]">
-      {Array.from({ length: rarity }, (_, idx) => (
-        <Star key={idx} className={`${iconClass} fill-[#FACC15] text-[#F59E0B] drop-shadow-xs`} />
-      ))}
-    </span>
-  );
-}
 
 function recordAcquireBadge(record: GachaPullRecord): { label: string; badgeClass: string } {
   if (record.isNew) {
@@ -693,7 +682,7 @@ export function GachaRecruitOverlay({
             className={
               records.length === 1
                 ? 'mx-auto flex w-full max-w-sm flex-1 items-center justify-center'
-                : 'grid flex-1 grid-cols-2 gap-3 sm:grid-cols-5'
+                : 'grid flex-1 grid-cols-2 gap-3.5 sm:grid-cols-5'
             }
           >
             {records.map((rec, idx) => {
@@ -701,6 +690,7 @@ export function GachaRecruitOverlay({
               const theme = RARITY_GIFT_THEMES[rec.rarity];
               const badge = recordAcquireBadge(rec);
               const voice = pickRecruitVoiceLine(op, rec.isNew, voiceLanguage);
+              const isElite = rec.rarity >= 3;
 
               return (
                 <button
@@ -713,47 +703,79 @@ export function GachaRecruitOverlay({
                     setRevealIndex(idx);
                     setPhase('reveal');
                   }}
-                  style={{ animationDelay: `${idx * 35}ms` }}
-                  className={`animate-dessert-pop group relative flex cursor-pointer flex-col items-center justify-between overflow-hidden rounded-3xl border-2 bg-gradient-to-b p-3 text-center transition hover:-translate-y-1 ${
-                    records.length === 1 ? 'w-full py-6' : ''
+                  style={{
+                    animationDelay: `${idx * 35}ms`,
+                    boxShadow: isElite ? '0 10px 28px rgba(250, 204, 21, 0.32)' : undefined,
+                  }}
+                  className={`animate-dessert-pop group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border-2 bg-gradient-to-b text-center transition duration-200 hover:-translate-y-1.5 ${
+                    records.length === 1
+                      ? 'min-h-[24rem] w-full'
+                      : 'min-h-[15.5rem] sm:min-h-[17.5rem]'
                   } ${theme.cardBg} ${theme.borderColor}`}
                 >
-                  <div className="flex w-full items-center justify-between gap-1">
-                    <RarityStarsBadge rarity={rec.rarity} />
-                    <img
-                      src={getGachaGiftBoxArt(rec.rarity)}
-                      alt=""
-                      className="h-6 w-6 object-contain opacity-90"
-                      draggable={false}
-                    />
-                  </div>
+                  {/* Soft Radial Core Aura Behind Bust Portrait */}
+                  <div
+                    className="pointer-events-none absolute inset-0 opacity-85"
+                    style={{ background: theme.coreHaloCss }}
+                  />
 
-                  <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden">
+                  {/* Large Upper-Body Bust Cropped Portrait Layer */}
+                  <div className="pointer-events-none absolute inset-x-0 top-1 bottom-0 flex items-start justify-center overflow-hidden">
                     {op ? (
                       <OperatorPortrait
                         portraitId={op.visual.portraitId}
                         visual={op.visual}
                         name={op.name}
-                        className="h-full w-auto object-contain transition-transform duration-200 group-hover:scale-105"
-                        fallbackSize={80}
+                        className="h-[168%] w-auto max-w-none translate-y-[4%] object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+                        fallbackSize={140}
                       />
                     ) : (
-                      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FFF8EE] text-xl font-black text-[#9A5B25]">
+                      <div className="mt-16 flex h-20 w-20 items-center justify-center rounded-2xl bg-[#FFF8EE] text-2xl font-black text-[#9A5B25]">
                         ?
                       </div>
                     )}
                   </div>
 
-                  <div className="w-full space-y-1">
+                  {/* Top Row: Textured Rarity Stars Crest + Class Emblem Badge */}
+                  <div className="relative z-20 flex w-full items-start justify-between gap-1.5 p-2.5">
+                    <RarityStarsBadge rarity={rec.rarity} />
+                    {op && (
+                      <span
+                        title={ROLE_SHORT_LABELS[op.role]}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black shadow-xs backdrop-blur-xs ${
+                          isElite
+                            ? 'border-[#FACC15]/75 bg-[#2A1019]/85 text-[#FEF08A]'
+                            : 'border-[#E2C7A8] bg-[#FFFDF9]/90 text-[#5C3D2E]'
+                        }`}
+                      >
+                        <img
+                          src={getRoleBadgeIcon(op.role)}
+                          alt={ROLE_SHORT_LABELS[op.role]}
+                          className="h-3.5 w-3.5 object-contain"
+                          draggable={false}
+                        />
+                        <span>{ROLE_SHORT_LABELS[op.role]}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Bottom Scrim & Operator Identity Footer */}
+                  <div
+                    className={`relative z-20 mt-auto w-full px-2.5 pt-10 pb-2.5 ${
+                      isElite
+                        ? 'bg-gradient-to-t from-[#200B12]/96 via-[#2E111B]/82 to-transparent'
+                        : 'bg-gradient-to-t from-[#FFF8EE]/98 via-[#FFF8EE]/85 to-transparent'
+                    }`}
+                  >
                     <div
-                      className={`truncate text-sm font-black ${
-                        rec.rarity === 3 ? 'text-[#FEF08A]' : 'text-[#4A3728]'
+                      className={`truncate text-sm font-black drop-shadow-2xs ${
+                        isElite ? 'text-[#FEF08A]' : 'text-[#4A3728]'
                       }`}
                     >
                       {op?.name ?? rec.operatorId}
                     </div>
                     <span
-                      className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-black ${badge.badgeClass}`}
+                      className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[10px] font-black shadow-2xs ${badge.badgeClass}`}
                     >
                       {badge.label}
                     </span>

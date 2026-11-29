@@ -11,7 +11,6 @@ import {
   Plus,
   ScrollText,
   Sparkles,
-  Star,
   Ticket,
   X,
 } from 'lucide-react';
@@ -44,6 +43,7 @@ import { getBannerThemeMeta } from './gachaVisuals';
 import { GmDebugModal } from './GmDebugModal';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
+import { RarityStarsBadge } from './RarityStarsBadge';
 import { WarehouseModal } from './WarehouseModal';
 
 export interface ShopAndGachaViewProps {
@@ -73,13 +73,7 @@ function operatorFor(id: string): OperatorDef | undefined {
 }
 
 function RarityStars({ rarity }: { rarity: OperatorRarity }) {
-  return (
-    <span className="inline-flex items-center gap-0.5 text-[#D97706]">
-      {Array.from({ length: rarity }, (_, index) => (
-        <Star key={index} className="h-3 w-3 fill-[#FACC15] text-[#D97706]" />
-      ))}
-    </span>
-  );
+  return <RarityStarsBadge rarity={rarity} size="sm" />;
 }
 
 function recordStatus(record: GachaPullRecord): { label: string; tone: string } {
