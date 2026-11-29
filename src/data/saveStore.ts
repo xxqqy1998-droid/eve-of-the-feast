@@ -351,8 +351,10 @@ export function applyAnnihilationRewards(stage: StageDef, outcome: AnnihilationR
 } {
   const current = loadSaveData();
   const rule = stage.annihilationRule;
+  const defeated = Number.isFinite(outcome.defeatedEnemies) ? Math.max(0, Math.floor(outcome.defeatedEnemies)) : 0;
+  const wave = Number.isFinite(outcome.reachedWave) ? Math.max(1, Math.floor(outcome.reachedWave)) : 1;
   const summary = rule
-    ? resolveAnnihilationTierSummary(rule, outcome.defeatedEnemies)
+    ? resolveAnnihilationTierSummary(rule, defeated)
     : { reachedTier: undefined, nextTier: undefined, tokens: 0, materials: {} };
   const gainedTokens = summary.tokens;
   const gainedMaterials = { ...summary.materials };
@@ -360,8 +362,8 @@ export function applyAnnihilationRewards(stage: StageDef, outcome: AnnihilationR
   const previous = current.annihilationRecords[stage.id];
   const previousBestKills = previous?.bestKills ?? 0;
   const previousBestWave = previous?.bestWave ?? 0;
-  const bestKills = Math.max(previousBestKills, outcome.defeatedEnemies);
-  const bestWave = Math.max(previousBestWave, outcome.reachedWave);
+  const bestKills = Math.max(previousBestKills, defeated);
+  const bestWave = Math.max(previousBestWave, wave);
   const isNewRecord = bestKills > previousBestKills || bestWave > previousBestWave;
 
   const save: GameSaveData = {

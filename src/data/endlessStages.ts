@@ -98,8 +98,8 @@ export const ENDLESS_STAGES: StageDef[] = [
     tiles: STANDARD_TILES,
     routes: STANDARD_ROUTES,
     spawns: [
-      { id: 'an1-w1-north', enemyId: 'enemy-can-biscuit', routeId: 'route-north', startTime: 2, count: 3, interval: 4 },
-      { id: 'an1-w1-south', enemyId: 'enemy-gingerbread', routeId: 'route-south', startTime: 6, count: 2, interval: 5 },
+      { id: 'an1-w1-north', enemyId: 'enemy-can-biscuit', routeId: 'route-north', startTime: 2, count: 6, interval: 2.2 },
+      { id: 'an1-w1-south', enemyId: 'enemy-gingerbread', routeId: 'route-south', startTime: 5, count: 4, interval: 2.4 },
     ],
     annihilationRule: {
       difficultyTier: 1,
@@ -119,22 +119,22 @@ export const ENDLESS_STAGES: StageDef[] = [
         {
           waveLabel: '第 1 波 · 罐头先锋',
           entries: [
-            { enemyId: 'enemy-can-biscuit', routeId: 'route-north', delaySec: 0, count: 4, interval: 2.5 },
-            { enemyId: 'enemy-gingerbread', routeId: 'route-south', delaySec: 1, count: 3, interval: 3 },
+            { enemyId: 'enemy-can-biscuit', routeId: 'route-north', delaySec: 0, count: 9, interval: 1.5 },
+            { enemyId: 'enemy-gingerbread', routeId: 'route-south', delaySec: 1, count: 7, interval: 1.7 },
           ],
         },
         {
           waveLabel: '第 2 波 · 糖霜混编',
           entries: [
-            { enemyId: 'enemy-can-sardine', routeId: 'route-south', delaySec: 0, count: 3, interval: 2.5 },
-            { enemyId: 'enemy-caster', routeId: 'route-north', delaySec: 2, count: 2, interval: 4 },
+            { enemyId: 'enemy-can-sardine', routeId: 'route-south', delaySec: 0, count: 9, interval: 1.6 },
+            { enemyId: 'enemy-caster', routeId: 'route-north', delaySec: 2, count: 7, interval: 1.8 },
           ],
         },
         {
           waveLabel: '第 3 波 · 甜点蜂拥',
           entries: [
-            { enemyId: 'enemy-can-hotpot', routeId: 'route-north', delaySec: 0, count: 3, interval: 2.5 },
-            { enemyId: 'enemy-marshmallow-puff', routeId: 'route-south', delaySec: 1.5, count: 3, interval: 2.5 },
+            { enemyId: 'enemy-can-hotpot', routeId: 'route-north', delaySec: 0, count: 8, interval: 1.6 },
+            { enemyId: 'enemy-marshmallow-puff', routeId: 'route-south', delaySec: 1.5, count: 8, interval: 1.6 },
           ],
         },
       ],

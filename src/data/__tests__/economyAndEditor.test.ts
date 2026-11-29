@@ -560,6 +560,15 @@ describe('endless annihilation stages', () => {
           expect(materialIds.has(materialId)).toBe(true);
         }
       }
+      if (rule.mode === 'multi_wave' && rule.maxWaves) {
+        let total = stage.spawns.reduce((sum, s) => sum + s.count, 0);
+        for (let w = 2; w <= rule.maxWaves; w++) {
+          const tpl = rule.waveTemplates[(w - 2) % rule.waveTemplates.length];
+          total += tpl.entries.reduce((sum, e) => sum + e.count, 0);
+          if (tpl.bossEveryNWaves && tpl.bossEnemyId && w % tpl.bossEveryNWaves === 0) total += 1;
+        }
+        expect(total).toBeGreaterThanOrEqual(rule.killRewardTiers.at(-1)!.minKills);
+      }
     }
 
     const assertTopTierBetween = (code: string, repeatStages: string[], firstStages: string[]) => {
