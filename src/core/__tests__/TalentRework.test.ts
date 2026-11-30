@@ -452,4 +452,98 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     expect(initHeatBuff?.effects.aspdBonus).toBe(16);
     expect(initHeatBuff?.effects.atkPct).toBeCloseTo(0.12, 5);
   });
+
+  it('Review P1-1: resets talent runtime state cleanly on battle reset (Croissant cost gain)', () => {
+    const stage = createTestStage({ initialCost: 20 });
+    const dummy = makeDummyEnemy('dummy-reset', { maxHp: 99999, moveSpeed: 1.0, atk: 1 });
+    const engine = new BattleEngine(stage, ['op-croissant']);
+
+    engine.deployOperator('op-croissant', 4, 1, 'LEFT');
+    const c1Before = Math.floor(engine.getSnapshot().cost);
+    spawnDirect(engine, dummy, 'r1', { x: 4.1, y: 1 });
+    advance(engine, 0.1);
+    expect(Math.floor(engine.getSnapshot().cost)).toBe(c1Before + 1);
+
+    engine.reset();
+    engine.deployOperator('op-croissant', 4, 1, 'LEFT');
+    const c2Before = Math.floor(engine.getSnapshot().cost);
+    spawnDirect(engine, dummy, 'r1', { x: 4.1, y: 1 });
+    advance(engine, 0.1);
+    expect(Math.floor(engine.getSnapshot().cost)).toBe(c2Before + 1);
+  });
+
+  it('Review P1-2: Cayenne S3 hitting 3 targets in one swing grants only 1 stack of Heat', () => {
+    const stage = createTestStage();
+    const dummy = makeDummyEnemy('dummy-s3-heat', { maxHp: 50000, moveSpeed: 0 });
+    const engine = new BattleEngine(stage, ['op-cayenne']);
+    const cayenne = engine.deployOperator('op-cayenne', 2, 1, 'RIGHT')!;
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(cayenne.instanceId, 2)).toBe(true);
+
+    spawnDirect(engine, dummy, 'r1', { x: 3, y: 1 });
+    spawnDirect(engine, dummy, 'r1', { x: 4, y: 1 });
+    spawnDirect(engine, dummy, 'r1', { x: 5, y: 1 });
+    advance(engine, 1.0);
+
+    const heatBuff = cayenne.buffs.find((b) => b.id === 'buff-talent-cayenne-heat');
+    expect(heatBuff?.label).toBe('火候×1');
+    expect(heatBuff?.effects.aspdBonus).toBe(3);
+  });
+
+  it('Review P1-3: Mint first hit on an uncontrolled enemy does not trigger Mint Frost Domain ASPD', () => {
+    const stage = createTestStage();
+    const dummy = makeDummyEnemy('dummy-mint-first', { maxHp: 20000, moveSpeed: 0 });
+    const engine = new BattleEngine(stage, ['op-mint']);
+    const mint = engine.deployOperator('op-mint', 1, 0, 'RIGHT')!;
+    const enemy = spawnDirect(engine, dummy, 'r1', { x: 2, y: 1 });
+
+    // 仅打中第一下（命中前敌人尚未减速/受控），不应获得薄荷霜域自身攻速加成
+    advance(engine, 1.5);
+    expect(enemy.hp).toBeLessThan(dummy.maxHp);
+    expect(mint.buffs.some((b) => b.id === 'buff-talent-mint-self-aspd')).toBe(false);
+
+    // 目标已处于减速状态后，薄荷再次命中才会触发薄荷霜域攻速加成
+    const hpAfterFirstHit = enemy.hp;
+    enemy.buffs.push({
+      id: 'test-pre-slow',
+      label: '测试减速',
+      color: '#38BDF8',
+      duration: 5,
+      remaining: 5,
+      tickTimer: 0.5,
+      effects: { moveSpeedMultiplier: 0.5 },
+    });
+    advance(engine, 4.0);
+    expect(enemy.hp).toBeLessThan(hpAfterFirstHit);
+    expect(mint.buffs.some((b) => b.id === 'buff-talent-mint-self-aspd')).toBe(true);
+  });
+
+  it('Review P2-4: Cayenne burn kill attributes sourceOperatorId and cause=burn to HookBus onKill', () => {
+    const stage = createTestStage();
+    const dummy = makeDummyEnemy('dummy-burn-kill', { maxHp: 1000, res: 0, moveSpeed: 0 });
+    const killRecords: Array<{ sourceOperatorId?: string; cause: string }> = [];
+    const engine = new BattleEngine(stage, ['op-cayenne'], {
+      externalHooks: [
+        {
+          id: 'test-burn-kill-listener',
+          onKill: (ctx) => {
+            killRecords.push({ sourceOperatorId: ctx.sourceOperatorId, cause: ctx.cause });
+          },
+        },
+      ],
+    });
+    const cayenne = engine.deployOperator('op-cayenne', 2, 1, 'RIGHT')!;
+    const target = spawnDirect(engine, dummy, 'r1', { x: 3, y: 1 });
+
+    // 让绯椒普攻挂上余火灼烧后立刻撤退，仅靠灼烧把残血敌人烧死
+    advance(engine, 1.0);
+    expect(target.buffs.some((b) => b.id === 'buff-talent-cayenne-burn')).toBe(true);
+    engine.retreatOperator(cayenne.instanceId);
+    target.hp = 10;
+    advance(engine, 1.0);
+
+    expect(killRecords.length).toBe(1);
+    expect(killRecords[0].sourceOperatorId).toBe(cayenne.instanceId);
+    expect(killRecords[0].cause).toBe('burn');
+  });
 });

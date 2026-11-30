@@ -84,6 +84,7 @@ export interface BuffInstance {
   remaining: number;
   tickTimer: number;
   shieldRemaining?: number;
+  sourceOperatorId?: string;
   effects: BuffEffect;
 }
 

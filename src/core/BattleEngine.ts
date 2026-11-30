@@ -626,6 +626,8 @@ export class BattleEngine {
     this.crateCost = Math.max(0, this.stage.crateCost ?? 5);
     this.terrainTickTimer = 0;
     this.killAttribution.clear();
+    this.talentRuntimeMap.clear();
+    this.enemyLastDisplacer.clear();
     this.projectiles = [];
     this.revealedEnemyIds.clear();
     this.defeatedOrLeakedEnemies = 0;
@@ -1833,6 +1835,7 @@ export class BattleEngine {
     def: BuffDef,
     immunities: UnitImmunityFlags,
     pos: { x: number; y: number },
+    sourceOperatorId?: string,
   ): void {
     const { filtered, resisted } = filterBuffForImmunities(def, immunities);
     if (resisted.length > 0) {
@@ -1854,6 +1857,9 @@ export class BattleEngine {
       existing.duration = filtered.duration;
       existing.remaining = filtered.duration;
       existing.effects = filtered.effects;
+      if (sourceOperatorId !== undefined) {
+        existing.sourceOperatorId = sourceOperatorId;
+      }
       if (grantShield !== undefined) {
         existing.shieldRemaining = Math.max(existing.shieldRemaining ?? 0, grantShield);
       }
@@ -1869,6 +1875,7 @@ export class BattleEngine {
       remaining: filtered.duration,
       tickTimer: 0.5,
       shieldRemaining: grantShield,
+      sourceOperatorId,
       effects: filtered.effects,
     });
     this.syncUnitShieldAndStatus(unit);
@@ -1890,6 +1897,7 @@ export class BattleEngine {
     pos: { x: number; y: number },
     dt: number,
     unitRes = 0,
+    enemyInstanceId?: string,
   ): void {
     for (let i = unit.buffs.length - 1; i >= 0; i--) {
       const buff = unit.buffs[i];
@@ -1921,7 +1929,11 @@ export class BattleEngine {
                   targetRes: unitRes,
                 })
               : rawDot;
+          const prevHp = unit.hp;
           const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
+          if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
+            this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn');
+          }
           this.pendingEvents.push({
             type: 'hit',
             x: pos.x,
@@ -2247,7 +2259,13 @@ export class BattleEngine {
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
       enemy.attackPauseTimer = Math.max(0, enemy.attackPauseTimer - dt);
       enemy.isAttackingRanged = false;
-      this.tickBuffList(enemy, { x: enemy.x, y: enemy.y }, dt, enemy.computedStats.res.final);
+      this.tickBuffList(
+        enemy,
+        { x: enemy.x, y: enemy.y },
+        dt,
+        enemy.computedStats.res.final,
+        enemy.instanceId,
+      );
       this.refreshEnemyStats(enemy);
       if (enemy.hp > 0 && enemy.displacementRemaining > 0) {
         this.clearEnemyWindup(enemy);
@@ -2853,6 +2871,7 @@ export class BattleEngine {
     this.hookBus.emit('onTakeDamage', takeCtx);
     if (takeCtx.cancel || takeCtx.amount <= 0) return;
 
+    const wasControlledOrRevealedBeforeHit = this.isEnemyControlledOrRevealed(enemy);
     const dmg = takeCtx.amount;
     const prevHp = enemy.hp;
     const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmg);
@@ -2861,7 +2880,7 @@ export class BattleEngine {
     }
     enemy.hitFlashTimer = 0.14;
     for (const buff of onHitBuffs) {
-      this.applyBuffToUnit(enemy, buff, enemy.def, { x: enemy.x, y: enemy.y });
+      this.applyBuffToUnit(enemy, buff, enemy.def, { x: enemy.x, y: enemy.y }, sourceInstanceId);
     }
     if (onHitBuffs.length > 0) {
       this.refreshEnemyStats(enemy);
@@ -2881,9 +2900,9 @@ export class BattleEngine {
       }
     }
     if (sourceOp) {
-      // 薄荷：命中受控或显形敌人时获得自身攻速提升
+      // 薄荷：命中原本已受控或已显形的敌人时才获得自身攻速提升
       const mintMech = this.getTalentMechanic(sourceOp, 'mint-control-aura');
-      if (mintMech && this.isEnemyControlledOrRevealed(enemy)) {
+      if (mintMech && wasControlledOrRevealedBeforeHit) {
         this.applyBuffToUnit(
           sourceOp,
           {
@@ -2928,7 +2947,7 @@ export class BattleEngine {
         );
       }
 
-      // 绯椒：余火灼烧（近身翻倍、模组真伤）+ 火候叠层
+      // 绯椒：余火灼烧（近身翻倍、模组真伤，保留施加者 ID 以便灼烧击杀归因）
       const cayenneBurnMech = this.getTalentMechanic(sourceOp, 'cayenne-melee-burn');
       if (cayenneBurnMech && enemy.hp > 0) {
         const isMelee = this.isCayenneMeleeTarget(sourceOp, enemy);
@@ -2951,28 +2970,7 @@ export class BattleEngine {
           },
           enemy.def,
           { x: enemy.x, y: enemy.y },
-        );
-      }
-
-      const cayenneHeatMech = this.getTalentMechanic(sourceOp, 'cayenne-heat-stacks');
-      if (cayenneHeatMech && !isSplash) {
-        const rt = this.getOrCreateTalentRuntime(sourceOp.instanceId);
-        const maxStacks = cayenneHeatMech.maxStacks ?? 8;
-        rt.cayenneHeatStacks = Math.min(maxStacks, rt.cayenneHeatStacks + 1);
-        rt.cayenneHeatDecayDelayTimer = cayenneHeatMech.decayDelay ?? 6;
-        this.setOrRemoveOperatorTalentBuff(
-          sourceOp,
-          {
-            id: 'buff-talent-cayenne-heat',
-            label: `火候×${rt.cayenneHeatStacks}`,
-            duration: 999999,
-            color: '#F97316',
-            effects: {
-              aspdBonus: rt.cayenneHeatStacks * (cayenneHeatMech.aspdPerStack ?? 3),
-              atkPct: rt.cayenneHeatStacks * (cayenneHeatMech.atkPctPerStack ?? 0.02),
-            },
-          },
-          'buff-talent-cayenne-heat',
+          sourceOp.instanceId,
         );
       }
     }
@@ -3265,6 +3263,9 @@ export class BattleEngine {
               }
             }
           }
+        }
+        if (attackLaunched) {
+          this.gainCayenneHeatStack(op);
         }
         if (nextAttack) this.finishEnhancedAttack(op, nextAttack, attackLaunched);
         continue;
@@ -3641,7 +3642,7 @@ export class BattleEngine {
   private isEnemyControlledOrRevealed(enemy: EnemyInstance): boolean {
     if (enemy.displacementRemaining > 0) return true;
     if (isUnitBound(enemy.buffs)) return true;
-    if (this.revealedEnemyIds.has(enemy.instanceId)) return true;
+    if (enemy.def.isStealth && this.revealedEnemyIds.has(enemy.instanceId)) return true;
     return enemy.buffs.some(
       (b) => b.effects.moveSpeedMultiplier !== undefined && b.effects.moveSpeedMultiplier < 1,
     );
@@ -3673,6 +3674,29 @@ export class BattleEngine {
     if (enemy.blockedByOperatorId === op.instanceId) return true;
     const manhattan = Math.abs(op.gridX - Math.round(enemy.x)) + Math.abs(op.gridY - Math.round(enemy.y));
     return manhattan <= 1;
+  }
+
+  private gainCayenneHeatStack(op: OperatorInstance): void {
+    const heatMech = this.getTalentMechanic(op, 'cayenne-heat-stacks');
+    if (!heatMech) return;
+    const rt = this.getOrCreateTalentRuntime(op.instanceId);
+    const maxStacks = heatMech.maxStacks ?? 8;
+    rt.cayenneHeatStacks = Math.min(maxStacks, rt.cayenneHeatStacks + 1);
+    rt.cayenneHeatDecayDelayTimer = heatMech.decayDelay ?? 6;
+    this.setOrRemoveOperatorTalentBuff(
+      op,
+      {
+        id: 'buff-talent-cayenne-heat',
+        label: `火候×${rt.cayenneHeatStacks}`,
+        duration: 999999,
+        color: '#F97316',
+        effects: {
+          aspdBonus: rt.cayenneHeatStacks * (heatMech.aspdPerStack ?? 3),
+          atkPct: rt.cayenneHeatStacks * (heatMech.atkPctPerStack ?? 0.02),
+        },
+      },
+      'buff-talent-cayenne-heat',
+    );
   }
 
   private applyOperatorHeal(
