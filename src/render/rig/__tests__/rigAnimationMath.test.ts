@@ -112,6 +112,32 @@ describe('rigAnimationMath', () => {
     expect(endPelvis.scaleX).toBeGreaterThan(0.95);
   });
 
+  it('keeps Cayenne’s shoulders, elbow and grip registered throughout every clip', () => {
+    const def = getRigDef('cayenne');
+    const armChain = [
+      ['pocketArm', 'torso'],
+      ['armFront', 'torso'],
+      ['forearmFront', 'armFront'],
+      ['weapon', 'forearmFront'],
+    ] as const;
+
+    for (const [name, parent] of armChain) {
+      const bone = def.bones.find((item) => item.name === name)!;
+      expect(bone.parent).toBe(parent);
+
+      for (const clipId of Object.keys(def.clips)) {
+        for (const variant of def.variants) {
+          const tracks = resolveClipTracks(clipId, def.clips, variant.clipOverrides?.[clipId]);
+          for (let step = 0; step <= 40; step++) {
+            const pose = sampleBoneTransform(bone, tracks[name], step / 40, variant.params);
+            // Equal endpoint translations also stay fixed during pose blending.
+            expect([pose.x, pose.y], `${name} in ${clipId}, ${variant.id}`).toEqual([bone.restX, bone.restY]);
+          }
+        }
+      }
+    }
+  });
+
   it('resolves all built-in rigs and preserves bone parents and inherited animations', () => {
     const rigIds = getRegisteredRigIds();
     const original = ['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint'];

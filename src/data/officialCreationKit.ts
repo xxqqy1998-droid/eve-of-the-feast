@@ -20,7 +20,7 @@ import type {
   TalentDef,
 } from './types';
 
-const MOD_BONE_LABELS: Record<BoneName, string> = {
+const MOD_BONE_LABELS: Partial<Record<BoneName, string>> = {
   root: '根节点 (Root)',
   pelvis: '骨盆重心 (Pelvis)',
   torso: '躯干 (Torso)',

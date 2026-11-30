@@ -68,38 +68,33 @@ const oatBrace: AnimationClipDef = {
 };
 
 const cayenneIdle: AnimationClipDef = {
-  id: 'idle', name: '沉刃待机', loop: true, duration: 1.7,
+  id: 'idle', name: '插兜亮刃', loop: true, duration: 2.15,
   tracks: {
-    pelvis: shift([0, -3, 0], [0.25, -2, -1], [0.63, -4, 1], [1, -3, 0]),
-    torso: rotation([0, -10], [0.25, -8], [0.63, -12], [1, -10]),
-    head: rotation([0, 10], [0.25, 8], [0.63, 12], [1, 10]),
-    legBack: rotation([0, -13]),
-    legFront: rotation([0, 16]),
-    armFront: rotation([0, -32], [0.25, -29], [0.63, -34], [1, -32]),
-    weapon: rotation([0, 99], [0.25, 97], [0.63, 101], [1, 99]),
-    armBack: rotation([0, 25], [0.61, 30], [1, 25]),
-    shield: rotation([0, -15]),
-    hairBack: rotation([0, -4], [0.35, 3], [0.74, -6], [1, -4]),
+    pelvis: shift([0, 4, 1], [0.43, 5, 0], [0.74, 3, 1], [1, 4, 1]),
+    torso: rotation([0, -8], [0.43, -10], [0.74, -7], [1, -8]),
+    head: rotation([0, 9], [0.43, 8], [0.74, 12], [1, 9]),
+    legBack: rotation([0, -17]),
+    legFront: rotation([0, 5]),
+    armFront: rotation([0, 0], [0.43, 4], [0.74, -2], [1, 0]),
+    forearmFront: rotation([0, 0], [0.43, -6], [0.74, 3], [1, 0]),
+    weapon: rotation([0, 0], [0.43, 5], [0.74, -4], [1, 0]),
+    hairBack: rotation([0, -4], [0.5, 3], [1, -4]),
   },
 };
 
+// The shoulder stays on the torso and the grip stays on the forearm.
+// Turn the torso and hips for reach; drive the cut with shoulder, elbow and wrist rotation.
 const cayenneAttack: AnimationClipDef = {
-  id: 'attack', name: '挑刃斜切', loop: false, duration: 0.53, hitPoint: 0.49,
+  id: 'attack', name: '反腕上撩', loop: false, duration: 0.56, hitPoint: 0.49,
   tracks: {
     ...cayenneIdle.tracks,
-    pelvis: shift([0, -3, 0], [0.36, -9, 2], [0.49, 12, -2], [0.63, 15, 0], [1, -3, 0]),
-    torso: rotation([0, -10], [0.36, -22], [0.49, 16], [0.64, 21], [1, -10]),
-    head: rotation([0, 10], [0.36, 18], [0.49, -14], [0.64, -16], [1, 10]),
-    armFront: [
-      { time: 0, rotation: -32 },
-      { time: 0.36, rotation: 26, x: -4, y: 4 },
-      { time: 0.49, rotation: -89, x: 10, y: -4, easing: 'easeInQuad' },
-      { time: 0.64, rotation: -107, x: 11, y: -8 },
-      { time: 1, rotation: -32 },
-    ],
-    weapon: rotation([0, 99], [0.36, 76], [0.49, 91], [0.64, 98], [1, 99]),
-    armBack: rotation([0, 25], [0.36, 41], [0.49, 8], [0.75, 16], [1, 25]),
-    hairBack: rotation([0, -4], [0.42, 16], [0.64, -25], [1, -4]),
+    pelvis: shift([0, 4, 1], [0.32, -4, 4], [0.49, 9, 0], [0.64, 12, 0], [1, 4, 1]),
+    torso: rotation([0, -8], [0.32, -19], [0.49, 14], [0.64, 19], [1, -8]),
+    head: rotation([0, 9], [0.32, 16], [0.49, -13], [0.64, -9], [1, 9]),
+    armFront: rotation([0, 0], [0.32, 21], [0.49, -111], [0.64, -156], [1, 0]),
+    forearmFront: rotation([0, 0], [0.32, 11], [0.49, -15], [0.64, 17], [1, 0]),
+    weapon: rotation([0, 0], [0.32, 3], [0.46, -53], [0.49, -60], [0.64, -91], [1, 0]),
+    hairBack: rotation([0, -4], [0.44, 12], [0.64, -20], [1, -4]),
   },
 };
 
@@ -108,57 +103,46 @@ const flashCut: AnimationClipDef = {
   id: 'skill', name: '猛火快切', duration: 0.42, hitPoint: 0.53,
   bladeFlash: { color: 0xffa547, arcs: 2 },
   tracks: {
-    ...cayenneAttack.tracks,
-    pelvis: shift([0, -3, 0], [0.41, -4, 3], [0.53, 11, 2], [0.68, 8, 1], [1, -3, 0]),
-    torso: rotation([0, -10], [0.41, -4], [0.53, 13], [0.68, -5], [1, -10]),
-    armFront: [
-      { time: 0, rotation: -32 },
-      { time: 0.41, rotation: -53, x: -5, y: 3 },
-      { time: 0.53, rotation: -84, x: 13, y: 0, easing: 'easeInQuad' },
-      { time: 0.68, rotation: -61, x: 7, y: -7 },
-      { time: 1, rotation: -32 },
-    ],
-    weapon: rotation([0, 99], [0.41, 113], [0.53, 105], [0.68, 71], [1, 99]),
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.41, 2, 2], [0.53, 8, 2], [0.67, 5, 0], [1, 4, 1]),
+    torso: rotation([0, -8], [0.41, -4], [0.53, 10], [0.67, -3], [1, -8]),
+    head: rotation([0, 9], [0.53, -6], [1, 9]),
+    armFront: rotation([0, 0], [0.41, -42], [0.53, -106], [0.67, -91], [1, 0]),
+    forearmFront: rotation([0, 0], [0.41, 27], [0.53, -17], [0.67, 11], [1, 0]),
+    weapon: rotation([0, 0], [0.41, -42], [0.53, -35], [0.67, -71], [1, 0]),
+    hairBack: rotation([0, -4], [0.55, -12], [1, -4]),
   },
 };
 
 const moltenEdge: AnimationClipDef = {
   ...cayenneAttack,
-  id: 'attack_molten_edge', name: '熔芯炙刃', duration: 0.7, hitPoint: 0.38,
+  id: 'attack_molten_edge', name: '熔芯炙刃', duration: 0.73, hitPoint: 0.38,
   bladeFlash: { color: 0xff622d, arcs: 1 },
   tracks: {
-    ...cayenneAttack.tracks,
-    pelvis: shift([0, -3, 0], [0.28, -8, -3], [0.38, 9, 6], [0.64, 11, 6], [1, -3, 0]),
-    torso: rotation([0, -10], [0.28, -24], [0.38, 26], [0.64, 19], [1, -10]),
-    armFront: [
-      { time: 0, rotation: -32 },
-      { time: 0.28, rotation: -161, x: -2, y: -9 },
-      { time: 0.38, rotation: -69, x: 15, y: 0, easing: 'easeInQuad' },
-      { time: 0.64, rotation: -43, x: 11, y: 4 },
-      { time: 1, rotation: -32 },
-    ],
-    weapon: rotation([0, 99], [0.28, 58], [0.38, 114], [0.64, 117], [1, 99]),
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.26, -5, -3], [0.38, 11, 5], [0.56, 12, 6], [1, 4, 1]),
+    torso: rotation([0, -8], [0.26, -20], [0.38, 25], [0.56, 22], [1, -8]),
+    head: rotation([0, 9], [0.26, 7], [0.38, -17], [0.56, -12], [1, 9]),
+    armFront: rotation([0, 0], [0.13, -121], [0.26, -203], [0.38, -106], [0.56, -79], [1, 0]),
+    forearmFront: rotation([0, 0], [0.26, 48], [0.38, -17], [0.56, -36], [1, 0]),
+    weapon: rotation([0, 0], [0.13, -27], [0.26, -86], [0.38, -23], [0.56, -17], [1, 0]),
+    hairBack: rotation([0, -4], [0.27, 13], [0.52, -22], [1, -4]),
   },
 };
 
 const ringOfFire: AnimationClipDef = {
   ...cayenneAttack,
-  id: 'attack_ring_of_fire', name: '炽焰环切', duration: 0.66, hitPoint: 0.4,
+  id: 'attack_ring_of_fire', name: '炽焰环切', duration: 0.69, hitPoint: 0.4,
   bladeFlash: { color: 0xff8338, arcs: 3 },
   tracks: {
-    ...cayenneAttack.tracks,
-    pelvis: shift([0, -3, 0], [0.3, -9, 5], [0.4, 8, 1], [0.66, 10, -4], [1, -3, 0]),
-    torso: rotation([0, -10], [0.3, -29], [0.4, 9], [0.66, 24], [1, -10]),
-    armFront: [
-      { time: 0, rotation: -32 },
-      { time: 0.3, rotation: 39, x: -11, y: 5 },
-      { time: 0.4, rotation: -83, x: 16, y: -2, easing: 'easeInQuad' },
-      { time: 0.66, rotation: -132, x: 10, y: -9 },
-      { time: 1, rotation: -32 },
-    ],
-    weapon: rotation([0, 99], [0.3, 46], [0.4, 104], [0.66, 92], [1, 99]),
-    armBack: rotation([0, 25], [0.3, 62], [0.4, -12], [0.66, -28], [1, 25]),
-    hairBack: rotation([0, -4], [0.33, 23], [0.56, -31], [1, -4]),
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.29, -7, 5], [0.4, 7, 0], [0.61, 11, -2], [1, 4, 1]),
+    torso: rotation([0, -8], [0.29, -32], [0.4, 13], [0.61, 26], [1, -8]),
+    head: rotation([0, 9], [0.29, 24], [0.4, -10], [0.61, -16], [1, 9]),
+    armFront: rotation([0, 0], [0.29, 37], [0.4, -125], [0.61, -164], [1, 0]),
+    forearmFront: rotation([0, 0], [0.29, 17], [0.4, 4], [0.61, 34], [1, 0]),
+    weapon: rotation([0, 0], [0.29, -14], [0.4, -46], [0.61, -93], [1, 0]),
+    hairBack: rotation([0, -4], [0.31, 24], [0.56, -30], [1, -4]),
   },
 };
 

@@ -8,6 +8,15 @@ const cutouts = import.meta.glob<{ default: string }>([
 ]);
 
 const PARTS = ['head', 'hairBack', 'hat', 'torso', 'armFront', 'armBack', 'legFront', 'legBack', 'weapon', 'shield'];
+const CAYENNE_PARTS = [
+  'head', 'hairBack', 'hat', 'torso', 'sabreSleeve', 'sabreForearm', 'pocketSleeve',
+  'legFront', 'legBack', 'weapon',
+];
+const CAYENNE_PART_LABELS = {
+  sabreSleeve: '持刀侧上臂',
+  sabreForearm: '持刀侧前臂与握手',
+  pocketSleeve: '插兜侧手臂',
+};
 const EXPRESSIONS = ['happy', 'focus', 'hurt', 'blink'] as const satisfies readonly ExpressionMood[];
 
 export function loadDeliveredRigBundle(rigId: string) {
@@ -16,9 +25,12 @@ export function loadDeliveredRigBundle(rigId: string) {
     if (!importer) throw new Error(`Missing rig part: ${rigId}/${fileName}.png`);
     return importer;
   };
+  const isCayenne = rigId === 'cayenne';
+  const parts = isCayenne ? CAYENNE_PARTS : PARTS;
   return loadCharacterRigBundle(
     rigId,
-    Object.fromEntries(PARTS.map((part) => [part, getPart(part)])),
+    Object.fromEntries(parts.map((part) => [part, getPart(part)])),
     Object.fromEntries(EXPRESSIONS.map((mood) => [mood, getPart('head_' + mood)])),
+    isCayenne ? CAYENNE_PART_LABELS : undefined,
   );
 }
