@@ -1,10 +1,11 @@
+import { MERLOT_SIDE_STORY } from './merlotSideStory';
 import type { StageDef, SideStoryDef } from './types';
 
 /**
  * Built-in side-story collections (each holds an arbitrary number of stages).
  * Individual operator stories are registered here in data order.
  */
-export const SIDE_STORIES: SideStoryDef[] = [];
+export const SIDE_STORIES: SideStoryDef[] = [MERLOT_SIDE_STORY];
 
 export const SIDE_STORY_MAP: Record<string, SideStoryDef> = Object.fromEntries(
   SIDE_STORIES.map((story) => [story.id, story]),

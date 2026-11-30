@@ -212,7 +212,11 @@ describe('Stage 24 theater replay archive — entries, filters and summary', () 
   });
 
   it('filters by chapter, timing, keyword and unlock state', () => {
-    expect(filterTheaterArchiveEntries(entries, { chapter: 1 })).toHaveLength(entries.length);
+    const mainEntries = entries.filter((entry) => !entry.isSideStory);
+    expect(filterTheaterArchiveEntries(entries, { chapter: 1 })).toHaveLength(mainEntries.length);
+    expect(filterTheaterArchiveEntries(entries, { chapter: 'side-story' })).toHaveLength(
+      entries.length - mainEntries.length,
+    );
     expect(filterTheaterArchiveEntries(entries, { chapter: 2 })).toHaveLength(0);
 
     const beforeOnly = filterTheaterArchiveEntries(entries, { timing: 'before' });
@@ -233,16 +237,21 @@ describe('Stage 24 theater replay archive — entries, filters and summary', () 
 
   it('groups and summarizes archive progress per chapter', () => {
     const groups = groupTheaterArchiveEntries(entries);
-    expect(groups).toHaveLength(1);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].isSideStory).toBe(false);
     expect(groups[0].chapter).toBe(1);
-    expect(groups[0].total).toBe(entries.length);
+    expect(groups[1].isSideStory).toBe(true);
 
     const summary = summarizeTheaterArchive(entries);
     expect(summary.total).toBe(THEATER_SCRIPTS.length);
-    expect(summary.unlocked).toBe(groups[0].unlocked);
+    expect(summary.unlocked).toBe(groups[0].unlocked + groups[1].unlocked);
     expect(summary.unlocked).toBeLessThan(summary.total);
     expect(summary.completionPct).toBe(Math.round((summary.unlocked / summary.total) * 100));
-    expect(summary.chapters[0]).toEqual({ chapter: 1, total: summary.total, unlocked: summary.unlocked });
+    expect(summary.chapters[0]).toEqual({
+      chapter: 1,
+      total: groups[0].total,
+      unlocked: groups[0].unlocked,
+    });
   });
 
   it('reports zero progress safely for an empty catalog', () => {

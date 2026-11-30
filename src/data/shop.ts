@@ -55,6 +55,7 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   operatorItem('op-blueberry', '蓝莓·黑巧塔'),
   operatorItem('op-sera', '汐盐·焦浪'),
   operatorItem('op-cayenne', '绯椒·炙刃'),
+  operatorItem('op-merlot', '醉酿·梅洛'),
 ];
 
 export function purchaseShopItem(save: GameSaveData, itemId: string, quantity = 1, operatorCatalog?: OperatorDef[]): {

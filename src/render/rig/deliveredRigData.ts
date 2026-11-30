@@ -74,6 +74,12 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.25, 0.80], offHandGrip: [0.46, 0.43],
     hatX: -1,
   },
+  'merlot': {
+    sizes: { head: [60, 65], hairBack: [66, 86], hat: [66, 78], torso: [46, 56], armFront: [24, 30],
+      armBack: [23, 30], legFront: [16, 44], legBack: [16, 44], weapon: [36, 42], shield: [32, 39] },
+    weaponGrip: [0.35, 0.72], offHandGrip: [0.48, 0.68],
+    hatX: -4,
+  },
 };
 
 function buildDeliveredRig(id: string, name: string, codename: string): RigCharacterDef {
@@ -158,4 +164,5 @@ export const DELIVERED_RIG_DEFS = {
   })),
   sera: buildDeliveredRig('sera', '汐盐·焦浪', 'SERA'),
   cayenne: buildDeliveredRig('cayenne', '绯椒·炙刃', 'CAYENNE'),
+  merlot: buildDeliveredRig('merlot', '醉酿·梅洛', 'MERLOT'),
 };

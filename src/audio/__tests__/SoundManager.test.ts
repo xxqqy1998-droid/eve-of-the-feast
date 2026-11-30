@@ -195,10 +195,16 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       }
       if (op.skills.length === 3) {
         const third = op.voiceLines?.skill3;
-        expect(third?.audioUrls?.zh).toBeTruthy();
-        expect(third?.audioUrls?.ja).toBeTruthy();
+        expect(third?.text).toBeTruthy();
         expect(third?.textJa).toBeTruthy();
-        expect(sm.playVoice(op.id, 'skill3', third)).toMatchObject({ slot: 'skill3', hasAudio: true });
+        if (hasRecordedAudio) {
+          expect(third?.audioUrls?.zh).toBeTruthy();
+          expect(third?.audioUrls?.ja).toBeTruthy();
+        }
+        expect(sm.playVoice(op.id, 'skill3', third)).toMatchObject({
+          slot: 'skill3',
+          hasAudio: hasRecordedAudio,
+        });
       }
       sm.setVoiceLanguage('zh');
     }

@@ -563,6 +563,85 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       },
     ],
   },
+  {
+    id: 'mod-merlot-amethyst-flask',
+    operatorId: 'op-merlot',
+    code: 'MLT-X',
+    name: '紫晶母菌壶',
+    branch: '炼味师 · 酸蚀融壳',
+    summary: '把百年母菌封进厚壁紫晶壶，每一次醒发酸蚀都更浓烈持久。',
+    resonance: '天赋「醒发酸蚀」· 技能「圣窖祝酒域」',
+    stages: [
+      {
+        level: 1,
+        title: '母菌浓缩',
+        description: '壶身聚热保温，让发酵酸蚀的基础伤害稳步攀升。',
+        stats: { atkFlat: 35, resFlat: 5 },
+      },
+      {
+        level: 2,
+        title: '晶壁回响',
+        description: '紫晶壁反射醇香波纹，施法站场更耐扛。',
+        stats: { atkFlat: 50, maxHpFlat: 120 },
+      },
+      {
+        level: 3,
+        title: '百年醇酸',
+        description: '母菌彻底苏醒：醒发酸蚀的攻强与跳伤全面放大，祝酒域持续时间更久。',
+        stats: { atkFlat: 25 },
+        talentBoost: {
+          talentId: 'tal-merlot-acid-dot',
+          effects: { atkPct: 0.04 },
+          mechanicOverrides: { acidAtkRatio: 0.2 },
+          description: '天赋「醒发酸蚀」基础攻击 +4%（4% → 8%），醇酿酸蚀每秒法伤由 15% 提升至 20%',
+        },
+        skillTweaks: [
+          { skillId: 'sk-merlot-toast-domain', durationDelta: 2, dotMultiplierDelta: 0.2 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mod-merlot-garter-spoon',
+    operatorId: 'op-merlot',
+    code: 'MLT-Y',
+    name: '绑带试酒勺',
+    branch: '炼味师 · 速攻回转',
+    summary: '随时从腿环抽出的银质试酒勺，加速技力回转并缩短永续暖机。',
+    resonance: '天赋「微醺余温」· 技能「醒发气泡弹」「陈酿长流」「圣窖祝酒域」',
+    stages: [
+      {
+        level: 1,
+        title: '轻便酒勺',
+        description: '减轻上场携带的坛罐重量，下场更快、出手更轻盈。',
+        stats: { costFlat: -2, aspdFlat: 6 },
+      },
+      {
+        level: 2,
+        title: '顺手试饮',
+        description: '顺手小酌一口提神，攻速与法术输出同步提高。',
+        stats: { atkFlat: 40, aspdFlat: 6 },
+      },
+      {
+        level: 3,
+        title: '回甘加速',
+        description: '命中带有醇酿酸蚀的敌人时额外回复自身技力，并加快全技能初始启动与回转。',
+        stats: { atkFlat: 20 },
+        talentBoost: {
+          talentId: 'tal-merlot-afterglow',
+          effects: {},
+          mechanicOverrides: { acidBonusDmgPct: 0.18, acidSpGain: 1, acidSpCooldown: 2 },
+          description:
+            '天赋「微醺余温」对酸蚀目标增伤提升至 18%，且命中带有自身酸蚀的目标时额外回复 1 点技力（每 2 秒最多触发 1 次）',
+        },
+        skillTweaks: [
+          { skillId: 'sk-merlot-bubble-bomb', maxSpDelta: -1 },
+          { skillId: 'sk-merlot-vintage-flow', initSpDelta: 10 },
+          { skillId: 'sk-merlot-toast-domain', initSpDelta: 10 },
+        ],
+      },
+    ],
+  },
 ];
 
 export const MODULE_MAP: Record<string, OperatorModuleDef> = Object.fromEntries(

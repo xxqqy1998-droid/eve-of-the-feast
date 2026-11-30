@@ -11,7 +11,7 @@ import type {
 } from './types';
 
 const STARTER_BANNER_OPERATOR_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
-const SPECIAL_NAMES = new Map([['op-sera', '汐盐·焦浪'], ['op-cayenne', '绯椒·炙刃']]);
+const SPECIAL_NAMES = new Map([['op-sera', '汐盐·焦浪'], ['op-cayenne', '绯椒·炙刃'], ['op-merlot', '醉酿·梅洛']]);
 const ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
 const HOSTILE_ID = /(?:^|:)(?:enemy|boss|antagonist)[-_:]/i;
 const HOSTILE_MOTIFS = new Set([
@@ -50,6 +50,15 @@ export const DEFAULT_BANNERS: GachaBannerDef[] = [
     featuredRarity2Ids: ['op-blueberry'],
     featuredRarity3Ids: ['op-cayenne'],
     accentColor: '#F87171',
+  },
+  {
+    id: 'banner-merlot-up', name: '圣窖微醺 · 醒发祈祷', subtitle: '醉酿·梅洛 限时概率提升',
+    description: '可使用卡池解锁券开启。★3 精英「醉酿·梅洛」占当期 ★3 出率 50%（歪后下个 ★3 必中）。',
+    poolType: 'rate_up', unlockTicketCost: 1, singlePullCost: 180, tenPullCost: 1800,
+    rateUpOperatorIds: ['op-merlot', 'op-mint'],
+    featuredRarity2Ids: ['op-mint'],
+    featuredRarity3Ids: ['op-merlot'],
+    accentColor: '#A855F7',
   },
 ];
 

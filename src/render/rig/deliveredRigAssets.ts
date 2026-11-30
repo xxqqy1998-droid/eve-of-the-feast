@@ -5,6 +5,7 @@ const cutouts = import.meta.glob<{ default: string }>([
   '../../assets/characters/basic-*_rig/*.png',
   '../../assets/characters/sera_rig/*.png',
   '../../assets/characters/cayenne_rig/*.png',
+  '../../assets/characters/merlot_rig/*.png',
 ]);
 
 const PARTS = ['head', 'hairBack', 'hat', 'torso', 'armFront', 'armBack', 'legFront', 'legBack', 'weapon', 'shield'];

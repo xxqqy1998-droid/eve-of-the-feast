@@ -57,7 +57,7 @@ describe('Stage 25 · 干员模组数据完整性', () => {
       expect(OPERATOR_MAP[module.operatorId], `unknown operator ${module.operatorId}`).toBeTruthy();
       expect(MODULE_MAP[module.id]).toBe(module);
     }
-    expect(OPERATOR_MODULES).toHaveLength(10);
+    expect(OPERATOR_MODULES).toHaveLength(12);
   });
 
   it('模组覆盖 6 名中坚 + 2 名精英，精英各两条分支', () => {
