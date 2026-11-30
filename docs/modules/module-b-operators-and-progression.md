@@ -84,6 +84,8 @@
 ---
 
 ## 6. 统一战斗视觉与动骨规范（已通过小样本实机验证）
+
+已为八位一星干员及汐盐、绯椒接入专属待机、普攻和技能。素材装配与角色动作的具体清单见[干员战斗动骨](../operator-combat-motion-audit.md)。
 - **单一统一标准（不做双轨格式）**：为了避免主游戏与 Mod 编辑器同时维护两套动画流程导致复杂度倍增，游戏从一开始即采用**统一的类《明日方舟》Q 版 2D 骨骼动画（动骨）规范**。
 - **已验证落地的资产生产管线**：
   1. **10 部件拆件标准图集**：`head`、`hairBack`、`hat`、`torso`、`armFront`、`armBack`、`legFront`、`legBack`、`weapon`、`shield`（单张生图即可切分并挂载到标准 12 骨树上）。
@@ -101,7 +103,7 @@
 | 层级 | 数据字段 | 作用 | 示例（CRS-X 焦糖起酥底板 · 可颂） |
 | --- | --- | --- | --- |
 | 数值阶梯 | `ModuleStatDelta` | 三阶递进的平坦数值，随 Stage 1→3 累加 | Stage1 `cost −1 / def +30 / hp +80`；Stage2 `def +40 / hp +120 / aspd +5`；Stage3 `def +20 / block +1` |
-| 天赋呼应 | `ModuleTalentBoost` | 叠加到该干员既有天赋的效果之上，让模组「顺着」天赋长 | Stage3 天赋「酥皮护甲」`defPct +6%`（8% → 14%） |
+| 天赋呼应 | `ModuleTalentBoost` | 叠加基础天赋属性，也可改写指定的触发参数 | Stage 3「酥皮护甲」基础物防由 5% 提至 11%，单次部署的阻挡回费次数由 4 次提至 6 次 |
 | 技能改写 | `ModuleSkillTweak` | 直接改写技能参数，形成玩法层面的质变 | Stage3「黄油旋风护盾」护盾 `420 → 540`、持续 `7 → 8 秒` |
 
 - 每个模组的 `resonance` 字段显式声明呼应对象（天赋 + 技能），UI 直接展示，避免「数值堆叠但玩家感知不到」。
@@ -124,7 +126,7 @@
    - 推拉力度 `displacementForceDelta` 同时作用于 `onHitDisplacement` 与 `activationDisplacement`。
    - 命中附加状态 `onHitBuff` 与既有 Buff 合并时取**最长持续、最低移速、最高脆弱**，不叠出双层减速。
    - 溅射半径映射到 `SkillEffects.aoeSplashRadius`（注意不是 `splashRadius`）。
-4. **天赋呼应的边界**：只支持能被 `StatPipeline` 表达的字段（`maxHpPct` / `atkPct` / `defPct` / `resFlat` / `aspdBonus` / `blockCountFlat` / `costFlat` / `redeployTimePct`）。`defPenPct` / `resPenFlat` 是天赋专属、由 `BattleEngine` 直接读取的属性，写进 `ModuleTalentBoost.effects` 不会生效——这类强化必须改用 `skillTweaks` 表达（已在类型注释中固化）。
+4. **天赋呼应的边界**：`effects` 负责属性管线支持的常驻加成。`mechanicOverrides` 可调整所绑定天赋的触发门槛、上限和效果。技能释放时的穿透变化仍由 `skillTweaks` 配置。
 
 ### 7.4 存档
 

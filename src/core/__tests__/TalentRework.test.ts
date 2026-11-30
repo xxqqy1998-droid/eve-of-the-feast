@@ -488,6 +488,9 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     const heatBuff = cayenne.buffs.find((b) => b.id === 'buff-talent-cayenne-heat');
     expect(heatBuff?.label).toBe('火候×1');
     expect(heatBuff?.effects.aspdBonus).toBe(3);
+    advance(engine, 1.6, 0.05);
+    const updatedHeat = cayenne.buffs.find((b) => b.id === 'buff-talent-cayenne-heat');
+    expect(updatedHeat).toMatchObject({ label: '火候×2', effects: { aspdBonus: 6 } });
   });
 
   it('Review P1-3: Mint first hit on an uncontrolled enemy does not trigger Mint Frost Domain ASPD', () => {
@@ -518,16 +521,43 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     expect(mint.buffs.some((b) => b.id === 'buff-talent-mint-self-aspd')).toBe(true);
   });
 
+  it.each([false, true])('Mint remembers only her own reveal when ally blocking exposes stealth: %s', (previouslyRevealedByMint) => {
+    const stage = createTestStage();
+    stage.tiles[1][1] = 'high';
+    const dummy = makeDummyEnemy('dummy-mint-stealth', { isStealth: true, maxHp: 20000, moveSpeed: 0 });
+    const mintDef = OPERATOR_MAP['op-mint'];
+    const mintMember = buildBattleSquadMember(mintDef, {
+      ...createDefaultOperatorGrowth(mintDef), elite: 1, equippedSkillIndices: [1],
+    });
+    const engine = new BattleEngine(stage, [mintMember, 'op-pudding'], { rng: () => 0.99 });
+    const mint = engine.deployOperator('op-mint', 1, 1, 'RIGHT')!;
+    const pudding = engine.deployOperator('op-pudding', 5, 1, 'LEFT')!;
+    engine.healAndChargeAllOperators();
+    const enemy = spawnDirect(engine, dummy, 'r1', { x: previouslyRevealedByMint ? 4 : 5, y: 1 });
+    if (previouslyRevealedByMint) {
+      advance(engine, 0.1);
+      expect(enemy.isRevealed).toBe(true);
+      expect(enemy.blockedByOperatorId).toBeNull();
+      enemy.x = 5;
+    }
+    advance(engine, 0.1);
+    expect(enemy.blockedByOperatorId).toBe(pudding.instanceId);
+    expect(enemy.isRevealed).toBe(true);
+    expect(engine.activateSkill(mint.instanceId)).toBe(true);
+    expect(enemy.hp).toBeLessThan(dummy.maxHp);
+    expect(mint.buffs.some((buff) => buff.id === 'buff-talent-mint-self-aspd')).toBe(previouslyRevealedByMint);
+  });
+
   it('Review P2-4: Cayenne burn kill attributes sourceOperatorId and cause=burn to HookBus onKill', () => {
     const stage = createTestStage();
     const dummy = makeDummyEnemy('dummy-burn-kill', { maxHp: 1000, res: 0, moveSpeed: 0 });
-    const killRecords: Array<{ sourceOperatorId?: string; cause: string }> = [];
+    const killRecords: Array<{ sourceOperatorId?: string; sourceOperatorDefId?: string; cause: string }> = [];
     const engine = new BattleEngine(stage, ['op-cayenne'], {
       externalHooks: [
         {
           id: 'test-burn-kill-listener',
-          onKill: (ctx) => {
-            killRecords.push({ sourceOperatorId: ctx.sourceOperatorId, cause: ctx.cause });
+          onKill: ({ sourceOperatorId, sourceOperatorDefId, cause }) => {
+            killRecords.push({ sourceOperatorId, sourceOperatorDefId, cause });
           },
         },
       ],
@@ -543,7 +573,8 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     advance(engine, 1.0);
 
     expect(killRecords.length).toBe(1);
-    expect(killRecords[0].sourceOperatorId).toBe(cayenne.instanceId);
-    expect(killRecords[0].cause).toBe('burn');
+    expect(killRecords[0]).toMatchObject({
+      sourceOperatorId: cayenne.instanceId, sourceOperatorDefId: 'op-cayenne', cause: 'burn',
+    });
   });
 });

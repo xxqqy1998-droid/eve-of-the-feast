@@ -78,6 +78,7 @@ import {
   isEnemyAirborne,
   isEnemyTargetableByOperator,
   isOperatorCamouflaged,
+  isOperatorStealthRevealer,
   isOperatorTargetableByEnemy,
   isOperatorUntargetable,
   selectEnemyTarget,
@@ -184,10 +185,11 @@ export class BattleEngine {
   private terrainTickTimer = 0;
   private killAttribution = new Map<
     string,
-    { sourceOperatorId?: string; cause: 'damage' | 'pit' | 'device' | 'burn' }
+    { sourceOperatorId?: string; sourceOperatorDefId?: string; cause: 'damage' | 'pit' | 'device' | 'burn' }
   >();
   private projectiles: ProjectileEntity[] = [];
   private revealedEnemyIds = new Set<string>();
+  private mintRevealSources = new Map<string, Set<string>>();
   private scheduledSpawns: ScheduledSpawn[] = [];
   private defeatedOrLeakedEnemies = 0;
   private defeatedEnemies = 0;
@@ -630,6 +632,7 @@ export class BattleEngine {
     this.enemyLastDisplacer.clear();
     this.projectiles = [];
     this.revealedEnemyIds.clear();
+    this.mintRevealSources.clear();
     this.defeatedOrLeakedEnemies = 0;
     this.defeatedEnemies = 0;
     this.leakedEnemies = 0;
@@ -1052,7 +1055,7 @@ export class BattleEngine {
         {
           id: 'buff-talent-sera-terrain',
           label: isHigh ? '盐海压舱(高台)' : '盐海压舱(地面)',
-          duration: 999999,
+          duration: Infinity,
           color: '#0EA5E9',
           effects: isHigh
             ? { atkPct: seraTerrainMech.highTileAtkPct ?? 0.12 }
@@ -1073,7 +1076,7 @@ export class BattleEngine {
         {
           id: 'buff-talent-cayenne-heat',
           label: `火候×${talentRt.cayenneHeatStacks}`,
-          duration: 999999,
+          duration: Infinity,
           color: '#F97316',
           effects: {
             aspdBonus: talentRt.cayenneHeatStacks * (cayenneHeatMech.aspdPerStack ?? 3),
@@ -1534,9 +1537,10 @@ export class BattleEngine {
     enemyId: string,
     sourceOperatorId: string | undefined,
     cause: 'damage' | 'pit' | 'device' | 'burn',
+    sourceOperatorDefId?: string,
   ): void {
     if (!this.killAttribution.has(enemyId)) {
-      this.killAttribution.set(enemyId, { sourceOperatorId, cause });
+      this.killAttribution.set(enemyId, { sourceOperatorId, sourceOperatorDefId, cause });
     }
   }
 
@@ -1836,6 +1840,7 @@ export class BattleEngine {
     immunities: UnitImmunityFlags,
     pos: { x: number; y: number },
     sourceOperatorId?: string,
+    sourceOperatorDefId?: string,
   ): void {
     const { filtered, resisted } = filterBuffForImmunities(def, immunities);
     if (resisted.length > 0) {
@@ -1854,11 +1859,14 @@ export class BattleEngine {
       filtered.effects.shieldAmount !== undefined ? Math.max(0, filtered.effects.shieldAmount) : undefined;
     const existing = unit.buffs.find((b) => b.id === filtered.id);
     if (existing) {
+      existing.label = filtered.label;
+      existing.color = filtered.color;
       existing.duration = filtered.duration;
       existing.remaining = filtered.duration;
       existing.effects = filtered.effects;
       if (sourceOperatorId !== undefined) {
         existing.sourceOperatorId = sourceOperatorId;
+        existing.sourceOperatorDefId = sourceOperatorDefId;
       }
       if (grantShield !== undefined) {
         existing.shieldRemaining = Math.max(existing.shieldRemaining ?? 0, grantShield);
@@ -1876,6 +1884,7 @@ export class BattleEngine {
       tickTimer: 0.5,
       shieldRemaining: grantShield,
       sourceOperatorId,
+      sourceOperatorDefId,
       effects: filtered.effects,
     });
     this.syncUnitShieldAndStatus(unit);
@@ -1932,7 +1941,7 @@ export class BattleEngine {
           const prevHp = unit.hp;
           const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
           if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
-            this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn');
+            this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn', buff.sourceOperatorDefId);
           }
           this.pendingEvents.push({
             type: 'hit',
@@ -2019,7 +2028,7 @@ export class BattleEngine {
                     ? {
                         id: 'buff-talent-cayenne-heat',
                         label: `火候×${rt.cayenneHeatStacks}`,
-                        duration: 999999,
+                        duration: Infinity,
                         color: '#F97316',
                         effects: {
                           aspdBonus: rt.cayenneHeatStacks * (heatMech.aspdPerStack ?? 3),
@@ -2163,7 +2172,7 @@ export class BattleEngine {
           ? {
               id: 'buff-talent-croissant-guard',
               label: '传菜守门',
-              duration: 999999,
+              duration: Infinity,
               color: '#F59E0B',
               effects: {
                 defPct: guardMech.blockDefPct ?? 0.18,
@@ -2242,8 +2251,21 @@ export class BattleEngine {
       this.stage.cols,
       this.stage.rows,
     );
+    const mintZones = this.operators
+      .filter((op) => isOperatorStealthRevealer(op) && this.getTalentMechanic(op, 'mint-control-aura'))
+      .map((op) => ({
+        instanceId: op.instanceId,
+        tiles: getOperatorAttackTiles(op.gridX, op.gridY, op.def.range, op.direction, this.stage.cols, this.stage.rows),
+      }));
     for (const enemy of this.enemies) {
       enemy.isRevealed = !enemy.def.isStealth || this.revealedEnemyIds.has(enemy.instanceId);
+      if (!enemy.def.isStealth || !enemy.isRevealed || enemy.hp <= 0) continue;
+      for (const zone of mintZones) {
+        if (!isPointInTileSet(enemy.x, enemy.y, zone.tiles)) continue;
+        const sources = this.mintRevealSources.get(enemy.instanceId) ?? new Set<string>();
+        sources.add(zone.instanceId);
+        this.mintRevealSources.set(enemy.instanceId, sources);
+      }
     }
     for (const op of this.operators) {
       op.isCamouflaged = isOperatorCamouflaged(op);
@@ -2871,7 +2893,8 @@ export class BattleEngine {
     this.hookBus.emit('onTakeDamage', takeCtx);
     if (takeCtx.cancel || takeCtx.amount <= 0) return;
 
-    const wasControlledOrRevealedBeforeHit = this.isEnemyControlledOrRevealed(enemy);
+    const mintMech = sourceOp ? this.getTalentMechanic(sourceOp, 'mint-control-aura') : undefined;
+    const triggersMintTalent = Boolean(sourceOp && mintMech && this.isMintTalentTarget(sourceOp, enemy));
     const dmg = takeCtx.amount;
     const prevHp = enemy.hp;
     const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmg);
@@ -2880,7 +2903,7 @@ export class BattleEngine {
     }
     enemy.hitFlashTimer = 0.14;
     for (const buff of onHitBuffs) {
-      this.applyBuffToUnit(enemy, buff, enemy.def, { x: enemy.x, y: enemy.y }, sourceInstanceId);
+      this.applyBuffToUnit(enemy, buff, enemy.def, { x: enemy.x, y: enemy.y }, sourceInstanceId, sourceOp?.def.id);
     }
     if (onHitBuffs.length > 0) {
       this.refreshEnemyStats(enemy);
@@ -2901,8 +2924,7 @@ export class BattleEngine {
     }
     if (sourceOp) {
       // 薄荷：命中原本已受控或已显形的敌人时才获得自身攻速提升
-      const mintMech = this.getTalentMechanic(sourceOp, 'mint-control-aura');
-      if (mintMech && wasControlledOrRevealedBeforeHit) {
+      if (mintMech && triggersMintTalent) {
         this.applyBuffToUnit(
           sourceOp,
           {
@@ -2938,7 +2960,7 @@ export class BattleEngine {
             ? {
                 id: 'buff-talent-macaron-focus',
                 label: `酸爽连携×${rt.macaronStacks}`,
-                duration: 999999,
+                duration: Infinity,
                 color: '#FACC15',
                 effects: { aspdBonus: rt.macaronStacks * (macaronMech.aspdPerStack ?? 8) },
               }
@@ -2971,6 +2993,7 @@ export class BattleEngine {
           enemy.def,
           { x: enemy.x, y: enemy.y },
           sourceOp.instanceId,
+          sourceOp.def.id,
         );
       }
     }
@@ -3639,22 +3662,21 @@ export class BattleEngine {
     this.refreshOperatorStats(op);
   }
 
-  private isEnemyControlledOrRevealed(enemy: EnemyInstance): boolean {
+  private isMintTalentTarget(op: OperatorInstance, enemy: EnemyInstance): boolean {
     if (enemy.displacementRemaining > 0) return true;
     if (isUnitBound(enemy.buffs)) return true;
-    if (enemy.def.isStealth && this.revealedEnemyIds.has(enemy.instanceId)) return true;
+    if (this.mintRevealSources.get(enemy.instanceId)?.has(op.instanceId)) return true;
     return enemy.buffs.some(
       (b) => b.effects.moveSpeedMultiplier !== undefined && b.effects.moveSpeedMultiplier < 1,
     );
   }
 
   private getMintAuraFragileForEnemy(enemy: EnemyInstance): number {
-    if (!this.isEnemyControlledOrRevealed(enemy)) return 0;
     let bestAura = 0;
     for (const op of this.operators) {
       if (op.hp <= 0) continue;
       const mech = this.getTalentMechanic(op, 'mint-control-aura');
-      if (!mech || !mech.auraFragile) continue;
+      if (!mech?.auraFragile || !this.isMintTalentTarget(op, enemy)) continue;
       const tiles = getOperatorAttackTiles(
         op.gridX,
         op.gridY,
@@ -3688,7 +3710,7 @@ export class BattleEngine {
       {
         id: 'buff-talent-cayenne-heat',
         label: `火候×${rt.cayenneHeatStacks}`,
-        duration: 999999,
+        duration: Infinity,
         color: '#F97316',
         effects: {
           aspdBonus: rt.cayenneHeatStacks * (heatMech.aspdPerStack ?? 3),
@@ -3784,10 +3806,11 @@ export class BattleEngine {
       if (enemy.hp <= 0) {
         this.defeatedEnemies += 1;
         this.defeatedOrLeakedEnemies += 1;
-        const attr = this.killAttribution.get(enemy.instanceId) ?? { cause: 'damage' as const };
+        const attr = this.killAttribution.get(enemy.instanceId);
         this.killAttribution.delete(enemy.instanceId);
         this.enemyLastDisplacer.delete(enemy.instanceId);
-        const killerOp = attr.sourceOperatorId
+        this.mintRevealSources.delete(enemy.instanceId);
+        const killerOp = attr?.sourceOperatorId
           ? this.operators.find((o) => o.instanceId === attr.sourceOperatorId)
           : undefined;
         if (killerOp) {
@@ -3797,7 +3820,7 @@ export class BattleEngine {
             rt.seraLedgerStacks = Math.min(ledgerMech.maxLedgerStacks ?? 6, rt.seraLedgerStacks + 1);
           }
         }
-        const killerDefId = killerOp?.def.id;
+        const killerDefId = killerOp?.def.id ?? attr?.sourceOperatorDefId;
         const killCtx: {
           enemy: EnemyInstance;
           sourceOperatorId?: string;
@@ -3806,9 +3829,9 @@ export class BattleEngine {
           costGain?: number;
         } = {
           enemy,
-          sourceOperatorId: attr.sourceOperatorId,
+          sourceOperatorId: attr?.sourceOperatorId,
           sourceOperatorDefId: killerDefId,
-          cause: attr.cause,
+          cause: attr?.cause ?? 'damage',
         };
         this.hookBus.emit('onKill', killCtx);
         if (killCtx.costGain && killCtx.costGain > 0) {
@@ -3836,6 +3859,8 @@ export class BattleEngine {
         }
         this.leakedEnemies += 1;
         this.defeatedOrLeakedEnemies += 1;
+        this.enemyLastDisplacer.delete(enemy.instanceId);
+        this.mintRevealSources.delete(enemy.instanceId);
         this.pendingEvents.push({
           type: 'enemy_leak',
           x: enemy.x,

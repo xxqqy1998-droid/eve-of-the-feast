@@ -70,3 +70,5 @@
 
 - [x] **Stage 25（模块 B-4）**：干员模组系统 — 为 6 名中坚 + 2 名精英干员实装 10 个专属模组（精英各 2 条分支），采用「数值阶梯 + 天赋呼应 + 技能参数改写」三层结构；`StatPipeline` 新增 `module` 来源便于面板溯源，`buildBattleSquadMember` 在专精缩放后叠加技能改写，`saveVersion` 6 → 7 迁移 `moduleId`；模组弹窗支持分支切换、三阶效果逐条展示与属性前后对比。详见 [module-b §7](./modules/module-b-operators-and-progression.md)。
 - [x] 技能档案、升级预览和战斗共用实际养成数值。可颂二技能附带回费，薄荷二技能结合牵引、法术伤害和减速。详见[干员与养成](./modules/module-b-operators-and-progression.md)。
+- [x] **Stage 26（模块 B）**：重做 6 位中坚与 2 位精英的战术天赋，10 个专属模组同步强化对应机制。战斗重开、受控判定、叠层显示与持续伤害击杀均有回归检查。
+- [x] **Stage 27（模块 B & F）**：为八位一星干员及汐盐、绯椒接入各自的待机、普攻和技能动作。实验室与战斗使用同一套动作，普攻释放跟随引擎前摇。详见[动作交付清单](./operator-combat-motion-audit.md)。

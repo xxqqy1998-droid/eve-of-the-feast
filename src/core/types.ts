@@ -85,6 +85,7 @@ export interface BuffInstance {
   tickTimer: number;
   shieldRemaining?: number;
   sourceOperatorId?: string;
+  sourceOperatorDefId?: string;
   effects: BuffEffect;
 }
 

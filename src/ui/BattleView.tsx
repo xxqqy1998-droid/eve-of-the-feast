@@ -1622,7 +1622,7 @@ export function BattleView({
                             className="h-1.5 w-1.5 rounded-full"
                             style={{ backgroundColor: buff.color }}
                           />
-                          {buff.label} {buff.remaining.toFixed(1)}s
+                          {buff.label}{Number.isFinite(buff.remaining) ? ` ${buff.remaining.toFixed(1)}s` : ''}
                         </span>
                       ))}
                     </div>
