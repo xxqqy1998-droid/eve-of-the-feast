@@ -2,7 +2,6 @@ import type {
   BattlefieldDeviceDef,
   BattlefieldDeviceType,
   BuffDef,
-  BuffEffect,
   DamageType,
   Direction,
   DisplacementKind,
@@ -76,17 +75,12 @@ export interface SkillInstance {
   activeRemaining: number;
 }
 
-export interface BuffInstance {
-  id: string;
-  label: string;
-  color: string;
-  duration: number;
+export interface BuffInstance extends BuffDef {
   remaining: number;
   tickTimer: number;
   shieldRemaining?: number;
   sourceOperatorId?: string;
   sourceOperatorDefId?: string;
-  effects: BuffEffect;
 }
 
 export type AttackState = 'idle' | 'windup';

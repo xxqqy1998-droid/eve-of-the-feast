@@ -1076,6 +1076,7 @@ export class BattleEngine {
         {
           id: 'buff-talent-cayenne-heat',
           label: `火候×${talentRt.cayenneHeatStacks}`,
+          stacks: { count: talentRt.cayenneHeatStacks, max: cayenneHeatMech.maxStacks ?? 8 },
           duration: Infinity,
           color: '#F97316',
           effects: {
@@ -1864,6 +1865,8 @@ export class BattleEngine {
       existing.duration = filtered.duration;
       existing.remaining = filtered.duration;
       existing.effects = filtered.effects;
+      existing.dotVisual = filtered.dotVisual;
+      existing.stacks = filtered.stacks;
       if (sourceOperatorId !== undefined) {
         existing.sourceOperatorId = sourceOperatorId;
         existing.sourceOperatorDefId = sourceOperatorDefId;
@@ -1876,16 +1879,12 @@ export class BattleEngine {
     }
 
     unit.buffs.push({
-      id: filtered.id,
-      label: filtered.label,
-      color: filtered.color,
-      duration: filtered.duration,
+      ...filtered,
       remaining: filtered.duration,
       tickTimer: 0.5,
       shieldRemaining: grantShield,
       sourceOperatorId,
       sourceOperatorDefId,
-      effects: filtered.effects,
     });
     this.syncUnitShieldAndStatus(unit);
   }
@@ -2028,6 +2027,7 @@ export class BattleEngine {
                     ? {
                         id: 'buff-talent-cayenne-heat',
                         label: `火候×${rt.cayenneHeatStacks}`,
+                        stacks: { count: rt.cayenneHeatStacks, max: heatMech.maxStacks ?? 8 },
                         duration: Infinity,
                         color: '#F97316',
                         effects: {
@@ -2658,6 +2658,7 @@ export class BattleEngine {
           {
             id: 'buff-talent-pudding-shell',
             label: `焦糖硬壳×${rt.puddingStacks}`,
+            stacks: { count: rt.puddingStacks, max: maxStacks },
             duration: puddingMech.stackDuration ?? 8,
             color: '#D97706',
             effects: {
@@ -2960,6 +2961,7 @@ export class BattleEngine {
             ? {
                 id: 'buff-talent-macaron-focus',
                 label: `酸爽连携×${rt.macaronStacks}`,
+                stacks: { count: rt.macaronStacks, max: maxStacks },
                 duration: Infinity,
                 color: '#FACC15',
                 effects: { aspdBonus: rt.macaronStacks * (macaronMech.aspdPerStack ?? 8) },
@@ -2982,6 +2984,7 @@ export class BattleEngine {
           enemy,
           {
             id: 'buff-talent-cayenne-burn',
+            dotVisual: 'burn',
             label: '余火灼烧',
             duration: cayenneBurnMech.burnDuration ?? 3,
             color: '#EA580C',
@@ -3710,6 +3713,7 @@ export class BattleEngine {
       {
         id: 'buff-talent-cayenne-heat',
         label: `火候×${rt.cayenneHeatStacks}`,
+        stacks: { count: rt.cayenneHeatStacks, max: maxStacks },
         duration: Infinity,
         color: '#F97316',
         effects: {

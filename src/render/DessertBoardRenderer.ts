@@ -3,7 +3,7 @@ import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycle
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
-import { TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
+import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
   BattleEvent,
@@ -16,6 +16,8 @@ import type {
 } from '../core/types';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type { DamageType, Direction, EnemyRoute, GridPos, StageDef } from '../data/types';
+import { BattleStatusHud } from './BattleStatusHud';
+import { collectBattleStatuses, getBattleStatusTint, getFullBattleStack } from './battleStatuses';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
 import { getRigDef } from './rig/rigRegistry';
 import type { ProjectileVisualStyle } from './rig/types';
@@ -70,6 +72,7 @@ export class DessertBoardRenderer {
   private entityLayer = new Container();
   private fxLayer = new Container();
   private overlayLayer = new Container();
+  private statusHud = new BattleStatusHud();
 
   private routeGraphics = new Graphics();
   private highlightGraphics = new Graphics();
@@ -90,7 +93,6 @@ export class DessertBoardRenderer {
   private assetScope: AssetScope;
   private rigBundles: Record<string, LoadedRigBundle> = {};
   private skillTriggeredThisFrame = new Set<string>();
-  private recentSkillRange: { operatorId: string; skillId: string; until: number } | undefined;
   private enemyViews = new Map<string, Container>();
   private crateViews = new Map<string, Graphics>();
   private deviceViews = new Map<string, Container>();
@@ -187,6 +189,7 @@ export class DessertBoardRenderer {
       this.entityLayer,
       this.fxLayer,
       this.overlayLayer,
+      this.statusHud,
     );
     this.app.stage.addChild(this.rootContainer);
 
@@ -257,6 +260,21 @@ export class DessertBoardRenderer {
       return null;
     }
     return { x: gx, y: gy };
+  }
+
+  public setStatusPointer(clientX: number, clientY: number): void {
+    if (!this.initialized) return;
+    const rect = this.app.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const { width, height } = this.getLogicalSize();
+    this.statusHud.setPointer({
+      x: (clientX - rect.left) * width / rect.width,
+      y: (clientY - rect.top) * height / rect.height,
+    });
+  }
+
+  public clearStatusPointer(): void {
+    this.statusHud.setPointer(null);
   }
 
   public getTileCenterScreenClient(gridX: number, gridY: number): { x: number; y: number } | null {
@@ -455,9 +473,6 @@ export class DessertBoardRenderer {
     for (const ev of events) {
       if (ev.type === 'skill_activate') {
         this.skillTriggeredThisFrame.add(ev.operatorInstanceId);
-        if (ev.operatorInstanceId === selectedOperatorId) {
-          this.recentSkillRange = { operatorId: ev.operatorInstanceId, skillId: ev.skillId, until: this.pulseTime + 0.65 };
-        }
         const rig = this.operatorRigs.get(ev.operatorInstanceId);
         const motion = rig?.getSkillAnimation(ev.skillId);
         if (rig && motion?.activation) {
@@ -492,6 +507,8 @@ export class DessertBoardRenderer {
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies);
+    const { width, height } = this.getLogicalSize();
+    this.statusHud.finishFrame(width, height);
     this.drawDeployPreview(deployPreview);
 
     for (const [id, t] of this.impactFlashTimers.entries()) {
@@ -644,15 +661,7 @@ export class DessertBoardRenderer {
       if (selectedOp) {
         const isRevealer =
           selectedOp.def.revealsStealth || selectedOp.buffs.some((b) => b.effects.reveal);
-        const selectedSkills = selectedOp.skills;
-        const recent = this.recentSkillRange;
-        const shownSkill = selectedSkills.find((skill) => skill.def.id === previewSkillId) ??
-          selectedSkills.find((skill) => skill.isActive && skill.def.triggerType !== 'auto') ??
-          selectedSkills.find((skill) => skill.isActive) ??
-          selectedSkills.find((skill) => recent?.operatorId === selectedOperatorId &&
-            recent.until > this.pulseTime && skill.def.id === recent.skillId) ??
-          selectedSkills.find((skill) => (skill.charges > 0 || skill.sp >= skill.def.maxSp) &&
-            getSkillRange(skill.def, selectedOp.def.range));
+        const shownSkill = selectedOp.skills.find((skill) => skill.def.id === previewSkillId);
         const skillRange = shownSkill && getSkillRange(shownSkill.def, selectedOp.def.range);
         const rangeTiles = getOperatorAttackTiles(
           selectedOp.gridX,
@@ -981,6 +990,16 @@ export class DessertBoardRenderer {
     const dirArrow = body.getChildByLabel('dirArrow') as Graphics;
     const hud = view.getChildByLabel('hud') as Graphics;
     const rig = this.operatorRigs.get(op.instanceId);
+    const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
+    const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, op.gridX, op.gridY);
+    const statuses = collectBattleStatuses(op, {
+      reveal: op.def.revealsStealth ? '反隐范围' : undefined,
+      conceal: op.isCamouflaged && !op.buffs.some((b) => b.effects.camouflage) ? '迷彩' : undefined,
+      heal: terrain === 'heal_cream' ? TERRAIN_TRAIT_META.heal_cream.label : undefined,
+      up: terrain && terrain !== 'burn_caramel' && terrain !== 'heal_cream'
+        ? TERRAIN_TRAIT_META[terrain].label : undefined,
+    });
+    const statusTint = getBattleStatusTint(statuses);
 
     const dirAngles: Record<Direction, number> = {
       RIGHT: 0,
@@ -1098,7 +1117,7 @@ export class DessertBoardRenderer {
         scaleY = 1 - Math.sin(t * Math.PI) * 0.16;
       }
       body.scale.set(scaleX, scaleY);
-      body.tint = 0xffffff;
+      body.tint = statusTint;
       body.alpha = op.isCamouflaged ? 0.62 : 1;
     } else {
       // Jelly squash & stretch animation for placeholder operators
@@ -1114,7 +1133,7 @@ export class DessertBoardRenderer {
         scaleY = 1 - t * 0.14;
       }
       body.scale.set(scaleX, scaleY);
-      body.tint = op.hitFlashTimer > 0 ? 0xff8fa3 : 0xffffff;
+      body.tint = op.hitFlashTimer > 0 ? 0xff8fa3 : statusTint;
       body.alpha = op.isCamouflaged ? 0.62 : 1;
     }
 
@@ -1133,7 +1152,6 @@ export class DessertBoardRenderer {
       });
     }
 
-    const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
     if (hasRevealAura) {
       // Cyan reveal pip to the left of the HP bar
       hud.circle(-26, -36 + barYOffset, 3.6)
@@ -1156,13 +1174,18 @@ export class DessertBoardRenderer {
         .stroke({ width: 1.3, color: 0xffffff });
     }
 
-    if (op.buffs.length > 0) {
-      const topBuff = op.buffs[0];
-      hud.ellipse(0, 19, 24, 9).stroke({
-        width: 2.5,
-        color: hexToNum(topBuff.color),
-        alpha: 0.85,
-      });
+    const fullStack = getFullBattleStack(statuses);
+    if (fullStack) {
+      const pulse = (1 + Math.sin(this.pulseTime * 4)) / 2;
+      const color = fullStack.color ? hexToNum(fullStack.color) : 0xf59e0b;
+      hud.ellipse(0, 19, 25 + pulse * 2, 8 + pulse * 2)
+        .stroke({ width: 2.3, color, alpha: 0.75 + pulse * 0.2 });
+      for (const side of [-1, 1]) {
+        const x = side * (21 + pulse * 3);
+        const y = 8 - pulse * 12;
+        hud.poly([x, y - 4, x + 2.5, y, x, y + 4, x - 2.5, y])
+          .fill({ color: 0xffe8a3, alpha: 0.9 }).stroke({ width: 1, color });
+      }
     }
 
     const activeSkill = op.skills.find((s) => s.isActive);
@@ -1185,6 +1208,8 @@ export class DessertBoardRenderer {
       hud.roundRect(-21, -44 + barYOffset, 42, 4.5, 2).fill({ color: 0x334155, alpha: 0.85 });
       hud.roundRect(-20, -43.2 + barYOffset, 40 * shieldRatio, 3, 1.5).fill({ color: 0xffffff });
     }
+    this.statusHud.drawRow(op.instanceId, statuses, view.x,
+      view.y + (op.shield > 0 ? -54 : -49) + barYOffset, this.getLogicalSize().width);
 
     // Primary SP Bar (first skill slot preview) + Ready Sparkle indicator if any skill is ready
     if (op.skills.length > 0) {
@@ -1201,15 +1226,14 @@ export class DessertBoardRenderer {
       hud.roundRect(-20, -31.2 + barYOffset, 40 * spRatio, 3, 1.5).fill({ color: spColor });
     }
 
-    const hasReadySkill = op.skills.some((s) => !s.isActive && s.sp >= s.def.maxSp);
+    const hasReadySkill = op.skills.some((s) => !s.isActive && (s.charges > 0 || s.sp >= s.def.maxSp));
     if (hasReadySkill) {
-      const readyOffset = op.shield > 0 ? -53 : -48;
-      const bobY = readyOffset + barYOffset + Math.sin(this.pulseTime * 7) * 2.5;
+      const bobY = -25 + barYOffset + Math.sin(this.pulseTime * 7) * 1.5;
       hud.poly([
-        { x: 0, y: bobY - 6 },
-        { x: 5, y: bobY },
-        { x: 0, y: bobY + 6 },
-        { x: -5, y: bobY },
+        { x: 27, y: bobY - 5 },
+        { x: 31, y: bobY },
+        { x: 27, y: bobY + 5 },
+        { x: 23, y: bobY },
       ])
         .fill({ color: 0xfde047 })
         .stroke({ width: 1.8, color: 0xb45309 });
@@ -1503,6 +1527,14 @@ export class DessertBoardRenderer {
 
     const body = view.getChildByLabel('body') as Container;
     const hud = view.getChildByLabel('hud') as Graphics;
+    const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, Math.round(enemy.x), Math.round(enemy.y));
+    const statuses = collectBattleStatuses(enemy, {
+      burn: terrain === 'burn_caramel' && !enemy.def.isFlying && !enemy.isSleeping
+        ? TERRAIN_TRAIT_META.burn_caramel.label : undefined,
+      conceal: enemy.def.isStealth && !enemy.isRevealed ? '隐匿' : undefined,
+      reveal: enemy.def.isStealth && enemy.isRevealed ? '已显形' : undefined,
+      up: terrain === 'haste_belt' ? TERRAIN_TRAIT_META.haste_belt.label : undefined,
+    });
 
     const airborneLift = enemy.isLevitated ? -22 : 0;
     const hoverY = enemy.def.isFlying
@@ -1522,7 +1554,7 @@ export class DessertBoardRenderer {
     }
     const impactFlash = (this.impactFlashTimers.get(enemy.instanceId) ?? 0) > 0;
     body.scale.set(scaleX, scaleY);
-    body.tint = impactFlash || enemy.hitFlashTimer > 0 ? 0xffc2d1 : 0xffffff;
+    body.tint = impactFlash || enemy.hitFlashTimer > 0 ? 0xffc2d1 : getBattleStatusTint(statuses);
     body.alpha = enemy.isSleeping
       ? 0.65
       : enemy.def.isStealth
@@ -1551,13 +1583,6 @@ export class DessertBoardRenderer {
         color: enemy.isRevealed ? 0x06b6d4 : 0xa855f7,
         alpha: enemy.isRevealed ? 0.9 : 0.72,
       });
-    } else if (enemy.buffs.length > 0 && !enemy.isBound && !enemy.isLevitated && !enemy.isSleeping) {
-      const topBuff = enemy.buffs[0];
-      hud.ellipse(0, enemy.def.isFlying ? 18 : 17, 20, 7.5).stroke({
-        width: 2.2,
-        color: hexToNum(topBuff.color),
-        alpha: 0.85,
-      });
     }
     const hpRatio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
     const barY = hoverY - 33;
@@ -1569,15 +1594,17 @@ export class DessertBoardRenderer {
       hud.roundRect(-17, barY - 5, 34, 4, 2).fill({ color: 0x334155, alpha: 0.85 });
       hud.roundRect(-16, barY - 4.3, 32 * sRatio, 2.6, 1.5).fill({ color: 0xffffff });
     }
+    this.statusHud.drawRow(enemy.instanceId, statuses, pos.x,
+      pos.y + barY - (enemy.shield > 0 ? 15 : 10), this.getLogicalSize().width);
 
     if (enemy.computedStats.tauntLevel.final > 0) {
-      // Amber taunt marker above enemy HP bar
-      const markerY = enemy.shield > 0 ? barY - 5 : barY;
+      // Amber taunt marker beside the HP bar, leaving space above for statuses
+      const markerY = barY + 2.5;
       hud.poly([
-        { x: 0, y: markerY - 8 },
-        { x: 4.5, y: markerY - 3.5 },
-        { x: 0, y: markerY - 1 },
-        { x: -4.5, y: markerY - 3.5 },
+        { x: -23, y: markerY - 4 },
+        { x: -19, y: markerY },
+        { x: -23, y: markerY + 4 },
+        { x: -27, y: markerY },
       ])
         .fill({ color: 0xf59e0b })
         .stroke({ width: 1.2, color: 0xffffff });

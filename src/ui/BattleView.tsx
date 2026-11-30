@@ -234,9 +234,50 @@ export function BattleView({
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
-  const [skillPreview, setSkillPreview] = useState<{ operatorId: string; skillId: string } | null>(null);
-  const skillPreviewRef = useRef(skillPreview);
-  useEffect(() => { skillPreviewRef.current = skillPreview; }, [skillPreview]);
+  const skillPreviewRef = useRef<{ operatorId: string; skillId: string } | null>(null);
+  const rosterScrollRef = useRef<HTMLDivElement>(null);
+  const rosterCardsRef = useRef<HTMLDivElement>(null);
+  const [rosterScroll, setRosterScroll] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const viewport = rosterScrollRef.current;
+    const cards = rosterCardsRef.current;
+    if (!viewport || !cards) return;
+    const update = () => {
+      const left = viewport.scrollLeft > 1;
+      const right = viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1;
+      setRosterScroll((current) => current.left === left && current.right === right
+        ? current : { left, right });
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update);
+    observer?.observe(viewport);
+    observer?.observe(cards);
+    viewport.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => {
+      observer?.disconnect();
+      viewport.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  const scrollRoster = (direction: -1 | 1) => {
+    const viewport = rosterScrollRef.current;
+    viewport?.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: 'smooth' });
+  };
+
+  const previewSkillOnHover = (operatorId: string, skillId: string) => ({
+    onPointerEnter: (event: React.PointerEvent) => {
+      if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
+        skillPreviewRef.current = { operatorId, skillId };
+      }
+    },
+    onPointerLeave: () => {
+      const preview = skillPreviewRef.current;
+      if (preview?.operatorId === operatorId && preview.skillId === skillId) {
+        skillPreviewRef.current = null;
+      }
+    },
+  });
   const [showStatBreakdown, setShowStatBreakdown] = useState(false);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [showEnemyRanges, setShowEnemyRanges] = useState(false);
@@ -284,7 +325,15 @@ export function BattleView({
 
   useEffect(() => {
     selectedOpIdRef.current = selectedOpId;
+    if (skillPreviewRef.current?.operatorId !== selectedOpId) skillPreviewRef.current = null;
   }, [selectedOpId]);
+
+  useEffect(() => {
+    if (showSettingsModal || snapshot.phase !== 'playing' ||
+        !snapshot.operators.some((op) => op.instanceId === selectedOpId)) {
+      skillPreviewRef.current = null;
+    }
+  }, [selectedOpId, showSettingsModal, snapshot.phase, snapshot.operators]);
 
   useEffect(() => {
     showEnemyRangesRef.current = showEnemyRanges;
@@ -721,7 +770,6 @@ export function BattleView({
       setSelectedCrateId(null);
       setSelectedDeviceId(null);
       setSelectedOpId(clickedOp.instanceId);
-      if (clickedOp.instanceId !== selectedOpIdRef.current) setSkillPreview(null);
       return;
     }
 
@@ -747,6 +795,11 @@ export function BattleView({
     const renderer = rendererRef.current;
     const engine = engineRef.current;
     if (!renderer) return;
+    if (e.pointerType === 'mouse' && !deployPreview && !crateArmed) {
+      renderer.setStatusPointer(e.clientX, e.clientY);
+    } else {
+      renderer.clearStatusPointer();
+    }
 
     if (crateArmed && engine) {
       const gridPos = renderer.screenToGrid(e.clientX, e.clientY);
@@ -826,9 +879,7 @@ export function BattleView({
     if (!engine) return;
     const op = engine.getSnapshot().operators.find((o) => o.instanceId === instanceId);
     const skill = op?.skills[skillIndex];
-    if (skill?.def.triggerType === 'manual' && engine.activateSkill(instanceId, skillIndex)) {
-      setSkillPreview(null);
-    }
+    if (skill?.def.triggerType === 'manual') engine.activateSkill(instanceId, skillIndex);
     setSnapshot(engine.getSnapshot());
   };
 
@@ -1168,6 +1219,7 @@ export function BattleView({
             ref={boardContainerRef}
             onPointerDown={handleBoardPointerDown}
             onPointerMove={handleBoardPointerMove}
+            onPointerLeave={() => rendererRef.current?.clearStatusPointer()}
             className="h-full w-full cursor-pointer"
           />
 
@@ -1302,7 +1354,8 @@ export function BattleView({
                     <button
                       key={skill.def.id}
                       type="button"
-                      disabled={!canManualClick}
+                      aria-disabled={!canManualClick}
+                      {...previewSkillOnHover(selectedOperator.instanceId, skill.def.id)}
                       onClick={(e) => {
                         e.currentTarget.blur();
                         if (canManualClick) handleActivateSkill(selectedOperator.instanceId, index);
@@ -1634,8 +1687,6 @@ export function BattleView({
                   {selectedOperator.skills.map((skill, index) => {
                     const isAutoSkill = skill.def.triggerType === 'auto';
                     const hasSkillRange = Boolean(getSkillRange(skill.def, selectedOperator.def.range));
-                    const isPreviewed = skillPreview?.operatorId === selectedOperator.instanceId &&
-                      skillPreview.skillId === skill.def.id;
                     const hasChargeReady = skill.charges > 0 || skill.sp >= skill.def.maxSp;
                     const ready = !skill.isActive && hasChargeReady;
                     const chargeCap = Math.max(1, skill.maxCharges);
@@ -1715,18 +1766,12 @@ export function BattleView({
                           {formatSkillDescription(skill.def)}
                         </p>
                         {hasSkillRange && (
-                          <button
-                            type="button"
-                            aria-label={`查看${skill.def.name}的范围`}
-                            aria-pressed={isPreviewed}
-                            className={`mb-1.5 cursor-pointer rounded-lg border border-[#A78BFA] px-2 py-0.5 text-[10px] font-black ${isPreviewed ? 'bg-[#7C3AED] text-white' : 'bg-[#F5F3FF] text-[#6D28D9]'}`}
-                            onClick={() => setSkillPreview(isPreviewed ? null : {
-                              operatorId: selectedOperator.instanceId,
-                              skillId: skill.def.id,
-                            })}
+                          <span
+                            className="mb-1.5 inline-block cursor-help rounded-lg border border-[#A78BFA] bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-black text-[#6D28D9] hover:bg-[#7C3AED] hover:text-white"
+                            {...previewSkillOnHover(selectedOperator.instanceId, skill.def.id)}
                           >
-                            {isPreviewed ? '关闭范围预览' : '查看技能范围'}
-                          </button>
+                            悬停查看技能范围
+                          </span>
                         )}
                         <div className="h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]/85">
                           <div
@@ -2258,9 +2303,9 @@ export function BattleView({
       </main>
 
       {/* Enlarged Bottom Squad Dock with Half-Body Portraits & Hero DP Gauge */}
-      <footer className="z-20 flex items-center justify-between gap-3 border-t-3 border-[#D99B66]/65 bg-gradient-to-b from-[#FFF9F0]/96 to-[#F9E8D2]/96 px-5 py-2.5 shadow-[0_-6px_22px_rgba(92,61,46,0.10)]">
+      <footer className="z-20 flex shrink-0 items-center gap-2 border-t-3 border-[#D99B66]/65 bg-gradient-to-b from-[#FFF9F0]/96 to-[#F9E8D2]/96 px-2 py-1 shadow-[0_-6px_22px_rgba(92,61,46,0.10)] sm:gap-3 sm:px-5">
         {/* Bold Hero DP / Cost Card */}
-        <div className="flex h-28 w-44 shrink-0 flex-col justify-between rounded-3xl border-3 border-[#D97706]/85 bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] px-4 py-2.5 shadow-[0_6px_16px_rgba(217,119,6,0.18),inset_0_1px_0_rgba(255,255,255,0.92)]">
+        <div className="flex h-24 w-23 shrink-0 flex-col justify-between rounded-3xl border-3 border-[#D97706]/85 bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] px-2 py-2.5 shadow-[0_6px_16px_rgba(217,119,6,0.18),inset_0_1px_0_rgba(255,255,255,0.92)] sm:h-28 sm:w-36 sm:px-4 2xl:w-44">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1 text-[11px] font-black tracking-wide text-[#92400E]">
               <img
@@ -2271,7 +2316,7 @@ export function BattleView({
               />
               备餐费用
             </span>
-            <span className="rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#B45309]">
+            <span className="hidden rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#B45309] sm:inline">
               DP
             </span>
           </div>
@@ -2294,128 +2339,154 @@ export function BattleView({
         </div>
 
         {/* Half-Body Closeup Operator Cards + Roadblock Crate Card */}
-        <div className="dessert-scroll-subtle flex flex-1 items-center justify-center gap-2.5 overflow-x-auto px-2 py-0.5">
-          {(snapshot.crateStock > 0 || snapshot.crates.length > 0) && (
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          {(rosterScroll.left || rosterScroll.right) && (
             <button
               type="button"
-              disabled={snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                cancelDeploy();
-                setSelectedOpId(null);
-                setSelectedCrateId(null);
-                setCrateHover(null);
-                setCrateArmed((prev) => !prev);
-              }}
-              className={`relative flex h-28 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl border-3 p-2 transition select-none ${
-                snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost
-                  ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60'
-                  : crateArmed
-                    ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-md'
-                    : 'cursor-pointer border-[#B45309] bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] shadow-md hover:-translate-y-1'
-              }`}
-              title="放置不占部署上限的糖霜路障箱（带防堵死校验）"
+              aria-label="向左滚动干员列表"
+              disabled={!rosterScroll.left}
+              onClick={() => scrollRoster(-1)}
+              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#D49661] bg-[#FFF8EC] text-[#92400E] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
             >
-              <div className="flex w-full items-center justify-between text-[10px] font-black">
-                <span className="rounded bg-[#FFFDF9]/90 px-1 text-[#78350F]">路障箱</span>
-                <span className="rounded bg-[#4A3728]/90 px-1.5 text-[#FEF08A]">
-                  {snapshot.crateCost}
-                </span>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#78350F] bg-[#D97706] text-base font-black text-[#FFFBEB] shadow-inner">
-                ×{snapshot.crateStock}
-              </div>
-              <div className="text-[10px] font-black text-[#78350F]">
-                {crateArmed ? '点击放置中' : '改道障碍'}
-              </div>
+              <ArrowLeft className="h-3.5 w-3.5" />
             </button>
           )}
-          {snapshot.cards.map((card) => {
-            const roleBanned =
-              stage.stageKind === 'challenge' &&
-              Boolean(stage.challengeRule?.banRoles?.includes(card.def.role));
-            const limitReached =
-              card.countsTowardDeployLimit &&
-              snapshot.deploymentCount >= snapshot.deploymentLimit;
-            const affordable = snapshot.cost >= card.effectiveCost;
-            const onCooldown = card.redeployRemaining > 0;
-            const disabled = card.isDeployed || onCooldown || !affordable || limitReached || roleBanned;
-            const isArmed =
-              deployPreview &&
-              !deployPreview.lockedTile &&
-              deployPreview.operatorId === card.operatorId;
-            const deployLabel =
-              card.def.deployType === 'ground'
-                ? '地面'
-                : card.def.deployType === 'all'
-                  ? '双栖'
-                  : '高台';
-
-            return (
-              <div
-                key={card.operatorId}
-                onPointerDown={(e) => handleStartCardDrag(card.operatorId, e)}
-                className={`group relative h-28 w-25 shrink-0 overflow-hidden rounded-2xl border-3 transition select-none sm:w-28 ${
-                  disabled
-                    ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60 grayscale-[35%]'
-                    : isArmed
-                      ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
-                      : 'cursor-grab border-[#D49661] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-md hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-lg active:cursor-grabbing'
-                }`}
-              >
-                {/* Upper Half-Body Standing Portrait Closeup */}
-                <div className="absolute inset-0 flex items-start justify-center overflow-hidden">
-                  <OperatorPortrait
-                    visual={card.def.visual}
-                    name={card.def.name}
-                    className="h-full w-full origin-[50%_6%] scale-[1.28] object-cover object-top transition-transform duration-300 group-hover:scale-[1.35]"
-                    fallbackSize={58}
-                  />
-                </div>
-
-                {/* Top-Left Role Emblem & Ground/High Tag */}
-                <div className="pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
-                  <span className="flex items-center gap-1 rounded-md border border-[#E6CDB2]/90 bg-[#FFFDF9]/92 px-1 py-0.2 text-[9px] font-black text-[#785A43] shadow-2xs backdrop-blur-[2px]">
-                    <img
-                      src={getRoleBadgeIcon(card.def.role)}
-                      alt={ROLE_SHORT_LABELS[card.def.role]}
-                      className="h-3.5 w-3.5 shrink-0 object-contain"
-                      draggable={false}
-                    />
-                    <span>{deployLabel}</span>
-                  </span>
-                </div>
-
-                {/* Top-Right Prominent DP Cost Badge */}
-                <div
-                  className={`pointer-events-none absolute top-1 right-1 z-10 rounded-lg border px-1.5 py-0.2 text-[11px] font-black shadow-xs ${
-                    card.costDetail.tone === 'buff'
-                      ? 'border-white/90 bg-[#10B981] text-white'
-                      : card.costDetail.tone === 'debuff'
-                        ? 'border-white/90 bg-[#F43F5E] text-white'
-                        : 'border-white/85 bg-[#4A3728]/90 text-[#FEF08A]'
+          <div ref={rosterScrollRef} className="dessert-scroll-subtle min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
+            <div ref={rosterCardsRef} className="flex w-max min-w-full items-center justify-center gap-2.5 px-2 pt-2 pb-1.5">
+              {(snapshot.crateStock > 0 || snapshot.crates.length > 0) && (
+                <button
+                  type="button"
+                  disabled={snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    cancelDeploy();
+                    setSelectedOpId(null);
+                    setSelectedCrateId(null);
+                    setCrateHover(null);
+                    setCrateArmed((prev) => !prev);
+                  }}
+                  className={`relative flex h-24 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl border-3 p-1.5 transition select-none sm:h-28 sm:p-2 ${
+                    snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost
+                      ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60'
+                      : crateArmed
+                        ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-md'
+                        : 'cursor-pointer border-[#B45309] bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] shadow-md hover:-translate-y-1'
                   }`}
+                  title="放置不占部署上限的糖霜路障箱（带防堵死校验）"
                 >
-                  {card.effectiveCost}
-                </div>
-
-                {/* Bottom Name Overlay Strip */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#3B261A]/90 via-[#3B261A]/65 to-transparent px-1.5 pt-4 pb-1 text-center">
-                  <div className="truncate text-[11px] font-black text-white drop-shadow-2xs">
-                    {card.def.name}
-                  </div>
-                </div>
-
-                {(card.isDeployed || onCooldown || roleBanned) && (
-                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#3B261A]/65 text-xs font-black text-white backdrop-blur-[1.5px]">
-                    <span>
-                      {roleBanned ? '突袭禁用' : card.isDeployed ? '部署中' : `${card.redeployRemaining.toFixed(1)}s`}
+                  <div className="flex w-full items-center justify-between text-[10px] font-black">
+                    <span className="rounded bg-[#FFFDF9]/90 px-1 text-[#78350F]">路障箱</span>
+                    <span className="rounded bg-[#4A3728]/90 px-1.5 text-[#FEF08A]">
+                      {snapshot.crateCost}
                     </span>
                   </div>
-                )}
-              </div>
-            );
-          })}
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#78350F] bg-[#D97706] text-base font-black text-[#FFFBEB] shadow-inner">
+                    ×{snapshot.crateStock}
+                  </div>
+                  <div className="text-[10px] font-black text-[#78350F]">
+                    {crateArmed ? '点击放置中' : '改道障碍'}
+                  </div>
+                </button>
+              )}
+              {snapshot.cards.map((card) => {
+                const roleBanned =
+                  stage.stageKind === 'challenge' &&
+                  Boolean(stage.challengeRule?.banRoles?.includes(card.def.role));
+                const limitReached =
+                  card.countsTowardDeployLimit &&
+                  snapshot.deploymentCount >= snapshot.deploymentLimit;
+                const affordable = snapshot.cost >= card.effectiveCost;
+                const onCooldown = card.redeployRemaining > 0;
+                const disabled = card.isDeployed || onCooldown || !affordable || limitReached || roleBanned;
+                const isArmed =
+                  deployPreview &&
+                  !deployPreview.lockedTile &&
+                  deployPreview.operatorId === card.operatorId;
+                const deployLabel =
+                  card.def.deployType === 'ground'
+                    ? '地面'
+                    : card.def.deployType === 'all'
+                      ? '双栖'
+                      : '高台';
+
+                return (
+                  <div
+                    key={card.operatorId}
+                    onPointerDown={(e) => handleStartCardDrag(card.operatorId, e)}
+                    className={`group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-3 transition select-none sm:h-28 sm:w-28 ${
+                      disabled
+                        ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60 grayscale-[35%]'
+                        : isArmed
+                          ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
+                          : 'cursor-grab border-[#D49661] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-md hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-lg active:cursor-grabbing'
+                    }`}
+                  >
+                    {/* Upper Half-Body Standing Portrait Closeup */}
+                    <div className="absolute inset-0 flex items-start justify-center overflow-hidden">
+                      <OperatorPortrait
+                        visual={card.def.visual}
+                        name={card.def.name}
+                        className="h-full w-full origin-[50%_6%] scale-[1.28] object-cover object-top transition-transform duration-300 group-hover:scale-[1.35]"
+                        fallbackSize={58}
+                      />
+                    </div>
+
+                    {/* Top-Left Role Emblem & Ground/High Tag */}
+                    <div className="pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
+                      <span className="flex items-center gap-1 rounded-md border border-[#E6CDB2]/90 bg-[#FFFDF9]/92 px-1 py-0.2 text-[9px] font-black text-[#785A43] shadow-2xs backdrop-blur-[2px]">
+                        <img
+                          src={getRoleBadgeIcon(card.def.role)}
+                          alt={ROLE_SHORT_LABELS[card.def.role]}
+                          className="h-3.5 w-3.5 shrink-0 object-contain"
+                          draggable={false}
+                        />
+                        <span>{deployLabel}</span>
+                      </span>
+                    </div>
+
+                    {/* Top-Right Prominent DP Cost Badge */}
+                    <div
+                      className={`pointer-events-none absolute top-1 right-1 z-10 rounded-lg border px-1.5 py-0.2 text-[11px] font-black shadow-xs ${
+                        card.costDetail.tone === 'buff'
+                          ? 'border-white/90 bg-[#10B981] text-white'
+                          : card.costDetail.tone === 'debuff'
+                            ? 'border-white/90 bg-[#F43F5E] text-white'
+                            : 'border-white/85 bg-[#4A3728]/90 text-[#FEF08A]'
+                      }`}
+                    >
+                      {card.effectiveCost}
+                    </div>
+
+                    {/* Bottom Name Overlay Strip */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#3B261A]/90 via-[#3B261A]/65 to-transparent px-1.5 pt-4 pb-1 text-center">
+                      <div className="truncate text-[11px] font-black text-white drop-shadow-2xs">
+                        {card.def.name}
+                      </div>
+                    </div>
+
+                    {(card.isDeployed || onCooldown || roleBanned) && (
+                      <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#3B261A]/65 text-xs font-black text-white backdrop-blur-[1.5px]">
+                        <span>
+                          {roleBanned ? '突袭禁用' : card.isDeployed ? '部署中' : `${card.redeployRemaining.toFixed(1)}s`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          {(rosterScroll.left || rosterScroll.right) && (
+            <button
+              type="button"
+              aria-label="向右滚动干员列表"
+              disabled={!rosterScroll.right}
+              onClick={() => scrollRoster(1)}
+              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#D49661] bg-[#FFF8EC] text-[#92400E] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
+            >
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Compact Quick Control Hint */}

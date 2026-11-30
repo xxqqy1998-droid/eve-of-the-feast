@@ -180,6 +180,10 @@ export interface BuffDef {
   duration: number;
   color: string;
   effects: BuffEffect;
+  /** Optional display category for a damage-over-time effect. */
+  dotVisual?: 'burn' | 'poison';
+  /** The actual current and maximum stacks, for battlefield indicators. */
+  stacks?: Readonly<{ count: number; max: number }>;
 }
 
 export interface SkillEffects {

@@ -209,6 +209,8 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     expect(macaron.computedStats.aspd.final).toBe(baseAspd + 16);
     advance(engine, 1.5);
     expect(macaron.computedStats.aspd.final).toBe(baseAspd + 32);
+    expect(engine.getSnapshot().operators[0].buffs.find((b) => b.id === 'buff-talent-macaron-focus')?.stacks)
+      .toEqual({ count: 4, max: 4 });
 
     // 切换目标到地面怪：4 层减半为 2 层，本次命中再 +1 层 = 3 层（+24 攻速）
     airEnemy.hp = 0;
@@ -426,7 +428,7 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     // 近身目标（曼哈顿距离 1）：挂余火灼烧，叠 5 层火候后开技触发白炽重置冷却
     const meleeEnemy = spawnDirect(engine, highDefRes, 'r1', { x: 3, y: 1 });
     advance(engine, 7.0);
-    expect(meleeEnemy.buffs.some((b) => b.id === 'buff-talent-cayenne-burn')).toBe(true);
+    expect(meleeEnemy.buffs.find((b) => b.id === 'buff-talent-cayenne-burn')?.dotVisual).toBe('burn');
     expect(cayenne.buffs.some((b) => b.id === 'buff-talent-cayenne-heat')).toBe(true);
 
     cayenne.attackCooldown = 1.1;
@@ -449,6 +451,7 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     const opY = engY.deployOperator('op-cayenne', 2, 1, 'RIGHT')!;
     const initHeatBuff = opY.buffs.find((b) => b.id === 'buff-talent-cayenne-heat');
     expect(initHeatBuff?.label).toBe('火候×4');
+    expect(initHeatBuff?.stacks).toEqual({ count: 4, max: 10 });
     expect(initHeatBuff?.effects.aspdBonus).toBe(16);
     expect(initHeatBuff?.effects.atkPct).toBeCloseTo(0.12, 5);
   });
