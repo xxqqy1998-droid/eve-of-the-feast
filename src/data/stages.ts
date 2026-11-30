@@ -1,6 +1,7 @@
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from './chapter1Stages';
 import { ENDLESS_STAGES } from './endlessStages';
 import { CARAMEL_JUNCTION_STAGE, TRIPLE_LANE_STAGE } from './largeSandboxStages';
+import { SIDE_STORY_STAGES, getNextSideStoryStage } from './sideStories';
 import type { StageDef } from './types';
 
 export const SANDBOX_STAGE: StageDef = {
@@ -939,10 +940,11 @@ export const STAGES: StageDef[] = [
   ...SANDBOX_STAGES,
   ...CHAPTER1_STAGES,
   ...CHAPTER1_TRIAL_STAGES,
+  ...SIDE_STORY_STAGES,
   ...ENDLESS_STAGES,
 ];
 
-export { ENDLESS_STAGES };
+export { ENDLESS_STAGES, SIDE_STORY_STAGES };
 
 export function isStoryOnlyStage(stage: StageDef): boolean {
   return Boolean(stage.isStoryOnly);
@@ -959,6 +961,9 @@ export function getNextStageInSequence(
   currentStage: StageDef,
   customStages: StageDef[] = [],
 ): StageDef | undefined {
+  if (currentStage.stageKind === 'side-story') {
+    return getNextSideStoryStage(currentStage);
+  }
   const tracks: StageDef[][] = [
     CHAPTER1_STAGES,
     CHAPTER1_TRIAL_STAGES,

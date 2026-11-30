@@ -598,7 +598,7 @@ export interface BattlefieldDeviceDef {
   cooldown?: number;
 }
 
-export type StageKind = 'sandbox' | 'main' | 'challenge' | 'trial' | 'endless' | 'custom';
+export type StageKind = 'sandbox' | 'main' | 'challenge' | 'trial' | 'side-story' | 'endless' | 'custom';
 
 export interface StageDropItem {
   materialId: string;
@@ -709,6 +709,8 @@ export interface StageDef {
   afterScriptId?: string;
   /** Operator featured in an unlimited-squad personal trial stage */
   trialOperatorId?: string;
+  /** Parent side-story collection id when stageKind === 'side-story' */
+  sideStoryId?: string;
   firstClearRewards?: StageFirstClearReward;
   repeatRewards?: StageRepeatReward;
   /** Optional Challenge Mode affix overlay applied when playing challenge difficulty */
@@ -858,10 +860,27 @@ export interface TheaterScriptDef {
   title: string;
   chapter: number;
   stageId?: string;
+  /** Optional parent side-story collection id; keeps archive unlock/filtering isolated from main campaign */
+  sideStoryId?: string;
   timing?: 'before' | 'after' | 'interlude';
   summary: string;
   backdrop?: string;
   lines: TheaterLineDef[];
+}
+
+export type SideStoryUnlockCondition =
+  | { kind: 'always' }
+  | { kind: 'stage-cleared'; stageId: string; hint?: string };
+
+export interface SideStoryDef {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  operatorId?: string;
+  accentColor: string;
+  unlockCondition: SideStoryUnlockCondition;
+  stages: StageDef[];
 }
 
 export type GuideCategory = 'basics' | 'combat' | 'displacement' | 'terrain' | 'progression';

@@ -25,6 +25,8 @@ export type TheaterArchiveTiming = 'before' | 'after' | 'interlude';
 export interface TheaterArchiveEntry {
   script: TheaterScriptDef;
   timing: TheaterArchiveTiming;
+  isSideStory: boolean;
+  sideStoryId?: string;
   stageId?: string;
   stageCode?: string;
   stageName?: string;
@@ -44,6 +46,8 @@ export interface TheaterArchiveSummary {
 }
 
 export interface TheaterArchiveChapterGroup {
+  groupKey: string;
+  isSideStory: boolean;
   chapter: number;
   total: number;
   unlocked: number;
@@ -51,7 +55,7 @@ export interface TheaterArchiveChapterGroup {
 }
 
 export interface TheaterArchiveFilterOptions {
-  chapter?: number | 'all';
+  chapter?: number | 'all' | 'side-story';
   timing?: TheaterArchiveTiming | 'all';
   query?: string;
   onlyUnlocked?: boolean;
@@ -65,6 +69,7 @@ export interface TheaterArchiveSaveView {
 
 export type TheaterUnlockRule =
   | { kind: 'stage'; stageId: string; hint: string }
+  | { kind: 'side-story'; sideStoryId: string; hint: string }
   | { kind: 'chapter'; chapter: number; hint: string };
 
 const TIMING_ORDER: Record<TheaterArchiveTiming, number> = {
@@ -105,10 +110,22 @@ export function resolveTheaterTiming(script: TheaterScriptDef): TheaterArchiveTi
   return script.timing ?? 'interlude';
 }
 
+function resolveSideStoryFlag(script: TheaterScriptDef, stages: StageDef[]): { isSideStory: boolean; sideStoryId?: string } {
+  if (script.sideStoryId) return { isSideStory: true, sideStoryId: script.sideStoryId };
+  if (script.stageId) {
+    const stage = stages.find((entry) => entry.id === script.stageId);
+    if (stage?.stageKind === 'side-story') {
+      return { isSideStory: true, sideStoryId: stage.sideStoryId };
+    }
+  }
+  return { isSideStory: false };
+}
+
 /**
  * 解锁规则：
  * - 绑定了关卡的剧情（战前 / 战后）→ 通关该关卡后收录。
- * - 未绑定关卡的间章 → 通关所属章节任意关卡后收录。
+ * - 故事集间章 → 仅通关所属故事集内关卡后收录，不与主线互通。
+ * - 主线/常规间章 → 仅通关所属章节非故事集关卡后收录，不与故事集互通。
  */
 export function resolveTheaterUnlockRule(
   script: TheaterScriptDef,
@@ -118,6 +135,13 @@ export function resolveTheaterUnlockRule(
     const stage = stages.find((entry) => entry.id === script.stageId);
     const label = stage?.code ?? script.stageId;
     return { kind: 'stage', stageId: script.stageId, hint: `${label} 通关后收录` };
+  }
+  if (script.sideStoryId) {
+    return {
+      kind: 'side-story',
+      sideStoryId: script.sideStoryId,
+      hint: '通关所属故事集任意关卡后收录',
+    };
   }
   return {
     kind: 'chapter',
@@ -137,9 +161,20 @@ export function isTheaterScriptUnlocked(
   if (rule.kind === 'stage') {
     return (save.stageProgress[rule.stageId]?.clears ?? 0) > 0;
   }
+  if (rule.kind === 'side-story') {
+    return stages.some(
+      (stage) =>
+        stage.stageKind === 'side-story' &&
+        stage.sideStoryId === rule.sideStoryId &&
+        (save.stageProgress[stage.id]?.clears ?? 0) > 0,
+    );
+  }
 
   return stages.some(
-    (stage) => stage.chapter === rule.chapter && (save.stageProgress[stage.id]?.clears ?? 0) > 0,
+    (stage) =>
+      stage.stageKind !== 'side-story' &&
+      stage.chapter === rule.chapter &&
+      (save.stageProgress[stage.id]?.clears ?? 0) > 0,
   );
 }
 
@@ -174,9 +209,12 @@ export function buildTheaterArchiveEntry(
   const record = readTheaterArchiveRecord(save, script.id);
   const stage = script.stageId ? stages.find((entry) => entry.id === script.stageId) : undefined;
   const rule = resolveTheaterUnlockRule(script, stages);
+  const { isSideStory, sideStoryId } = resolveSideStoryFlag(script, stages);
   return {
     script,
     timing: resolveTheaterTiming(script),
+    isSideStory,
+    sideStoryId,
     stageId: script.stageId,
     stageCode: stage?.code,
     stageName: stage?.name,
@@ -192,6 +230,7 @@ export function compareTheaterArchiveEntries(
   a: TheaterArchiveEntry,
   b: TheaterArchiveEntry,
 ): number {
+  if (a.isSideStory !== b.isSideStory) return a.isSideStory ? 1 : -1;
   if (a.script.chapter !== b.script.chapter) return a.script.chapter - b.script.chapter;
   const stageDelta = parseStageCodeOrder(a.stageCode) - parseStageCodeOrder(b.stageCode);
   if (stageDelta !== 0) return stageDelta;
@@ -218,7 +257,11 @@ export function filterTheaterArchiveEntries(
   const keyword = query.trim().toLowerCase();
   return entries.filter((entry) => {
     if (onlyUnlocked && !entry.unlocked) return false;
-    if (chapter !== 'all' && entry.script.chapter !== chapter) return false;
+    if (chapter === 'side-story') {
+      if (!entry.isSideStory) return false;
+    } else if (chapter !== 'all') {
+      if (entry.isSideStory || entry.script.chapter !== chapter) return false;
+    }
     if (timing !== 'all' && entry.timing !== timing) return false;
     if (keyword.length > 0 && !entry.searchText.includes(keyword)) return false;
     return true;
@@ -228,16 +271,26 @@ export function filterTheaterArchiveEntries(
 export function groupTheaterArchiveEntries(
   entries: TheaterArchiveEntry[],
 ): TheaterArchiveChapterGroup[] {
-  const groups = new Map<number, TheaterArchiveChapterGroup>();
+  const groups = new Map<string, TheaterArchiveChapterGroup>();
   for (const entry of entries) {
-    const chapter = entry.script.chapter;
-    const group = groups.get(chapter) ?? { chapter, total: 0, unlocked: 0, entries: [] };
+    const groupKey = entry.isSideStory ? 'side-story' : `chapter-${entry.script.chapter}`;
+    const group = groups.get(groupKey) ?? {
+      groupKey,
+      isSideStory: entry.isSideStory,
+      chapter: entry.script.chapter,
+      total: 0,
+      unlocked: 0,
+      entries: [],
+    };
     group.entries.push(entry);
     group.total += 1;
     if (entry.unlocked) group.unlocked += 1;
-    groups.set(chapter, group);
+    groups.set(groupKey, group);
   }
-  return [...groups.values()].sort((a, b) => a.chapter - b.chapter);
+  return [...groups.values()].sort((a, b) => {
+    if (a.isSideStory !== b.isSideStory) return a.isSideStory ? 1 : -1;
+    return a.chapter - b.chapter;
+  });
 }
 
 export function summarizeTheaterArchive(entries: TheaterArchiveEntry[]): TheaterArchiveSummary {
@@ -245,14 +298,13 @@ export function summarizeTheaterArchive(entries: TheaterArchiveEntry[]): Theater
   let unlocked = 0;
   let viewed = 0;
   for (const entry of entries) {
+    if (entry.unlocked) unlocked += 1;
+    if (entry.viewed) viewed += 1;
+    if (entry.isSideStory) continue;
     const chapter = entry.script.chapter;
     const bucket = chapters.get(chapter) ?? { chapter, total: 0, unlocked: 0 };
     bucket.total += 1;
-    if (entry.unlocked) {
-      bucket.unlocked += 1;
-      unlocked += 1;
-    }
-    if (entry.viewed) viewed += 1;
+    if (entry.unlocked) bucket.unlocked += 1;
     chapters.set(chapter, bucket);
   }
   const total = entries.length;
@@ -263,6 +315,17 @@ export function summarizeTheaterArchive(entries: TheaterArchiveEntry[]): Theater
     completionPct: total > 0 ? Math.round((unlocked / total) * 100) : 0,
     chapters: [...chapters.values()].sort((a, b) => a.chapter - b.chapter),
   };
+}
+
+export function summarizeSideStoryArchive(entries: TheaterArchiveEntry[]): { total: number; unlocked: number } {
+  let total = 0;
+  let unlocked = 0;
+  for (const entry of entries) {
+    if (!entry.isSideStory) continue;
+    total += 1;
+    if (entry.unlocked) unlocked += 1;
+  }
+  return { total, unlocked };
 }
 
 /**

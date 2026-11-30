@@ -23,17 +23,19 @@ import { applyChallengeModifier } from '../data/stageEditor';
 import {
   ENDLESS_STAGES,
   SANDBOX_STAGES,
+  SIDE_STORY_STAGES,
   STAGES,
   isStoryOnlyStage,
   resolveStoryOnlyScriptId,
 } from '../data/stages';
+import { findSideStoryForStage, resolveSideStoryStageUnlock } from '../data/sideStories';
 import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
 import type { AnnihilationResourceFocus, OperatorDef, StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 import { OperatorAvatar } from './OperatorAvatar';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
 
-type StageCategoryTab = 'main' | 'endless' | 'trial' | 'sandbox' | 'custom';
+type StageCategoryTab = 'main' | 'side-story' | 'endless' | 'trial' | 'sandbox' | 'custom';
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
@@ -125,6 +127,7 @@ export function StageSelectView({
 
   const stageGroups: Record<StageCategoryTab, StageDef[]> = {
     main: CHAPTER1_STAGES,
+    'side-story': SIDE_STORY_STAGES,
     endless: ENDLESS_STAGES,
     trial: CHAPTER1_TRIAL_STAGES,
     sandbox: SANDBOX_STAGES,
@@ -139,6 +142,10 @@ export function StageSelectView({
   const effectiveStage =
     isChallengeMode && hasChallenge ? applyChallengeModifier(selectedStage) : selectedStage;
   const isTrialStage = selectedStage.stageKind === 'trial';
+  const isSideStoryStage = selectedStage.stageKind === 'side-story';
+  const sideStoryUnlock = isSideStoryStage
+    ? resolveSideStoryStageUnlock(selectedStage, saveData.stageProgress)
+    : { unlocked: true };
   const isStoryNode = isStoryOnlyStage(selectedStage);
   const storyNodeScriptId = resolveStoryOnlyScriptId(selectedStage);
   const beforeScript = selectedStage.beforeScriptId
@@ -149,8 +156,15 @@ export function StageSelectView({
     : undefined;
 
   const selectableOperators = useMemo(
-    () => (isTrialStage ? catalog : catalog.filter((op) => saveData.ownedOperators[op.id])),
-    [catalog, isTrialStage, saveData.ownedOperators],
+    () =>
+      isTrialStage
+        ? catalog
+        : catalog.filter(
+            (op) =>
+              Boolean(saveData.ownedOperators[op.id]) ||
+              (isSideStoryStage && selectedStage.trialOperatorId === op.id),
+          ),
+    [catalog, isSideStoryStage, isTrialStage, saveData.ownedOperators, selectedStage.trialOperatorId],
   );
 
   const activeSquadIds = useMemo(() => {
@@ -210,6 +224,7 @@ export function StageSelectView({
           {(
             [
               { id: 'main', label: `第一章主线 (${CHAPTER1_STAGES.length})` },
+              { id: 'side-story', label: `故事集 (${SIDE_STORY_STAGES.length})` },
               { id: 'endless', label: `无尽剿灭 (${ENDLESS_STAGES.length})` },
               { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
               { id: 'sandbox', label: `机制沙盒 (${SANDBOX_STAGES.length})` },
@@ -272,6 +287,12 @@ export function StageSelectView({
             const stProg = saveData.stageProgress[stage.id];
             const earnedStars = stProg?.stars ?? 0;
             const annihilationRecord = saveData.annihilationRecords[stage.id];
+            const cardSideStory =
+              stage.stageKind === 'side-story' ? findSideStoryForStage(stage) : undefined;
+            const cardSideUnlock =
+              stage.stageKind === 'side-story'
+                ? resolveSideStoryStageUnlock(stage, saveData.stageProgress)
+                : { unlocked: true };
 
             return (
               <button
@@ -307,6 +328,16 @@ export function StageSelectView({
                     {isStoryOnlyStage(stage) && (
                       <span className="rounded bg-[#EDE9FE] px-1 text-[9px] font-black text-[#6B21A8]">
                         AVG 剧情
+                      </span>
+                    )}
+                    {cardSideStory && (
+                      <span className="rounded bg-[#F3E8FF] px-1 text-[9px] font-black text-[#7E22CE]">
+                        {cardSideStory.title}
+                      </span>
+                    )}
+                    {!cardSideUnlock.unlocked && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-[#E7E5E4] px-1 text-[9px] font-black text-[#78716C]">
+                        <Lock className="h-2.5 w-2.5" /> 未解锁
                       </span>
                     )}
                   </span>
@@ -799,17 +830,23 @@ export function StageSelectView({
             />
             <button
               type="button"
+              disabled={!sideStoryUnlock.unlocked}
               onClick={() => {
+                if (!sideStoryUnlock.unlocked) return;
                 soundManager.playUiClick();
                 onStartBattle(effectiveStage, activeSquadIds);
               }}
-              className={`dessert-btn-jelly dessert-btn-shine dessert-btn-shine-auto group flex cursor-pointer items-center gap-2.5 rounded-2xl border-3 px-7 py-2.5 text-base font-black shadow-md hover:shadow-lg ${
-                isStoryNode
-                  ? 'border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] via-[#FCE7F3] to-[#FEF3C7] text-[#4C1D95]'
-                  : 'border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] text-[#5C3D2E]'
+              className={`dessert-btn-jelly group flex items-center gap-2.5 rounded-2xl border-3 px-7 py-2.5 text-base font-black shadow-md ${
+                !sideStoryUnlock.unlocked
+                  ? 'cursor-not-allowed border-[#D6C5B3] bg-[#F5EFE6] text-[#9C826C] opacity-80'
+                  : isStoryNode
+                    ? 'dessert-btn-shine dessert-btn-shine-auto cursor-pointer border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] via-[#FCE7F3] to-[#FEF3C7] text-[#4C1D95] hover:shadow-lg'
+                    : 'dessert-btn-shine dessert-btn-shine-auto cursor-pointer border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] text-[#5C3D2E] hover:shadow-lg'
               }`}
             >
-              {isStoryNode ? (
+              {!sideStoryUnlock.unlocked ? (
+                <Lock className="h-5 w-5 text-[#9C826C]" />
+              ) : isStoryNode ? (
                 <BookOpen className="h-6 w-6 text-[#7E22CE]" />
               ) : (
                 <img
@@ -820,11 +857,13 @@ export function StageSelectView({
                 />
               )}
               <span>
-                {isStoryNode
-                  ? `观看剧情剧场 · ${effectiveStage.code}`
-                  : selectedStage.stageKind === 'endless'
-                    ? `开始剿灭作战 · ${effectiveStage.code}`
-                    : `开始作战 · ${effectiveStage.code}`}
+                {!sideStoryUnlock.unlocked
+                  ? sideStoryUnlock.hint ?? '前置关卡尚未通关'
+                  : isStoryNode
+                    ? `观看剧情剧场 · ${effectiveStage.code}`
+                    : selectedStage.stageKind === 'endless'
+                      ? `开始剿灭作战 · ${effectiveStage.code}`
+                      : `开始作战 · ${effectiveStage.code}`}
               </span>
             </button>
           </div>
