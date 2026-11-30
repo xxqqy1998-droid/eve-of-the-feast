@@ -14,6 +14,8 @@ import type {
 export interface RigPlayOptions {
   /** Override duration (seconds) — useful to sync attack clip to module A ASPD/windup */
   durationOverride?: number;
+  /** Measured simulation windup, already scaled by ASPD. */
+  windupDuration?: number;
   blendDuration?: number;
   forceRestart?: boolean;
   onHitFrame?: () => void;
@@ -38,6 +40,7 @@ export class DessertRigPlayer {
   private readonly shadowGfx = new Graphics();
   private readonly whirlwindFxLayer = new Container();
   private readonly whirlwindFxGfx = new Graphics();
+  private readonly bladeFlashGfx = new Graphics();
   private readonly chargeFxLayer = new Container();
   private readonly chargeFxGfx = new Graphics();
   private readonly gizmoLayer = new Graphics();
@@ -98,6 +101,7 @@ export class DessertRigPlayer {
       this.chargeFxLayer,
       this.whirlwindFxLayer,
       this.entityContainer,
+      this.bladeFlashGfx,
     );
     this.view.addChild(this.facingRoot, this.gizmoLayer);
 
@@ -346,6 +350,23 @@ export class DessertRigPlayer {
     return this.currentClipId;
   }
 
+  usesAuthoredCombat(): boolean {
+    return this.def.skillAnimations !== undefined;
+  }
+
+  getSkillAnimation(skillId: string) {
+    return this.def.skillAnimations?.[skillId];
+  }
+
+  isPlayingAttack(): boolean {
+    return this.isAttackClip(this.currentClipId);
+  }
+
+  private isAttackClip(clipId: string): boolean {
+    return clipId === 'attack' || Object.values(this.def.skillAnimations ?? {})
+      .some((motion) => motion.attack === clipId);
+  }
+
   /**
    * Registers a callback for the current clip's hitPoint frame.
    * Fires immediately if the current clip has no hitPoint or has already passed it.
@@ -392,14 +413,13 @@ export class DessertRigPlayer {
     this.activeOptions = options;
 
     const aspdScale =
-      clipId === 'attack' || clipId === 'skill' || clipId === 'skill_charge'
+      this.isAttackClip(clipId) || clipId === 'skill' || clipId === 'skill_charge'
         ? 100 / this.aspd
         : 1;
     const baseDuration = options.durationOverride ?? clip.duration;
-    this.activeDuration = Math.max(
-      0.15,
-      (baseDuration * aspdScale) / Math.max(0.4, this.params.tempoMultiplier),
-    );
+    this.activeDuration = options.windupDuration !== undefined && clip.hitPoint
+      ? options.windupDuration / clip.hitPoint
+      : Math.max(0.15, (baseDuration * aspdScale) / Math.max(0.4, this.params.tempoMultiplier));
     this.renderExpressionOverlay();
   }
 
@@ -549,9 +569,11 @@ export class DessertRigPlayer {
       }
     }
 
-    // Update skill VFX ring/aura during 'skill'
-    if (this.currentClipId === 'skill' && normTime >= 0.16 && normTime <= 0.88) {
-      const fxProgress = (normTime - 0.16) / (0.88 - 0.16);
+    this.drawBladeFlash(normTime);
+
+    const auraStart = this.usesAuthoredCombat() ? this.def.clips.skill?.hitPoint ?? 0.16 : 0.16;
+    if (this.currentClipId === 'skill' && !this.isPlayingAttack() && normTime >= auraStart && normTime <= 0.88) {
+      const fxProgress = (normTime - auraStart) / (0.88 - auraStart);
       const fxStyle = this.def.skillFx?.style ?? 'butter_whirlwind';
       this.whirlwindFxLayer.visible = true;
       this.whirlwindFxLayer.position.set(0, fxStyle === 'caramel_fortress_shield' ? -38 : -34);
@@ -586,6 +608,26 @@ export class DessertRigPlayer {
     }
   }
 
+  private drawBladeFlash(normTime: number): void {
+    this.bladeFlashGfx.visible = false;
+    const clip = this.def.clips[this.currentClipId];
+    if (!clip.bladeFlash || clip.hitPoint === undefined) return;
+    const progress = (normTime - clip.hitPoint) / (1 - clip.hitPoint);
+    const grip = this.worldMatrices.get('weapon');
+    if (!grip || progress < 0 || progress > 0.7) return;
+
+    this.bladeFlashGfx.clear();
+    this.bladeFlashGfx.visible = true;
+    const { color, arcs } = clip.bladeFlash;
+    const alpha = 1 - progress / 0.7;
+    for (let arc = 0; arc < arcs; arc++) {
+      const angle = (arc - (arcs - 1) / 2) * 0.28;
+      this.bladeFlashGfx
+        .arc(grip.tx + 5 + progress * 15, grip.ty, 24 + arc * 6, angle - 0.74, angle + 0.38)
+        .stroke({ color, width: 4 - arc, alpha });
+    }
+  }
+
   private renderExpressionOverlay(): void {
     this.expressionGfx.clear();
     let effectiveMood: ExpressionMood = this.expressionMood;
@@ -595,7 +637,7 @@ export class DessertRigPlayer {
     } else if (this.expressionMood === 'normal') {
       if (this.currentClipId === 'skill_charge') {
         effectiveMood = 'happy';
-      } else if (this.currentClipId === 'attack' || this.currentClipId === 'skill') {
+      } else if (this.isPlayingAttack() || this.currentClipId === 'skill') {
         effectiveMood = 'focus';
       } else if (this.currentClipId === 'hit') {
         effectiveMood = 'hurt';

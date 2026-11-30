@@ -77,6 +77,8 @@ export class DessertBoardRenderer {
 
   private operatorViews = new Map<string, Container>();
   private operatorRigs = new Map<string, DessertRigPlayer>();
+  private pendingSkillMotions = new Map<string, string>();
+  private startedSyncedAttacks = new Set<string>();
   private operatorDefIdByInstance = new Map<string, string>();
   private previewRigs = new Map<string, DessertRigPlayer>();
   private prevOpTimers = new Map<
@@ -209,6 +211,7 @@ export class DessertBoardRenderer {
     }
     this.previewRigs.clear();
     this.operatorRigs.clear();
+    this.pendingSkillMotions.clear();
     this.operatorDefIdByInstance.clear();
     this.prevOpTimers.clear();
     this.retreatingRigs = [];
@@ -442,7 +445,11 @@ export class DessertBoardRenderer {
       : dt * (snapshot.isPreviewSlowMo ? 0.2 : snapshot.timeScale);
     this.pulseTime += dt;
 
+    const authoredDt = snapshot.isPaused
+      ? 0
+      : Math.min(dt, 0.05) * (snapshot.isPreviewSlowMo ? 0.1 : snapshot.timeScale);
     this.skillTriggeredThisFrame.clear();
+    this.startedSyncedAttacks.clear();
     for (const ev of events) {
       if (ev.type === 'skill_activate') {
         this.skillTriggeredThisFrame.add(ev.operatorInstanceId);
@@ -450,8 +457,13 @@ export class DessertBoardRenderer {
           this.recentSkillRange = { operatorId: ev.operatorInstanceId, skillId: ev.skillId, until: this.pulseTime + 0.65 };
         }
         const rig = this.operatorRigs.get(ev.operatorInstanceId);
-        const clipId = ev.skillId === 'sk-caramel-charge' ? 'skill_charge' : 'skill';
-        rig?.play(clipId, { forceRestart: true });
+        const motion = rig?.getSkillAnimation(ev.skillId);
+        if (motion?.activation) {
+          this.pendingSkillMotions.set(ev.operatorInstanceId, motion.activation);
+        } else if (!motion) {
+          const clipId = ev.skillId === 'sk-caramel-charge' ? 'skill_charge' : 'skill';
+          rig?.play(clipId, { forceRestart: true });
+        }
       }
     }
 
@@ -487,8 +499,9 @@ export class DessertBoardRenderer {
         previewRig.update(dt);
       }
     }
-    for (const rig of this.operatorRigs.values()) {
-      rig.update(simDt);
+    for (const [id, rig] of this.operatorRigs) {
+      const elapsed = rig.usesAuthoredCombat() ? authoredDt : simDt;
+      rig.update(this.startedSyncedAttacks.has(id) ? 0 : elapsed);
     }
     for (let i = this.retreatingRigs.length - 1; i >= 0; i--) {
       const item = this.retreatingRigs[i];
@@ -788,6 +801,7 @@ export class DessertBoardRenderer {
           });
         }
         this.prevOpTimers.delete(id);
+        this.pendingSkillMotions.delete(id);
         this.operatorDefIdByInstance.delete(id);
         this.entityLayer.removeChild(view);
         view.destroy({ children: true });
@@ -822,12 +836,14 @@ export class DessertBoardRenderer {
       rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');
       body.addChild(rig.view);
       this.operatorRigs.set(op.instanceId, rig);
-      this.prevOpTimers.set(op.instanceId, {
-        attackState: op.attackState,
-        windupRemaining: op.windupRemaining,
-        attack: op.attackAnimTimer,
-        hit: op.hitFlashTimer,
-      });
+      if (!rig.usesAuthoredCombat()) {
+        this.prevOpTimers.set(op.instanceId, {
+          attackState: op.attackState,
+          windupRemaining: op.windupRemaining,
+          attack: op.attackAnimTimer,
+          hit: op.hitFlashTimer,
+        });
+      }
     } else {
       const g = new Graphics();
       const outline = hexToNum(op.def.visual.outlineColor);
@@ -962,12 +978,12 @@ export class DessertBoardRenderer {
       let visualFacing: 'left' | 'right' = op.direction === 'LEFT' ? 'left' : 'right';
       const blockedEnemy =
         op.blockedEnemyIds.length > 0 ? enemyMap.get(op.blockedEnemyIds[0]) : undefined;
-      const engagedX = blockedEnemy
-        ? blockedEnemy.x
-        : op.attackAnimTimer > 0 && op.lastTargetX != null
-          ? op.lastTargetX
-          : null;
-      if (engagedX !== null) {
+      const followsAttackTarget = rig.usesAuthoredCombat() &&
+        (op.attackState === 'windup' || rig.isPlayingAttack());
+      const engagedX = followsAttackTarget && op.lastTargetX != null
+        ? op.lastTargetX
+        : blockedEnemy?.x ?? (op.attackAnimTimer > 0 ? op.lastTargetX : null);
+      if (engagedX != null) {
         if (engagedX < op.gridX - 0.08) {
           visualFacing = 'left';
         } else if (engagedX > op.gridX + 0.08) {
@@ -988,7 +1004,36 @@ export class DessertBoardRenderer {
         op.attackState === 'windup' &&
         (prev.attackState !== 'windup' || op.windupRemaining > prev.windupRemaining + 0.01);
 
-      if (
+      if (rig.usesAuthoredCombat()) {
+        const attackMotion = op.skills.find((skill) =>
+          skill.isActive && rig.getSkillAnimation(skill.def.id)?.attack,
+        );
+        const clipId = attackMotion && rig.getSkillAnimation(attackMotion.def.id)?.attack;
+        // A cooldown reset can replace a windup within the same simulation frame.
+        const restartedBySkill = clipId && this.skillTriggeredThisFrame.has(op.instanceId) &&
+          op.attackState === 'windup' && op.windupRemaining === op.windupDuration;
+        if (windupStarted || restartedBySkill) {
+          rig.play(clipId ?? 'attack', {
+            forceRestart: true,
+            windupDuration: op.windupDuration,
+            blendDuration: Math.min(0.08, op.windupDuration * 0.45),
+          });
+          this.startedSyncedAttacks.add(op.instanceId);
+        } else if (
+          prev.attackState === 'windup' &&
+          op.attackState === 'idle' &&
+          op.attackCooldown === 0 &&
+          rig.isPlayingAttack()
+        ) {
+          rig.play('idle', { blendDuration: 0.1 });
+        } else if (op.attackState === 'idle' && !rig.isPlayingAttack()) {
+          const pendingSkill = this.pendingSkillMotions.get(op.instanceId);
+          if (pendingSkill) {
+            rig.play(pendingSkill, { forceRestart: true, blendDuration: 0.07 });
+            this.pendingSkillMotions.delete(op.instanceId);
+          }
+        }
+      } else if (
         !this.skillTriggeredThisFrame.has(op.instanceId) &&
         windupStarted &&
         currentClip !== 'skill' &&

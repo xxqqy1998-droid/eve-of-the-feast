@@ -1,4 +1,5 @@
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
+import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import { buildRigDefFromJson } from './rigConfigLoader';
 import type { BoneName, BoneNodeDef, RigCharacterDef } from './types';
 
@@ -107,7 +108,7 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
   ];
 
-  return buildRigDefFromJson({
+  const base = buildRigDefFromJson({
     id: 'rig-' + id,
     name,
     codename,
@@ -115,10 +116,14 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     defaultVariant: {
       id: 'standard',
       label: '标准动作',
-      description: '适用于本角色拆件的待机、攻击、技能和退场动作。',
+      description: '实验室和战斗共用的动作。',
       params: { tempoMultiplier: 1, bounceAmplitude: 1, swingAmplitude: 1 },
     },
   });
+  const motion = DELIVERED_COMBAT_MOTIONS[id];
+  if (!motion) return base;
+
+  return { ...base, ...motion, clips: { ...base.clips, ...motion.clips } };
 }
 
 export const DELIVERED_RIG_DEFS = {

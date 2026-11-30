@@ -197,9 +197,14 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   // Optional auto combat cadence demo
   useEffect(() => {
     if (!autoCombatDemo) return;
-    const sequence = rigDef.clips.skill_charge
-      ? (['attack', 'skill_charge', 'attack', 'skill', 'hit'] as const)
-      : (['attack', 'skill', 'hit'] as const);
+    const authoredSkills = Object.values(rigDef.skillAnimations ?? {})
+      .flatMap(({ activation, attack }) => [activation, attack])
+      .filter((clipId): clipId is string => Boolean(clipId));
+    const sequence = rigDef.skillAnimations
+      ? ['attack', ...authoredSkills, 'hit']
+      : rigDef.clips.skill_charge
+        ? ['attack', 'skill_charge', 'attack', 'skill', 'hit']
+        : ['attack', 'skill', 'hit'];
     let idx = 0;
 
     const timer = window.setInterval(() => {
@@ -262,15 +267,13 @@ export function RigLabView({ onBack }: RigLabViewProps) {
     );
     return [...orderedIds, ...extraIds].map((id) => {
       const clip = rigDef.clips[id];
-      const badge = clip.loop
-        ? 'Loop'
-        : id === 'skill_charge'
-          ? 'Skill 1'
-          : id === 'skill'
-            ? rigDef.clips.skill_charge
-              ? 'Skill 2'
-              : 'Skill 1'
-            : 'Once';
+      const skillIndex = Object.values(rigDef.skillAnimations ?? {})
+        .findIndex((motion) => id === motion.activation || id === motion.attack);
+      const badge = clip.loop ? 'Loop'
+        : skillIndex >= 0 ? `Skill ${skillIndex + 1}`
+        : id === 'skill_charge' ? 'Skill 1'
+        : id === 'skill' ? rigDef.clips.skill_charge ? 'Skill 2' : 'Skill 1'
+        : 'Once';
       return {
         id,
         label: stripClipSuffix(clip.name),

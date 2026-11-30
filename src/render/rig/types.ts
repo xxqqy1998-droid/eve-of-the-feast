@@ -67,6 +67,7 @@ export interface AnimationClipDef {
   extends?: string;
   /** Normalized time (0..1) where the hit/release frame occurs (scaled with ASPD windup) */
   hitPoint?: number;
+  bladeFlash?: { color: number; arcs: number };
   tracks: Partial<Record<BoneName, Keyframe[]>>;
   /** Partial keyframe overrides applied on top of inherited tracks */
   overrides?: Partial<Record<BoneName, Keyframe[]>>;
@@ -110,6 +111,11 @@ export interface RigSkillFxConfig {
   accentColor?: string;
 }
 
+export interface RigSkillAnimation {
+  activation?: string;
+  attack?: string;
+}
+
 export interface RigCharacterDef {
   id: string;
   name: string;
@@ -119,5 +125,6 @@ export interface RigCharacterDef {
   clips: Record<string, AnimationClipDef>;
   variants: RigPersonalityVariant[];
   skillFx?: RigSkillFxConfig;
+  skillAnimations?: Record<string, RigSkillAnimation>;
   projectileStyle?: ProjectileVisualStyle;
 }
