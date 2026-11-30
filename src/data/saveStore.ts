@@ -19,6 +19,11 @@ import type { DessertModPackage, InstalledModEntry } from './modTypes';
 import { assembleModPackageFromEntries, importModPackageFromZip } from './modZip';
 import { OPERATOR_MAP, OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
+import {
+  isTheaterArchiveRecord,
+  withTheaterArchiveView,
+  type TheaterArchiveRecord,
+} from './theaterArchive';
 import type {
   AnnihilationRewardTier,
   AnnihilationStageRecord,
@@ -58,6 +63,7 @@ export interface GameSaveData {
   customStages: StageDef[];
   clearedChallengeIds: Record<string, boolean>;
   annihilationRecords: Record<string, AnnihilationStageRecord>;
+  theaterArchive: Record<string, TheaterArchiveRecord>;
   installedMods: InstalledModEntry[];
   lastSquadIds: string[];
   assistantOperatorId: string;
@@ -71,7 +77,7 @@ export interface GameSaveData {
 }
 
 const SAVE_KEY = DEFAULT_SAVE_STORAGE_KEY;
-export const CURRENT_SAVE_VERSION = 6;
+export const CURRENT_SAVE_VERSION = 7;
 
 const LEGACY_STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 
@@ -92,6 +98,7 @@ export function createDefaultSaveData(): GameSaveData {
     customStages: [],
     clearedChallengeIds: {},
     annihilationRecords: {},
+    theaterArchive: {},
     installedMods: [],
     lastSquadIds: [...INITIAL_OPERATOR_IDS],
     assistantOperatorId: 'op-croissant',
@@ -216,7 +223,7 @@ function readBackupMeta(value: unknown): GameSaveData['saveBackupMeta'] {
 }
 
 /**
- * Explicit v1 -> v2 -> v3 -> v4 -> v5 -> v6 upgrade path. Every step only fills in
+ * Explicit v1 -> v2 -> ... -> v7 upgrade path. Every step only fills in
  * structures that the older format did not know about; unknown fields are left
  * untouched and sanitized by the normalizer below.
  */
@@ -293,6 +300,15 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
     }
   }
 
+  if (sourceVersion < 7) {
+    // v6 -> v7: the theater replay archive starts recording viewed scripts.
+    // Unlock state itself is derived from stageProgress, so nothing else to backfill.
+    working = {
+      ...working,
+      theaterArchive: readRecord(working.theaterArchive),
+    };
+  }
+
   const lastSavedAt = typeof working.lastSavedAt === 'number' && Number.isFinite(working.lastSavedAt)
     ? working.lastSavedAt
     : undefined;
@@ -320,6 +336,7 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
       ? working.customStages.filter((stage) => typeof readRecord(stage).id === 'string') : [],
     clearedChallengeIds: readTypedRecord(working.clearedChallengeIds, isBoolean),
     annihilationRecords: readTypedRecord(working.annihilationRecords, isAnnihilationRecord),
+    theaterArchive: readTypedRecord(working.theaterArchive, isTheaterArchiveRecord),
     installedMods: Array.isArray(working.installedMods)
       ? working.installedMods.filter(isInstalledModEntry)
       : [],
@@ -694,6 +711,19 @@ export function upsertCustomStageSave(stage: StageDef): GameSaveData {
 export function deleteCustomStageSave(stageId: string): GameSaveData {
   const current = loadSaveData();
   const save = { ...current, customStages: current.customStages.filter(({ id }) => id !== stageId) };
+  writeSaveData(save);
+  return save;
+}
+
+/**
+ * Records one theater script viewing (Module C-3 剧情回放图鉴).
+ * The pure helper withTheaterArchiveView does the merge, this wrapper persists it.
+ */
+export function recordTheaterArchiveView(
+  scriptId: string,
+  options: { completed?: boolean; now?: number } = {},
+): GameSaveData {
+  const save = withTheaterArchiveView(loadSaveData(), scriptId, options);
   writeSaveData(save);
   return save;
 }

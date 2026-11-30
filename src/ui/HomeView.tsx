@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Backpack, Bug, Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
@@ -9,6 +9,8 @@ import { resolveOperatorDef } from '../data/modRuntime';
 import { HOME_VOICE_SLOTS, OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { STAGES } from '../data/stages';
+import { buildTheaterArchiveEntries, summarizeTheaterArchive } from '../data/theaterArchive';
+import { THEATER_SCRIPTS } from '../data/theaterScripts';
 import type { OperatorDef, VoiceLineDef, VoiceLineSlot } from '../data/types';
 import {
   HOME_WALLPAPERS,
@@ -30,6 +32,7 @@ interface HomeViewProps {
   onGoRigLab: () => void;
   onGoShop: () => void;
   onGoWorkbench: () => void;
+  onGoTheaterArchive: () => void;
   onChangeAssistant: (operatorId: string) => void;
   onChangeWallpaper: (wallpaperId: HomeWallpaperId) => void;
   onToggleMute: () => void;
@@ -93,6 +96,7 @@ export function HomeView({
   onGoRigLab,
   onGoShop,
   onGoWorkbench,
+  onGoTheaterArchive,
   onChangeAssistant,
   onChangeWallpaper,
   onToggleMute,
@@ -178,6 +182,11 @@ export function HomeView({
   const totalStarsMax = starStages.length * 3;
   const starProgressPct = totalStarsMax > 0 ? Math.round((totalStarsEarned / totalStarsMax) * 100) : 0;
   const clearedStarStages = starStages.filter((st) => Boolean(saveData.stageProgress[st.id])).length;
+
+  const theaterArchiveSummary = useMemo(
+    () => summarizeTheaterArchive(buildTheaterArchiveEntries(THEATER_SCRIPTS, saveData, STAGES)),
+    [saveData],
+  );
 
   const handleCycleAssistant = () => {
     const ownedPool = catalog.filter((o) => saveData.ownedOperators[o.id]);
@@ -784,6 +793,45 @@ export function HomeView({
                 </div>
               </button>
             </div>
+
+            {/* Theater Replay Archive Entry (Module C-3) */}
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playUiClick();
+                onGoTheaterArchive();
+              }}
+              className="dessert-btn-jelly dessert-btn-shine dessert-banner-card group relative flex cursor-pointer items-center justify-between gap-3 rounded-3xl border-3 border-[#60A5FA]/80 bg-gradient-to-r from-[#E0F2FE]/96 via-[#F0F9FF]/96 to-[#FDEBD2]/92 p-3.5 text-left backdrop-blur-md hover:border-[#2563EB]"
+            >
+              <div className="relative z-10 flex min-w-0 items-center gap-2.5 pl-1">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-white bg-gradient-to-br from-[#DBEAFE] via-[#EFF6FF] to-[#BFDBFE] text-[#1D4ED8] shadow-xs">
+                  <img
+                    src={UI_ICONS.guideBook}
+                    alt="剧情回放图鉴"
+                    className="h-9 w-9 object-contain drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+                    draggable={false}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-black text-[#4A3728]">剧情回放图鉴</div>
+                  <div className="truncate text-[10px] font-bold text-[#0369A1]">
+                    已收录 {theaterArchiveSummary.unlocked}/{theaterArchiveSummary.total} 段 · 重看
+                    {theaterArchiveSummary.viewed} 段
+                  </div>
+                </div>
+              </div>
+              <div className="relative z-10 flex w-20 shrink-0 flex-col items-end gap-1">
+                <span className="tabular-nums text-[11px] font-black text-[#1D4ED8]">
+                  {theaterArchiveSummary.completionPct}%
+                </span>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/80 shadow-inner">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#60A5FA] via-[#38BDF8] to-[#F59E0B] transition-all duration-500"
+                    style={{ width: `${theaterArchiveSummary.completionPct}%` }}
+                  />
+                </div>
+              </div>
+            </button>
 
             {/* Secondary Banner 3: Briefing / Progress Card (Harmonized Honey-Cream Biscuit Style) */}
             <div className="dessert-banner-card relative overflow-hidden rounded-3xl border-3 border-[#E59856]/85 bg-gradient-to-r from-[#FEF3C7]/94 via-[#FFFBF4]/95 to-[#FDEBD2]/94 p-4 text-xs backdrop-blur-md">
