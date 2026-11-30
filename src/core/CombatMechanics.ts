@@ -23,6 +23,7 @@ export interface DamageCalculationInput {
   targetRes: number;
   penetration?: PenetrationSpec;
   fragile?: number;
+  artsFragile?: number;
 }
 
 export interface ShieldAbsorbResult {
@@ -109,6 +110,20 @@ export function getMaxFragileFromBuffs(buffs: Pick<BuffInstance, 'effects'>[]): 
 }
 
 /**
+ * Uses the highest active arts-only fragile bonus on target buffs (e.g. 0.10 = +10% arts damage taken).
+ */
+export function getMaxArtsFragileFromBuffs(buffs: Pick<BuffInstance, 'effects'>[]): number {
+  let best = 0;
+  for (const b of buffs) {
+    const val = b.effects.artsFragile;
+    if (val !== undefined && val > best) {
+      best = val;
+    }
+  }
+  return best;
+}
+
+/**
  * Calculates final damage after armor/RES penetration, 5% floor, and fragile multiplier.
  * True damage ignores def, res, and 5% floor calculations, but is amplified by fragile.
  */
@@ -135,7 +150,8 @@ export function calculateMitigatedDamage(input: DamageCalculationInput): number 
   const effRes = Math.max(0, input.targetRes * (1 - penPct) - penFlat);
   const resFactor = Math.max(0.05, 1 - effRes / 100);
   const raw = Math.max(atk * 0.05, atk * resFactor);
-  return Math.max(1, Math.round(raw * fragileMul));
+  const artsFragileMul = 1 + Math.max(0, input.artsFragile ?? 0);
+  return Math.max(1, Math.round(raw * fragileMul * artsFragileMul));
 }
 
 /**

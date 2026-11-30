@@ -323,7 +323,13 @@ export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthSt
   const selection = equipSkills(op, growth, growth.equippedSkillIndices) ?? createDefaultOperatorGrowth(op);
   return {
     operatorId: op.id,
-    overrides: { level: growth.level, elite: growth.elite, unlockedSkillSlots: slots },
+    overrides: {
+      level: growth.level,
+      elite: growth.elite,
+      unlockedSkillSlots: slots,
+      moduleLevel: growth.moduleLevel,
+      moduleId: growth.moduleId,
+    },
     modifiers: buildGrowthModifiers(op, growth),
     equippedSkills: selection.equippedSkillIndices
       .map((index) => resolveOperatorSkill(op, growth, index))

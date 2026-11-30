@@ -136,9 +136,17 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'tal-croissant-pastry-armor',
         name: '酥皮护甲',
-        description: '精1解锁：多层黄油起酥守护身形，生命上限 +8%，物理防御 +8%。',
+        description:
+          '精1解锁：物理防御 +5%；处于阻挡状态时物理防御额外 +18%、攻击速度 +15；每名新敌人进入自身阻挡位时获得 1 点费用（单次部署最多触发 4 次）。',
         unlockElite: 1,
-        effects: { maxHpPct: 0.08, defPct: 0.08 },
+        effects: { defPct: 0.05 },
+        mechanic: {
+          kind: 'croissant-guard-cost',
+          blockDefPct: 0.18,
+          blockAspdBonus: 15,
+          blockCostGain: 1,
+          blockCostMaxPerDeploy: 4,
+        },
       },
     ],
     deployType: 'ground',
@@ -307,9 +315,17 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'tal-souffle-warm-icing',
         name: '温热糖衣',
-        description: '精1解锁：现烤舒芙蕾的甜暖香气加速照料节奏，基础治疗力 +8%，攻击速度 +6。',
+        description:
+          '精1解锁：基础治疗力 +5%；治疗当前生命值低于 60% 的友军时，本次治疗量 +25%，并附加持续 4 秒、相当于本次治疗量 20% 的「温热糖衣」护盾（不累加，仅取高刷新）。',
         unlockElite: 1,
-        effects: { atkPct: 0.08, aspdBonus: 6 },
+        effects: { atkPct: 0.05 },
+        mechanic: {
+          kind: 'strawberry-low-hp-shield',
+          healThresholdPct: 0.6,
+          healBonusPct: 0.25,
+          healShieldRatio: 0.2,
+          healShieldDuration: 4,
+        },
       },
     ],
     deployType: 'high',
@@ -468,9 +484,17 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'tal-macaron-citrus-snap',
         name: '酸爽连携',
-        description: '精1解锁：柠檬果签狙击节奏更为利落，攻击力 +7%，攻击速度 +10。',
+        description:
+          '精1解锁：攻击力 +5%；连续命中同一目标时每层攻击速度 +8（最多 4 层，空中目标每次叠 2 层）；切换目标时层数减半。',
         unlockElite: 1,
-        effects: { atkPct: 0.07, aspdBonus: 10 },
+        effects: { atkPct: 0.05 },
+        mechanic: {
+          kind: 'macaron-focus-stacks',
+          aspdPerStack: 8,
+          maxStacks: 4,
+          airStackGain: 2,
+          minRetainedStacks: 0,
+        },
       },
     ],
     deployType: 'high',
@@ -632,9 +656,19 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'tal-pudding-caramel-wall',
         name: '焦糖厚壁',
-        description: '精1解锁：焦糖烘烤酥壳全面加固，生命上限 +10%，物理防御 +12%，法术抗性 +5。',
+        description:
+          '精1解锁：生命上限 +6%，物理防御 +6%；每累计受到 4 次攻击，立即为自身所有未激活技能回复 1 点技力，并获得 1 层持续 8 秒的「焦糖硬壳」（物防 +4%、法抗 +2，最多 5 层）。',
         unlockElite: 1,
-        effects: { maxHpPct: 0.1, defPct: 0.12, resFlat: 5 },
+        effects: { maxHpPct: 0.06, defPct: 0.06 },
+        mechanic: {
+          kind: 'pudding-hit-shell',
+          hitsPerTrigger: 4,
+          spGainPerTrigger: 1,
+          defPctPerStack: 0.04,
+          resFlatPerStack: 2,
+          maxStacks: 5,
+          stackDuration: 8,
+        },
       },
     ],
     deployType: 'ground',
@@ -789,9 +823,17 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'tal-blueberry-dark-cocoa',
         name: '黑巧秘萃',
-        description: '精1解锁：浓醇魔导结晶熔化敌方抗性，无视目标 10 点法抗，自身法抗 +5。',
+        description:
+          '精1解锁：自身法抗 +5；攻击同时命中至少 2 名敌人时，本次攻击无视目标 12 点法抗，并附加 3 秒「可可余韵」（受到法术伤害 +10%，不叠加）。',
         unlockElite: 1,
-        effects: { resPenFlat: 10, resFlat: 5 },
+        effects: { resFlat: 5 },
+        mechanic: {
+          kind: 'blueberry-splash-pen',
+          minTargets: 2,
+          extraResPenFlat: 12,
+          artsFragile: 0.1,
+          artsFragileDuration: 3,
+        },
       },
     ],
     deployType: 'high',
@@ -950,9 +992,15 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'tal-mint-frost-domain',
         name: '薄荷霜域',
-        description: '精1解锁：微寒薄荷晶雾沁润周身，攻击力 +8%，攻击速度 +8。',
+        description:
+          '精1解锁：攻击力 +5%；攻击处于减速/束缚/位移中或曾被自身反隐的敌人时，自身攻速 +15，且攻击范围内该类敌人受到全伤害 +12%（与脆弱同乘区，取最高值不叠加）。',
         unlockElite: 1,
-        effects: { atkPct: 0.08, aspdBonus: 8 },
+        effects: { atkPct: 0.05 },
+        mechanic: {
+          kind: 'mint-control-aura',
+          selfAspdBonus: 15,
+          auraFragile: 0.12,
+        },
       },
     ],
     deployType: 'high',

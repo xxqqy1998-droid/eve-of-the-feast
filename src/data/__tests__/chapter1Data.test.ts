@@ -339,7 +339,7 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
       expect(battle.activateSkill(cayenne.instanceId)).toBe(true);
       advance(battle, 0.7);
       const sardine = battle.getSnapshot().enemies.find((enemy) => enemy.def.id === 'enemy-can-sardine')!;
-      expect(sardine.buffs).toHaveLength(0);
+      expect(sardine.buffs.every((b) => b.id === 'buff-talent-cayenne-burn')).toBe(true);
       return sardine.hp;
     });
     expect(sardineHealth[0]).toBeLessThan(sardineHealth[1]);

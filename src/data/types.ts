@@ -140,15 +140,22 @@ export interface BuffEffect {
   aspdBonus?: number;
   /** Optional flat or percentage stat bonuses forwarded to StatPipeline */
   atkFlat?: number;
+  atkPct?: number;
   defFlat?: number;
+  defPct?: number;
+  resFlat?: number;
   maxHpFlat?: number;
   blockCountBonus?: number;
   /** Damage over time per second (applied every 0.5s) */
   dotPerSec?: number;
+  /** Damage type used when applying dotPerSec (defaults to 'arts') */
+  dotDamageType?: Exclude<DamageType, 'heal'>;
   /** Heal over time per second (applied every 0.5s) */
   hotPerSec?: number;
   /** Fragile bonus multiplier (0.25 = target takes +25% damage from physical, arts, and true attacks) */
   fragile?: number;
+  /** Arts-only fragile bonus multiplier (0.10 = target takes +10% arts damage) */
+  artsFragile?: number;
   /** Independent white shield capacity granted while buff is active */
   shieldAmount?: number;
   /** Flat DEF ignored by attacker [0..inf) */
@@ -337,12 +344,72 @@ export interface TalentEffects {
   resPenFlat?: number;
 }
 
+export type TalentMechanicKind =
+  | 'croissant-guard-cost'
+  | 'strawberry-low-hp-shield'
+  | 'macaron-focus-stacks'
+  | 'pudding-hit-shell'
+  | 'blueberry-splash-pen'
+  | 'mint-control-aura'
+  | 'sera-terrain-collision'
+  | 'sera-ledger-retreat'
+  | 'cayenne-melee-burn'
+  | 'cayenne-heat-stacks';
+
+export interface TalentMechanicSpec {
+  kind: TalentMechanicKind;
+  blockDefPct?: number;
+  blockAspdBonus?: number;
+  blockCostGain?: number;
+  blockCostMaxPerDeploy?: number;
+  healThresholdPct?: number;
+  healBonusPct?: number;
+  healShieldRatio?: number;
+  healShieldDuration?: number;
+  aspdPerStack?: number;
+  maxStacks?: number;
+  airStackGain?: number;
+  minRetainedStacks?: number;
+  hitsPerTrigger?: number;
+  spGainPerTrigger?: number;
+  defPctPerStack?: number;
+  resFlatPerStack?: number;
+  stackDuration?: number;
+  minTargets?: number;
+  extraResPenFlat?: number;
+  artsFragile?: number;
+  artsFragileDuration?: number;
+  triggerOnSlowOrBind?: boolean;
+  selfAspdBonus?: number;
+  auraFragile?: number;
+  highTileAtkPct?: number;
+  groundTileDefPct?: number;
+  collisionAtkRatio?: number;
+  collisionSpGain?: number;
+  collisionSpCooldown?: number;
+  maxLedgerStacks?: number;
+  costRefundPerStack?: number;
+  redeployPctPerStack?: number;
+  burnAtkRatio?: number;
+  burnDuration?: number;
+  meleeBurnMultiplier?: number;
+  burnTrueDamage?: boolean;
+  meleeDefPenPct?: number;
+  meleeResPenFlat?: number;
+  initHeatStacks?: number;
+  atkPctPerStack?: number;
+  decayDelay?: number;
+  decayInterval?: number;
+  whiteHotThreshold?: number;
+}
+
 export interface TalentDef {
   id: string;
   name: string;
   description: string;
   unlockElite: 0 | 1 | 2;
   effects?: TalentEffects;
+  mechanic?: TalentMechanicSpec;
 }
 
 export interface OperatorDef {

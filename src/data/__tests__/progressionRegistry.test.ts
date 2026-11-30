@@ -224,7 +224,7 @@ describe('operator progression', () => {
       equippedSkillIndices: [1, 0],
     };
     const member = buildBattleSquadMember(croissant, growth);
-    expect(member.overrides).toEqual({ elite: 2, level: 10, unlockedSkillSlots: 2 });
+    expect(member.overrides).toMatchObject({ elite: 2, level: 10, unlockedSkillSlots: 2, moduleLevel: 2 });
     expect(member.equippedSkills?.map(({ id }) => id)).toEqual(croissant.skills.map(({ id }) => id).reverse());
     expect(member.equippedSkills?.[0].maxSp).toBeLessThan(croissant.skills[1].maxSp);
     expect(member.equippedSkills?.[1]).toEqual(croissant.skills[0]);
