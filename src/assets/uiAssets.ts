@@ -54,6 +54,7 @@ import matTrustGift from './ui/materials/trust-gift.webp';
 import matTrustGiftDeluxe from './ui/materials/trust-gift-deluxe.webp';
 import gachaPosterSera from './ui/gacha/gacha_poster_sera.webp';
 import gachaPosterCayenne from './ui/gacha/gacha_poster_cayenne.webp';
+import gachaPosterMerlot from './ui/gacha/gacha_poster_merlot.webp';
 import gachaBgStarter from './ui/gacha/gacha_bg_starter.webp';
 import gachaBgStandard from './ui/gacha/gacha_bg_standard.webp';
 import gachaBoxR1 from './ui/gacha/box_r1.webp';
@@ -129,6 +130,7 @@ export function getMaterialIconUrl(materialId: string): string | undefined {
 export const UI_GACHA_ART = {
   posterSera: gachaPosterSera,
   posterCayenne: gachaPosterCayenne,
+  posterMerlot: gachaPosterMerlot,
   bgStarter: gachaBgStarter,
   bgStandard: gachaBgStandard,
   boxR1: gachaBoxR1,
@@ -140,6 +142,7 @@ export function getGachaBannerArt(bannerId: string, customPoster?: string): stri
   if (customPoster) return customPoster;
   if (bannerId === 'banner-sera-up') return UI_GACHA_ART.posterSera;
   if (bannerId === 'banner-cayenne-up') return UI_GACHA_ART.posterCayenne;
+  if (bannerId === 'banner-merlot-up') return UI_GACHA_ART.posterMerlot;
   if (bannerId === 'banner-starter') return UI_GACHA_ART.bgStarter;
   return UI_GACHA_ART.bgStandard;
 }

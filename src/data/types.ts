@@ -892,6 +892,7 @@ export interface SideStoryDef {
   subtitle: string;
   description: string;
   operatorId?: string;
+  coverUrl?: string;
   accentColor: string;
   unlockCondition: SideStoryUnlockCondition;
   stages: StageDef[];

@@ -297,6 +297,7 @@ export const DELIVERED_RIG_IDS = [
   ...Object.keys(STARTER_OPERATOR_PROFILES).map((role) => 'basic-' + role),
   'sera',
   'cayenne',
+  'merlot',
 ];
 
 const DELIVERED_SKILL_LINES = {

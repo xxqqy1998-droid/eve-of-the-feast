@@ -1,3 +1,4 @@
+import merlotStoryCoverUrl from '../assets/characters/merlot/story_cover.webp';
 import type { EnemyRoute, SideStoryDef, StageDef, TheaterScriptDef, TileType } from './types';
 
 export const MERLOT_SIDE_STORY_ID = 'side-story-merlot';
@@ -222,6 +223,7 @@ export const MERLOT_SIDE_STORY: SideStoryDef = {
   description:
     '从发酵湿地圣酵母老修道院的潮湿石阶，到糖霜边境飘着麦香的甜品屋后门——跟随微醺修女梅洛的三幕回忆，见证她怀里那壶百年母菌如何保住最后一点手工温度。',
   operatorId: 'op-merlot',
+  coverUrl: merlotStoryCoverUrl,
   accentColor: '#9333EA',
   unlockCondition: { kind: 'always' },
   stages: MERLOT_SIDE_STORY_STAGES,
