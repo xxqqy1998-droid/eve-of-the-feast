@@ -17,6 +17,7 @@ export type StatKey =
 export type ModifierSourceKind =
   | 'rental'
   | 'talent'
+  | 'module'
   | 'aura'
   | 'skill'
   | 'buff'
@@ -257,6 +258,7 @@ export function computeEnemyStats(
 export const SOURCE_KIND_LABELS: Record<ModifierSourceKind, string> = {
   rental: '出击覆写',
   talent: '干员天赋',
+  module: '干员模组',
   aura: '编队光环',
   skill: '技能激活',
   buff: '状态效果',

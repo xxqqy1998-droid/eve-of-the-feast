@@ -86,3 +86,59 @@
   1. **10 部件拆件标准图集**：`head`、`hairBack`、`hat`、`torso`、`armFront`、`armBack`、`legFront`、`legBack`、`weapon`、`shield`（单张生图即可切分并挂载到标准 12 骨树上）。
   2. **2×2 整头表情差分标准图**：`happy`、`focus`、`hurt`、`blink`，按 `head` 轮廓像素级对齐，配合动作节点（出招/受击/撤退）自动联动切换，彻底避免代码遮罩错位。
   3. **动作继承与差分补丁**：统一复用职业标准动作库，角色个性仅通过 `extends + overrides + params` 小补丁调整即可产出显著手感差异。
+
+---
+
+## 7. 干员模组系统（Operator Module System · Stage 25 已落地）
+
+> 设计目标：把原先「每阶攻防各 +2.5%」的空壳模组，升级为**契合作战机制、且与天赋/技能形成明确呼应**的构筑层。参考《明日方舟》模组的「数值阶梯 + 机制强化」双层结构，不引入随机词条。
+
+### 7.1 三层结构
+
+| 层级 | 数据字段 | 作用 | 示例（CRS-X 焦糖起酥底板 · 可颂） |
+| --- | --- | --- | --- |
+| 数值阶梯 | `ModuleStatDelta` | 三阶递进的平坦数值，随 Stage 1→3 累加 | Stage1 `cost −1 / def +30 / hp +80`；Stage2 `def +40 / hp +120 / aspd +5`；Stage3 `def +20 / block +1` |
+| 天赋呼应 | `ModuleTalentBoost` | 叠加到该干员既有天赋的效果之上，让模组「顺着」天赋长 | Stage3 天赋「酥皮护甲」`defPct +6%`（8% → 14%） |
+| 技能改写 | `ModuleSkillTweak` | 直接改写技能参数，形成玩法层面的质变 | Stage3「黄油旋风护盾」护盾 `420 → 540`、持续 `7 → 8 秒` |
+
+- 每个模组的 `resonance` 字段显式声明呼应对象（天赋 + 技能），UI 直接展示，避免「数值堆叠但玩家感知不到」。
+- Stage 3 必须同时提供**数值**与**天赋呼应**（由单元测试强约束），保证最后一阶一定有机制层面的收益。
+
+### 7.2 分支（Branch）机制
+
+- 中坚干员各 1 条分支；**精英干员各 2 条分支**，代表同一名干员的两种流派：
+  - 汐盐：`SER-X 盐海配重锤`（推拉强化，全部 3 个推拉技能力度 +1） / `SER-Y 船坞清账尺`（出勤经济，费用 −2、再部署 −8%，回潮垫铲存储 +1 且 SP −1）。
+  - 绯椒：`CYN-X 龙息导流槽`（穿透爆发，熔芯炙刃无视防御 +15%、倍率 +0.1） / `CYN-Y 试菜长筷`（多目标速攻，炽焰环切目标 +1、持续 +2s）。
+- **模组等级（`moduleLevel`）在分支间共享**：等级是材料投资，分支是流派选择，切换分支不会让已投入材料作废。
+- 切换前提：精英 2 且 `moduleLevel ≥ 1`；切换本身不消耗材料，事务为 `performModuleEquip`。
+
+### 7.3 生效链路
+
+1. **属性**：`collectModuleStatModifiers(operator, growth)` → `StatPipeline` 的 `sourceKind: 'module'` 来源，面板可按「模组「xxx」」溯源；`buildGrowthModifiers` 对有专属模组的干员用模组数据**替换**旧的通用 2.5%/阶加成（无模组的干员保留兜底，避免回归）。
+2. **技能**：`buildBattleSquadMember` 中先按专精 `scaleSkill` 缩放，再 `applyModuleToSkills` 叠加模组改写——顺序不可颠倒，否则模组增量会被专精倍率放大或覆盖。
+3. **特殊效果字段映射**：
+   - 护盾型技能走 `effects.selfBuff.effects.shieldAmount`（如可颂 420、布丁 550），因此新增 `selfBuffShieldDelta`；`durationDelta` 会同步延长 `selfBuff.duration`，否则「持续 +1 秒」只延长技能激活态、护盾仍会提前消失。
+   - 推拉力度 `displacementForceDelta` 同时作用于 `onHitDisplacement` 与 `activationDisplacement`。
+   - 命中附加状态 `onHitBuff` 与既有 Buff 合并时取**最长持续、最低移速、最高脆弱**，不叠出双层减速。
+   - 溅射半径映射到 `SkillEffects.aoeSplashRadius`（注意不是 `splashRadius`）。
+4. **天赋呼应的边界**：只支持能被 `StatPipeline` 表达的字段（`maxHpPct` / `atkPct` / `defPct` / `resFlat` / `aspdBonus` / `blockCountFlat` / `costFlat` / `redeployTimePct`）。`defPenPct` / `resPenFlat` 是天赋专属、由 `BattleEngine` 直接读取的属性，写进 `ModuleTalentBoost.effects` 不会生效——这类强化必须改用 `skillTweaks` 表达（已在类型注释中固化）。
+
+### 7.4 存档
+
+- `OperatorGrowthState` 新增可选字段 `moduleId`（缺省 = 第一条分支），`saveVersion` 6 → 7。
+- 迁移逻辑：清除无法解析的 `moduleId`，让干员回落到默认分支，避免改名/删模组后引用悬空。
+
+### 7.5 已实装清单（10 个模组 / 8 名干员）
+
+| 编号 | 干员 | 名称 | 呼应 |
+| --- | --- | --- | --- |
+| CRS-X | 泡芙·可颂 | 焦糖起酥底板 | 天赋「酥皮护甲」· 技能「黄油旋风护盾」 |
+| SFL-X | 莓果·舒芙蕾 | 裱花稳压阀 | 天赋「温热糖衣」· 技能「双倍鲜奶油」「浓霜急救」 |
+| MCR-X | 柠檬·马卡龙 | 酸粉校准镜 | 天赋「酸爽连携」· 技能「连珠跳跳糖」「双签齐射」 |
+| PDG-X | 布丁·千层盾 | 千层压膜架 | 天赋「焦糖厚壁」· 技能「焦糖铁壁」「千层糖衣盾」 |
+| BLB-X | 蓝莓·黑巧塔 | 可可固形釜 | 天赋「黑巧秘萃」· 技能「爆浆蓝莓雨」「凝缩黑巧」 |
+| MNT-X | 薄荷·圣代 | 霜雾循环泵 | 天赋「薄荷霜域」· 技能「极地薄荷冻」「薄荷飓风牵引」 |
+| SER-X | 汐盐·焦浪 | 盐海配重锤 | 天赋「盐海压舱」· 全部推拉技能 |
+| SER-Y | 汐盐·焦浪 | 船坞清账尺 | 天赋「债务重算」· 技能「回潮垫铲」 |
+| CYN-X | 绯椒·炙刃 | 龙息导流槽 | 天赋「龙裔余火」· 技能「熔芯炙刃」 |
+| CYN-Y | 绯椒·炙刃 | 试菜长筷 | 天赋「白炽试菜」· 技能「炽焰环切」 |

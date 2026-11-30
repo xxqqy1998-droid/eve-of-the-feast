@@ -19,6 +19,12 @@ import { computeOperatorStats } from '../core/StatPipeline';
 import { SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
 import {
+  describeModuleStage,
+  getModulesForOperator,
+  isSkillModuleEnhanced,
+  resolveSelectedModule,
+} from '../data/operatorModules';
+import {
   buildGrowthModifiers,
   getLevelCap,
   getMasteryMaterialCost,
@@ -29,6 +35,7 @@ import {
   levelUpOperator,
   MAX_TRUST,
   performLevelUp,
+  performModuleEquip,
   performModuleUpgrade,
   performPromote,
   performSkillMastery,
@@ -36,7 +43,6 @@ import {
   performTrustGift,
   promoteOperator,
   scaleSkill,
-  upgradeModule,
 } from '../data/progression';
 import type { GameSaveData } from '../data/saveStore';
 import type { OperatorDef, OperatorGrowthState } from '../data/types';
@@ -671,6 +677,15 @@ export function OperatorModuleModal(props: BaseGrowthModalProps) {
   return <OperatorModuleModalContent {...props} />;
 }
 
+const MODULE_STAT_ROWS = [
+  { key: 'atk', label: '攻击力' },
+  { key: 'def', label: '防御力' },
+  { key: 'maxHp', label: '生命上限' },
+  { key: 'aspd', label: '攻击速度' },
+  { key: 'blockCount', label: '阻挡数' },
+  { key: 'cost', label: '部署费用' },
+] as const;
+
 function OperatorModuleModalContent({
   onClose,
   operator,
@@ -682,6 +697,11 @@ function OperatorModuleModalContent({
   const [notice, setNotice] = useState<string | null>(null);
 
   const isE2 = growth.elite === 2;
+  const branches = useMemo(() => getModulesForOperator(operator.id), [operator.id]);
+  const module = useMemo(() => resolveSelectedModule(operator.id, growth), [operator.id, growth]);
+  const isActive = growth.moduleLevel >= 1;
+  const canSwitchBranch = branches.length > 1 && isActive && isE2;
+
   const modCost = getModuleMaterialCost(growth.moduleLevel);
   const [modMatId, modNeed] = Object.entries(modCost)[0];
   const modHave = saveData.materialInventory[modMatId] ?? 0;
@@ -692,11 +712,24 @@ function OperatorModuleModalContent({
     () => computeOperatorStats(operator, buildGrowthModifiers(operator, growth)),
     [operator, growth],
   );
-  const nextGrowth = upgradeModule(growth);
+  const previewGrowth = useMemo<OperatorGrowthState | null>(
+    () =>
+      growth.moduleLevel >= 3
+        ? null
+        : { ...growth, moduleLevel: growth.moduleLevel + 1, moduleId: module?.id ?? growth.moduleId },
+    [growth, module],
+  );
   const nextStats = useMemo(
     () =>
-      nextGrowth ? computeOperatorStats(operator, buildGrowthModifiers(operator, nextGrowth)) : null,
-    [operator, nextGrowth],
+      previewGrowth ? computeOperatorStats(operator, buildGrowthModifiers(operator, previewGrowth)) : null,
+    [operator, previewGrowth],
+  );
+  const changedStatRows = useMemo(
+    () =>
+      nextStats
+        ? MODULE_STAT_ROWS.filter((row) => currentStats[row.key].final !== nextStats[row.key].final)
+        : [],
+    [currentStats, nextStats],
   );
 
   const handleUpgrade = () => {
@@ -711,17 +744,33 @@ function OperatorModuleModalContent({
     setNotice(nextLv === 1 ? `${operator.name} 专属模组已成功激活！` : `模组已强化至 Stage ${nextLv}！`);
   };
 
+  const handleSwitch = (moduleId: string) => {
+    soundManager.playUiClick();
+    const res = performModuleEquip(saveData, operator, moduleId);
+    if (!res.ok) {
+      setNotice(res.reason);
+      return;
+    }
+    onApplySave(res.nextSave);
+    const nextName = branches.find((entry) => entry.id === moduleId)?.name ?? moduleId;
+    setNotice(`已切换模组分支：${nextName}（强化 Stage ${growth.moduleLevel} 保留）`);
+  };
+
   return (
-    <ModalShell label={`${operator.name} 专属模组`} onClose={onClose} maxWidth="max-w-lg">
+    <ModalShell label={`${operator.name} 专属模组`} onClose={onClose} maxWidth="max-w-2xl">
       <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#F5F3FF] via-[#FFF7EA] to-[#F5F3FF] px-5 py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#A78BFA] bg-[#EDE9FE] text-[#5B21B6]">
             <Wrench className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-black text-[#4A3728]">{operator.name} · 专属厨具模组</h2>
+            <h2 className="text-base font-black text-[#4A3728]">
+              {operator.name} · {module ? `模组「${module.name}」` : '专属厨具模组'}
+            </h2>
             <p className="text-[11px] font-bold text-[#6D28D9]">
-              Stage {growth.moduleLevel} / 3 · 每阶提升攻击 +2.5% 与防御 +2.5%
+              {module
+                ? `${module.code} · ${module.branch} · 强化 Stage ${growth.moduleLevel} / 3`
+                : `强化 Stage ${growth.moduleLevel} / 3 · 每阶攻击 +2.5% 与防御 +2.5%`}
             </p>
           </div>
         </div>
@@ -737,90 +786,198 @@ function OperatorModuleModalContent({
         </button>
       </div>
 
-      <div className="space-y-4 p-5">
+      <div className="max-h-[68vh] space-y-4 overflow-y-auto p-5">
         {notice && (
           <div className="rounded-2xl border border-[#C4B5FD] bg-[#F5F3FF] px-3.5 py-2 text-xs font-black text-[#5B21B6]">
             {notice}
           </div>
         )}
 
-        {/* Reserved Module Artwork Showcase Frame */}
-        <div className="relative flex items-center gap-4 overflow-hidden rounded-3xl border-2 border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/70 p-4">
-          <div className="relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/90 shadow-inner">
-            <img
-              src={
-                growth.moduleLevel >= 1
-                  ? UI_MATERIAL_ICONS['module-block-refined']
-                  : UI_MATERIAL_ICONS['module-block']
-              }
-              alt="模组展示位"
-              className={`h-14 w-14 object-contain ${!isE2 ? 'opacity-45 grayscale' : ''}`}
-              draggable={false}
-            />
-            <span className="mt-1 rounded bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
-              模组原画预留位
-            </span>
+        {!isE2 && (
+          <div className="flex items-center gap-2 rounded-2xl border border-[#E6CDB2] bg-[#FFFDF9] px-3.5 py-2 text-[11px] font-bold text-[#8C6D56]">
+            <Lock className="h-3.5 w-3.5" />
+            需先将干员晋升至精英二阶，才能开启专属模组工程。
           </div>
+        )}
 
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
-                {growth.moduleLevel === 0 ? '未激活' : `STAGE ${growth.moduleLevel}`}
-              </span>
-              {!isE2 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
-                  <Lock className="h-3 w-3" /> 需精英 2 解锁
+        {module && (
+          <>
+            {/* 分支选择：精英干员的双模组可自由切换（等级保留） */}
+            {branches.length > 1 && (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-black tracking-wide text-[#8C6D56]">模组分支</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {branches.map((branch) => {
+                    const selected = branch.id === module.id;
+                    return (
+                      <button
+                        key={branch.id}
+                        type="button"
+                        disabled={!canSwitchBranch || selected}
+                        onClick={() => handleSwitch(branch.id)}
+                        className={`cursor-pointer rounded-2xl border-2 px-3 py-2 text-left transition ${
+                          selected
+                            ? 'border-[#8B5CF6] bg-[#F5F3FF]'
+                            : 'border-[#EEDCC5] bg-[#FFFDF9] hover:border-[#C4B5FD]'
+                        } ${!canSwitchBranch && !selected ? 'cursor-not-allowed opacity-55' : ''}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-black text-[#6D28D9]">{branch.code}</span>
+                          {selected && (
+                            <span className="rounded-full bg-[#5B21B6] px-1.5 py-0.2 text-[9px] font-black text-white">
+                              已装备
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-xs font-black text-[#4A3728]">{branch.name}</div>
+                        <div className="text-[10px] font-semibold text-[#8C6D56]">{branch.branch}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {branches.length > 1 && isE2 && !isActive && (
+                  <p className="text-[10px] font-bold text-[#B07B3A]">激活 Stage 1 后即可在两条分支间自由切换。</p>
+                )}
+              </div>
+            )}
+
+            {/* 模组主卡 */}
+            <div className="relative flex items-center gap-4 overflow-hidden rounded-3xl border-2 border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/70 p-4">
+              <div className="relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/90 shadow-inner">
+                <img
+                  src={isActive ? UI_MATERIAL_ICONS['module-block-refined'] : UI_MATERIAL_ICONS['module-block']}
+                  alt="模组展示位"
+                  className={`h-14 w-14 object-contain ${!isE2 ? 'opacity-45 grayscale' : ''}`}
+                  draggable={false}
+                />
+                <span className="mt-1 rounded bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                  {module.code}
                 </span>
-              )}
-            </div>
-            <div className="text-sm font-black text-[#4A3728]">
-              {operator.codename} 特制风味增幅核心
-            </div>
-            <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
-              {isE2
-                ? growth.moduleLevel >= 3
-                  ? '该干员的专属风味模组已强化至最高 Stage 3，攻防增幅全面生效。'
-                  : '消耗模组工程方块开启或精炼升级，全面稳固该干员的招牌作战攻防性能。'
-                : '需先将干员晋升至精英二阶，方可开启专属风味模组工程。'}
-            </p>
-          </div>
-        </div>
+              </div>
 
-        {/* Tier Steps */}
-        <div className="grid grid-cols-3 gap-2">
-          {([1, 2, 3] as const).map((tier) => {
-            const active = growth.moduleLevel >= tier;
-            const bonus = (tier * 2.5).toFixed(1);
-            return (
-              <div
-                key={tier}
-                className={`rounded-2xl border-2 px-3 py-2 text-center ${
-                  active
-                    ? 'border-[#8B5CF6] bg-[#F5F3FF] text-[#5B21B6]'
-                    : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#8C6D56]'
-                }`}
-              >
-                <div className="text-[10px] font-black">STAGE {tier}</div>
-                <div className="mt-0.5 text-[11px] font-extrabold">攻/防 +{bonus}%</div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
+                    {growth.moduleLevel === 0 ? '未激活' : `STAGE ${growth.moduleLevel}`}
+                  </span>
+                  <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                    {module.branch}
+                  </span>
+                </div>
+                <div className="text-sm font-black text-[#4A3728]">{module.name}</div>
+                <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">{module.summary}</p>
+                <p className="text-[10px] font-bold text-[#6D28D9]">呼应：{module.resonance}</p>
               </div>
-            );
-          })}
-        </div>
+            </div>
 
-        {nextStats && (
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-2xl border border-[#C4B5FD] bg-[#FFFDF9] px-3 py-2">
-              <div className="text-[10px] font-bold text-[#8C6D56]">攻击力变化</div>
-              <div className="tabular-nums text-xs font-black text-[#5C3D2E]">
-                {currentStats.atk.final} → <span className="text-[#059669]">{nextStats.atk.final}</span>
-              </div>
+            {/* 三阶阶梯 */}
+            <div className="space-y-2">
+              {module.stages.map((stage) => {
+                const unlocked = growth.moduleLevel >= stage.level;
+                const isNext = growth.moduleLevel + 1 === stage.level;
+                const { statLines, effectLines } = describeModuleStage(stage, operator.skills);
+                return (
+                  <div
+                    key={stage.level}
+                    className={`rounded-2xl border-2 px-3.5 py-2.5 ${
+                      unlocked
+                        ? 'border-[#8B5CF6] bg-[#F5F3FF]'
+                        : isNext
+                          ? 'border-dashed border-[#C4B5FD] bg-[#FFFDF9]'
+                          : 'border-[#EEDCC5] bg-[#FFFDF9] opacity-70'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                            unlocked ? 'bg-[#5B21B6] text-white' : 'bg-[#E7E2F5] text-[#6D28D9]'
+                          }`}
+                        >
+                          STAGE {stage.level}
+                        </span>
+                        <span className="text-xs font-black text-[#4A3728]">{stage.title}</span>
+                      </div>
+                      <span className={`text-[10px] font-bold ${unlocked ? 'text-[#059669]' : 'text-[#A1897A]'}`}>
+                        {unlocked ? '已生效' : isNext ? '下一阶' : '未解锁'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#6B4F3B]">{stage.description}</p>
+                    {(statLines.length > 0 || effectLines.length > 0) && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {statLines.map((line) => (
+                          <span
+                            key={line}
+                            className="rounded-lg bg-white/85 px-1.5 py-0.5 text-[10px] font-black text-[#5C3D2E] ring-1 ring-[#EEDCC5]"
+                          >
+                            {line}
+                          </span>
+                        ))}
+                        {effectLines.map((line) => (
+                          <span
+                            key={line}
+                            className="rounded-lg bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold text-[#92400E] ring-1 ring-[#F6D98A]"
+                          >
+                            {line}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-            <div className="rounded-2xl border border-[#C4B5FD] bg-[#FFFDF9] px-3 py-2">
-              <div className="text-[10px] font-bold text-[#8C6D56]">物理防御变化</div>
-              <div className="tabular-nums text-xs font-black text-[#5C3D2E]">
-                {currentStats.def.final} → <span className="text-[#059669]">{nextStats.def.final}</span>
+
+            {/* 被模组强化的技能 */}
+            {isActive && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-black text-[#8C6D56]">技能改写：</span>
+                {operator.skills.map((skill) => {
+                  const enhanced = isSkillModuleEnhanced(module, skill.id, growth.moduleLevel);
+                  return (
+                    <span
+                      key={skill.id}
+                      className={`rounded-lg px-1.5 py-0.5 text-[10px] font-bold ring-1 ${
+                        enhanced
+                          ? 'bg-[#EDE9FE] text-[#5B21B6] ring-[#C4B5FD]'
+                          : 'bg-[#F4EFE8] text-[#A1897A] ring-[#E7DACB]'
+                      }`}
+                    >
+                      {skill.name}
+                      {enhanced ? ' · 已强化' : ''}
+                    </span>
+                  );
+                })}
               </div>
-            </div>
+            )}
+
+            {/* 属性变化：只展示下一阶真正会变的属性，避免一片「—」 */}
+            {nextStats && changedStatRows.length > 0 && (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                {changedStatRows.map((row) => {
+                  const cur = currentStats[row.key].final;
+                  const next = nextStats[row.key].final;
+                  const delta = Math.round((next - cur) * 10) / 10;
+                  return (
+                    <div key={row.key} className="rounded-2xl border border-[#C4B5FD] bg-[#FFFDF9] px-3 py-2">
+                      <div className="text-[10px] font-bold text-[#8C6D56]">{row.label}</div>
+                      <div className="tabular-nums text-xs font-black text-[#5C3D2E]">
+                        {cur} → <span className="text-[#059669]">{next}</span>
+                      </div>
+                      <div className={`text-[10px] font-bold ${delta > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
+                        {delta > 0 ? `+${delta}` : delta}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {!module && (
+          <div className="rounded-3xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-4 text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
+            该干员尚未实装专属模组，当前使用通用模组工程：每阶提升攻击与防御各 2.5%。
           </div>
         )}
 
@@ -885,6 +1042,7 @@ function OperatorModuleModalContent({
     </ModalShell>
   );
 }
+
 
 /* ─────────────────────────── Skill Upgrade & Mastery Preview Modal ─────────────────────────── */
 

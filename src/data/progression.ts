@@ -1,5 +1,12 @@
 import type { StatKey, StatModifier } from '../core/StatPipeline';
 import type { BattleSquadMember } from '../core/types';
+import {
+  applyModuleToSkills,
+  collectModuleStatModifiers,
+  getModulesForOperator,
+  hasOperatorModules,
+  resolveActiveModule,
+} from './operatorModules';
 import type { GameSaveData } from './saveStore';
 import type {
   OperatorDef,
@@ -209,8 +216,16 @@ export function buildGrowthModifiers(op: OperatorDef, growth: OperatorGrowthStat
 
   if (growth.elite === 2) {
     const tier = Math.max(0, Math.min(MAX_UPGRADE_TIER, growth.moduleLevel));
-    add('module', '模组', 'atk', { additivePct: tier * 0.025 });
-    add('module', '模组', 'def', { additivePct: tier * 0.025 });
+    if (hasOperatorModules(op.id)) {
+      // 有专属模组的干员：由模组数据的「数值阶梯 + 天赋呼应」接管属性修正。
+      modifiers.push(...collectModuleStatModifiers(op, growth));
+    } else if (tier > 0) {
+      // 尚无专属模组的干员保留原有通用加成，避免回归。
+      modifiers.push(
+        { id: `growth:${op.id}:module:atk`, sourceKind: 'module', sourceLabel: '模组', stat: 'atk', additivePct: tier * 0.025 },
+        { id: `growth:${op.id}:module:def`, sourceKind: 'module', sourceLabel: '模组', stat: 'def', additivePct: tier * 0.025 },
+      );
+    }
   }
 
   for (const talent of getUnlockedTalents(op, growth.elite)) {
@@ -290,15 +305,18 @@ export function scaleSkill(skill: SkillDef, rank: number, mastery: number): Skil
 export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthState): BattleSquadMember {
   const slots = getUnlockedSkillSlots(growth.elite);
   const selection = equipSkills(op, growth, growth.equippedSkillIndices) ?? createDefaultOperatorGrowth(op);
+  const activeModule = growth.elite === 2 ? resolveActiveModule(op.id, growth) : undefined;
+  const scaledSkills = selection.equippedSkillIndices.map((index) => {
+    const rank = Math.max(1, Math.min(MAX_SKILL_LEVEL, growth.skillLevels[index] ?? 1));
+    const mastery = growth.elite === 2 ? Math.max(0, Math.min(MAX_UPGRADE_TIER, growth.masteries[index] ?? 0)) : 0;
+    return scaleSkill(op.skills[index], rank, mastery);
+  });
   return {
     operatorId: op.id,
     overrides: { level: growth.level, elite: growth.elite, unlockedSkillSlots: slots },
     modifiers: buildGrowthModifiers(op, growth),
-    equippedSkills: selection.equippedSkillIndices.map((index) => {
-      const rank = Math.max(1, Math.min(MAX_SKILL_LEVEL, growth.skillLevels[index] ?? 1));
-      const mastery = growth.elite === 2 ? Math.max(0, Math.min(MAX_UPGRADE_TIER, growth.masteries[index] ?? 0)) : 0;
-      return scaleSkill(op.skills[index], rank, mastery);
-    }),
+    // 模组对技能的改写必须在专精缩放之后叠加，否则会被 scaleSkill 的倍率覆盖。
+    equippedSkills: applyModuleToSkills(scaledSkills, activeModule, growth.moduleLevel),
   };
 }
 
@@ -435,6 +453,44 @@ export function performModuleUpgrade(save: GameSaveData, op: OperatorDef): Growt
   return executeGrowthTransaction(save, op, getModuleMaterialCost(growth.moduleLevel), (g) =>
     upgradeModule(g),
   );
+}
+
+/**
+ * 切换模组分支（仅精英干员的「双分支」模组可切）。
+ * 模组等级（moduleLevel）在分支间共享：等级是投资，分支是流派选择，
+ * 这样切换分支不会让已投入的材料作废。
+ */
+export function equipModule(
+  op: OperatorDef,
+  growth: OperatorGrowthState,
+  moduleId: string | undefined,
+): OperatorGrowthState | null {
+  const modules = getModulesForOperator(op.id);
+  if (modules.length === 0) return null;
+  if (growth.elite !== 2) return null;
+  // 需先用材料解锁过模组才有「切换」的概念。
+  if (growth.moduleLevel < 1) return null;
+  const target = moduleId ? modules.find((entry) => entry.id === moduleId) : modules[0];
+  if (!target) return null;
+  if ((growth.moduleId ?? modules[0].id) === target.id) return null;
+  return { ...growth, moduleId: target.id };
+}
+
+export function performModuleEquip(
+  save: GameSaveData,
+  op: OperatorDef,
+  moduleId: string | undefined,
+): GrowthTransactionResult {
+  if (!save.ownedOperators[op.id]) {
+    return { ok: false, reason: '尚未招募该干员' };
+  }
+  if (getModulesForOperator(op.id).length === 0) {
+    return { ok: false, reason: '该干员尚无模组' };
+  }
+  if (getModulesForOperator(op.id).length < 2) {
+    return { ok: false, reason: '该干员只有一条模组分支' };
+  }
+  return executeGrowthTransaction(save, op, {}, (g) => equipModule(op, g, moduleId));
 }
 
 export function performTrustGift(
