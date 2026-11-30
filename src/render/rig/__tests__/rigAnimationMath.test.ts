@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DessertRigPlayer } from '../DessertRigPlayer';
 import { CROISSANT_RIG_DEF } from '../croissantRigData';
 import { getRegisteredRigIds, getRigDef } from '../rigRegistry';
 import {
@@ -163,6 +164,43 @@ describe('rigAnimationMath', () => {
         const tip = pointFromTorso(weapon, 34.5, -45.7);
         const chin = pointFromTorso(bones.get('head')!, 0, 0);
         expect(tip.y, clipId).toBeGreaterThan(chin.y);
+      }
+    }
+  });
+
+  it('waits for the battle windup to end when elapsed rig time crosses the release marker', () => {
+    const rig = new DessertRigPlayer(getRigDef('basic-supporter'), {});
+    let releaseCount = 0;
+    try {
+      rig.play('skill', { windupDuration: 0.2, onHitFrame: () => { releaseCount += 1; } });
+      rig.update(0.21, true);
+      expect(releaseCount).toBe(0);
+      rig.update(0, false);
+      expect(releaseCount).toBe(1);
+      rig.update(0.02, false);
+      expect(releaseCount).toBe(1);
+    } finally {
+      rig.destroy();
+    }
+  });
+
+  it('gives each delivered rig a registered normal attack and a motion for every skill', () => {
+    const authoredIds = getRegisteredRigIds().filter((id) => id.startsWith('basic-') || id === 'sera' || id === 'cayenne');
+    expect(authoredIds).toHaveLength(10);
+    for (const id of authoredIds) {
+      const rig = getRigDef(id);
+      const motions = Object.values(rig.skillAnimations ?? {});
+      const isElite = id === 'sera' || id === 'cayenne';
+      expect(motions).toHaveLength(isElite ? 3 : 1);
+      const clipIds = motions.flatMap(({ attack, activation }) =>
+        [activation, attack].filter((clipId): clipId is string => clipId !== undefined),
+      );
+      expect(new Set(clipIds).size).toBe(clipIds.length);
+      for (const clipId of ['attack', ...clipIds]) {
+        const clip = rig.clips[clipId];
+        expect(clip.hitPoint, clip.name).toBeGreaterThan(0);
+        expect(clip.hitPoint, clip.name).toBeLessThan(1);
+        expect(clip.tracks.armFront, clip.name).toBeDefined();
       }
     }
   });

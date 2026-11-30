@@ -1,6 +1,8 @@
+import { SERA_COMBAT_MOTION } from './seraCombatMotion';
+import { STARTER_COMBAT_MOTIONS } from './starterCombatMotions';
 import type { AnimationClipDef, Keyframe, RigCharacterDef } from './types';
 
-type CombatMotion = Pick<RigCharacterDef, 'clips' | 'skillAnimations' | 'skillFx'>;
+type CombatMotion = Pick<RigCharacterDef, 'clips' | 'skillAnimations' | 'skillFx' | 'projectileStyle' | 'projectileMuzzle'>;
 
 function rotation(...keys: readonly [time: number, rotation: number][]): Keyframe[] {
   return keys.map(([time, rotation]) => ({ time, rotation }));
@@ -154,6 +156,8 @@ const ringOfFire: AnimationClipDef = {
 };
 
 export const DELIVERED_COMBAT_MOTIONS: Partial<Record<string, CombatMotion>> = {
+  ...STARTER_COMBAT_MOTIONS,
+  sera: SERA_COMBAT_MOTION,
   'basic-defender': {
     clips: { idle: oatIdle, attack: oatAttack, skill: oatBrace },
     skillAnimations: { 'sk-basic-defender': { activation: 'skill' } },

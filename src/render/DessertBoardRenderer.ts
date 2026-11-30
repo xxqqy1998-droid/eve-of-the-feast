@@ -83,7 +83,7 @@ export class DessertBoardRenderer {
   private previewRigs = new Map<string, DessertRigPlayer>();
   private prevOpTimers = new Map<
     string,
-    { attackState: 'idle' | 'windup'; windupRemaining: number; attack: number; hit: number }
+    { attackState: 'idle' | 'windup'; windupRemaining: number; attack: number; hit: number; healTargetX?: number }
   >();
   private retreatingRigs: { rig: DessertRigPlayer; done: boolean }[] = [];
   private squadIds: string[];
@@ -96,6 +96,7 @@ export class DessertBoardRenderer {
   private deviceViews = new Map<string, Container>();
   private impactFlashTimers = new Map<string, number>();
   private projectileViews = new Map<string, Graphics>();
+  private projectileMuzzleOffsets = new Map<string, { x: number; y: number }>();
   private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
   private popups: FloatingPopup[] = [];
   private particles: CandyParticle[] = [];
@@ -220,6 +221,7 @@ export class DessertBoardRenderer {
       gfx.destroy();
     }
     this.projectileViews.clear();
+    this.projectileMuzzleOffsets.clear();
 
     if (this.initialized) {
       this.app.destroy(true, { children: true });
@@ -458,8 +460,15 @@ export class DessertBoardRenderer {
         }
         const rig = this.operatorRigs.get(ev.operatorInstanceId);
         const motion = rig?.getSkillAnimation(ev.skillId);
-        if (motion?.activation) {
-          this.pendingSkillMotions.set(ev.operatorInstanceId, motion.activation);
+        if (rig && motion?.activation) {
+          const op = snapshot.operators.find((actor) => actor.instanceId === ev.operatorInstanceId);
+          const skill = op?.skills.find((state) => state.def.id === ev.skillId)?.def;
+          const preserveWindup = op?.attackState === 'windup' && !skill?.resetAttackCooldown;
+          if (motion.activationAtHit && !preserveWindup) {
+            rig.playImmediateSkill(motion.activation, op?.direction === 'LEFT' ? 'left' : 'right');
+          } else {
+            this.pendingSkillMotions.set(ev.operatorInstanceId, motion.activation);
+          }
         } else if (!motion) {
           const clipId = ev.skillId === 'sk-caramel-charge' ? 'skill_charge' : 'skill';
           rig?.play(clipId, { forceRestart: true });
@@ -483,7 +492,6 @@ export class DessertBoardRenderer {
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies);
-    this.syncProjectiles(snapshot.projectiles);
     this.drawDeployPreview(deployPreview);
 
     for (const [id, t] of this.impactFlashTimers.entries()) {
@@ -499,10 +507,16 @@ export class DessertBoardRenderer {
         previewRig.update(dt);
       }
     }
-    for (const [id, rig] of this.operatorRigs) {
+    for (const op of snapshot.operators) {
+      const rig = this.operatorRigs.get(op.instanceId);
+      if (!rig) continue;
       const elapsed = rig.usesAuthoredCombat() ? authoredDt : simDt;
-      rig.update(this.startedSyncedAttacks.has(id) ? 0 : elapsed);
+      rig.update(
+        this.startedSyncedAttacks.has(op.instanceId) ? 0 : elapsed,
+        op.attackState === 'windup',
+      );
     }
+    this.syncProjectiles(snapshot.projectiles);
     for (let i = this.retreatingRigs.length - 1; i >= 0; i--) {
       const item = this.retreatingRigs[i];
       item.rig.update(dt);
@@ -782,6 +796,7 @@ export class DessertBoardRenderer {
   ): void {
     const aliveIds = new Set(operators.map((o) => o.instanceId));
     const enemyMap = new Map(enemies.map((e) => [e.instanceId, e]));
+    const operatorsById = new Map(operators.map((op) => [op.instanceId, op]));
 
     for (const [id, view] of this.operatorViews.entries()) {
       if (!aliveIds.has(id)) {
@@ -817,7 +832,7 @@ export class DessertBoardRenderer {
         this.operatorViews.set(op.instanceId, view);
         this.entityLayer.addChild(view);
       }
-      this.updateOperatorView(view, op, enemyMap, op.instanceId === selectedId);
+      this.updateOperatorView(view, op, enemyMap, operatorsById, op.instanceId === selectedId);
     }
   }
 
@@ -836,6 +851,7 @@ export class DessertBoardRenderer {
       rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');
       body.addChild(rig.view);
       this.operatorRigs.set(op.instanceId, rig);
+      rig.play('deploy', { blendDuration: 0 });
       if (!rig.usesAuthoredCombat()) {
         this.prevOpTimers.set(op.instanceId, {
           attackState: op.attackState,
@@ -953,6 +969,7 @@ export class DessertBoardRenderer {
     view: Container,
     op: OperatorInstance,
     enemyMap: Map<string, EnemyInstance>,
+    operatorsById: Map<string, OperatorInstance>,
     isSelected: boolean,
   ): void {
     const tileType = this.stageDef.tiles[op.gridY][op.gridX];
@@ -980,9 +997,13 @@ export class DessertBoardRenderer {
         op.blockedEnemyIds.length > 0 ? enemyMap.get(op.blockedEnemyIds[0]) : undefined;
       const followsAttackTarget = rig.usesAuthoredCombat() &&
         (op.attackState === 'windup' || rig.isPlayingAttack());
-      const engagedX = followsAttackTarget && op.lastTargetX != null
+      const healTargetX = followsAttackTarget && op.def.damageType === 'heal'
+        ? operatorsById.get(op.windupTargetIds[0])?.gridX ??
+          this.prevOpTimers.get(op.instanceId)?.healTargetX
+        : undefined;
+      const engagedX = healTargetX ?? (followsAttackTarget && op.lastTargetX != null
         ? op.lastTargetX
-        : blockedEnemy?.x ?? (op.attackAnimTimer > 0 ? op.lastTargetX : null);
+        : blockedEnemy?.x ?? (op.attackAnimTimer > 0 ? op.lastTargetX : null));
       if (engagedX != null) {
         if (engagedX < op.gridX - 0.08) {
           visualFacing = 'left';
@@ -1008,7 +1029,8 @@ export class DessertBoardRenderer {
         const attackMotion = op.skills.find((skill) =>
           skill.isActive && rig.getSkillAnimation(skill.def.id)?.attack,
         );
-        const clipId = attackMotion && rig.getSkillAnimation(attackMotion.def.id)?.attack;
+        const clipId = (op.windupSkillId && rig.getSkillAnimation(op.windupSkillId)?.attack)
+          || (attackMotion && rig.getSkillAnimation(attackMotion.def.id)?.attack);
         // A cooldown reset can replace a windup within the same simulation frame.
         const restartedBySkill = clipId && this.skillTriggeredThisFrame.has(op.instanceId) &&
           op.attackState === 'windup' && op.windupRemaining === op.windupDuration;
@@ -1064,6 +1086,7 @@ export class DessertBoardRenderer {
         windupRemaining: op.windupRemaining,
         attack: op.attackAnimTimer,
         hit: op.hitFlashTimer,
+        healTargetX,
       });
 
       // Spawn jelly bounce on root body only briefly on deploy
@@ -1596,6 +1619,27 @@ export class DessertBoardRenderer {
       return;
     }
 
+    if (style === 'fruit_skewer') {
+      gfx.moveTo(-12, 0).lineTo(10, 0).stroke({ color: 0xae6234, width: 1.5 });
+      for (let bead = 0; bead < 3; bead++) {
+        gfx.circle(5 - bead * 4, 0, 2.7).fill({ color: bead === 1 ? 0xffd78c : 0xfb9e87 });
+      }
+      return;
+    }
+    if (style === 'vanilla_mist') {
+      gfx.ellipse(-3, 0, 10, 6).fill({ color: 0xf2d6fb, alpha: 0.46 });
+      gfx.circle(2, 0, 5).fill({ color: 0xecb8f2, alpha: 0.84 });
+      gfx.circle(3, -1, 2.5).fill({ color: 0xfff4d6 });
+      return;
+    }
+    if (style === 'maple_drop') {
+      gfx.moveTo(-11, 0).quadraticCurveTo(0, -6, 4, -3)
+        .quadraticCurveTo(9, 0, 4, 3).quadraticCurveTo(0, 6, -11, 0)
+        .fill({ color: 0xc05622, alpha: 0.88 });
+      gfx.circle(2, -1, 1.8).fill({ color: 0xffdb82 });
+      return;
+    }
+
     if (style === 'cream_puff') {
       // Fluffy strawberry whipped-cream puff
       gfx.circle(0, 0, 8.5).fill({ color: 0xfbcfe8, alpha: 0.35 });
@@ -1668,6 +1712,7 @@ export class DessertBoardRenderer {
         this.fxLayer.removeChild(gfx);
         gfx.destroy();
         this.projectileViews.delete(id);
+        this.projectileMuzzleOffsets.delete(id);
       }
     }
 
@@ -1681,9 +1726,17 @@ export class DessertBoardRenderer {
         this.drawThemedProjectile(gfx, p, projStyle);
         this.fxLayer.addChild(gfx);
         this.projectileViews.set(p.id, gfx);
+        const muzzle = this.operatorRigs.get(p.sourceInstanceId)?.getProjectileMuzzle();
+        if (muzzle) {
+          const point = this.fxLayer.toLocal(muzzle);
+          const start = this.tileToPixel(p.startX, p.startY);
+          this.projectileMuzzleOffsets.set(p.id, { x: point.x - start.x, y: point.y - (start.y - 6) });
+        }
       }
       const pos = this.tileToPixel(p.x, p.y);
-      gfx.position.set(pos.x, pos.y - 6);
+      const offset = this.projectileMuzzleOffsets.get(p.id);
+      const fade = offset ? Math.max(0, 1 - Math.hypot(p.x - p.startX, p.y - p.startY) / 0.75) : 0;
+      gfx.position.set(pos.x + (offset?.x ?? 0) * fade, pos.y - 6 + (offset?.y ?? 0) * fade);
       if (projStyle === 'mint_snowflake' || projStyle === 'cream_puff') {
         gfx.rotation += 0.12;
       } else {
