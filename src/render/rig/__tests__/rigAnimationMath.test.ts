@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DessertRigPlayer } from '../DessertRigPlayer';
 import { CROISSANT_RIG_DEF } from '../croissantRigData';
 import { getRegisteredRigIds, getRigDef } from '../rigRegistry';
 import {
@@ -110,6 +111,98 @@ describe('rigAnimationMath', () => {
     expect(endRoot.alpha).toBe(0);
     expect(endPelvis.y).toBeGreaterThan(pelvisBone.restY);
     expect(endPelvis.scaleX).toBeGreaterThan(0.95);
+  });
+
+  it('keeps Cayenne’s shoulders, elbow and grip registered throughout every clip', () => {
+    const def = getRigDef('cayenne');
+    const armChain = [
+      ['pocketArm', 'torso'],
+      ['armFront', 'torso'],
+      ['forearmFront', 'armFront'],
+      ['weapon', 'forearmFront'],
+    ] as const;
+
+    for (const [name, parent] of armChain) {
+      const bone = def.bones.find((item) => item.name === name)!;
+      expect(bone.parent).toBe(parent);
+
+      for (const clipId of Object.keys(def.clips)) {
+        for (const variant of def.variants) {
+          const tracks = resolveClipTracks(clipId, def.clips, variant.clipOverrides?.[clipId]);
+          for (let step = 0; step <= 40; step++) {
+            const pose = sampleBoneTransform(bone, tracks[name], step / 40, variant.params);
+            // Equal endpoint translations also stay fixed during pose blending.
+            expect([pose.x, pose.y], `${name} in ${clipId}, ${variant.id}`).toEqual([bone.restX, bone.restY]);
+          }
+        }
+      }
+    }
+  });
+
+  it('holds Cayenne’s cutting edge down at idle and sweeps the blade below her head', () => {
+    const def = getRigDef('cayenne');
+    const params = def.variants[0].params;
+    const bones = new Map(def.bones.map((bone) => [bone.name, bone]));
+    const weapon = bones.get('weapon')!;
+    expect(weapon.restScaleY).toBe(-1);
+
+    for (const clipId of ['attack', 'skill', 'attack_molten_edge', 'attack_ring_of_fire']) {
+      const tracks = resolveClipTracks(clipId, def.clips);
+      for (let step = 0; step <= 60; step++) {
+        const phase = step / 60;
+        const pointFromTorso = (start: BoneNodeDef, x: number, y: number) => {
+          for (let bone: BoneNodeDef | undefined = start; bone; bone = bone.parent ? bones.get(bone.parent) : undefined) {
+            const pose = sampleBoneTransform(bone, tracks[bone.name], phase, params);
+            const c = Math.cos(pose.rotation);
+            const s = Math.sin(pose.rotation);
+            [x, y] = [pose.x + x * pose.scaleX * c - y * pose.scaleY * s,
+              pose.y + x * pose.scaleX * s + y * pose.scaleY * c];
+          }
+          return { x, y };
+        };
+        // Tip and grip are measured relative to the same pivot in the weapon cutout.
+        const tip = pointFromTorso(weapon, 34.5, -45.7);
+        const chin = pointFromTorso(bones.get('head')!, 0, 0);
+        expect(tip.y, clipId).toBeGreaterThan(chin.y);
+      }
+    }
+  });
+
+  it('waits for the battle windup to end when elapsed rig time crosses the release marker', () => {
+    const rig = new DessertRigPlayer(getRigDef('basic-supporter'), {});
+    let releaseCount = 0;
+    try {
+      rig.play('skill', { windupDuration: 0.2, onHitFrame: () => { releaseCount += 1; } });
+      rig.update(0.21, true);
+      expect(releaseCount).toBe(0);
+      rig.update(0, false);
+      expect(releaseCount).toBe(1);
+      rig.update(0.02, false);
+      expect(releaseCount).toBe(1);
+    } finally {
+      rig.destroy();
+    }
+  });
+
+  it('gives each delivered rig a registered normal attack and a motion for every skill', () => {
+    const authoredIds = getRegisteredRigIds().filter((id) => id.startsWith('basic-') || id === 'sera' || id === 'cayenne');
+    expect(authoredIds).toHaveLength(10);
+    for (const id of authoredIds) {
+      const rig = getRigDef(id);
+      const motions = Object.values(rig.skillAnimations ?? {});
+      const isElite = id === 'sera' || id === 'cayenne';
+      expect(motions).toHaveLength(isElite ? 3 : 1);
+      const clipIds = motions.flatMap(({ attack, activation }) =>
+        [activation, attack].filter((clipId): clipId is string => clipId !== undefined),
+      );
+      expect(new Set(clipIds).size).toBe(clipIds.length);
+      for (const clipId of ['attack', ...clipIds]) {
+        const clip = rig.clips[clipId];
+        expect(clip.hitPoint, clip.name).toBeGreaterThan(0);
+        expect(clip.hitPoint, clip.name).toBeLessThan(1);
+        expect(clip.tracks.armFront, clip.name).toBeDefined();
+      }
+    }
   });
 
   it('resolves all built-in rigs and preserves bone parents and inherited animations', () => {

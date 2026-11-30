@@ -1,0 +1,184 @@
+import { SERA_COMBAT_MOTION } from './seraCombatMotion';
+import { STARTER_COMBAT_MOTIONS } from './starterCombatMotions';
+import type { AnimationClipDef, Keyframe, RigCharacterDef } from './types';
+
+type CombatMotion = Pick<RigCharacterDef, 'clips' | 'skillAnimations' | 'skillFx' | 'projectileStyle' | 'projectileMuzzle'>;
+
+function rotation(...keys: readonly [time: number, rotation: number][]): Keyframe[] {
+  return keys.map(([time, rotation]) => ({ time, rotation }));
+}
+
+function shift(...keys: readonly [time: number, x: number, y: number][]): Keyframe[] {
+  return keys.map(([time, x, y]) => ({ time, x, y }));
+}
+
+const oatIdle: AnimationClipDef = {
+  id: 'idle', name: '架锅待机', loop: true, duration: 2.4,
+  tracks: {
+    pelvis: shift([0, 0, 3], [0.48, 0, 1.5], [1, 0, 3]),
+    torso: rotation([0, 6], [0.48, 4], [1, 6]),
+    head: rotation([0, -5], [0.48, -3], [1, -5]),
+    legFront: rotation([0, 13]),
+    legBack: rotation([0, -12]),
+    armFront: rotation([0, -13], [0.48, -9], [1, -13]),
+    armBack: rotation([0, -39], [0.48, -42], [1, -39]),
+    shield: rotation([0, 33]),
+    weapon: rotation([0, 28]),
+    hairBack: rotation([0, 0], [0.58, -3], [1, 0]),
+  },
+};
+
+const oatAttack: AnimationClipDef = {
+  id: 'attack', name: '擀杖短砸', loop: false, duration: 0.65, hitPoint: 0.4,
+  tracks: {
+    ...oatIdle.tracks,
+    // Keep the off-hand in front while the loaded main hand passes above it.
+    pelvis: shift([0, 0, 3], [0.27, -5, 5], [0.4, 9, 5], [0.54, 7, 6], [1, 0, 3]),
+    torso: rotation([0, 6], [0.27, -13], [0.4, 20], [0.55, 15], [1, 6]),
+    head: rotation([0, -5], [0.27, 8], [0.4, -13], [1, -5]),
+    armFront: [
+      { time: 0, rotation: -13 },
+      { time: 0.27, rotation: -113, x: -2, y: -4 },
+      { time: 0.4, rotation: -69, x: 14, y: -2, easing: 'easeInQuad' },
+      { time: 0.55, rotation: -53, x: 11, y: 1 },
+      { time: 1, rotation: -13 },
+    ],
+    weapon: rotation([0, 28], [0.27, 48], [0.4, 83], [0.55, 91], [1, 28]),
+    armBack: rotation([0, -39], [0.27, -43], [0.4, -34], [1, -39]),
+    shield: rotation([0, 33], [0.27, 51], [0.4, 17], [1, 33]),
+  },
+};
+
+const oatBrace: AnimationClipDef = {
+  id: 'skill', name: '举盾防御', loop: false, duration: 0.63, hitPoint: 0.29,
+  tracks: {
+    ...oatIdle.tracks,
+    pelvis: shift([0, 0, 3], [0.18, -3, 2], [0.29, 5, 7], [0.72, 3, 6], [1, 0, 3]),
+    torso: rotation([0, 6], [0.18, -9], [0.29, 15], [0.72, 12], [1, 6]),
+    head: rotation([0, -5], [0.29, -14], [0.72, -12], [1, -5]),
+    armBack: [
+      { time: 0, rotation: -39 },
+      { time: 0.18, rotation: -58, y: -4 },
+      { time: 0.29, rotation: -76, x: 5, y: -9 },
+      { time: 0.72, rotation: -68, x: 3, y: -7 },
+      { time: 1, rotation: -39 },
+    ],
+    shield: rotation([0, 33], [0.18, 56], [0.29, 69], [0.72, 63], [1, 33]),
+    armFront: rotation([0, -13], [0.29, 15], [0.72, 8], [1, -13]),
+    weapon: rotation([0, 28], [0.29, 62], [0.72, 56], [1, 28]),
+  },
+};
+
+const cayenneIdle: AnimationClipDef = {
+  id: 'idle', name: '插兜垂刃', loop: true, duration: 2.15,
+  tracks: {
+    pelvis: shift([0, 4, 1], [0.43, 5, 0], [0.74, 3, 1], [1, 4, 1]),
+    torso: rotation([0, -8], [0.43, -10], [0.74, -7], [1, -8]),
+    head: rotation([0, 9], [0.43, 8], [0.74, 12], [1, 9]),
+    legBack: rotation([0, -17]),
+    legFront: rotation([0, 5]),
+    armFront: rotation([0, 0], [0.43, 4], [0.74, -2], [1, 0]),
+    forearmFront: rotation([0, 0], [0.43, -6], [0.74, 3], [1, 0]),
+    weapon: rotation([0, 0], [0.43, 5], [0.74, -4], [1, 0]),
+    hairBack: rotation([0, -4], [0.5, 3], [1, -4]),
+  },
+};
+
+// Shorten the blade's projected length as it passes toward the camera,
+// then restore it at release. The grip stays at the same point in the hand.
+function blade(...keys: readonly [time: number, rotation: number, length?: number][]): Keyframe[] {
+  return keys.map(([time, rotation, length = 1]) => ({
+    time, rotation, scaleX: length, scaleY: length,
+  }));
+}
+
+const cayenneAttack: AnimationClipDef = {
+  id: 'attack', name: '半月划斩', loop: false, duration: 0.56, hitPoint: 0.49,
+  bladeFlash: { color: 0xffbc72, arcs: 1, reach: 32, thickness: 4 },
+  tracks: {
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.28, 0, 3], [0.41, 4, 1], [0.49, 9, 0], [0.64, 11, 0], [1, 4, 1]),
+    torso: rotation([0, -8], [0.28, -17], [0.41, 0], [0.49, 12], [0.64, 8], [0.8, -1], [1, -8]),
+    head: rotation([0, 9], [0.28, 16], [0.49, -10], [0.64, -7], [1, 9]),
+    armFront: rotation([0, 0], [0.28, 18], [0.41, -80], [0.49, -110], [0.64, -115], [0.8, -76], [1, 0]),
+    forearmFront: rotation([0, 0], [0.28, 12], [0.41, -16], [0.49, -15], [0.64, 8], [0.8, -13], [1, 0]),
+    weapon: blade([0, 0], [0.28, 0], [0.41, 30, 0.46], [0.49, -31], [0.64, -69], [0.8, 23, 0.47], [1, 0]),
+    hairBack: rotation([0, -4], [0.42, 12], [0.64, -17], [1, -4]),
+  },
+};
+
+const flashCut: AnimationClipDef = {
+  ...cayenneAttack,
+  id: 'skill', name: '猛火快切', duration: 0.42, hitPoint: 0.53,
+  bladeFlash: { color: 0xffa547, arcs: 2, reach: 30, thickness: 5 },
+  tracks: {
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.33, 2, 2], [0.53, 8, 2], [0.66, 5, 0], [1, 4, 1]),
+    torso: rotation([0, -8], [0.36, -6], [0.45, 1], [0.53, 8], [0.65, 4], [0.81, -4], [1, -8]),
+    head: rotation([0, 9], [0.53, -6], [1, 9]),
+    armFront: rotation([0, 0], [0.36, -22], [0.45, -78], [0.53, -102], [0.65, -104], [0.81, -73], [1, 0]),
+    forearmFront: rotation([0, 0], [0.36, 8], [0.45, -10], [0.53, -13], [0.65, 4], [0.81, -11], [1, 0]),
+    weapon: blade([0, 0], [0.36, 0, 0.77], [0.45, 21, 0.48], [0.53, -33], [0.65, -66], [0.81, 15, 0.49], [1, 0]),
+    hairBack: rotation([0, -4], [0.55, -12], [1, -4]),
+  },
+};
+
+const moltenEdge: AnimationClipDef = {
+  ...cayenneAttack,
+  id: 'attack_molten_edge', name: '熔芯炙刃', duration: 0.73, hitPoint: 0.38,
+  bladeFlash: { color: 0xff622d, arcs: 1, reach: 44, thickness: 8 },
+  tracks: {
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.25, -5, 4], [0.33, 4, 1], [0.38, 12, 3], [0.57, 13, 4], [1, 4, 1]),
+    torso: rotation([0, -8], [0.25, -26], [0.33, -5], [0.38, 20], [0.57, 17], [0.78, 1], [1, -8]),
+    head: rotation([0, 9], [0.25, 20], [0.38, -14], [0.57, -12], [1, 9]),
+    armFront: rotation([0, 0], [0.25, 26], [0.33, -81], [0.38, -117], [0.57, -113], [0.78, -77], [1, 0]),
+    forearmFront: rotation([0, 0], [0.25, 6], [0.33, -13], [0.38, -17], [0.57, 4], [0.78, -15], [1, 0]),
+    weapon: blade([0, 0], [0.25, 0], [0.33, 33, 0.45], [0.38, -22], [0.57, -64], [0.78, 25, 0.46], [1, 0]),
+    hairBack: rotation([0, -4], [0.25, 14], [0.52, -24], [1, -4]),
+  },
+};
+
+const ringOfFire: AnimationClipDef = {
+  ...cayenneAttack,
+  id: 'attack_ring_of_fire', name: '炽焰环切', duration: 0.69, hitPoint: 0.4,
+  bladeFlash: { color: 0xff8338, arcs: 3, reach: 45, thickness: 6 },
+  tracks: {
+    ...cayenneIdle.tracks,
+    pelvis: shift([0, 4, 1], [0.27, -7, 5], [0.34, 2, 0], [0.4, 9, 0], [0.59, 12, -1], [1, 4, 1]),
+    torso: rotation([0, -8], [0.27, -31], [0.34, -6], [0.4, 13], [0.59, 22], [0.78, 1], [1, -8]),
+    head: rotation([0, 9], [0.27, 24], [0.4, -10], [0.59, -16], [1, 9]),
+    armFront: rotation([0, 0], [0.27, 32], [0.34, -81], [0.4, -117], [0.59, -124], [0.78, -83], [1, 0]),
+    forearmFront: rotation([0, 0], [0.27, 8], [0.34, -17], [0.4, -17], [0.59, 12], [0.78, -10], [1, 0]),
+    weapon: blade([0, 0], [0.27, 4], [0.34, 38, 0.45], [0.4, -29], [0.59, -84], [0.78, 25, 0.46], [1, 0]),
+    hairBack: rotation([0, -4], [0.31, 24], [0.56, -30], [1, -4]),
+  },
+};
+
+export const DELIVERED_COMBAT_MOTIONS: Partial<Record<string, CombatMotion>> = {
+  ...STARTER_COMBAT_MOTIONS,
+  sera: SERA_COMBAT_MOTION,
+  'basic-defender': {
+    clips: { idle: oatIdle, attack: oatAttack, skill: oatBrace },
+    skillAnimations: { 'sk-basic-defender': { activation: 'skill' } },
+    skillFx: {
+      style: 'caramel_fortress_shield',
+      primaryColor: '#DFC49E',
+      secondaryColor: '#856044',
+      accentColor: '#FFF0CF',
+    },
+  },
+  cayenne: {
+    clips: {
+      idle: cayenneIdle, attack: cayenneAttack,
+      [flashCut.id]: flashCut,
+      [moltenEdge.id]: moltenEdge,
+      [ringOfFire.id]: ringOfFire,
+    },
+    skillAnimations: {
+      'sk-cayenne-flash-cut': { attack: flashCut.id },
+      'sk-cayenne-molten-edge': { attack: moltenEdge.id },
+      'sk-cayenne-ring-of-fire': { attack: ringOfFire.id },
+    },
+  },
+};

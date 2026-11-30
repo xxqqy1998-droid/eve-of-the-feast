@@ -155,6 +155,7 @@ export function sampleBoneTransform(
   const isBounceBone = bone.name === 'pelvis' || bone.name === 'torso' || bone.name === 'root';
   const isSwingBone =
     bone.name === 'armFront' ||
+    bone.name === 'forearmFront' ||
     bone.name === 'armBack' ||
     bone.name === 'weapon' ||
     bone.name === 'shield';

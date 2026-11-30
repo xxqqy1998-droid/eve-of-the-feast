@@ -1,4 +1,5 @@
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
+import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import { buildRigDefFromJson } from './rigConfigLoader';
 import type { BoneName, BoneNodeDef, RigCharacterDef } from './types';
 
@@ -71,7 +72,7 @@ const RIG_FITS: Record<string, RigFit> = {
     sizes: { head: [65, 66], hairBack: [65, 68], hat: [37, 35], torso: [49, 47], armFront: [22, 32],
       armBack: [22, 31], legFront: [19, 34], legBack: [19, 34], weapon: [48, 59], shield: [27, 30] },
     weaponGrip: [0.25, 0.80], offHandGrip: [0.46, 0.43],
-    frontArm: [[0.69, 0.14], [0.75, 0.87]], backArm: [[0.71, 0.15], [0.75, 0.89]], hatX: -1,
+    hatX: -1,
   },
 };
 
@@ -92,6 +93,34 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
 
   const [frontShoulder, frontHand] = fit.frontArm ?? [[0.29, 0.18], [0.73, 0.83]];
   const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
+  const armBones: BoneNodeDef[] = id === 'cayenne' ? [
+    {
+      ...makeBone('pocketArm', 'torso', [10, -23], 55),
+      partId: 'pocketSleeve', width: 27, height: 31, anchorX: 9 / 27, anchorY: 6 / 31,
+    },
+    {
+      ...makeBone('armFront', 'torso', [-11.5, -23], 73),
+      partId: 'sabreSleeve', width: 20, height: 27, anchorX: 0.5, anchorY: 6 / 27,
+      restRotation: 48,
+    },
+    {
+      ...makeBone('forearmFront', 'armFront', [0, 15], 72),
+      partId: 'sabreForearm', width: 15, height: 22, anchorX: 0.5, anchorY: 5 / 22,
+      restRotation: -8,
+    },
+    {
+      ...part('weapon', 'forearmFront', [0, 13], 75, fit.weaponGrip),
+      // Reflect the cutting edge around the grip while preserving the grip-to-tip direction.
+      restRotation: 63,
+      restScaleY: -1,
+    },
+  ] : [
+    part('armBack', 'torso', [14, -22], 30, backShoulder),
+    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
+    part('armFront', 'torso', [-14, -22], 73, frontShoulder),
+    part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
+  ];
+
   const bones: BoneNodeDef[] = [
     makeBone('root', null, [0, 0], 0),
     makeBone('pelvis', 'root', [0, -29], 5),
@@ -101,13 +130,10 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     part('hairBack', 'head', [-1, -44], 10, [0.52, 0.24]),
     part('head', 'torso', [0, -31], 60, [0.51, 0.87]),
     part('hat', 'head', [fit.hatX ?? -13, -45], 68, [0.50, 0.72]),
-    part('armBack', 'torso', [14, -22], 30, backShoulder),
-    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
-    part('armFront', 'torso', [-14, -22], 73, frontShoulder),
-    part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
+    ...armBones,
   ];
 
-  return buildRigDefFromJson({
+  const base = buildRigDefFromJson({
     id: 'rig-' + id,
     name,
     codename,
@@ -115,10 +141,14 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     defaultVariant: {
       id: 'standard',
       label: '标准动作',
-      description: '适用于本角色拆件的待机、攻击、技能和退场动作。',
+      description: '实验室和战斗共用的动作。',
       params: { tempoMultiplier: 1, bounceAmplitude: 1, swingAmplitude: 1 },
     },
   });
+  const motion = DELIVERED_COMBAT_MOTIONS[id];
+  if (!motion) return base;
+
+  return { ...base, ...motion, clips: { ...base.clips, ...motion.clips } };
 }
 
 export const DELIVERED_RIG_DEFS = {

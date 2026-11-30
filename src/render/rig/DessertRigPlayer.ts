@@ -2,6 +2,7 @@ import { Container, Graphics, Matrix, Sprite, type Texture } from 'pixi.js';
 import type { RigPartAssetEntry } from './croissantPlaceholderTextures';
 import { lerpTransform, resolveClipTracks, sampleBoneTransform } from './rigAnimationMath';
 import type {
+  AnimationClipDef,
   BoneName,
   BoneNodeDef,
   BoneTransform,
@@ -14,6 +15,9 @@ import type {
 export interface RigPlayOptions {
   /** Override duration (seconds) — useful to sync attack clip to module A ASPD/windup */
   durationOverride?: number;
+  /** Measured simulation windup, already scaled by ASPD. */
+  windupDuration?: number;
+  startAtHit?: boolean;
   blendDuration?: number;
   forceRestart?: boolean;
   onHitFrame?: () => void;
@@ -38,6 +42,15 @@ export class DessertRigPlayer {
   private readonly shadowGfx = new Graphics();
   private readonly whirlwindFxLayer = new Container();
   private readonly whirlwindFxGfx = new Graphics();
+  private readonly bladeFlashGfx = new Graphics();
+  private bladeFlashOrigin?: { x: number; y: number };
+  private readonly impactSkillGfx = new Graphics();
+  private impactSkillFx?: {
+    flash: NonNullable<AnimationClipDef['bladeFlash']>;
+    origin: { x: number; y: number };
+    facing: number;
+    elapsed: number;
+  };
   private readonly chargeFxLayer = new Container();
   private readonly chargeFxGfx = new Graphics();
   private readonly gizmoLayer = new Graphics();
@@ -98,6 +111,8 @@ export class DessertRigPlayer {
       this.chargeFxLayer,
       this.whirlwindFxLayer,
       this.entityContainer,
+      this.bladeFlashGfx,
+      this.impactSkillGfx,
     );
     this.view.addChild(this.facingRoot, this.gizmoLayer);
 
@@ -346,6 +361,49 @@ export class DessertRigPlayer {
     return this.currentClipId;
   }
 
+  usesAuthoredCombat(): boolean {
+    return this.def.skillAnimations !== undefined;
+  }
+
+  getSkillAnimation(skillId: string) {
+    return this.def.skillAnimations?.[skillId];
+  }
+
+  getProjectileMuzzle(): { x: number; y: number } | undefined {
+    const muzzle = this.def.projectileMuzzle;
+    const weapon = this.boneMap.get('weapon');
+    const matrix = this.worldMatrices.get('weapon');
+    if (!muzzle || !weapon?.width || !weapon.height || !matrix) return;
+    return this.facingRoot.toGlobal(matrix.apply({
+      x: (muzzle[0] - (weapon.anchorX ?? 0.5)) * weapon.width,
+      y: (muzzle[1] - (weapon.anchorY ?? 0.5)) * weapon.height,
+    }));
+  }
+
+  playImmediateSkill(clipId: string, facing: 'left' | 'right'): void {
+    this.setFacing(facing);
+    this.play(clipId, { forceRestart: true, blendDuration: 0, startAtHit: true });
+    this.update(0);
+    const flash = this.def.clips[clipId]?.bladeFlash;
+    const grip = this.worldMatrices.get('weapon');
+    if (flash && grip) {
+      this.impactSkillFx = {
+        flash, origin: { x: grip.tx, y: grip.ty },
+        facing: this.facingRoot.scale.x, elapsed: 0,
+      };
+      this.updateImpactSkillFx(0);
+    }
+  }
+
+  isPlayingAttack(): boolean {
+    return this.isAttackClip(this.currentClipId);
+  }
+
+  private isAttackClip(clipId: string): boolean {
+    return clipId === 'attack' || Object.values(this.def.skillAnimations ?? {})
+      .some((motion) => motion.attack === clipId);
+  }
+
   /**
    * Registers a callback for the current clip's hitPoint frame.
    * Fires immediately if the current clip has no hitPoint or has already passed it.
@@ -388,25 +446,27 @@ export class DessertRigPlayer {
 
     this.currentClipId = clipId;
     this.elapsed = 0;
+    this.bladeFlashOrigin = undefined;
     this.hitFired = false;
     this.activeOptions = options;
 
     const aspdScale =
-      clipId === 'attack' || clipId === 'skill' || clipId === 'skill_charge'
+      this.isAttackClip(clipId) || clipId === 'skill' || clipId === 'skill_charge'
         ? 100 / this.aspd
         : 1;
     const baseDuration = options.durationOverride ?? clip.duration;
-    this.activeDuration = Math.max(
-      0.15,
-      (baseDuration * aspdScale) / Math.max(0.4, this.params.tempoMultiplier),
-    );
+    this.activeDuration = options.windupDuration !== undefined && clip.hitPoint
+      ? options.windupDuration / clip.hitPoint
+      : Math.max(0.15, (baseDuration * aspdScale) / Math.max(0.4, this.params.tempoMultiplier));
+    if (options.startAtHit) this.elapsed = (clip.hitPoint ?? 0) * this.activeDuration;
     this.renderExpressionOverlay();
   }
 
-  update(dt: number): void {
+  update(dt: number, battleWindup?: boolean): void {
     const clip = this.def.clips[this.currentClipId];
     if (!clip) return;
 
+    this.updateImpactSkillFx(dt);
     this.elapsed += dt;
     if (this.isBlending) {
       this.blendElapsed += dt;
@@ -438,6 +498,17 @@ export class DessertRigPlayer {
     }
 
     let normTime = this.activeDuration > 0 ? this.elapsed / this.activeDuration : 0;
+    if (battleWindup !== undefined && this.activeOptions.windupDuration !== undefined &&
+        clip.hitPoint !== undefined) {
+      // The engine owns release. Floating-point rounding can straddle the same
+      // marker differently when the engine subtracts and the rig adds frame time.
+      if (battleWindup) {
+        normTime = Math.min(normTime, clip.hitPoint - 1e-6);
+      } else if (normTime < clip.hitPoint) {
+        normTime = clip.hitPoint;
+        this.elapsed = normTime * this.activeDuration;
+      }
+    }
     if (clip.loop) {
       normTime = normTime % 1;
     } else {
@@ -549,9 +620,11 @@ export class DessertRigPlayer {
       }
     }
 
-    // Update skill VFX ring/aura during 'skill'
-    if (this.currentClipId === 'skill' && normTime >= 0.16 && normTime <= 0.88) {
-      const fxProgress = (normTime - 0.16) / (0.88 - 0.16);
+    this.drawBladeFlash(normTime);
+
+    const auraStart = this.usesAuthoredCombat() ? this.def.clips.skill?.hitPoint ?? 0.16 : 0.16;
+    if (this.currentClipId === 'skill' && !this.isPlayingAttack() && normTime >= auraStart && normTime <= 0.88) {
+      const fxProgress = (normTime - auraStart) / (0.88 - auraStart);
       const fxStyle = this.def.skillFx?.style ?? 'butter_whirlwind';
       this.whirlwindFxLayer.visible = true;
       this.whirlwindFxLayer.position.set(0, fxStyle === 'caramel_fortress_shield' ? -38 : -34);
@@ -586,6 +659,75 @@ export class DessertRigPlayer {
     }
   }
 
+  private drawBladeFlash(normTime: number): void {
+    this.bladeFlashGfx.visible = false;
+    const clip = this.def.clips[this.currentClipId];
+    if (!clip.bladeFlash || clip.hitPoint === undefined || this.activeOptions.startAtHit) return;
+    const progress = (normTime - clip.hitPoint) / (1 - clip.hitPoint);
+    const grip = this.worldMatrices.get('weapon');
+    if (!grip || progress < 0 || progress > 0.7) return;
+
+    this.bladeFlashOrigin ??= { x: grip.tx, y: grip.ty };
+    this.paintBladeFlash(this.bladeFlashGfx, clip.bladeFlash, this.bladeFlashOrigin, progress);
+  }
+
+  private updateImpactSkillFx(dt: number): void {
+    this.impactSkillGfx.visible = false;
+    const impact = this.impactSkillFx;
+    if (!impact) return;
+    impact.elapsed += dt;
+    const progress = impact.elapsed / 0.4;
+    if (progress > 0.7) {
+      this.impactSkillFx = undefined;
+      return;
+    }
+    // Keep instant directional skills aligned to their deployment direction
+    // even when a subsequent attack turns the body toward a target.
+    this.impactSkillGfx.scale.x = impact.facing / this.facingRoot.scale.x;
+    this.paintBladeFlash(this.impactSkillGfx, impact.flash, impact.origin, progress);
+  }
+
+  private paintBladeFlash(
+    g: Graphics,
+    flash: NonNullable<AnimationClipDef['bladeFlash']>,
+    { x, y }: { x: number; y: number },
+    progress: number,
+  ): void {
+    const { color, arcs, reach, thickness } = flash;
+    const alpha = 0.86 * (1 - progress / 0.7);
+
+    g.clear();
+    g.visible = true;
+    if (flash.style === 'tide') {
+      for (let crest = 0; crest < arcs; crest++) {
+        const front = x + reach * (0.68 + progress * 0.5) + crest * 6;
+        const floor = y + 12 - crest * 5;
+        g.moveTo(x - 9, floor + 3)
+          .quadraticCurveTo(front - 23, floor + 12, front, floor - thickness)
+          .quadraticCurveTo(front - 3, floor - thickness * 1.9, front - 13, floor - thickness)
+          .quadraticCurveTo(front - 23, floor + 4, x - 9, floor + 3)
+          .closePath()
+          .fill({ color, alpha: alpha * (1 - crest * 0.19) });
+        g.moveTo(front - 17, floor - thickness * 0.7)
+          .quadraticCurveTo(front - 5, floor - thickness * 1.85, front, floor - thickness)
+          .stroke({ color: 0xdbfaff, width: 1.8, alpha });
+      }
+      return;
+    }
+    for (let arc = 0; arc < arcs; arc++) {
+      const left = x - reach * 0.74 + arc * 8;
+      const right = x + reach + progress * 6 - arc * 3;
+      const startY = y - 2 - arc * 6;
+      const endY = y - 15 - arc * 6;
+      const width = thickness - arc;
+      g.moveTo(left, startY)
+        .bezierCurveTo(left + 11, startY + 22, right - 5, endY + 31, right, endY)
+        .bezierCurveTo(right - 12, endY + 31 - width, left + 16, startY + 22 - width, left, startY)
+        .closePath()
+        .fill({ color, alpha: alpha * (1 - arc * 0.19) });
+    }
+  }
+
   private renderExpressionOverlay(): void {
     this.expressionGfx.clear();
     let effectiveMood: ExpressionMood = this.expressionMood;
@@ -595,7 +737,7 @@ export class DessertRigPlayer {
     } else if (this.expressionMood === 'normal') {
       if (this.currentClipId === 'skill_charge') {
         effectiveMood = 'happy';
-      } else if (this.currentClipId === 'attack' || this.currentClipId === 'skill') {
+      } else if (this.isPlayingAttack() || this.currentClipId === 'skill') {
         effectiveMood = 'focus';
       } else if (this.currentClipId === 'hit') {
         effectiveMood = 'hurt';

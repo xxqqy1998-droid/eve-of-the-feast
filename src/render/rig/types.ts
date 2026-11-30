@@ -8,6 +8,8 @@ export type BoneName =
   | 'armBack'
   | 'shield'
   | 'armFront'
+  | 'forearmFront'
+  | 'pocketArm'
   | 'weapon'
   | 'legBack'
   | 'legFront';
@@ -67,6 +69,7 @@ export interface AnimationClipDef {
   extends?: string;
   /** Normalized time (0..1) where the hit/release frame occurs (scaled with ASPD windup) */
   hitPoint?: number;
+  bladeFlash?: { style?: 'tide'; color: number; arcs: number; reach: number; thickness: number };
   tracks: Partial<Record<BoneName, Keyframe[]>>;
   /** Partial keyframe overrides applied on top of inherited tracks */
   overrides?: Partial<Record<BoneName, Keyframe[]>>;
@@ -101,13 +104,22 @@ export type ProjectileVisualStyle =
   | 'citrus_star'
   | 'caramel_bolt'
   | 'blueberry_meteor'
-  | 'mint_snowflake';
+  | 'mint_snowflake'
+  | 'fruit_skewer'
+  | 'vanilla_mist'
+  | 'maple_drop';
 
 export interface RigSkillFxConfig {
   style: SkillFxStyle;
   primaryColor: string;
   secondaryColor: string;
   accentColor?: string;
+}
+
+export interface RigSkillAnimation {
+  activation?: string;
+  activationAtHit?: boolean;
+  attack?: string;
 }
 
 export interface RigCharacterDef {
@@ -119,5 +131,8 @@ export interface RigCharacterDef {
   clips: Record<string, AnimationClipDef>;
   variants: RigPersonalityVariant[];
   skillFx?: RigSkillFxConfig;
+  skillAnimations?: Record<string, RigSkillAnimation>;
   projectileStyle?: ProjectileVisualStyle;
+  /** Normalized point on the drawn weapon texture where the projectile leaves. */
+  projectileMuzzle?: readonly [x: number, y: number];
 }
