@@ -1,0 +1,633 @@
+{
+  "id": "enemy-can-biscuit",
+  "name": "保鲜饼干罐卒",
+  "codename": "BISCUIT",
+  "canvas": [
+    512,
+    512
+  ],
+  "footOrigin": [
+    256,
+    448
+  ],
+  "facing": "left-three-quarter",
+  "previewFPS": 20,
+  "defaultClip": "idle",
+  "variants": [],
+  "bones": [
+    {
+      "name": "root",
+      "label": "根节点",
+      "parent": null,
+      "restX": 0,
+      "restY": 0,
+      "restRotation": 0,
+      "zIndex": 0
+    },
+    {
+      "name": "body",
+      "label": "body",
+      "parent": "root",
+      "restX": 0.5,
+      "restY": -68.26,
+      "restRotation": 0,
+      "zIndex": 45,
+      "partId": "body",
+      "anchorX": 0.5,
+      "anchorY": 0.79,
+      "width": 245,
+      "height": 206
+    },
+    {
+      "name": "lid",
+      "label": "lid",
+      "parent": "body",
+      "restX": 87.3,
+      "restY": -105.32,
+      "restRotation": 0,
+      "zIndex": 70,
+      "partId": "lid",
+      "anchorX": 0.85,
+      "anchorY": 0.69,
+      "width": 248,
+      "height": 118
+    },
+    {
+      "name": "cookie",
+      "label": "cookie",
+      "parent": "body",
+      "restX": -3.5,
+      "restY": -59.81,
+      "restRotation": 0,
+      "zIndex": 61,
+      "partId": "cookie",
+      "anchorX": 0.5,
+      "anchorY": 0.77,
+      "width": 146,
+      "height": 109,
+      "restAlpha": 0
+    },
+    {
+      "name": "footFront",
+      "label": "footFront",
+      "parent": "root",
+      "restX": -51.05,
+      "restY": -47.2,
+      "restRotation": 0,
+      "zIndex": 30,
+      "partId": "footFront",
+      "anchorX": 0.55,
+      "anchorY": 0.2,
+      "width": 79,
+      "height": 59
+    },
+    {
+      "name": "footBack",
+      "label": "footBack",
+      "parent": "root",
+      "restX": 75.75,
+      "restY": -51.2,
+      "restRotation": 0,
+      "zIndex": 20,
+      "partId": "footBack",
+      "anchorX": 0.55,
+      "anchorY": 0.2,
+      "width": 75,
+      "height": 59
+    }
+  ],
+  "projectileMuzzle": null,
+  "persistentStates": {
+    "shieldBroken": {
+      "lid": {
+        "rotation": 52,
+        "x": 14,
+        "y": -12
+      },
+      "cookie": {
+        "y": -35,
+        "alpha": 1
+      }
+    }
+  },
+  "clips": {
+    "idle": {
+      "id": "idle",
+      "name": "待机",
+      "duration": 1.6,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.25,
+            "scaleY": 0.985
+          },
+          {
+            "time": 0.5,
+            "scaleY": 1
+          },
+          {
+            "time": 0.75,
+            "scaleY": 1.02
+          },
+          {
+            "time": 1,
+            "scaleY": 1
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -1.5
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 1.5
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "move": {
+      "id": "move",
+      "name": "原地迈步",
+      "duration": 0.74,
+      "loop": true,
+      "tracks": {
+        "footFront": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": -25,
+            "y": -10,
+            "rotation": 13
+          },
+          {
+            "time": 0.5,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "x": 18,
+            "y": 0,
+            "rotation": -13
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "footBack": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": 18,
+            "y": 0,
+            "rotation": -13
+          },
+          {
+            "time": 0.5,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "x": -25,
+            "y": -10,
+            "rotation": 13
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -8,
+            "y": -3
+          },
+          {
+            "time": 0.5,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 7,
+            "y": -3
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 2,
+            "y": -4
+          },
+          {
+            "time": 0.5,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": -2,
+            "y": -4
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ]
+      }
+    },
+    "attack": {
+      "id": "attack",
+      "name": "攻击",
+      "duration": 0.64,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "x": 9,
+            "rotation": -9
+          },
+          {
+            "time": 0.5,
+            "x": -17,
+            "rotation": 12
+          },
+          {
+            "time": 0.72,
+            "x": -6,
+            "rotation": 4
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "rotation": -6
+          },
+          {
+            "time": 0.5,
+            "rotation": 10
+          },
+          {
+            "time": 0.72,
+            "rotation": -3
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      },
+      "hitPoint": 0.5
+    },
+    "shield_break": {
+      "id": "shield_break",
+      "name": "盾破",
+      "duration": 0.82,
+      "loop": false,
+      "tracks": {
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "time": 0.18,
+            "rotation": 8,
+            "x": -5,
+            "y": -7
+          },
+          {
+            "time": 0.36,
+            "rotation": 62,
+            "x": 19,
+            "y": -18
+          },
+          {
+            "time": 0.64,
+            "rotation": 49,
+            "x": 14,
+            "y": -12
+          },
+          {
+            "time": 1,
+            "rotation": 52,
+            "x": 14,
+            "y": -12
+          }
+        ],
+        "cookie": [
+          {
+            "time": 0,
+            "y": 0,
+            "alpha": 0
+          },
+          {
+            "time": 0.18,
+            "y": 0,
+            "alpha": 0
+          },
+          {
+            "time": 0.38,
+            "y": -46,
+            "alpha": 1
+          },
+          {
+            "time": 0.6,
+            "y": -35,
+            "alpha": 1
+          },
+          {
+            "time": 1,
+            "y": -35,
+            "alpha": 1
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "scaleX": 1,
+            "scaleY": 1
+          },
+          {
+            "time": 0.32,
+            "scaleX": 1.04,
+            "scaleY": 0.96
+          },
+          {
+            "time": 0.5,
+            "scaleX": 0.95,
+            "scaleY": 1.05
+          },
+          {
+            "time": 0.72,
+            "scaleX": 1.02,
+            "scaleY": 0.98
+          },
+          {
+            "time": 1,
+            "scaleX": 1,
+            "scaleY": 1
+          }
+        ]
+      },
+      "holdLastFrame": true,
+      "persistentState": "shieldBroken",
+      "hitPoint": 0.28
+    },
+    "hit": {
+      "id": "hit",
+      "name": "受击",
+      "duration": 0.37,
+      "loop": false,
+      "tracks": {
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "rotation": 4
+          },
+          {
+            "time": 0.5,
+            "rotation": -9
+          },
+          {
+            "time": 0.72,
+            "rotation": 4
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "x": 11,
+            "rotation": -10
+          },
+          {
+            "time": 0.5,
+            "x": 4,
+            "rotation": 5
+          },
+          {
+            "time": 0.72,
+            "x": -3,
+            "rotation": -3
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "defeat": {
+      "id": "defeat",
+      "name": "失格退场",
+      "duration": 0.87,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.32,
+            "rotation": -13,
+            "y": 0,
+            "scaleY": 0.97
+          },
+          {
+            "time": 0.5,
+            "rotation": -24,
+            "y": 11,
+            "scaleY": 0.88
+          },
+          {
+            "time": 0.72,
+            "rotation": -32,
+            "y": 17,
+            "scaleY": 0.76
+          },
+          {
+            "time": 1,
+            "rotation": -51,
+            "y": 22,
+            "scaleY": 0.6
+          }
+        ],
+        "root": [
+          {
+            "time": 0,
+            "alpha": 1
+          },
+          {
+            "time": 0.32,
+            "alpha": 1
+          },
+          {
+            "time": 0.5,
+            "alpha": 0.87
+          },
+          {
+            "time": 0.72,
+            "alpha": 0.51
+          },
+          {
+            "time": 1,
+            "alpha": 0
+          }
+        ],
+        "footFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "rotation": 7
+          },
+          {
+            "time": 0.5,
+            "rotation": -12
+          },
+          {
+            "time": 0.72,
+            "rotation": -25
+          },
+          {
+            "time": 1,
+            "rotation": -32
+          }
+        ],
+        "footBack": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "rotation": -5
+          },
+          {
+            "time": 0.5,
+            "rotation": 17
+          },
+          {
+            "time": 0.72,
+            "rotation": 23
+          },
+          {
+            "time": 1,
+            "rotation": 30
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.32,
+            "rotation": 17
+          },
+          {
+            "time": 0.5,
+            "rotation": 40
+          },
+          {
+            "time": 0.72,
+            "rotation": 57
+          },
+          {
+            "time": 1,
+            "rotation": 58
+          }
+        ]
+      }
+    }
+  }
+}

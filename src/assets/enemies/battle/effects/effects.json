@@ -1,0 +1,166 @@
+[
+  {
+    "id": "ringpull_bomb",
+    "asset": "ringpull_bomb.png",
+    "trigger": "attack release",
+    "anchor": "from rig weapon pin to target",
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "durationSec": 0.42,
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.96,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "ringpull_bomb_hit",
+    "asset": "ringpull_bomb_hit.png",
+    "trigger": "projectile impact / brief stun",
+    "anchor": "target body center",
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "durationSec": 0.32,
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.68,
+        "alpha": 0.8
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.27,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "ringpull_smoke",
+    "asset": "ringpull_smoke.png",
+    "trigger": "scripted pink-smoke exit",
+    "anchor": "actor foot level",
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "durationSec": 0.58,
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.68,
+        "alpha": 0.8
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.27,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "canele_frost_projectile",
+    "asset": "canele_frost_projectile.png",
+    "trigger": "ranged thrust release",
+    "anchor": "from sword tip to target",
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "durationSec": 0.36,
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.96,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "canele_shield",
+    "asset": "canele_shield.png",
+    "trigger": "initial shield becomes visible",
+    "anchor": "body center while shield > 0",
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "durationSec": 0.34,
+    "holdWhileShielded": true,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.88,
+        "alpha": 0
+      },
+      {
+        "time": 0.4,
+        "scale": 1.05,
+        "alpha": 0.82
+      },
+      {
+        "time": 1,
+        "scale": 1,
+        "alpha": 0.7
+      }
+    ]
+  },
+  {
+    "id": "canele_shield_break",
+    "asset": "canele_shield_break.png",
+    "trigger": "previous shield > 0 and next shield == 0",
+    "anchor": "body center",
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "durationSec": 0.43,
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.68,
+        "alpha": 0.8
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.27,
+        "alpha": 0
+      }
+    ]
+  }
+]

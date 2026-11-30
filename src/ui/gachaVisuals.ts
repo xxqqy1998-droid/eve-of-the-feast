@@ -41,6 +41,16 @@ const BANNER_THEME_MAP: Record<string, BannerArtThemeMeta> = {
     accentBarGradientCss: 'linear-gradient(90deg, #FB7185 0%, #FBBF24 58%, transparent 100%)',
     pillClass: 'border-[#FDA4AF]/75 bg-[#881337]/80 text-[#FFE4E6]',
   },
+  'banner-merlot-up': {
+    englishTagline: 'AMETHYST CELLAR · TIPSY VINTAGE PRAYER',
+    artTitle: '圣窖微醺 · 醒发祈祷',
+    featuredLabel: '★3 MERLOT · 醉酿·梅洛 概率UP',
+    titleGradientCss:
+      'linear-gradient(180deg, #FAF5FF 0%, #E9D5FF 36%, #C084FC 72%, #FDE68A 100%)',
+    outlineShadowCss: '0 6px 26px rgba(46, 16, 101, 0.95)',
+    accentBarGradientCss: 'linear-gradient(90deg, #C084FC 0%, #FDE68A 58%, transparent 100%)',
+    pillClass: 'border-[#E9D5FF]/75 bg-[#4C1D95]/82 text-[#F3E8FF]',
+  },
   'banner-starter': {
     englishTagline: 'SUNLIT PATISSERIE · WELCOME BANQUET',
     artTitle: '甜品屋新手迎新池',

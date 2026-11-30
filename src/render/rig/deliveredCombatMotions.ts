@@ -155,6 +155,93 @@ const ringOfFire: AnimationClipDef = {
   },
 };
 
+const merlotIdle: AnimationClipDef = {
+  id: 'idle', name: '微醺轻晃', loop: true, duration: 2.6,
+  tracks: {
+    pelvis: shift([0, 0, 2], [0.5, 0, 0.5], [1, 0, 2]),
+    torso: rotation([0, -3], [0.5, 4], [1, -3]),
+    head: rotation([0, 6], [0.5, -5], [1, 6]),
+    legFront: rotation([0, 6]),
+    legBack: rotation([0, -8]),
+    armFront: rotation([0, -14], [0.5, -20], [1, -14]),
+    armBack: rotation([0, 12], [0.5, 18], [1, 12]),
+    weapon: rotation([0, 10], [0.5, 18], [1, 10]),
+    shield: rotation([0, -8], [0.5, -14], [1, -8]),
+    hairBack: rotation([0, -3], [0.55, 5], [1, -3]),
+    hat: rotation([0, -2], [0.5, 3], [1, -2]),
+  },
+};
+
+const merlotAttack: AnimationClipDef = {
+  id: 'attack', name: '醒发气泡抛投', loop: false, duration: 0.72, hitPoint: 0.42,
+  tracks: {
+    ...merlotIdle.tracks,
+    pelvis: shift([0, 0, 2], [0.24, -4, 4], [0.42, 6, 1], [0.72, 2, 2], [1, 0, 2]),
+    torso: rotation([0, -3], [0.24, -14], [0.42, 16], [0.72, 4], [1, -3]),
+    head: rotation([0, 6], [0.24, 12], [0.42, -10], [1, 6]),
+    armFront: rotation([0, -14], [0.24, -76], [0.42, 24], [0.72, -4], [1, -14]),
+    weapon: rotation([0, 10], [0.24, -26], [0.42, 34], [1, 10]),
+    armBack: rotation([0, 12], [0.24, 28], [0.42, -8], [1, 12]),
+    hairBack: rotation([0, -3], [0.3, 14], [0.65, -12], [1, -3]),
+  },
+};
+
+const merlotSkill1: AnimationClipDef = {
+  id: 'attack_merlot_bubble', name: '醒发气泡弹', loop: false, duration: 0.78, hitPoint: 0.5,
+  bladeFlash: { color: 0xc084fc, arcs: 1, reach: 34, thickness: 5 },
+  tracks: {
+    ...merlotIdle.tracks,
+    // 先摇晃醒发壶蓄压，再双手前推扔出气泡炸弹
+    pelvis: shift([0, 0, 2], [0.16, -3, 3], [0.32, -5, 4], [0.5, 8, -1], [0.76, 3, 2], [1, 0, 2]),
+    torso: rotation([0, -3], [0.16, -16], [0.32, -8], [0.5, 22], [0.76, 6], [1, -3]),
+    head: rotation([0, 6], [0.18, 16], [0.34, 8], [0.5, -14], [1, 6]),
+    armFront: rotation([0, -14], [0.15, -52], [0.28, -18], [0.38, -68], [0.5, 44], [0.78, 8], [1, -14]),
+    weapon: rotation([0, 10], [0.15, -35], [0.28, 22], [0.38, -42], [0.5, 48], [1, 10]),
+    armBack: rotation([0, 12], [0.32, -26], [0.5, 32], [0.78, 14], [1, 12]),
+    shield: rotation([0, -8], [0.32, 16], [0.5, -22], [1, -8]),
+    hairBack: rotation([0, -3], [0.32, 22], [0.55, -24], [1, -3]),
+    hat: rotation([0, -2], [0.32, 10], [0.55, -12], [1, -2]),
+  },
+};
+
+const merlotSkill2: AnimationClipDef = {
+  id: 'attack_merlot_vintage', name: '陈酿长流', loop: false, duration: 0.74, hitPoint: 0.44,
+  bladeFlash: { color: 0x9333ea, arcs: 2, reach: 38, thickness: 4 },
+  tracks: {
+    ...merlotIdle.tracks,
+    // 高举倾倒醒发壶 → 副手圣杯承接挥洒，呈现优雅永续倒酒姿态
+    pelvis: shift([0, 0, 2], [0.22, -4, 0], [0.44, 5, 2], [0.74, 2, 1], [1, 0, 2]),
+    torso: rotation([0, -3], [0.22, 10], [0.44, -12], [0.74, -5], [1, -3]),
+    head: rotation([0, 6], [0.22, -16], [0.44, 14], [1, 6]),
+    armFront: rotation([0, -14], [0.22, -112], [0.44, -84], [0.74, -46], [1, -14]),
+    weapon: rotation([0, 10], [0.22, -62], [0.44, -86], [0.74, -32], [1, 10]),
+    armBack: rotation([0, 12], [0.22, -38], [0.44, 52], [0.74, 24], [1, 12]),
+    shield: rotation([0, -8], [0.22, 24], [0.44, -48], [0.74, -18], [1, -8]),
+    hairBack: rotation([0, -3], [0.28, -16], [0.56, 18], [1, -3]),
+    hat: rotation([0, -2], [0.28, -8], [0.56, 8], [1, -2]),
+  },
+};
+
+const merlotSkill3: AnimationClipDef = {
+  id: 'attack_merlot_toast', name: '圣窖祝酒域', loop: false, duration: 0.92, hitPoint: 0.5,
+  bladeFlash: { color: 0xe879f9, arcs: 3, reach: 48, thickness: 6 },
+  tracks: {
+    ...merlotIdle.tracks,
+    // 轻盈跃起双手高举过头顶祝酒，再双臂大张下压展开酒香领域
+    pelvis: shift([0, 0, 2], [0.24, -2, -8], [0.36, 0, -10], [0.5, 4, 6], [0.74, 2, 3], [1, 0, 2]),
+    torso: rotation([0, -3], [0.28, -22], [0.5, 26], [0.78, 8], [1, -3]),
+    head: rotation([0, 6], [0.28, -18], [0.5, 12], [0.78, 4], [1, 6]),
+    legFront: rotation([0, 6], [0.28, -22], [0.5, 24], [1, 6]),
+    legBack: rotation([0, -8], [0.28, 20], [0.5, -24], [1, -8]),
+    armFront: rotation([0, -14], [0.28, -142], [0.5, 42], [0.78, 12], [1, -14]),
+    weapon: rotation([0, 10], [0.28, -28], [0.5, 48], [1, 10]),
+    armBack: rotation([0, 12], [0.28, -128], [0.5, 38], [0.78, 16], [1, 12]),
+    shield: rotation([0, -8], [0.28, 22], [0.5, -36], [1, -8]),
+    hairBack: rotation([0, -3], [0.28, 32], [0.54, -34], [1, -3]),
+    hat: rotation([0, -2], [0.28, 14], [0.54, -14], [1, -2]),
+  },
+};
+
 export const DELIVERED_COMBAT_MOTIONS: Partial<Record<string, CombatMotion>> = {
   ...STARTER_COMBAT_MOTIONS,
   sera: SERA_COMBAT_MOTION,
@@ -179,6 +266,27 @@ export const DELIVERED_COMBAT_MOTIONS: Partial<Record<string, CombatMotion>> = {
       'sk-cayenne-flash-cut': { attack: flashCut.id },
       'sk-cayenne-molten-edge': { attack: moltenEdge.id },
       'sk-cayenne-ring-of-fire': { attack: ringOfFire.id },
+    },
+  },
+  merlot: {
+    clips: {
+      idle: merlotIdle,
+      attack: merlotAttack,
+      [merlotSkill1.id]: merlotSkill1,
+      [merlotSkill2.id]: merlotSkill2,
+      [merlotSkill3.id]: merlotSkill3,
+    },
+    skillAnimations: {
+      'sk-merlot-bubble-bomb': { attack: merlotSkill1.id },
+      'sk-merlot-vintage-flow': { attack: merlotSkill2.id },
+      'sk-merlot-toast-domain': { attack: merlotSkill3.id },
+    },
+    projectileStyle: 'blueberry_meteor',
+    skillFx: {
+      style: 'blueberry_meteor_aura',
+      primaryColor: '#C084FC',
+      secondaryColor: '#6B21A8',
+      accentColor: '#F5D0FE',
     },
   },
 };

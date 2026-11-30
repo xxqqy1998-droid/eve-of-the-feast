@@ -1,4 +1,5 @@
 import { CHAPTER1_SCRIPTS } from './chapter1Scripts';
+import { MERLOT_SIDE_STORY_SCRIPTS } from './merlotSideStory';
 import type { TheaterScriptDef } from './types';
 
 export const THEATER_SHOWCASE_SCRIPT: TheaterScriptDef = {
@@ -58,6 +59,7 @@ export const THEATER_SHOWCASE_SCRIPT: TheaterScriptDef = {
 export const THEATER_SCRIPTS: TheaterScriptDef[] = [
   THEATER_SHOWCASE_SCRIPT,
   ...CHAPTER1_SCRIPTS,
+  ...MERLOT_SIDE_STORY_SCRIPTS,
 ];
 
 export const THEATER_SCRIPT_MAP: Record<string, TheaterScriptDef> = Object.fromEntries(

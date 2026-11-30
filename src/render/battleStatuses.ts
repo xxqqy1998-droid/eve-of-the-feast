@@ -91,7 +91,8 @@ export function collectBattleStatuses(
   if (unit.shield > 0 && !byKind.has('shield')) add('shield', { label: '护盾', remaining: Infinity });
   for (const skill of unit.skills ?? []) {
     if (skill.isActive && skill.activeRemaining > 0) {
-      add('skill', { label: skill.def.name, remaining: skill.activeRemaining });
+      const label = skill.def.isPermanent ? `${skill.def.name} · 永续` : skill.def.name;
+      add('skill', { label, remaining: skill.activeRemaining });
     }
   }
   for (const kind of PRIORITY) {

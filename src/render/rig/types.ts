@@ -12,7 +12,12 @@ export type BoneName =
   | 'pocketArm'
   | 'weapon'
   | 'legBack'
-  | 'legFront';
+  | 'legFront'
+  | 'body'
+  | 'lid'
+  | 'cookie'
+  | 'footBack'
+  | 'footFront';
 
 export type EasingType = 'linear' | 'easeInOut' | 'easeOutBack' | 'easeInQuad' | 'step';
 
@@ -36,6 +41,7 @@ export interface BoneNodeDef {
   restRotation: number; // degrees in config for human readability
   restScaleX?: number;
   restScaleY?: number;
+  restAlpha?: number;
   zIndex: number;
   partId?: string;
   /** Pivot inside the part texture (0..1) */

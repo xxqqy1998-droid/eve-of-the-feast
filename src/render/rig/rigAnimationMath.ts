@@ -108,6 +108,7 @@ export function sampleBoneTransform(
 ): BoneTransform {
   const restScaleX = bone.restScaleX ?? 1;
   const restScaleY = bone.restScaleY ?? 1;
+  const restAlpha = bone.restAlpha ?? 1;
 
   if (!track || track.length === 0) {
     return {
@@ -116,7 +117,7 @@ export function sampleBoneTransform(
       rotation: bone.restRotation * DEG_TO_RAD,
       scaleX: restScaleX,
       scaleY: restScaleY,
-      alpha: 1,
+      alpha: restAlpha,
     };
   }
 
@@ -149,7 +150,7 @@ export function sampleBoneTransform(
   const dRot = lerp(prev.rotation ?? 0, next.rotation ?? 0, eased);
   const sx = lerp(prev.scaleX ?? 1, next.scaleX ?? 1, eased);
   const sy = lerp(prev.scaleY ?? 1, next.scaleY ?? 1, eased);
-  const alpha = lerp(prev.alpha ?? 1, next.alpha ?? 1, eased);
+  const alpha = lerp(prev.alpha ?? restAlpha, next.alpha ?? restAlpha, eased);
 
   // Scale bounce (pelvis/torso Y & squash/stretch) and swing (arm/weapon/head rotation)
   const isBounceBone = bone.name === 'pelvis' || bone.name === 'torso' || bone.name === 'root';

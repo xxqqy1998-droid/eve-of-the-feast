@@ -223,6 +223,10 @@ export interface SkillEffects {
   activationDisplacement?: DisplacementSpec;
   /** Push/pull applied to targets hit while skill is active */
   onHitDisplacement?: DisplacementSpec;
+  /** Multiplier applied to newly applied/refreshed talent DoT while skill is active */
+  dotMultiplier?: number;
+  /** Optional tag matching the operator DoT buff affected by dotMultiplier */
+  dotMultiplierTag?: string;
 }
 
 export interface SkillDef {
@@ -247,6 +251,8 @@ export interface SkillDef {
   requiresTarget?: boolean;
   /** Duration in seconds; 0 means instant trigger */
   duration: number;
+  /** Marks a toggle/permanent skill that stays active until retreat or battle end */
+  isPermanent?: boolean;
   /** Immediately resets basic attack windup/cooldown upon skill activation (Module A §1) */
   resetAttackCooldown?: boolean;
   effects: SkillEffects;
@@ -358,7 +364,9 @@ export type TalentMechanicKind =
   | 'sera-terrain-collision'
   | 'sera-ledger-retreat'
   | 'cayenne-melee-burn'
-  | 'cayenne-heat-stacks';
+  | 'cayenne-heat-stacks'
+  | 'attack-dot'
+  | 'attack-dot-followup';
 
 export interface TalentMechanicSpec {
   kind: TalentMechanicKind;
@@ -405,6 +413,13 @@ export interface TalentMechanicSpec {
   decayDelay?: number;
   decayInterval?: number;
   whiteHotThreshold?: number;
+  dotAtkRatio?: number;
+  attackDot?: { tag: string; buff: BuffDef };
+  requiredAttackDotId?: string;
+  dotTargetDamageBonus?: number;
+  dotExtraTick?: boolean;
+  dotSpGain?: number;
+  dotSpCooldown?: number;
 }
 
 export interface TalentDef {
@@ -598,7 +613,7 @@ export interface BattlefieldDeviceDef {
   cooldown?: number;
 }
 
-export type StageKind = 'sandbox' | 'main' | 'challenge' | 'trial' | 'endless' | 'custom';
+export type StageKind = 'sandbox' | 'main' | 'challenge' | 'trial' | 'side-story' | 'endless' | 'custom';
 
 export interface StageDropItem {
   materialId: string;
@@ -709,6 +724,8 @@ export interface StageDef {
   afterScriptId?: string;
   /** Operator featured in an unlimited-squad personal trial stage */
   trialOperatorId?: string;
+  /** Parent side-story collection id when stageKind === 'side-story' */
+  sideStoryId?: string;
   firstClearRewards?: StageFirstClearReward;
   repeatRewards?: StageRepeatReward;
   /** Optional Challenge Mode affix overlay applied when playing challenge difficulty */
@@ -858,10 +875,29 @@ export interface TheaterScriptDef {
   title: string;
   chapter: number;
   stageId?: string;
+  /** Optional parent side-story collection id; keeps archive unlock/filtering isolated from main campaign */
+  sideStoryId?: string;
   timing?: 'before' | 'after' | 'interlude';
   summary: string;
   backdrop?: string;
   lines: TheaterLineDef[];
+}
+
+export type SideStoryUnlockCondition =
+  | { kind: 'always' }
+  | { kind: 'stage-cleared'; stageId: string; hint?: string }
+  | { kind: 'operator-owned'; operatorId: string; hint?: string };
+
+export interface SideStoryDef {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  operatorId?: string;
+  coverUrl?: string;
+  accentColor: string;
+  unlockCondition: SideStoryUnlockCondition;
+  stages: StageDef[];
 }
 
 export type GuideCategory = 'basics' | 'combat' | 'displacement' | 'terrain' | 'progression';

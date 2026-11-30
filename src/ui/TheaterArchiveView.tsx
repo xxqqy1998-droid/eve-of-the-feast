@@ -18,6 +18,7 @@ import {
   buildTheaterArchiveEntries,
   filterTheaterArchiveEntries,
   groupTheaterArchiveEntries,
+  summarizeSideStoryArchive,
   summarizeTheaterArchive,
   withTheaterArchiveView,
   type TheaterArchiveEntry,
@@ -80,7 +81,7 @@ export function TheaterArchiveView({
   onUpdateSave,
   onBack,
 }: TheaterArchiveViewProps) {
-  const [chapterFilter, setChapterFilter] = useState<number | 'all'>('all');
+  const [chapterFilter, setChapterFilter] = useState<number | 'all' | 'side-story'>('all');
   const [timingFilter, setTimingFilter] = useState<TimingFilter>('all');
   const [query, setQuery] = useState('');
   const [onlyUnlocked, setOnlyUnlocked] = useState(false);
@@ -92,6 +93,7 @@ export function TheaterArchiveView({
     [scripts, saveData, stages],
   );
   const summary = useMemo(() => summarizeTheaterArchive(entries), [entries]);
+  const sideStorySummary = useMemo(() => summarizeSideStoryArchive(entries), [entries]);
   const visibleEntries = useMemo(
     () => filterTheaterArchiveEntries(entries, {
       chapter: chapterFilter,
@@ -222,6 +224,19 @@ export function TheaterArchiveView({
                   第 {chapter.chapter} 章 {chapter.unlocked}/{chapter.total}
                 </button>
               ))}
+              {sideStorySummary.total > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setChapterFilter('side-story')}
+                  className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-2.5 py-0.5 text-[11px] font-black ${
+                    chapterFilter === 'side-story'
+                      ? 'border-[#9333EA] bg-gradient-to-b from-[#F3E8FF] to-[#FCE7F3] text-[#6B21A8]'
+                      : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#C084FC]'
+                  }`}
+                >
+                  故事集 {sideStorySummary.unlocked}/{sideStorySummary.total}
+                </button>
+              )}
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -264,10 +279,10 @@ export function TheaterArchiveView({
             </div>
           ) : (
             groups.map((group) => (
-              <div key={group.chapter} className="flex flex-col gap-2">
+              <div key={group.groupKey} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[11px] font-black tracking-wide text-[#9A5B25]">
-                    第 {group.chapter} 章 · 剧场档案
+                    {group.isSideStory ? '故事集 · 剧场档案' : `第 ${group.chapter} 章 · 剧场档案`}
                   </span>
                   <span className="tabular-nums rounded-full bg-[#FDEBD2] px-2 py-0.2 text-[10px] font-black text-[#9A5B25]">
                     {group.unlocked}/{group.total} 已收录

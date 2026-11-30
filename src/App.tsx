@@ -35,6 +35,7 @@ import {
 } from './data/saveStore';
 import { fileSystemAdapter, storageAdapter } from './platform/desktopBridge';
 import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from './data/stages';
+import { resolveSideStoryStageUnlock } from './data/sideStories';
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
@@ -260,6 +261,10 @@ export function App() {
 
   const handleStartBattle = useCallback(
     (stage: StageDef, squadIds: string[]) => {
+      if (stage.stageKind === 'side-story') {
+        const { stageProgress, ownedOperators } = loadSaveData();
+        if (!resolveSideStoryStageUnlock(stage, stageProgress, undefined, ownedOperators).unlocked) return;
+      }
       if (stage.stageKind !== 'trial' && stage.stageKind !== 'custom') {
         setSaveData((prev) => {
           const updated = { ...prev, lastSquadIds: squadIds };

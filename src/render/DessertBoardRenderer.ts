@@ -1,7 +1,8 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { loadBattleStatusAssets, type BattleStatusEffects } from '../assets/battleStatusAssets';
 import { preloadBattleRigs } from '../assets/characterAssets';
+import { loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { findTerrainTraitAt, isEnemyTouchingBurningTerrain, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
@@ -19,6 +20,7 @@ import { resolveOperatorDef } from '../data/modRuntime';
 import type { DamageType, Direction, EnemyRoute, GridPos, StageDef } from '../data/types';
 import { BattleStatusEffectView } from './BattleStatusEffects';
 import { BattleStatusHud } from './BattleStatusHud';
+import { EnemyEffectView, EnemyRigView } from './EnemyRigView';
 import { collectBattleStatuses, getBattleStatusTint, getFullBattleStack } from './battleStatuses';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
 import { getRigDef } from './rig/rigRegistry';
@@ -98,10 +100,14 @@ export class DessertBoardRenderer {
   private rigBundles: Record<string, LoadedRigBundle> = {};
   private skillTriggeredThisFrame = new Set<string>();
   private enemyViews = new Map<string, Container>();
+  private enemyRigs = new Map<string, EnemyRigView>();
+  private defeatedEnemyViews = new Set<string>();
+  private enemyAssets: EnemyBattleAssets = { rigs: {}, effects: {} };
+  private enemyEffects = new Set<EnemyEffectView>();
   private crateViews = new Map<string, Graphics>();
   private deviceViews = new Map<string, Container>();
   private impactFlashTimers = new Map<string, number>();
-  private projectileViews = new Map<string, Graphics>();
+  private projectileViews = new Map<string, Container>();
   private projectileMuzzleOffsets = new Map<string, { x: number; y: number }>();
   private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
   private popups: FloatingPopup[] = [];
@@ -144,7 +150,7 @@ export class DessertBoardRenderer {
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
     const initialResolution = this.computeTargetResolution(containerEl.clientWidth);
-    const [, rigBundles, tileTextures, statusAssets] = await Promise.all([
+    const [, rigBundles, tileTextures, statusAssets, enemyAssets] = await Promise.all([
       this.app.init({
         width,
         height,
@@ -160,6 +166,7 @@ export class DessertBoardRenderer {
       }),
       loadMapTileTextures(this.assetScope),
       loadBattleStatusAssets(this.assetScope),
+      loadEnemyBattleAssets(this.assetScope, this.stageDef),
     ]);
 
     if (this.destroyed) {
@@ -169,6 +176,7 @@ export class DessertBoardRenderer {
     }
 
     this.rigBundles = rigBundles;
+    this.enemyAssets = enemyAssets;
     this.statusHud.setIcons(statusAssets.icons);
     this.statusEffects = statusAssets.effects;
 
@@ -240,6 +248,10 @@ export class DessertBoardRenderer {
     this.assetScope.dispose();
     this.operatorViews.clear();
     this.enemyViews.clear();
+    this.enemyRigs.clear();
+    this.defeatedEnemyViews.clear();
+    this.enemyEffects.clear();
+    this.enemyAssets = { rigs: {}, effects: {} };
     for (const cgfx of this.crateViews.values()) {
       cgfx.destroy();
     }
@@ -322,23 +334,19 @@ export class DessertBoardRenderer {
 
         if (tile === 'wall') {
           g.roundRect(px, py, size, size, 14)
-            .fill({ color: 0xead7c3, texture: tileTextures.wall, textureSpace: 'local' })
+            .fill({ color: tileTextures.wall === Texture.WHITE ? 0xead7c3 : 0xffffff, texture: tileTextures.wall, textureSpace: 'local' })
             .stroke({ width: 2, color: 0xd6bfa8 });
-          // Tiny cocoa sprinkles
-          g.circle(px + 18, py + 18, 3).fill({ color: 0xd5b89e });
-          g.circle(px + size - 18, py + size - 18, 3).fill({ color: 0xd5b89e });
         } else if (tile === 'ground') {
           // Cream puff road tile
           g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xe3c7a7 });
           g.roundRect(px, py, size, size - 4, 14)
-            .fill({ color: 0xfffaf2, texture: tileTextures.ground, textureSpace: 'local' })
+            .fill({ color: tileTextures.ground === Texture.WHITE ? 0xfffaf2 : 0xffffff, texture: tileTextures.ground, textureSpace: 'local' })
             .stroke({ width: 2.5, color: 0xe6cdb2 });
-          g.circle(px + size / 2, py + size / 2 - 2, 4).fill({ color: 0xf3e1cc });
         } else if (tile === 'no_deploy_ground') {
           // Stone wafer path (passable by enemies, non-deployable for operators/crates)
           g.roundRect(px, py + 4, size, size - 2, 14).fill({ color: 0xc5b2c9 });
           g.roundRect(px, py, size, size - 4, 14)
-            .fill({ color: 0xe9dcea, texture: tileTextures.no_deploy_ground, textureSpace: 'local' })
+            .fill({ color: tileTextures.no_deploy_ground === Texture.WHITE ? 0xe9dcea : 0xffffff, texture: tileTextures.no_deploy_ground, textureSpace: 'local' })
             .stroke({ width: 2, color: 0xad96b5 });
           g.moveTo(px + 18, py + 16)
             .lineTo(px + size - 18, py + size - 20)
@@ -349,45 +357,15 @@ export class DessertBoardRenderer {
           // Crispy waffle biscuit high ground (visually elevated)
           g.roundRect(px, py + 3, size, size - 1, 14).fill({ color: 0xc2834f });
           g.roundRect(px, py - 5, size, size - 3, 14)
-            .fill({ color: 0xf9dfb8, texture: tileTextures.high, textureSpace: 'local' })
+            .fill({ color: tileTextures.high === Texture.WHITE ? 0xf9dfb8 : 0xffffff, texture: tileTextures.high, textureSpace: 'local' })
             .stroke({ width: 2.5, color: 0xd49661 });
-          // Waffle grid accent
-          g.roundRect(px + 10, py + 5, size - 20, size - 24, 8).stroke({
-            width: 1.5,
-            color: 0xe8bc87,
-            alpha: 0.75,
-          });
-        } else if (tile === 'pit') {
-          // Deep dark-cocoa abyss pit with warning caramel hazard stripes
-          g.roundRect(px, py, size, size, 14)
-            .fill({ color: 0x3b2116 })
-            .stroke({ width: 2.5, color: 0xf59e0b, alpha: 0.78 });
-          g.roundRect(px + 6, py + 6, size - 12, size - 12, 10)
-            .fill({ color: 0x1e0f0a })
-            .stroke({ width: 1.5, color: 0x92400e, alpha: 0.65 });
-          g.moveTo(px + 12, py + 12)
-            .lineTo(px + size - 12, py + size - 12)
-            .moveTo(px + size - 12, py + 12)
-            .lineTo(px + 12, py + size - 12)
-            .stroke({ width: 1.8, color: 0xd97706, alpha: 0.35 });
-        } else if (tile === 'spawn') {
-          // Strawberry jam spawn portal
-          g.roundRect(px, py, size, size, 16)
-            .fill({ color: 0xffe4ea })
-            .stroke({ width: 3, color: 0xfb7185 });
-          g.circle(px + size / 2, py + size / 2, 18)
-            .fill({ color: 0xfb7185, alpha: 0.28 })
-            .stroke({ width: 2.5, color: 0xf43f5e });
-          g.circle(px + size / 2, py + size / 2, 8).fill({ color: 0xf43f5e });
-        } else if (tile === 'goal') {
-          // Blueberry macaron defense gate
-          g.roundRect(px, py, size, size, 16)
-            .fill({ color: 0xe0f2fe })
-            .stroke({ width: 3, color: 0x38bdf8 });
-          g.circle(px + size / 2, py + size / 2, 19)
-            .fill({ color: 0x60a5fa, alpha: 0.25 })
-            .stroke({ width: 2.5, color: 0x2563eb });
-          g.circle(px + size / 2, py + size / 2, 9).fill({ color: 0x3b82f6 });
+        } else {
+          const fallback = tile === 'pit' ? 0x3b2116 : tile === 'spawn' ? 0xffe4ea : 0xe0f2fe;
+          const border = tile === 'pit' ? 0xf59e0b : tile === 'spawn' ? 0xfb7185 : 0x38bdf8;
+          const texture = tileTextures[tile];
+          g.roundRect(px, py, size, size, 15)
+            .fill({ color: texture === Texture.WHITE ? fallback : 0xffffff, texture, textureSpace: 'local' })
+            .stroke({ width: 2.5, color: border });
         }
       }
     }
@@ -514,7 +492,13 @@ export class DessertBoardRenderer {
     this.syncDevices(snapshot.devices);
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
-    this.syncEnemies(snapshot.enemies);
+    this.syncEnemies(snapshot.enemies, events, authoredDt);
+    for (const effect of this.enemyEffects) {
+      if (!effect.advance(authoredDt)) {
+        effect.destroy();
+        this.enemyEffects.delete(effect);
+      }
+    }
     const { width, height } = this.getLogicalSize();
     this.statusHud.finishFrame(width, height);
     this.drawDeployPreview(deployPreview);
@@ -541,7 +525,7 @@ export class DessertBoardRenderer {
         op.attackState === 'windup',
       );
     }
-    this.syncProjectiles(snapshot.projectiles);
+    this.syncProjectiles(snapshot.projectiles, authoredDt);
     for (let i = this.retreatingRigs.length - 1; i >= 0; i--) {
       const item = this.retreatingRigs[i];
       item.rig.update(dt);
@@ -978,7 +962,10 @@ export class DessertBoardRenderer {
     const hudGfx = new Graphics();
     hudGfx.label = 'hud';
 
-    root.addChild(body, new BattleStatusEffectView(this.statusEffects), hudGfx);
+    const skillAura = new Graphics();
+    skillAura.label = 'skillAura';
+
+    root.addChild(skillAura, body, new BattleStatusEffectView(this.statusEffects), hudGfx);
     return root;
   }
 
@@ -995,8 +982,37 @@ export class DessertBoardRenderer {
     view.position.set(center.x, center.y + yOffset);
 
     const body = view.getChildByLabel('body') as Container;
+    const skillAura = view.getChildByLabel('skillAura') as Graphics | null;
     const dirArrow = body.getChildByLabel('dirArrow') as Graphics;
     const hud = view.getChildByLabel('hud') as Graphics;
+
+    if (skillAura) {
+      skillAura.clear();
+      const activeSkillId = op.skills.find((s) => s.isActive)?.def.id;
+      if (activeSkillId === 'sk-merlot-vintage-flow' || activeSkillId === 'sk-merlot-toast-domain') {
+        const t = this.statusEffectTime;
+        const isToast = activeSkillId === 'sk-merlot-toast-domain';
+        const rx = isToast ? 38 : 30;
+        const ry = isToast ? 20 : 15;
+        skillAura.position.set(0, 14);
+        skillAura.ellipse(0, 0, rx, ry).fill({ color: isToast ? 0x9333ea : 0x7e22ce, alpha: 0.18 });
+        skillAura.ellipse(0, 0, rx, ry).stroke({ width: isToast ? 2.6 : 2.0, color: isToast ? 0xf5d0fe : 0xc084fc, alpha: 0.9 });
+        skillAura.ellipse(0, 0, rx * 0.68, ry * 0.68).stroke({ width: 1.6, color: isToast ? 0xfde047 : 0xa855f7, alpha: 0.78 });
+        const orbCount = isToast ? 8 : 6;
+        for (let i = 0; i < orbCount; i++) {
+          const a = t * (isToast ? 2.6 : 1.7) + (i / orbCount) * Math.PI * 2;
+          const ox = Math.cos(a) * rx;
+          const oy = Math.sin(a) * ry - (isToast ? Math.abs(Math.sin(t * 3 + i)) * 8 : Math.sin(t * 2.5 + i) * 3);
+          const orbColor = isToast && i % 2 === 0 ? 0xfde047 : 0xe9d5ff;
+          skillAura.circle(ox, oy, isToast ? 3.8 : 3.0).fill({ color: orbColor, alpha: 0.92 });
+        }
+        if (isToast) {
+          // 决战技额外的圣窖上升光环与柔光柱
+          const pulseR = 26 + Math.sin(t * 4.5) * 4;
+          skillAura.circle(0, -16, pulseR).stroke({ width: 1.8, color: 0xfde047, alpha: 0.45 });
+        }
+      }
+    }
     const rig = this.operatorRigs.get(op.instanceId);
     const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, op.gridX, op.gridY);
@@ -1225,7 +1241,7 @@ export class DessertBoardRenderer {
     if (op.skills.length > 0) {
       const sk = op.skills[0];
       const spRatio = sk.isActive
-        ? Math.max(0, sk.activeRemaining / Math.max(1, sk.def.duration))
+        ? sk.def.isPermanent ? 1 : Math.max(0, sk.activeRemaining / Math.max(1, sk.def.duration))
         : Math.min(1, sk.sp / sk.def.maxSp);
       const spColor = sk.isActive
         ? 0xfb7185
@@ -1371,12 +1387,37 @@ export class DessertBoardRenderer {
     }
   }
 
-  private syncEnemies(enemies: EnemyInstance[]): void {
+  private syncEnemies(enemies: EnemyInstance[], events: BattleEvent[], dt: number): void {
     const aliveIds = new Set(enemies.map((e) => e.instanceId));
+    const releases = new Set<string>();
+    const dodges = new Set<string>();
+    const defeats = new Set<string>();
+    const falls = new Set<string>();
+    for (const event of events) {
+      if (event.type === 'enemy_attack_release') releases.add(event.enemyInstanceId);
+      if (event.type === 'dodge' && event.targetId) dodges.add(event.targetId);
+      if (event.type === 'enemy_die' && event.enemyId) defeats.add(event.enemyId);
+      if (event.type === 'pit_kill' && event.enemyId) falls.add(event.enemyId);
+    }
 
     for (const [id, view] of this.enemyViews.entries()) {
       if (!aliveIds.has(id)) {
+        const rig = this.enemyRigs.get(id);
+        if (rig && defeats.has(id) && !falls.has(id) && !this.defeatedEnemyViews.has(id)) {
+          this.defeatedEnemyViews.add(id);
+          for (const label of ['hud', 'statusEffects']) {
+            const layer = view.getChildByLabel(label);
+            if (layer) layer.visible = false;
+          }
+          rig.beginDefeat();
+          if (rig.rigId === 'enemy-boss-ringpull') {
+            this.addEnemyEffect('ringpull_smoke', view.x, view.y + 9, 82);
+          }
+        }
+        if (rig && this.defeatedEnemyViews.has(id) && rig.advanceDefeat(dt)) continue;
         this.enemyViews.delete(id);
+        this.enemyRigs.delete(id);
+        this.defeatedEnemyViews.delete(id);
         this.entityLayer.removeChild(view);
         view.destroy({ children: true });
       }
@@ -1390,6 +1431,9 @@ export class DessertBoardRenderer {
         this.entityLayer.addChild(view);
       }
       this.updateEnemyView(view, enemy);
+      this.enemyRigs.get(enemy.instanceId)?.advance(
+        enemy, dt, releases.has(enemy.instanceId), dodges.has(enemy.instanceId), this.enemyAssets.effects,
+      );
     }
   }
 
@@ -1397,6 +1441,16 @@ export class DessertBoardRenderer {
     const root = new Container();
     const body = new Container();
     body.label = 'body';
+    const authored = this.enemyAssets.rigs[enemy.def.id];
+    if (authored) {
+      const rigView = new EnemyRigView(authored);
+      const hud = new Graphics();
+      hud.label = 'hud';
+      body.addChild(rigView);
+      root.addChild(body, new BattleStatusEffectView(this.statusEffects), hud);
+      this.enemyRigs.set(enemy.instanceId, rigView);
+      return root;
+    }
 
     const g = new Graphics();
     const outline = hexToNum(enemy.def.visual.outlineColor);
@@ -1555,6 +1609,7 @@ export class DessertBoardRenderer {
     body.y = hoverY;
 
     const dirSign = enemy.facingLeft ? -1 : 1;
+    const authored = this.enemyRigs.has(enemy.instanceId);
     let scaleX = dirSign;
     let scaleY = 1;
     if (enemy.attackAnimTimer > 0) {
@@ -1563,7 +1618,7 @@ export class DessertBoardRenderer {
       scaleY = 1 - t * 0.15;
     }
     const impactFlash = (this.impactFlashTimers.get(enemy.instanceId) ?? 0) > 0;
-    body.scale.set(scaleX, scaleY);
+    body.scale.set(authored ? 1 : scaleX, authored ? 1 : scaleY);
     body.tint = impactFlash || enemy.hitFlashTimer > 0 ? 0xffc2d1 : getBattleStatusTint(statuses);
     body.alpha = enemy.isSleeping
       ? 0.65
@@ -1597,7 +1652,7 @@ export class DessertBoardRenderer {
       });
     }
     const hpRatio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
-    const barY = hoverY - 33;
+    const barY = hoverY - (authored && enemy.def.id !== 'enemy-can-biscuit' ? 54 : 33);
     hud.roundRect(-17, barY, 34, 5, 2.5).fill({ color: 0x402218, alpha: 0.85 });
     hud.roundRect(-16, barY + 0.8, 32 * hpRatio, 3.4, 2).fill({ color: 0xf43f5e });
 
@@ -1744,28 +1799,56 @@ export class DessertBoardRenderer {
       .stroke({ width: 1.6, color: 0xffffff });
   }
 
-  private syncProjectiles(projectiles: ProjectileEntity[]): void {
+  private syncProjectiles(projectiles: ProjectileEntity[], dt: number): void {
     const aliveIds = new Set(projectiles.map((p) => p.id));
-    for (const [id, gfx] of this.projectileViews.entries()) {
+    for (const [id, view] of this.projectileViews.entries()) {
       if (!aliveIds.has(id)) {
-        this.fxLayer.removeChild(gfx);
-        gfx.destroy();
+        this.fxLayer.removeChild(view);
+        view.destroy({ children: true });
         this.projectileViews.delete(id);
         this.projectileMuzzleOffsets.delete(id);
       }
     }
 
     for (const p of projectiles) {
-      let gfx = this.projectileViews.get(p.id);
+      let view = this.projectileViews.get(p.id);
       const sourceOpId = this.operatorDefIdByInstance.get(p.sourceInstanceId);
       const rigId = sourceOpId ? resolveOperatorDef(sourceOpId)?.visual.rigId : undefined;
       const projStyle = rigId ? getRigDef(rigId).projectileStyle : undefined;
-      if (!gfx) {
-        gfx = new Graphics();
-        this.drawThemedProjectile(gfx, p, projStyle);
-        this.fxLayer.addChild(gfx);
-        this.projectileViews.set(p.id, gfx);
-        const muzzle = this.operatorRigs.get(p.sourceInstanceId)?.getProjectileMuzzle();
+      if (!view) {
+        const enemyFx = p.sourceEnemyDefId === 'enemy-boss-ringpull' ? 'ringpull_bomb'
+          : p.sourceEnemyDefId === 'enemy-boss-canele' ? 'canele_frost_projectile' : undefined;
+        const texture = enemyFx && this.enemyAssets.effects[enemyFx];
+        if (enemyFx && texture) {
+          const sprite = new EnemyEffectView(texture, enemyFx, enemyFx === 'ringpull_bomb' ? 25 : 37);
+          view = new Container();
+          view.addChild(sprite);
+        } else if (p.sourceSkillId === 'sk-merlot-bubble-bomb' && this.rigBundles['merlot']?.parts.weapon) {
+          const bottleWrap = new Container();
+          const aura = new Graphics();
+          aura.circle(0, 0, 14).fill({ color: 0xa855f7, alpha: 0.28 });
+          aura.circle(0, 0, 11).stroke({ width: 1.8, color: 0xf5d0fe, alpha: 0.88 });
+          const bottle = new Sprite(this.rigBundles['merlot'].parts.weapon);
+          bottle.anchor.set(0.5);
+          bottle.scale.set(0.11);
+          bottleWrap.addChild(aura, bottle);
+          view = bottleWrap;
+        } else {
+          const gfx = new Graphics();
+          if (p.sourceSkillId === 'sk-merlot-toast-domain') {
+            gfx.circle(0, 0, 15).fill({ color: 0xfde047, alpha: 0.26 });
+            gfx.circle(0, 0, 11.5).fill({ color: 0xa855f7, alpha: 0.92 }).stroke({ width: 2.2, color: 0xfef08a });
+            gfx.circle(0, 0, 5.5).fill({ color: 0xffffff, alpha: 0.92 });
+            gfx.moveTo(-18, 0).lineTo(-4, -7).lineTo(-4, 7).closePath().fill({ color: 0xe879f9, alpha: 0.65 });
+          } else {
+            this.drawThemedProjectile(gfx, p, projStyle);
+          }
+          view = gfx;
+        }
+        this.fxLayer.addChild(view);
+        this.projectileViews.set(p.id, view);
+        const muzzle = (this.operatorRigs.get(p.sourceInstanceId) ??
+          this.enemyRigs.get(p.sourceInstanceId)?.rig)?.getProjectileMuzzle();
         if (muzzle) {
           const point = this.fxLayer.toLocal(muzzle);
           const start = this.tileToPixel(p.startX, p.startY);
@@ -1775,11 +1858,15 @@ export class DessertBoardRenderer {
       const pos = this.tileToPixel(p.x, p.y);
       const offset = this.projectileMuzzleOffsets.get(p.id);
       const fade = offset ? Math.max(0, 1 - Math.hypot(p.x - p.startX, p.y - p.startY) / 0.75) : 0;
-      gfx.position.set(pos.x + (offset?.x ?? 0) * fade, pos.y - 6 + (offset?.y ?? 0) * fade);
-      if (projStyle === 'mint_snowflake' || projStyle === 'cream_puff') {
-        gfx.rotation += 0.12;
+      view.position.set(pos.x + (offset?.x ?? 0) * fade, pos.y - 6 + (offset?.y ?? 0) * fade);
+      const enemyEffect = view.children[0];
+      if (enemyEffect instanceof EnemyEffectView) enemyEffect.advance(dt);
+      if (p.sourceSkillId === 'sk-merlot-bubble-bomb') {
+        view.rotation += dt * 16.8;
+      } else if (projStyle === 'mint_snowflake' || projStyle === 'cream_puff') {
+        view.rotation += 0.12;
       } else {
-        gfx.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
+        view.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
       }
     }
   }
@@ -1947,6 +2034,9 @@ export class DessertBoardRenderer {
     this.onHitImpactCallback?.(ev.damageType);
 
     const pos = this.tileToPixel(ev.x, ev.y);
+    if (ev.sourceEnemyDefId === 'enemy-boss-ringpull') {
+      this.addEnemyEffect('ringpull_bomb_hit', pos.x, pos.y - 7, 52);
+    }
     const isHeal = ev.damageType === 'heal';
     const isArts = ev.damageType === 'arts';
     const isTrue = ev.damageType === 'true';
@@ -2007,6 +2097,15 @@ export class DessertBoardRenderer {
       life: ev.isCrit ? 0.78 : 0.65,
       maxLife: ev.isCrit ? 0.78 : 0.65,
     });
+  }
+
+  private addEnemyEffect(id: EnemyEffectId, x: number, y: number, width: number): void {
+    const texture = this.enemyAssets.effects[id];
+    if (!texture) return;
+    const effect = new EnemyEffectView(texture, id, width);
+    effect.position.set(x, y);
+    this.fxLayer.addChild(effect);
+    this.enemyEffects.add(effect);
   }
 
   private spawnDeathBurst(x: number, y: number, colorHex: string): void {

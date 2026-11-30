@@ -108,6 +108,8 @@ export interface ProjectileEntity {
   isCrit?: boolean;
   splashRadius?: number;
   canTargetAir?: boolean;
+  sourceSkillId?: string;
+  sourceEnemyDefId?: string;
   defPenFlat?: number;
   defPenPct?: number;
   resPenFlat?: number;
@@ -251,7 +253,12 @@ export type BattleEvent =
       shieldAbsorbed?: number;
       targetId?: string;
       sourceOperatorId?: string;
+      sourceEnemyDefId?: string;
       viaProjectile?: boolean;
+    }
+  | {
+      type: 'enemy_attack_release';
+      enemyInstanceId: string;
     }
   | {
       type: 'dodge';

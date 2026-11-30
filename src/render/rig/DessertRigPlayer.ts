@@ -72,6 +72,7 @@ export class DessertRigPlayer {
   private params: RigModParameters = { ...DEFAULT_PARAMS };
   private clipOverrides: Record<string, Partial<Record<BoneName, Keyframe[]>>> = {};
   private resolvedTracksCache = new Map<string, Partial<Record<BoneName, Keyframe[]>>>();
+  private poseOffsets: Partial<Record<BoneName, Omit<Keyframe, 'time'>>> = {};
 
   private currentClipId: string;
   private elapsed = 0;
@@ -335,6 +336,10 @@ export class DessertRigPlayer {
     this.view.scale.set(scale);
   }
 
+  setPoseOffsets(offsets: Partial<Record<BoneName, Omit<Keyframe, 'time'>>>): void {
+    this.poseOffsets = offsets;
+  }
+
   setShowBones(show: boolean): void {
     this.showBones = show;
     if (!show) {
@@ -349,6 +354,7 @@ export class DessertRigPlayer {
   }
 
   setExpression(mood: ExpressionMood): void {
+    if (this.expressionMood === mood) return;
     this.expressionMood = mood;
     this.renderExpressionOverlay();
   }
@@ -547,6 +553,13 @@ export class DessertRigPlayer {
 
     for (const bone of this.boneOrder) {
       const targetTf = sampleBoneTransform(bone, tracks[bone.name], normTime, this.params);
+      const offset = this.poseOffsets[bone.name];
+      if (offset) {
+        targetTf.x += offset.x ?? 0;
+        targetTf.y += offset.y ?? 0;
+        targetTf.rotation += (offset.rotation ?? 0) * Math.PI / 180;
+        targetTf.alpha = offset.alpha ?? targetTf.alpha;
+      }
       const fromTf = this.blendFromTransforms.get(bone.name);
       const finalTf = this.isBlending && fromTf ? lerpTransform(fromTf, targetTf, blendT) : targetTf;
 

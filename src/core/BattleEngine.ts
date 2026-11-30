@@ -151,6 +151,7 @@ interface OperatorTalentRuntime {
   cayenneHeatDecayDelayTimer: number;
   cayenneHeatDecayTickTimer: number;
   cayenneWhiteHotActive: boolean;
+  attackDotSpCooldown: number;
 }
 
 export class BattleEngine {
@@ -1158,6 +1159,7 @@ export class BattleEngine {
     const skill = op.skills[skillIndex];
     if (!skill || skill.def.enhanceNextAttack) return false;
     const isAutoSkill = skill.def.triggerType === 'auto';
+    const isInstantSkill = !skill.def.isPermanent && skill.def.duration === 0;
     const hasReadyCharge = isAutoSkill
       ? skill.charges > 0 || skill.sp >= skill.def.maxSp
       : skill.sp >= skill.def.maxSp;
@@ -1166,7 +1168,7 @@ export class BattleEngine {
 
     if (isAutoSkill) {
       this.consumeAutoSkillCharge(skill);
-      if (skill.def.duration === 0) {
+      if (isInstantSkill) {
         skill.chainCooldownRemaining = 0.22;
       }
     } else {
@@ -1203,7 +1205,10 @@ export class BattleEngine {
       });
     }
 
-    if (skill.def.duration > 0) {
+    if (skill.def.isPermanent) {
+      skill.isActive = true;
+      skill.activeRemaining = Infinity;
+    } else if (skill.def.duration > 0) {
       skill.isActive = true;
       skill.activeRemaining = skill.def.duration;
     }
@@ -1227,7 +1232,7 @@ export class BattleEngine {
         this.stage.rows,
       );
       const dispSpec = skill.def.effects.activationDisplacement;
-      const instantMult = skill.def.duration === 0 ? (skill.def.effects.atkMultiplier ?? 0) : 0;
+      const instantMult = isInstantSkill ? (skill.def.effects.atkMultiplier ?? 0) : 0;
       let struckAny = false;
       for (const enemy of this.enemies) {
         // Strict attack-range check (do not push blocked enemies standing behind/outside attackTiles)
@@ -1272,7 +1277,7 @@ export class BattleEngine {
         op.attackAnimTimer = Math.max(op.attackAnimTimer, 0.28);
       }
     } else if (
-      skill.def.duration === 0 &&
+      isInstantSkill &&
       skill.def.effects.atkMultiplier &&
       skill.def.effects.atkMultiplier > 0
     ) {
@@ -1343,7 +1348,7 @@ export class BattleEngine {
       if (rt.cayenneHeatStacks >= (heatMech.whiteHotThreshold ?? 5)) {
         this.clearOperatorWindup(op);
         op.attackCooldown = 0;
-        if (skill.def.duration > 0) {
+        if (skill.isActive) {
           rt.cayenneWhiteHotActive = true;
         }
       }
@@ -1837,6 +1842,7 @@ export class BattleEngine {
     pos: { x: number; y: number },
     sourceOperatorId?: string,
     sourceOperatorDefId?: string,
+    matchSource = false,
   ): void {
     const { filtered, resisted } = filterBuffForImmunities(def, immunities);
     if (resisted.length > 0) {
@@ -1853,7 +1859,9 @@ export class BattleEngine {
 
     const grantShield =
       filtered.effects.shieldAmount !== undefined ? Math.max(0, filtered.effects.shieldAmount) : undefined;
-    const existing = unit.buffs.find((b) => b.id === filtered.id);
+    const existing = unit.buffs.find(
+      (b) => b.id === filtered.id && (!matchSource || b.sourceOperatorId === sourceOperatorId),
+    );
     if (existing) {
       existing.label = filtered.label;
       existing.color = filtered.color;
@@ -1882,6 +1890,40 @@ export class BattleEngine {
       sourceOperatorDefId,
     });
     this.syncUnitShieldAndStatus(unit);
+  }
+
+  private applySingleDotTick(
+    unit: Parameters<BattleEngine['syncUnitShieldAndStatus']>[0] & { hp: number; maxHp: number },
+    buff: BuffInstance,
+    unitRes: number,
+    pos: { x: number; y: number },
+    enemyInstanceId?: string,
+  ): void {
+    if (!buff.effects.dotPerSec || unit.hp <= 0 || isUnitSleeping(unit.buffs)) return;
+    const rawDot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
+    const dotType = buff.effects.dotDamageType;
+    const dot =
+      dotType === 'arts'
+        ? calculateMitigatedDamage({
+            atk: rawDot,
+            damageType: 'arts',
+            targetDef: 0,
+            targetRes: unitRes,
+          })
+        : rawDot;
+    const prevHp = unit.hp;
+    const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
+    if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
+      this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn', buff.sourceOperatorDefId);
+    }
+    this.pendingEvents.push({
+      type: 'hit',
+      x: pos.x,
+      y: pos.y,
+      amount: dot,
+      damageType: dotType === 'true' ? 'true' : 'arts',
+      shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+    });
   }
 
   private tickBuffList(
@@ -1921,30 +1963,7 @@ export class BattleEngine {
           });
         }
         if (buff.effects.dotPerSec && unit.hp > 0 && !isUnitSleeping(unit.buffs)) {
-          const rawDot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
-          const dotType = buff.effects.dotDamageType;
-          const dot =
-            dotType === 'arts'
-              ? calculateMitigatedDamage({
-                  atk: rawDot,
-                  damageType: 'arts',
-                  targetDef: 0,
-                  targetRes: unitRes,
-                })
-              : rawDot;
-          const prevHp = unit.hp;
-          const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
-          if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
-            this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn', buff.sourceOperatorDefId);
-          }
-          this.pendingEvents.push({
-            type: 'hit',
-            x: pos.x,
-            y: pos.y,
-            amount: dot,
-            damageType: dotType === 'true' ? 'true' : 'arts',
-            shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
-          });
+          this.applySingleDotTick(unit, buff, unitRes, pos, enemyInstanceId);
         }
       }
 
@@ -1970,6 +1989,7 @@ export class BattleEngine {
           skill.chainCooldownRemaining = Math.max(0, skill.chainCooldownRemaining - dt);
         }
         if (skill.isActive) {
+          if (skill.def.isPermanent) continue;
           skill.activeRemaining -= dt;
           if (skill.activeRemaining <= 0) {
             skill.isActive = false;
@@ -1989,6 +2009,9 @@ export class BattleEngine {
       const rt = this.getOrCreateTalentRuntime(op.instanceId);
       if (rt.seraCollisionSpCooldown > 0) {
         rt.seraCollisionSpCooldown = Math.max(0, rt.seraCollisionSpCooldown - dt);
+      }
+      if (rt.attackDotSpCooldown > 0) {
+        rt.attackDotSpCooldown = Math.max(0, rt.attackDotSpCooldown - dt);
       }
       if (rt.puddingStacks > 0) {
         rt.puddingStackTimer = Math.max(0, rt.puddingStackTimer - dt);
@@ -2414,6 +2437,7 @@ export class BattleEngine {
           0.02,
           enemy.computedStats.attackInterval - windupDur + overshoot,
         );
+        this.pendingEvents.push({ type: 'enemy_attack_release', enemyInstanceId: enemy.instanceId });
 
         const enemyPen = this.getEnemyPenetration(enemy);
         if (isRanged) {
@@ -2421,6 +2445,7 @@ export class BattleEngine {
           this.spawnProjectile({
             kind: 'enemy_attack',
             sourceInstanceId: enemy.instanceId,
+            sourceEnemyDefId: enemy.def.id,
             targetInstanceId: target.instanceId,
             x: enemy.x,
             y: enemy.y,
@@ -2585,6 +2610,7 @@ export class BattleEngine {
     target: OperatorInstance,
     viaProjectile: boolean,
     penetration?: PenetrationSpec,
+    sourceEnemyDefId?: string,
   ): void {
     if (isOperatorUntargetable(target)) return;
     this.refreshOperatorStats(target);
@@ -2674,6 +2700,7 @@ export class BattleEngine {
       damageType,
       shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
       targetId: target.instanceId,
+      sourceEnemyDefId,
       viaProjectile,
     });
   }
@@ -2851,6 +2878,21 @@ export class BattleEngine {
     }
 
     const sourceOp = this.operators.find((o) => o.instanceId === sourceInstanceId);
+    const attackDotMechanic = sourceOp ? this.getTalentMechanic(sourceOp, 'attack-dot') : undefined;
+    const dotFollowup = sourceOp
+      ? this.getTalentMechanic(sourceOp, 'attack-dot-followup')
+      : undefined;
+    const priorAttackDot =
+      sourceOp && dotFollowup?.requiredAttackDotId
+        ? enemy.buffs.find(
+            (b) => b.id === dotFollowup.requiredAttackDotId && b.sourceOperatorId === sourceOp.instanceId,
+          )
+        : undefined;
+    const effectiveAtk =
+      priorAttackDot && dotFollowup?.dotTargetDamageBonus
+        ? atk * (1 + dotFollowup.dotTargetDamageBonus)
+        : atk;
+
     const fragile = Math.max(
       getMaxFragileFromBuffs(enemy.buffs),
       this.getMintAuraFragileForEnemy(enemy),
@@ -2871,7 +2913,7 @@ export class BattleEngine {
     }
 
     const rawDmg = calculateMitigatedDamage({
-      atk,
+      atk: effectiveAtk,
       damageType,
       targetDef: enemy.computedStats.def.final,
       targetRes: enemy.computedStats.res.final,
@@ -2992,6 +3034,56 @@ export class BattleEngine {
           { x: enemy.x, y: enemy.y },
           sourceOp.instanceId,
           sourceOp.def.id,
+        );
+      }
+
+      // Bonus ticks use the pre-hit effect and leave its normal tick schedule in place.
+      if (priorAttackDot && dotFollowup) {
+        if (dotFollowup.dotExtraTick && enemy.hp > 0) {
+          this.applySingleDotTick(
+            enemy,
+            priorAttackDot,
+            enemy.computedStats.res.final,
+            { x: enemy.x, y: enemy.y },
+            enemy.instanceId,
+          );
+        }
+        if (dotFollowup.dotSpGain && dotFollowup.dotSpGain > 0) {
+          const rt = this.getOrCreateTalentRuntime(sourceOp.instanceId);
+          if (rt.attackDotSpCooldown <= 0) {
+            rt.attackDotSpCooldown = dotFollowup.dotSpCooldown ?? 2;
+            this.grantFlatSkillSp(sourceOp, dotFollowup.dotSpGain);
+          }
+        }
+      }
+
+      const attackDot = attackDotMechanic?.attackDot;
+      if (attackDot && attackDotMechanic.dotAtkRatio && enemy.hp > 0) {
+        let dotMul = 1;
+        for (const sk of sourceOp.skills) {
+          if (
+            sk.isActive &&
+            sk.def.effects.dotMultiplier &&
+            sk.def.effects.dotMultiplierTag === attackDot.tag
+          ) {
+            dotMul = Math.max(dotMul, sk.def.effects.dotMultiplier);
+          }
+        }
+        const dotPerSec = Math.max(
+          1,
+          Math.round(sourceOp.computedStats.atk.final * attackDotMechanic.dotAtkRatio * dotMul),
+        );
+        this.applyBuffToUnit(
+          enemy,
+          {
+            ...attackDot.buff,
+            effects: { ...attackDot.buff.effects, dotPerSec },
+          },
+          enemy.def,
+          { x: enemy.x, y: enemy.y },
+          sourceOp.instanceId,
+          sourceOp.def.id,
+          true,
         );
       }
     }
@@ -3222,6 +3314,7 @@ export class BattleEngine {
               isCrit: beforeCtx.atk > op.def.atk * 1.15,
               splashRadius: stats.splashRadius,
               canTargetAir: op.def.canTargetAir,
+              sourceSkillId: nextAttack?.def.id ?? op.skills.find((s) => s.isActive)?.def.id,
               defPenFlat: stats.penetration.defPenFlat,
               defPenPct: stats.penetration.defPenPct,
               resPenFlat: stats.penetration.resPenFlat,
@@ -3475,6 +3568,7 @@ export class BattleEngine {
               resPenFlat: p.resPenFlat,
               resPenPct: p.resPenPct,
             },
+            p.sourceEnemyDefId,
           );
         }
       } else if (p.kind === 'device_attack') {
@@ -3636,6 +3730,7 @@ export class BattleEngine {
         cayenneHeatDecayDelayTimer: 0,
         cayenneHeatDecayTickTimer: 0,
         cayenneWhiteHotActive: false,
+        attackDotSpCooldown: 0,
       };
       this.talentRuntimeMap.set(instanceId, rt);
     }
@@ -3874,6 +3969,7 @@ export class BattleEngine {
 
     if (this.life <= 0) {
       this.phase = 'defeat';
+      this.clearPermanentSkills();
       return;
     }
 
@@ -3884,6 +3980,17 @@ export class BattleEngine {
       this.scheduledSpawns.every((s) => s.spawned)
     ) {
       this.phase = 'victory';
+      this.clearPermanentSkills();
+    }
+  }
+
+  private clearPermanentSkills(): void {
+    for (const op of this.operators) {
+      const skill = op.skills.find((entry) => entry.isActive && entry.def.isPermanent);
+      if (!skill) continue;
+      skill.isActive = false;
+      skill.activeRemaining = 0;
+      this.refreshOperatorStats(op);
     }
   }
 

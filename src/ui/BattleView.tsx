@@ -1346,7 +1346,9 @@ export function BattleView({
                     index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
                   const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
                   const progressPct = skill.isActive
-                    ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
+                    ? skill.def.isPermanent
+                      ? 100
+                      : (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
                     : isAutoSkill && storedCount >= chargeCap
                       ? 100
                       : (skill.sp / skill.def.maxSp) * 100;
@@ -1362,7 +1364,7 @@ export function BattleView({
                       }}
                       title={
                         skill.isActive
-                          ? `${skill.def.name} 生效中 (${skill.activeRemaining.toFixed(1)}s)`
+                          ? `${skill.def.name} 生效中 (${skill.def.isPermanent ? '永续' : `${skill.activeRemaining.toFixed(1)}s`})`
                           : isAutoSkill
                             ? storedCount > 0
                               ? `${skill.def.name} 已蓄能 (${storedCount}/${chargeCap}) · ${skill.def.enhanceNextAttack ? '强化下一次普攻' : '遇有效目标自动释放'}`
@@ -1415,7 +1417,7 @@ export function BattleView({
                         </span>
                       ) : skill.isActive ? (
                         <span className="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded-md bg-[#E11D48]/90 px-0.5 text-center text-[9px] font-black text-white">
-                          {skill.activeRemaining.toFixed(1)}s
+                          {skill.def.isPermanent ? '永续' : `${skill.activeRemaining.toFixed(1)}s`}
                         </span>
                       ) : (
                         <div className="pointer-events-none absolute inset-x-1 bottom-1 h-1.5 overflow-hidden rounded-full bg-[#4A3728]/35">
@@ -1699,7 +1701,9 @@ export function BattleView({
                       index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
                     const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
                     const progressPct = skill.isActive
-                      ? (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
+                      ? skill.def.isPermanent
+                        ? 100
+                        : (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
                       : isAutoSkill && storedCount >= chargeCap
                         ? 100
                         : (skill.sp / skill.def.maxSp) * 100;
@@ -1750,7 +1754,9 @@ export function BattleView({
                             }`}
                           >
                             {skill.isActive
-                              ? `生效 ${skill.activeRemaining.toFixed(1)}s`
+                              ? skill.def.isPermanent
+                                ? '永续生效'
+                                : `生效 ${skill.activeRemaining.toFixed(1)}s`
                               : isAutoSkill
                                 ? storedCount >= chargeCap
                                   ? `蓄满 ${storedCount}/${chargeCap} · ${skill.def.enhanceNextAttack ? '待普攻' : '待目标'}`

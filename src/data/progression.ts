@@ -297,6 +297,9 @@ export function scaleSkill(skill: SkillDef, rank: number, mastery: number): Skil
     if (fx.onHitBuff?.effects?.dotPerSec) {
       fx.onHitBuff.effects.dotPerSec = Math.round(fx.onHitBuff.effects.dotPerSec * powerScale);
     }
+    if (fx.dotMultiplier && fx.dotMultiplier > 1) {
+      fx.dotMultiplier = Number((1 + (fx.dotMultiplier - 1) * powerScale).toFixed(2));
+    }
   }
 
   return { ...cloned, maxSp, initSp: Math.min(skill.initSp, maxSp) };

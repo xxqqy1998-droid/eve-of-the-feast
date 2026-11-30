@@ -1,15 +1,21 @@
 import { ImageSource, Texture } from 'pixi.js';
 import type { AssetScope } from './AssetLifecycleManager';
-import highGroundTextureUrl from './maps/fabric.webp?no-inline';
-import groundTextureUrl from './maps/marble.webp?no-inline';
-import wallTextureUrl from './maps/plaster_wall.webp?no-inline';
-import noDeployTextureUrl from './maps/stone_patio.webp?no-inline';
+import ground from './maps/eve/ground.webp?no-inline';
+import high from './maps/eve/high.webp?no-inline';
+import wall from './maps/eve/wall.webp?no-inline';
+import noDeployGround from './maps/eve/no_deploy_ground.webp?no-inline';
+import pit from './maps/eve/pit.webp?no-inline';
+import spawn from './maps/eve/spawn.webp?no-inline';
+import goal from './maps/eve/goal.webp?no-inline';
 
 const TILE_TEXTURE_URLS = {
-  ground: groundTextureUrl,
-  high: highGroundTextureUrl,
-  wall: wallTextureUrl,
-  no_deploy_ground: noDeployTextureUrl,
+  ground,
+  high,
+  wall,
+  no_deploy_ground: noDeployGround,
+  pit,
+  spawn,
+  goal,
 };
 
 type TexturedTile = keyof typeof TILE_TEXTURE_URLS;
@@ -41,11 +47,8 @@ async function loadTileTexture(scope: AssetScope, tile: TexturedTile): Promise<T
 }
 
 export async function loadMapTileTextures(scope: AssetScope): Promise<MapTileTextures> {
-  const [ground, high, wall, noDeployGround] = await Promise.all([
-    loadTileTexture(scope, 'ground'),
-    loadTileTexture(scope, 'high'),
-    loadTileTexture(scope, 'wall'),
-    loadTileTexture(scope, 'no_deploy_ground'),
-  ]);
-  return { ground, high, wall, no_deploy_ground: noDeployGround };
+  const entries = await Promise.all((Object.keys(TILE_TEXTURE_URLS) as TexturedTile[]).map(async (tile) =>
+    [tile, await loadTileTexture(scope, tile)] as const,
+  ));
+  return Object.fromEntries(entries) as MapTileTextures;
 }

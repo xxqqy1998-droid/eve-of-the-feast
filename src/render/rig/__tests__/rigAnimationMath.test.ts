@@ -211,7 +211,7 @@ describe('rigAnimationMath', () => {
     expect(rigIds).toEqual([
       ...original,
       'basic-vanguard', 'basic-guard', 'basic-defender', 'basic-sniper', 'basic-caster',
-      'basic-medic', 'basic-supporter', 'basic-specialist', 'sera', 'cayenne',
+      'basic-medic', 'basic-supporter', 'basic-specialist', 'sera', 'cayenne', 'merlot',
     ]);
 
     const skillFxStyles = new Set<string>();

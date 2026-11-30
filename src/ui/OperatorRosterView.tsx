@@ -1351,9 +1351,9 @@ export function OperatorRosterView({
                                 可充能 ×{skill.maxCharges}
                               </span>
                             )}
-                            {skill.duration > 0 && (
+                            {(skill.isPermanent || skill.duration > 0) && (
                               <span className="tabular-nums rounded-md bg-[#ECFDF5] px-1.5 py-0.2 text-[#065F46]">
-                                {skill.duration}s
+                                {skill.isPermanent ? '永续' : `${skill.duration}s`}
                               </span>
                             )}
                           </div>
