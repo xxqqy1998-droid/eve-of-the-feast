@@ -337,6 +337,12 @@ export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthSt
     equippedSkills: selection.equippedSkillIndices
       .map((index) => resolveOperatorSkill(op, growth, index))
       .filter((skill) => skill !== undefined),
+    skillRanks: Object.fromEntries(op.skills.map((skill, index) => [skill.id, {
+      level: Math.max(1, Math.min(MAX_SKILL_LEVEL, Math.floor(growth.skillLevels[index] ?? 1))),
+      mastery: growth.elite === 2
+        ? Math.max(0, Math.min(MAX_UPGRADE_TIER, Math.floor(growth.masteries[index] ?? 0)))
+        : 0,
+    }])),
   };
 }
 

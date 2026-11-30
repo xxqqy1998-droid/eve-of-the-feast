@@ -16,7 +16,6 @@ import {
   Sparkles,
   Star,
   Trophy,
-  Undo2,
   Wrench,
   X,
   Zap,
@@ -24,9 +23,10 @@ import {
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
-import { canDeployOnTile, getSkillRange } from '../core/gridUtils';
+import { getEnemyBlockConsume } from '../core/CombatMechanics';
+import { canDeployOnTile } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
-import type { BattleSnapshot, BattleSquadMember } from '../core/types';
+import type { BattleSnapshot, BattleSquadMember, DeployCardState } from '../core/types';
 import type { BattleHookListener } from '../core/HookBus';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
@@ -38,8 +38,7 @@ import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
 import { resolveOperatorDef } from '../data/modRuntime';
 import { calculateClearStars, resolveAnnihilationTierSummary } from '../data/saveStore';
-import { formatSkillDescription } from '../data/skillDescription';
-import type { Direction, OperatorDef, StageDef, VoiceLanguage } from '../data/types';
+import type { Direction, GridPos, OperatorDef, StageDef, VoiceLanguage } from '../data/types';
 import {
   BOARD_PAD_X,
   BOARD_PAD_Y,
@@ -48,11 +47,10 @@ import {
   type CratePreviewState,
   type DeployPreviewState,
 } from '../render/DessertBoardRenderer';
+import { BattleOperatorPanel } from './BattleOperatorPanel';
 import { GameSettingsModal } from './GameSettingsModal';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
-import { getToneTextClass } from './statFormatters';
-import { StatBreakdownList } from './StatPipelineDisplay';
 
 export interface StageBattleEndOutcome {
   stageId: string;
@@ -234,6 +232,7 @@ export function BattleView({
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
+  const [previewOperatorId, setPreviewOperatorId] = useState<string | null>(null);
   const skillPreviewRef = useRef<{ operatorId: string; skillId: string } | null>(null);
   const rosterScrollRef = useRef<HTMLDivElement>(null);
   const rosterCardsRef = useRef<HTMLDivElement>(null);
@@ -265,20 +264,21 @@ export function BattleView({
     viewport?.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: 'smooth' });
   };
 
+  const setSkillRangePreview = (operatorId: string, skillId: string, showing: boolean) => {
+    if (showing) {
+      skillPreviewRef.current = { operatorId, skillId };
+    } else if (skillPreviewRef.current?.operatorId === operatorId && skillPreviewRef.current.skillId === skillId) {
+      skillPreviewRef.current = null;
+    }
+  };
   const previewSkillOnHover = (operatorId: string, skillId: string) => ({
     onPointerEnter: (event: React.PointerEvent) => {
       if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
-        skillPreviewRef.current = { operatorId, skillId };
+        setSkillRangePreview(operatorId, skillId, true);
       }
     },
-    onPointerLeave: () => {
-      const preview = skillPreviewRef.current;
-      if (preview?.operatorId === operatorId && preview.skillId === skillId) {
-        skillPreviewRef.current = null;
-      }
-    },
+    onPointerLeave: () => setSkillRangePreview(operatorId, skillId, false),
   });
-  const [showStatBreakdown, setShowStatBreakdown] = useState(false);
   const [showDebugPanel, setShowDebugPanel] = useState(false);
   const [showEnemyRanges, setShowEnemyRanges] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -306,6 +306,7 @@ export function BattleView({
   } | null>(null);
   const [selectedCrateId, setSelectedCrateId] = useState<string | null>(null);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [selectedTerrainTile, setSelectedTerrainTile] = useState<GridPos | null>(null);
 
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const deployPreviewRef = useRef<DeployPreviewState | null>(null);
@@ -314,6 +315,7 @@ export function BattleView({
   const cratePreviewRef = useRef<CratePreviewState | null>(null);
   const selectedCrateIdRef = useRef<string | null>(null);
   const selectedDeviceIdRef = useRef<string | null>(null);
+  const selectedTerrainTileRef = useRef<GridPos | null>(null);
   const showSettingsModalRef = useRef<boolean>(false);
   const keybindingsRef = useRef<BattleKeybindings>(activeKeybindings);
   const activateSkillRef = useRef<(instanceId: string, skillIndex: number) => void>(() => {});
@@ -357,6 +359,10 @@ export function BattleView({
   }, [selectedDeviceId]);
 
   useEffect(() => {
+    selectedTerrainTileRef.current = selectedTerrainTile;
+  }, [selectedTerrainTile]);
+
+  useEffect(() => {
     showSettingsModalRef.current = showSettingsModal;
   }, [showSettingsModal]);
 
@@ -388,6 +394,8 @@ export function BattleView({
       const kb = keybindingsRef.current;
 
       if (matchesKeybinding(e, kb.cancel)) {
+        setPreviewOperatorId(null);
+        setSelectedTerrainTile(null);
         if (deployPreviewRef.current) {
           setDeployPreview(null);
           setDraggingCardId(null);
@@ -519,6 +527,7 @@ export function BattleView({
             cratePreview: cratePreviewRef.current,
             selectedCrateId: selectedCrateIdRef.current,
             selectedDeviceId: selectedDeviceIdRef.current,
+            selectedTerrainTile: selectedTerrainTileRef.current,
             previewSkillId: skillPreviewRef.current?.operatorId === selectedOpIdRef.current
               ? skillPreviewRef.current?.skillId : undefined,
           },
@@ -612,6 +621,7 @@ export function BattleView({
               finalDir,
             );
             setDeployPreview(null);
+            setPreviewOperatorId(null);
             if (deployed) {
               const opDef = resolveOperatorDef(current.operatorId, operatorCatalog);
               if (opDef?.voiceLines?.deploy) {
@@ -658,11 +668,19 @@ export function BattleView({
       }
     };
 
+    const handlePointerCancel = () => {
+      setIsDraggingDirection(false);
+      setDraggingCardId(null);
+      setPointerPos(null);
+      setDeployPreview(null);
+    };
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerCancel);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerCancel);
     };
   }, [draggingCardId, isDraggingDirection, operatorCatalog]);
 
@@ -671,33 +689,63 @@ export function BattleView({
     [snapshot.operators, selectedOpId],
   );
 
-  const handleStartCardDrag = (operatorId: string, e: React.PointerEvent) => {
-    const card = snapshot.cards.find((c) => c.operatorId === operatorId);
-    if (
-      !card ||
-      card.isDeployed ||
-      card.redeployRemaining > 0 ||
-      snapshot.cost < card.effectiveCost ||
-      (card.countsTowardDeployLimit && snapshot.deploymentCount >= snapshot.deploymentLimit)
-    ) {
-      return;
-    }
-    e.preventDefault();
-    setSelectedOpId(null);
+  const inspectedCard = snapshot.cards.find((card) =>
+    card.operatorId === (selectedOperator?.def.id ?? previewOperatorId),
+  );
+  const drawerOnLeft = (selectedOperator?.gridX ?? 0) >= stage.cols / 2;
+  const operatorTerrain = selectedOperator
+    ? findTerrainTraitAt(stage.terrainTraits, selectedOperator.gridX, selectedOperator.gridY)
+    : null;
+  const inspectedTerrain = selectedTerrainTile
+    ? findTerrainTraitAt(stage.terrainTraits, selectedTerrainTile.x, selectedTerrainTile.y)
+    : null;
+  const blockedCount = selectedOperator?.blockedEnemyIds.reduce((sum, id) => {
+    const enemy = snapshot.enemies.find((candidate) => candidate.instanceId === id);
+    return sum + (enemy ? getEnemyBlockConsume(enemy.def) : 1);
+  }, 0) ?? 0;
+
+  const getDeploymentBlockReason = (card: DeployCardState) => {
+    if (card.isDeployed) return '已部署';
+    if (stage.stageKind === 'challenge' && stage.challengeRule?.banRoles?.includes(card.def.role)) return '突袭禁用';
+    if (card.redeployRemaining > 0) return `再部署 ${card.redeployRemaining.toFixed(1)}s`;
+    if (card.countsTowardDeployLimit && snapshot.deploymentCount >= snapshot.deploymentLimit) return '部署名额已满';
+    if (snapshot.cost < card.effectiveCost) return '费用不足';
+    return null;
+  };
+
+  const handleSelectCard = (card: DeployCardState, e?: React.PointerEvent<HTMLButtonElement>) => {
+    if (e && e.button !== 0) return;
+    e?.preventDefault();
+    const operatorId = card.operatorId;
+    const deployed = snapshot.operators.find((op) => op.def.id === operatorId);
+    setSelectedOpId(deployed?.instanceId ?? null);
     setSelectedCrateId(null);
     setSelectedDeviceId(null);
+    setSelectedTerrainTile(null);
     setCrateArmed(false);
     setCrateHover(null);
 
-    // Clicking the already-armed card toggles it off
+    // Clicking the inspected card again clears the placement preview.
     if (deployPreview && !deployPreview.lockedTile && deployPreview.operatorId === operatorId) {
-      setDeployPreview(null);
+      if (!previewOperatorId) {
+        setPreviewOperatorId(operatorId);
+        return;
+      }
+      cancelDeploy();
+      setPreviewOperatorId(null);
+      return;
+    }
+    cancelDeploy();
+    setPreviewOperatorId(deployed ? null : operatorId);
+    if (getDeploymentBlockReason(card) || snapshot.phase !== 'playing') {
       return;
     }
 
-    dragStartRef.current = { x: e.clientX, y: e.clientY };
-    setDraggingCardId(operatorId);
-    setPointerPos({ x: e.clientX, y: e.clientY });
+    if (e) {
+      dragStartRef.current = { x: e.clientX, y: e.clientY };
+      setDraggingCardId(operatorId);
+      setPointerPos({ x: e.clientX, y: e.clientY });
+    }
     setDeployPreview({
       operatorId,
       hoverTile: null,
@@ -721,6 +769,8 @@ export function BattleView({
     if (!gridPos) {
       setDeployPreview(null);
       setSelectedOpId(null);
+      setPreviewOperatorId(null);
+      setSelectedTerrainTile(null);
       setSelectedCrateId(null);
       setSelectedDeviceId(null);
       setCrateArmed(false);
@@ -754,12 +804,13 @@ export function BattleView({
           lockedTile: gridPos,
           direction: 'RIGHT',
         });
-      } else {
-        setDeployPreview(null);
+        return;
       }
-      return;
+      setDeployPreview(null);
     }
 
+    setPreviewOperatorId(null);
+    setSelectedTerrainTile(findTerrainTraitAt(stage.terrainTraits, gridPos.x, gridPos.y) ? gridPos : null);
     const clickedOp = snapshot.operators.find(
       (op) => op.gridX === gridPos.x && op.gridY === gridPos.y,
     );
@@ -822,6 +873,7 @@ export function BattleView({
     const { x, y } = deployPreview.lockedTile;
     const deployed = engineRef.current.deployOperator(deployPreview.operatorId, x, y, dir);
     setDeployPreview(null);
+    setPreviewOperatorId(null);
     setDraggingCardId(null);
     setPointerPos(null);
     if (deployed) {
@@ -859,6 +911,8 @@ export function BattleView({
     setLeakFlash(false);
     engineRef.current?.reset();
     setSelectedOpId(null);
+    setPreviewOperatorId(null);
+    setSelectedTerrainTile(null);
     setSelectedCrateId(null);
     setSelectedDeviceId(null);
     setCrateArmed(false);
@@ -962,7 +1016,15 @@ export function BattleView({
       onContextMenu={(e) => {
         e.preventDefault();
         if (deployPreview) cancelDeploy();
-        else setSelectedOpId(null);
+        else if (crateArmed) {
+          setCrateArmed(false);
+          setCrateHover(null);
+        }
+        setSelectedOpId(null);
+        setPreviewOperatorId(null);
+        setSelectedCrateId(null);
+        setSelectedDeviceId(null);
+        setSelectedTerrainTile(null);
       }}
     >
       {/* Sculpted Top Dessert HUD */}
@@ -1436,370 +1498,30 @@ export function BattleView({
         </div>
 
         {/* Arknights-Style Side Large Operator Showcase Drawer (Automatically Mirrors Left/Right by Operator Board Half) */}
-        {selectedOperator && !deployPreview?.lockedTile && (() => {
-          const drawerOnLeft = selectedOperator.gridX >= stage.cols / 2;
-          const opCard = snapshot.cards.find((c) => c.operatorId === selectedOperator.def.id);
-          const baseCost = opCard?.effectiveCost ?? selectedOperator.computedStats.cost.final;
-          const refundAmount = Math.floor(
-            baseCost * selectedOperator.computedStats.retreatRefundRate.final,
-          );
-          const cs = selectedOperator.computedStats;
-          const hpPct =
-            selectedOperator.maxHp > 0
-              ? Math.min(100, Math.max(0, (selectedOperator.hp / selectedOperator.maxHp) * 100))
-              : 0;
-          return (
-            <aside
-              key={selectedOperator.instanceId}
-              onPointerDown={(e) => e.stopPropagation()}
-              style={{
-                background: drawerOnLeft
-                  ? 'linear-gradient(225deg, rgba(255, 250, 244, 0.54) 0%, rgba(252, 232, 204, 0.44) 55%, rgba(246, 208, 162, 0.34) 100%)'
-                  : 'linear-gradient(135deg, rgba(255, 250, 244, 0.54) 0%, rgba(252, 232, 204, 0.44) 55%, rgba(246, 208, 162, 0.34) 100%)',
-              }}
-              className={`animate-dessert-pop pointer-events-auto absolute inset-y-3 z-35 flex w-[31rem] max-w-[46vw] flex-col overflow-hidden rounded-3xl border-3 border-[#E59856]/85 shadow-[0_18px_48px_rgba(74,55,40,0.25)] backdrop-blur-[6px] ${
-                drawerOnLeft ? 'left-3' : 'right-3'
-              }`}
-            >
-              {/* Soft Ambient Corner Glow */}
-              <div
-                className={`pointer-events-none absolute -top-12 h-52 w-52 rounded-full bg-[#FEF08A]/35 blur-3xl ${
-                  drawerOnLeft ? '-left-12' : '-right-12'
-                }`}
-              />
-
-              {/* Large Standing Portrait Layer (Symmetrically avoids card column) */}
-              <div
-                className={`pointer-events-none absolute bottom-0 z-0 flex h-[80%] w-[78%] items-end justify-center overflow-hidden ${
-                  drawerOnLeft ? 'left-[-2%]' : 'right-[-2%]'
-                }`}
-              >
-                <div
-                  className={`absolute bottom-6 h-72 w-72 rounded-full bg-gradient-to-t from-[#FAD6A5]/45 via-[#FEF08A]/25 to-transparent blur-2xl ${
-                    drawerOnLeft ? 'left-6' : 'right-6'
-                  }`}
-                />
-                <OperatorPortrait
-                  visual={selectedOperator.def.visual}
-                  name={selectedOperator.def.name}
-                  className="max-h-full w-auto origin-bottom object-contain drop-shadow-[0_14px_26px_rgba(74,55,40,0.24)]"
-                  fallbackSize={220}
-                />
-              </div>
-
-              {/* Main Foreground Stack over Translucent Panel */}
-              <div className="dessert-scroll-subtle relative z-10 flex h-full flex-col gap-2.5 overflow-y-auto p-4">
-                {/* Top Full-Width Header Bar */}
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#E6CDB2]/90 bg-[#FFFDF9]/82 px-2 py-0.5 text-[10px] font-black text-[#9A5B25] backdrop-blur-xs">
-                        <img
-                          src={getRoleBadgeIcon(selectedOperator.def.role)}
-                          alt=""
-                          className="h-3.5 w-3.5 object-contain"
-                          draggable={false}
-                        />
-                        {ROLE_SHORT_LABELS[selectedOperator.def.role]}
-                      </span>
-                      <span className="rounded-full border border-[#E6CDB2]/80 bg-[#FFFDF9]/78 px-2 py-0.5 text-[10px] font-extrabold text-[#785A43]">
-                        朝向 {DIRECTION_LABELS[selectedOperator.direction]}
-                      </span>
-                      <span className="rounded-full border border-[#E6CDB2]/70 bg-[#FFFDF9]/75 px-1.5 py-0.5 text-[9px] font-bold text-[#8C6D56]">
-                        部署 #{selectedOperator.deployOrder}
-                      </span>
-                    </div>
-                    <h2 className="text-xl font-black text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
-                      {selectedOperator.def.name}
-                    </h2>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        handleRetreat(selectedOperator.instanceId);
-                      }}
-                      title={`撤退干员（返还 ${refundAmount} 费用 · 再部署 ${cs.redeployTime.final}s · 快捷键 ${formatKeyCodeLabel(activeKeybindings.retreat)}）`}
-                      className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#FDA4AF] bg-[#FFF1F2]/92 px-2.5 py-1 text-[11px] font-black text-[#BE123C] shadow-2xs hover:bg-[#FFE4E6]"
-                    >
-                      <Undo2 className="h-3.5 w-3.5" />
-                      撤退 +{refundAmount} ({formatKeyCodeLabel(activeKeybindings.retreat)})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        setSelectedOpId(null);
-                      }}
-                      className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9]/88 text-[#785A43] shadow-2xs hover:border-[#E59856] hover:text-[#4A3728]"
-                      title={`关闭信息看板 (${formatKeyCodeLabel(activeKeybindings.cancel)})`}
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Top Full-Width Spacious Status & Stats Cards (Separated ASPD & Redeploy, No Cramping) */}
-                <div className="rounded-2xl border border-[#EEDCC5]/90 bg-[#FFFDF9]/76 px-3.5 py-2.5 shadow-2xs backdrop-blur-xs">
-                  {/* HP & Block Row */}
-                  <div className="mb-2">
-                    <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#6B4F3B]">
-                      <span>
-                        生命{' '}
-                        <strong className={getToneTextClass(cs.maxHp.tone)}>
-                          {selectedOperator.hp}
-                        </strong>
-                        /{selectedOperator.maxHp}
-                        {selectedOperator.shield > 0 && (
-                          <span className="ml-1.5 rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-black text-[#475569]">
-                            盾 {selectedOperator.shield}
-                          </span>
-                        )}
-                      </span>
-                      <span>
-                        阻挡{' '}
-                        <strong className={getToneTextClass(cs.blockCount.tone)}>
-                          {selectedOperator.blockedEnemyIds.reduce((sum, eid) => {
-                            const blocked = snapshot.enemies.find((e) => e.instanceId === eid);
-                            return sum + Math.max(1, Math.floor(blocked?.def.blockConsume ?? 1));
-                          }, 0)}
-                          /{cs.blockCount.final}
-                        </strong>
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F3E1CC]/85">
-                      <div
-                        className={`h-full rounded-full transition-all duration-150 ${
-                          hpPct <= 35
-                            ? 'bg-gradient-to-r from-[#FB7185] to-[#E11D48]'
-                            : 'bg-gradient-to-r from-[#34D399] to-[#10B981]'
-                        }`}
-                        style={{ width: `${hpPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Clean 3-Col x 2-Row Matrix (Attack / Def / Res / ASPD / Redeploy / Breakdown) */}
-                  <div className="tabular-nums grid grid-cols-3 gap-1.5 text-[11px] font-bold text-[#6B4F3B]">
-                    <div className="flex items-center justify-between whitespace-nowrap rounded-xl bg-[#FFF6EA]/88 px-2.5 py-1">
-                      <span>攻击力</span>
-                      <strong className={getToneTextClass(cs.atk.tone)}>{cs.atk.final}</strong>
-                    </div>
-                    <div className="flex items-center justify-between whitespace-nowrap rounded-xl bg-[#FFF6EA]/88 px-2.5 py-1">
-                      <span>物理防御</span>
-                      <strong className={getToneTextClass(cs.def.tone)}>{cs.def.final}</strong>
-                    </div>
-                    <div className="flex items-center justify-between whitespace-nowrap rounded-xl bg-[#FFF6EA]/88 px-2.5 py-1">
-                      <span>法术抗性</span>
-                      <strong className={getToneTextClass(cs.res.tone)}>{cs.res.final}%</strong>
-                    </div>
-                    <div className="flex items-center justify-between whitespace-nowrap rounded-xl bg-[#FFF6EA]/88 px-2.5 py-1">
-                      <span>攻击速度</span>
-                      <strong className={getToneTextClass(cs.aspd.tone)}>{cs.aspd.final}</strong>
-                    </div>
-                    <div className="flex items-center justify-between whitespace-nowrap rounded-xl bg-[#FFF6EA]/88 px-2.5 py-1">
-                      <span>再部署</span>
-                      <strong className={getToneTextClass(cs.redeployTime.tone)}>
-                        {cs.redeployTime.final}s
-                      </strong>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.currentTarget.blur();
-                        setShowStatBreakdown((prev) => !prev);
-                      }}
-                      className={`dessert-chip-pill cursor-pointer whitespace-nowrap rounded-xl border px-2 py-1 text-center text-[10px] font-black ${
-                        showStatBreakdown
-                          ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
-                          : 'border-[#E6CDB2] bg-[#FFFDF9]/90 text-[#9A5B25] hover:border-[#F59E0B]'
-                      }`}
-                    >
-                      {showStatBreakdown ? '收起明细' : '加成明细'}
-                    </button>
-                  </div>
-                </div>
-
-                {showStatBreakdown && (
-                  <div
-                    className={`dessert-scroll-subtle max-h-32 w-[54%] overflow-y-auto rounded-2xl border border-[#EEDCC5]/90 bg-[#FFFDF9]/82 p-1.5 backdrop-blur-xs ${
-                      drawerOnLeft ? 'ml-auto' : ''
-                    }`}
-                  >
-                    <StatBreakdownList
-                      compact
-                      details={[
-                        cs.maxHp,
-                        cs.atk,
-                        cs.def,
-                        cs.res,
-                        cs.aspd,
-                        cs.blockCount,
-                        cs.redeployTime,
-                        cs.retreatRefundRate,
-                      ]}
-                    />
-                  </div>
-                )}
-
-                {/* Terrain Trait Badge + Active Buff Badges */}
-                {(() => {
-                  const tTrait = findTerrainTraitAt(
-                    stage.terrainTraits,
-                    selectedOperator.gridX,
-                    selectedOperator.gridY,
-                  );
-                  const meta = tTrait ? TERRAIN_TRAIT_META[tTrait] : null;
-                  if (!meta && selectedOperator.buffs.length === 0) return null;
-                  return (
-                    <div
-                      className={`flex w-[54%] flex-wrap gap-1 ${
-                        drawerOnLeft ? 'ml-auto justify-end' : ''
-                      }`}
-                    >
-                      {meta && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black backdrop-blur-xs ${meta.uiBadgeClass}`}
-                          title={meta.description}
-                        >
-                          地形 · {meta.label}
-                        </span>
-                      )}
-                      {selectedOperator.buffs.map((buff) => (
-                        <span
-                          key={buff.id}
-                          className="tabular-nums inline-flex items-center gap-1 rounded-full border bg-[#FFFDF9]/78 px-2 py-0.5 text-[10px] font-extrabold text-[#4A3728] backdrop-blur-xs"
-                          style={{ borderColor: buff.color }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: buff.color }}
-                          />
-                          {buff.label}{Number.isFinite(buff.remaining) ? ` ${buff.remaining.toFixed(1)}s` : ''}
-                        </span>
-                      ))}
-                    </div>
-                  );
-                })()}
-
-                {/* Bottom Skill Detail Cards (Opposite Side of Standing Portrait!) */}
-                <div className={`mt-auto w-[49%] space-y-2 pt-1 ${drawerOnLeft ? 'ml-auto' : ''}`}>
-                  {selectedOperator.skills.map((skill, index) => {
-                    const isAutoSkill = skill.def.triggerType === 'auto';
-                    const hasSkillRange = Boolean(getSkillRange(skill.def, selectedOperator.def.range));
-                    const hasChargeReady = skill.charges > 0 || skill.sp >= skill.def.maxSp;
-                    const ready = !skill.isActive && hasChargeReady;
-                    const chargeCap = Math.max(1, skill.maxCharges);
-                    const storedCount = isAutoSkill
-                      ? Math.min(chargeCap, Math.max(skill.charges, skill.sp >= skill.def.maxSp ? 1 : 0))
-                      : ready
-                        ? 1
-                        : 0;
-                    const hotkeyCode =
-                      index === 0 ? activeKeybindings.skill1 : index === 1 ? activeKeybindings.skill2 : null;
-                    const hotkeyLabel = hotkeyCode ? formatKeyCodeLabel(hotkeyCode) : null;
-                    const progressPct = skill.isActive
-                      ? skill.def.isPermanent
-                        ? 100
-                        : (skill.activeRemaining / Math.max(1, skill.def.duration)) * 100
-                      : isAutoSkill && storedCount >= chargeCap
-                        ? 100
-                        : (skill.sp / skill.def.maxSp) * 100;
-                    return (
-                      <div
-                        key={skill.def.id}
-                        className={`rounded-2xl border-2 p-2.5 text-left backdrop-blur-xs ${
-                          ready
-                            ? 'border-[#D97706]/85 bg-[#FEF9C3]/82 shadow-sm'
-                            : skill.isActive
-                              ? 'border-[#FB7185]/80 bg-[#FFF1F2]/80'
-                              : 'border-[#EEDCC5]/85 bg-[#FFFDF9]/74'
-                        }`}
-                      >
-                        <div className="mb-1 flex items-center justify-between gap-1.5">
-                          <span className="flex min-w-0 items-center gap-1.5 text-xs font-black text-[#4A3728]">
-                            {skill.def.iconUrl ? (
-                              <img
-                                src={skill.def.iconUrl}
-                                alt={skill.def.name}
-                                className="h-5.5 w-5.5 shrink-0 rounded-lg object-cover shadow-2xs"
-                                draggable={false}
-                              />
-                            ) : (
-                              <Sparkles
-                                className={`h-3.5 w-3.5 shrink-0 ${ready ? 'text-[#D97706]' : 'text-[#F59E0B]'}`}
-                              />
-                            )}
-                            <span className="truncate">{skill.def.name}</span>
-                            {isAutoSkill && chargeCap > 1 && (
-                              <span className="shrink-0 rounded bg-[#E0F2FE] px-1 py-0.2 text-[9px] font-black text-[#0369A1]">
-                                蓄 {storedCount}/{chargeCap}
-                              </span>
-                            )}
-                            {hotkeyLabel && !isAutoSkill && (
-                              <span className="shrink-0 rounded bg-[#4A3728]/85 px-1 py-0.2 text-[9px] font-black text-[#FEF08A]">
-                                {hotkeyLabel}
-                              </span>
-                            )}
-                          </span>
-                          <span
-                            className={`shrink-0 text-[10px] font-black ${
-                              ready
-                                ? 'text-[#B45309]'
-                                : skill.isActive
-                                  ? 'text-[#E11D48]'
-                                  : 'text-[#8C6D56]'
-                            }`}
-                          >
-                            {skill.isActive
-                              ? skill.def.isPermanent
-                                ? '永续生效'
-                                : `生效 ${skill.activeRemaining.toFixed(1)}s`
-                              : isAutoSkill
-                                ? storedCount >= chargeCap
-                                  ? `蓄满 ${storedCount}/${chargeCap} · ${skill.def.enhanceNextAttack ? '待普攻' : '待目标'}`
-                                  : storedCount > 0
-                                    ? `存 ${storedCount}/${chargeCap} · ${Math.floor(skill.sp)}/${skill.def.maxSp}`
-                                    : `${Math.floor(skill.sp)}/${skill.def.maxSp}`
-                                : ready
-                                  ? 'SP 就绪'
-                                  : `${Math.floor(skill.sp)}/${skill.def.maxSp}`}
-                          </span>
-                        </div>
-                        <p className="mb-1.5 text-[10px] leading-snug text-[#6B4F3B]">
-                          {formatSkillDescription(skill.def)}
-                        </p>
-                        {hasSkillRange && (
-                          <span
-                            className="mb-1.5 inline-block cursor-help rounded-lg border border-[#A78BFA] bg-[#F5F3FF] px-2 py-0.5 text-[10px] font-black text-[#6D28D9] hover:bg-[#7C3AED] hover:text-white"
-                            {...previewSkillOnHover(selectedOperator.instanceId, skill.def.id)}
-                          >
-                            悬停查看技能范围
-                          </span>
-                        )}
-                        <div className="h-1.5 overflow-hidden rounded-full bg-[#E8D5C0]/85">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${Math.min(100, Math.max(0, progressPct))}%`,
-                              backgroundColor: skill.isActive
-                                ? '#FB7185'
-                                : ready
-                                  ? '#D97706'
-                                  : '#60A5FA',
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </aside>
-          );
-        })()}
+        {inspectedCard && !draggingCardId && !deployPreview?.lockedTile && (
+          <BattleOperatorPanel
+            key={selectedOperator?.instanceId ?? inspectedCard.operatorId}
+            card={inspectedCard}
+            member={squadMembers?.find((member) => member.operatorId === inspectedCard.operatorId)}
+            deployed={selectedOperator ?? undefined}
+            blockedCount={blockedCount}
+            drawerOnLeft={drawerOnLeft}
+            deploymentStatus={getDeploymentBlockReason(inspectedCard)}
+            terrain={operatorTerrain ? TERRAIN_TRAIT_META[operatorTerrain] : undefined}
+            keybindings={activeKeybindings}
+            onClose={() => {
+              setPreviewOperatorId(null);
+              setSelectedOpId(null);
+            }}
+            onRetreat={() => { if (selectedOperator) handleRetreat(selectedOperator.instanceId); }}
+            onInspectTerrain={() => {
+              if (selectedOperator) setSelectedTerrainTile({ x: selectedOperator.gridX, y: selectedOperator.gridY });
+            }}
+            onPreviewSkill={(skillId, showing) => {
+              if (selectedOperator) setSkillRangePreview(selectedOperator.instanceId, skillId, showing);
+            }}
+          />
+        )}
 
         {/* Sandbox Debug Panel (left side drawer) */}
         {showDebugPanel && (
@@ -2092,6 +1814,35 @@ export function BattleView({
             </div>
           );
         })()}
+        {inspectedTerrain && snapshot.phase === 'playing' && (
+          <div
+            role="dialog"
+            aria-labelledby="battle-terrain-title"
+            className={`absolute z-36 w-72 max-w-[calc(100%_-_1.5rem)] rounded-2xl border-2 p-3 shadow-lg ${
+              TERRAIN_TRAIT_META[inspectedTerrain].uiBadgeClass
+            } ${selectedOperator
+              ? `top-3 sm:max-w-[43%] ${drawerOnLeft ? 'right-3' : 'left-3'}`
+              : `left-1/2 -translate-x-1/2 ${selectedCrateId || selectedDeviceId ? 'bottom-3' : 'top-14'}`
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h2 id="battle-terrain-title" className="text-sm font-black">
+                {TERRAIN_TRAIT_META[inspectedTerrain].label}
+              </h2>
+              <button
+                type="button"
+                aria-label="关闭地块详情"
+                onClick={() => setSelectedTerrainTile(null)}
+                className="-mt-1 -mr-1 cursor-pointer rounded-full p-1 hover:bg-white/60"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-xs font-semibold leading-relaxed">
+              {TERRAIN_TRAIT_META[inspectedTerrain].description}
+            </p>
+          </div>
+        )}
         {snapshot.isPaused && snapshot.phase === 'playing' && !crateArmed && (
           <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 rounded-full border-2 border-[#FB7185] bg-[#FFF1F2]/95 px-4 py-1 text-xs font-extrabold text-[#BE123C] shadow-sm">
             已暂停 · 仍可查看干员或调整部署
@@ -2367,7 +2118,10 @@ export function BattleView({
                     e.currentTarget.blur();
                     cancelDeploy();
                     setSelectedOpId(null);
+                    setPreviewOperatorId(null);
                     setSelectedCrateId(null);
+                    setSelectedDeviceId(null);
+                    setSelectedTerrainTile(null);
                     setCrateHover(null);
                     setCrateArmed((prev) => !prev);
                   }}
@@ -2395,15 +2149,8 @@ export function BattleView({
                 </button>
               )}
               {snapshot.cards.map((card) => {
-                const roleBanned =
-                  stage.stageKind === 'challenge' &&
-                  Boolean(stage.challengeRule?.banRoles?.includes(card.def.role));
-                const limitReached =
-                  card.countsTowardDeployLimit &&
-                  snapshot.deploymentCount >= snapshot.deploymentLimit;
-                const affordable = snapshot.cost >= card.effectiveCost;
-                const onCooldown = card.redeployRemaining > 0;
-                const disabled = card.isDeployed || onCooldown || !affordable || limitReached || roleBanned;
+                const blockReason = getDeploymentBlockReason(card);
+                const isInspected = inspectedCard?.operatorId === card.operatorId;
                 const isArmed =
                   deployPreview &&
                   !deployPreview.lockedTile &&
@@ -2416,15 +2163,21 @@ export function BattleView({
                       : '高台';
 
                 return (
-                  <div
+                  <button
                     key={card.operatorId}
-                    onPointerDown={(e) => handleStartCardDrag(card.operatorId, e)}
+                    type="button"
+                    aria-label={card.def.name}
+                    aria-pressed={isInspected}
+                    onPointerDown={(e) => handleSelectCard(card, e)}
+                    onClick={(e) => { if (e.detail === 0) handleSelectCard(card); }}
                     className={`group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-3 transition select-none sm:h-28 sm:w-28 ${
-                      disabled
-                        ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60 grayscale-[35%]'
-                        : isArmed
-                          ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
-                          : 'cursor-grab border-[#D49661] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-md hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-lg active:cursor-grabbing'
+                      isArmed
+                        ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
+                        : isInspected
+                          ? '-translate-y-1 cursor-pointer border-[#D97706] bg-[#FFF8EE] shadow-md'
+                          : blockReason
+                            ? 'cursor-pointer border-[#D6C3AF] bg-[#EFE5D8] opacity-70 grayscale-[35%] hover:border-[#D97706]'
+                            : 'cursor-grab border-[#D49661] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-md hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-lg active:cursor-grabbing'
                     }`}
                   >
                     {/* Upper Half-Body Standing Portrait Closeup */}
@@ -2470,14 +2223,14 @@ export function BattleView({
                       </div>
                     </div>
 
-                    {(card.isDeployed || onCooldown || roleBanned) && (
+                    {blockReason && (
                       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#3B261A]/65 text-xs font-black text-white backdrop-blur-[1.5px]">
                         <span>
-                          {roleBanned ? '突袭禁用' : card.isDeployed ? '部署中' : `${card.redeployRemaining.toFixed(1)}s`}
+                          {blockReason}
                         </span>
                       </div>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -2497,7 +2250,7 @@ export function BattleView({
 
         {/* Compact Quick Control Hint */}
         <div className="hidden max-w-44 shrink-0 text-right text-[10px] font-semibold leading-relaxed text-[#8C6D56] xl:block">
-          <div>点击或拖拽出战 · 右键取消</div>
+          <div>点击查看 · 点击地块或拖拽出战</div>
           <div>
             {formatKeyCodeLabel(activeKeybindings.skill1)}/{formatKeyCodeLabel(activeKeybindings.skill2)} 技能 ·{' '}
             {formatKeyCodeLabel(activeKeybindings.retreat)} 撤退 · {formatKeyCodeLabel(activeKeybindings.toggleSpeed)}{' '}

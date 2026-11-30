@@ -48,6 +48,8 @@ export interface BattleSquadMember {
   modifiers?: StatModifier[];
   /** Equipped skill definitions in deployment order, with progression already applied. */
   equippedSkills?: SkillDef[];
+  /** Progression badges keyed by skill ID, independent of equipped slot order. */
+  skillRanks?: Readonly<Record<string, { level: number; mastery: number }>>;
   /** Whether deploying this unit counts toward global deploymentLimit (false reserved for summons) */
   countsTowardDeployLimit?: boolean;
 }
@@ -225,6 +227,9 @@ export interface BattlefieldDeviceInstance {
 export interface DeployCardState {
   operatorId: string;
   def: OperatorDef;
+  /** Pre-deployment values, including loadout and stage modifiers. */
+  staticStats: OperatorComputedStats;
+  equippedSkills: readonly SkillDef[];
   isDeployed: boolean;
   redeployRemaining: number;
   countsTowardDeployLimit: boolean;

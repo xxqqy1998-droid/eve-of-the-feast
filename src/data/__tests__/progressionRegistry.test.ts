@@ -242,9 +242,16 @@ describe('operator progression', () => {
     expect(stats.redeployTime.final).toBeLessThan(croissant.redeployTime);
 
     const engine = new BattleEngine({ ...SANDBOX_STAGE, initialCost: 50 }, [member]);
+    const card = engine.getSnapshot().cards[0];
+    expect(card.staticStats.maxHp.final).toBe(stats.maxHp.final);
+    expect(card.equippedSkills).toEqual(member.equippedSkills);
+    expect(card.equippedSkills.map(({ id }) => member.skillRanks?.[id])).toEqual([
+      { level: 7, mastery: 3 },
+      { level: 1, mastery: 0 },
+    ]);
     const deployed = engine.deployOperator(croissant.id, 2, 2, 'LEFT')!;
     expect(deployed.maxHp).toBe(stats.maxHp.final);
-    expect(deployed.skills.map(({ def }) => def)).toEqual(member.equippedSkills);
+    expect(deployed.skills.map(({ def }) => def)).toEqual(card.equippedSkills);
   });
 });
 

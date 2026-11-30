@@ -386,20 +386,6 @@ export class DessertBoardRenderer {
           .roundRect(px, py, w, w - 4, 12)
           .fill({ color: meta.fillColor, alpha: 0.42 })
           .stroke({ width: 2.2, color: meta.strokeColor, alpha: 0.85 });
-
-        const center = this.tileToPixel(tt.x, tt.y);
-        const tag = new Text({
-          text: meta.shortTag,
-          style: {
-            fontSize: 9,
-            fontWeight: '900',
-            fill: meta.strokeColor,
-            stroke: { color: 0xffffff, width: 2.5 },
-          },
-        });
-        tag.anchor.set(0.5);
-        tag.position.set(center.x, center.y + (tileType === 'high' ? 16 : 20));
-        this.mapLayer.addChild(tag);
       }
       this.mapLayer.addChildAt(traitGfx, this.mapLayer.children.length);
     }
@@ -438,6 +424,7 @@ export class DessertBoardRenderer {
       cratePreview?: CratePreviewState | null;
       selectedCrateId?: string | null;
       selectedDeviceId?: string | null;
+      selectedTerrainTile?: GridPos | null;
       previewSkillId?: string;
     },
   ): void {
@@ -486,6 +473,7 @@ export class DessertBoardRenderer {
       options?.cratePreview ?? null,
       options?.selectedCrateId ?? null,
       options?.selectedDeviceId ?? null,
+      options?.selectedTerrainTile ?? null,
       options?.previewSkillId,
     );
     this.syncCrates(snapshot.crates);
@@ -570,6 +558,7 @@ export class DessertBoardRenderer {
     cratePreview: CratePreviewState | null = null,
     selectedCrateId: string | null = null,
     selectedDeviceId: string | null = null,
+    selectedTerrainTile: GridPos | null = null,
     previewSkillId?: string,
   ): void {
     const g = this.highlightGraphics;
@@ -704,7 +693,20 @@ export class DessertBoardRenderer {
       }
     }
 
-    // 4. Selected crate or neutral device highlight ring & effect radius
+    // 4. Selected terrain, crate or neutral device highlight
+    if (selectedTerrainTile) {
+      const { x, y } = selectedTerrainTile;
+      const trait = findTerrainTraitAt(this.stageDef.terrainTraits, x, y);
+      if (trait) {
+        const px = BOARD_PAD_X + x * TILE_SIZE + 8;
+        const py = BOARD_PAD_Y + y * TILE_SIZE + (this.stageDef.tiles[y]?.[x] === 'high' ? 0 : 5);
+        const size = TILE_SIZE - 16;
+        g.roundRect(px, py, size, size - 4, 10)
+          .stroke({ width: 5, color: 0xfffdf9, alpha: 0.95 })
+          .roundRect(px, py, size, size - 4, 10)
+          .stroke({ width: 2, color: TERRAIN_TRAIT_META[trait].strokeColor, alpha: 0.95 });
+      }
+    }
     if (selectedCrateId) {
       const selCrate = snapshot.crates.find((c) => c.id === selectedCrateId);
       if (selCrate) {

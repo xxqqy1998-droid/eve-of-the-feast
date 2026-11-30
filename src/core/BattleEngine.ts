@@ -694,9 +694,17 @@ export class BattleEngine {
       if (!def) continue;
       this.memberMap.set(def.id, member);
       const staticStats = computeOperatorStats(def, this.getMemberStaticModifiers(member));
+      const overrides = member.overrides;
+      const slotLimit = overrides?.unlockedSkillSlots ??
+        (overrides?.elite === undefined ? undefined : getUnlockedSkillSlots(overrides.elite));
+      const availableSkills = member.equippedSkills ?? def.skills;
       this.cards.push({
         operatorId: def.id,
         def,
+        staticStats,
+        equippedSkills: slotLimit === undefined
+          ? availableSkills
+          : availableSkills.slice(0, Math.max(0, slotLimit)),
         isDeployed: false,
         redeployRemaining: 0,
         countsTowardDeployLimit: member.countsTowardDeployLimit ?? true,
@@ -973,20 +981,11 @@ export class BattleEngine {
     }
 
     const card = this.cards.find((c) => c.operatorId === operatorId)!;
-    const member = this.memberMap.get(operatorId);
     this.cost -= card.effectiveCost;
     card.isDeployed = true;
     card.redeployRemaining = 0;
 
-    const overrides = member?.overrides;
-    const slotLimit = overrides?.unlockedSkillSlots ??
-      (overrides?.elite === undefined ? undefined : getUnlockedSkillSlots(overrides.elite));
-    const availableSkills = member?.equippedSkills ?? card.def.skills;
-    const rawSkills = slotLimit === undefined
-      ? availableSkills
-      : availableSkills.slice(0, Math.max(0, slotLimit));
-
-    const skills: SkillInstance[] = rawSkills.map((skillDef) => {
+    const skills: SkillInstance[] = card.equippedSkills.map((skillDef) => {
       const maxCharges = Math.max(1, skillDef.maxCharges ?? 1);
       let sp = skillDef.initSp;
       let charges = 0;
@@ -1010,7 +1009,7 @@ export class BattleEngine {
       };
     });
 
-    const initialStats = computeOperatorStats(card.def, this.getMemberStaticModifiers(member));
+    const initialStats = card.staticStats;
     const initShield = Math.max(0, card.def.initialShield ?? 0);
 
     const instance: OperatorInstance = {

@@ -6,7 +6,6 @@ import type { EnemyInstance } from './types';
 export interface TerrainTraitMeta {
   type: TerrainTraitType;
   label: string;
-  shortTag: string;
   description: string;
   fillColor: number;
   strokeColor: number;
@@ -17,7 +16,6 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   atk_icing: {
     type: 'atk_icing',
     label: '加攻糖霜格',
-    shortTag: '+30% 攻',
     description: '部署于此地块的干员攻击力 +30%。',
     fillColor: 0xfef08a,
     strokeColor: 0xd97706,
@@ -26,7 +24,6 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   heal_cream: {
     type: 'heal_cream',
     label: '回复奶油格',
-    shortTag: '+70 HP/s',
     description: '部署于此地块的干员每秒恢复 70 点生命。',
     fillColor: 0xd1fae5,
     strokeColor: 0x059669,
@@ -35,7 +32,6 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   burn_caramel: {
     type: 'burn_caramel',
     label: '灼烧焦糖格',
-    shortTag: '灼烧 120/s',
     description: '身体接触此地块的地面敌人每秒受到 120 点真实灼烧伤害。',
     fillColor: 0xfecdd3,
     strokeColor: 0xe11d48,
@@ -44,7 +40,6 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   haste_belt: {
     type: 'haste_belt',
     label: '糖霜加速带',
-    shortTag: '攻速/移速↑',
     description: '干员部署后攻速 +35；敌人经过时移动速度提升 45%。',
     fillColor: 0xe0f2fe,
     strokeColor: 0x0284c7,
@@ -53,8 +48,7 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   aa_rune: {
     type: 'aa_rune',
     label: '防空符文格',
-    shortTag: '对空 +35%',
-    description: '干员攻速 +30，且对空中目标伤害额外 +35%（通过 HookBus 拦截增伤）。',
+    description: '部署于此地块的干员攻速 +30，对空中目标造成的伤害额外 +35%。',
     fillColor: 0xe0e7ff,
     strokeColor: 0x4f46e5,
     uiBadgeClass: 'border-[#6366F1] bg-[#E0E7FF] text-[#3730A3]',
@@ -62,7 +56,6 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   taunt_up: {
     type: 'taunt_up',
     label: '聚光糖台',
-    shortTag: '嘲讽 +1',
     description: '部署干员有效嘲讽等级 +1，优先吸引敌方远程火力。',
     fillColor: 0xfde68a,
     strokeColor: 0xb45309,
@@ -71,7 +64,6 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
   taunt_down: {
     type: 'taunt_down',
     label: '隐匿香草格',
-    shortTag: '嘲讽 -1',
     description: '部署干员有效嘲讽等级 -1，降低被敌方远程锁定的优先级。',
     fillColor: 0xf3e8ff,
     strokeColor: 0x7e22ce,
