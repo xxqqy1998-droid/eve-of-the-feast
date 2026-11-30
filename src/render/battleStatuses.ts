@@ -23,6 +23,7 @@ export const BATTLE_STATUS_STYLES = {
 export type BattleStatusKind = keyof typeof BATTLE_STATUS_STYLES;
 
 interface StatusSource {
+  buffId?: string;
   label: string;
   remaining: number;
   color?: string;
@@ -56,7 +57,7 @@ export function collectBattleStatuses(
   for (const buff of unit.buffs) {
     if (buff.remaining <= 0) continue;
     const fx = buff.effects;
-    const source = { label: buff.label, remaining: buff.remaining, color: buff.color, stacks: buff.stacks };
+    const source = { buffId: buff.id, label: buff.label, remaining: buff.remaining, color: buff.color, stacks: buff.stacks };
     const kinds: BattleStatusKind[] = [];
     if (fx.stun) kinds.push('stun');
     if (fx.bind) kinds.push('bind');
@@ -110,8 +111,9 @@ export function getBattleStatusTint(statuses: readonly BattleStatus[]): number {
   return 0xffffff;
 }
 
-export function getFullBattleStack(statuses: readonly BattleStatus[]): StatusSource | undefined {
+export function getFullBattleStack(statuses: readonly BattleStatus[], buffId?: string): StatusSource | undefined {
   return statuses.find(({ kind }) => kind === 'stack')?.sources.find(
-    ({ stacks }) => stacks && stacks.max > 0 && stacks.count >= stacks.max,
+    (source) => (buffId === undefined || source.buffId === buffId) &&
+      source.stacks && source.stacks.max > 0 && source.stacks.count >= source.stacks.max,
   );
 }

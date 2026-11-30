@@ -1,6 +1,8 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import type { BattleStatusIcons } from '../assets/battleStatusAssets';
 import {
   BATTLE_STATUS_STYLES,
+  getFullBattleStack,
   type BattleStatus,
   type BattleStatusKind,
 } from './battleStatuses';
@@ -83,7 +85,9 @@ function drawGlyph(graphics: Graphics, kind: BattleStatusKind, x: number): void 
 }
 
 class StatusRow extends Container {
+  private readonly textures: BattleStatusIcons;
   private readonly badges = new Graphics();
+  private readonly icons = Array.from({ length: MAX_BADGES }, () => new Sprite());
   private readonly counts = new Text({
     style: { fontFamily: 'sans-serif', fontSize: 9, fontWeight: 'bold', fill: IVORY },
   });
@@ -91,19 +95,24 @@ class StatusRow extends Container {
   halfWidth = 0;
   statuses: readonly BattleStatus[] = [];
 
-  constructor() {
+  constructor(textures: BattleStatusIcons) {
     super();
+    this.textures = textures;
+    for (const icon of this.icons) {
+      icon.anchor.set(0.5, 0.5);
+      icon.visible = false;
+    }
     this.counts.anchor.set(0.5, 0.5);
-    this.addChild(this.badges, this.counts);
+    this.addChild(this.badges, ...this.icons, this.counts);
   }
 
   draw(statuses: readonly BattleStatus[]): void {
     this.statuses = statuses;
     const visible = statuses.length > MAX_BADGES ? statuses.slice(0, MAX_BADGES - 1) : statuses;
     const hidden = statuses.length - visible.length;
-    const signature = visible.map(({ kind, sources }) =>
-      `${kind}:${sources[0].stacks?.count ?? ''}:${sources[0].stacks?.max ?? ''}`,
-    ).join('|') + `:${hidden}`;
+    const full = getFullBattleStack(statuses);
+    const stack = full?.stacks ?? visible.find(({ kind }) => kind === 'stack')?.sources[0].stacks;
+    const signature = visible.map(({ kind }) => kind).join('|') + `:${hidden}:${stack?.count ?? ''}:${Boolean(full)}`;
     if (signature === this.signature) return;
     this.signature = signature;
 
@@ -112,16 +121,27 @@ class StatusRow extends Container {
     const firstX = SIZE / 2 - this.halfWidth;
     this.badges.clear();
     this.counts.visible = false;
+    for (const icon of this.icons) icon.visible = false;
     for (const [index, status] of visible.entries()) {
       const x = firstX + index * (SIZE + GAP);
-      const stacks = status.kind === 'stack' ? status.sources[0].stacks : undefined;
-      this.drawBadge(x, BATTLE_STATUS_STYLES[status.kind].color, Boolean(stacks && stacks.count >= stacks.max));
+      const stacks = status.kind === 'stack' ? stack : undefined;
+      const isFull = status.kind === 'stack' && Boolean(full);
+      const texture = this.textures[isFull ? 'stack-full' : status.kind];
+      if (texture) {
+        const icon = this.icons[index];
+        icon.texture = texture;
+        icon.width = SIZE;
+        icon.height = SIZE;
+        icon.x = x;
+        icon.visible = true;
+      } else {
+        this.drawBadge(x, BATTLE_STATUS_STYLES[status.kind].color, isFull);
+        drawGlyph(this.badges, status.kind, x);
+      }
       if (stacks) {
         this.counts.text = String(stacks.count);
         this.counts.position.set(x, 0);
         this.counts.visible = true;
-      } else {
-        drawGlyph(this.badges, status.kind, x);
       }
     }
     if (hidden > 0) {
@@ -139,6 +159,7 @@ class StatusRow extends Container {
 }
 
 export class BattleStatusHud extends Container {
+  private icons: BattleStatusIcons = {};
   private readonly rows = new Map<string, StatusRow>();
   private readonly activeIds = new Set<string>();
   private readonly tooltip = new Container();
@@ -163,11 +184,15 @@ export class BattleStatusHud extends Container {
     this.pointer = pointer;
   }
 
+  setIcons(icons: BattleStatusIcons): void {
+    this.icons = icons;
+  }
+
   drawRow(id: string, statuses: readonly BattleStatus[], x: number, y: number, boardWidth: number): void {
     if (statuses.length === 0) return;
     let row = this.rows.get(id);
     if (!row) {
-      row = new StatusRow();
+      row = new StatusRow(this.icons);
       this.rows.set(id, row);
       this.addChildAt(row, this.children.length - 1);
     }

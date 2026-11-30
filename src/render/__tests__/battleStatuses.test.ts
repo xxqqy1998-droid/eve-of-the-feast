@@ -39,11 +39,16 @@ describe('battlefield status indicators', () => {
   });
 
   it('shows a full stack only at the current cap and keeps independent shield status', () => {
-    const stack = buff({ aspdBonus: 10, atkPct: 0.2 }, { stacks: { count: 8, max: 10 } });
+    const stack = buff({ aspdBonus: 10, atkPct: 0.2 }, {
+      id: 'buff-talent-cayenne-heat',
+      stacks: { count: 8, max: 10 },
+    });
     const partial = collectBattleStatuses({ shield: 25, buffs: [stack] });
     expect(partial.map(({ kind }) => kind)).toEqual(['stack', 'shield']);
     expect(getFullBattleStack(partial)).toBeUndefined();
     const full = collectBattleStatuses({ shield: 0, buffs: [{ ...stack, stacks: { count: 10, max: 10 } }] });
     expect(getFullBattleStack(full)?.stacks).toEqual({ count: 10, max: 10 });
+    expect(getFullBattleStack(full, 'buff-talent-cayenne-heat')).toBeDefined();
+    expect(getFullBattleStack(full, 'buff-talent-macaron-focus')).toBeUndefined();
   });
 });

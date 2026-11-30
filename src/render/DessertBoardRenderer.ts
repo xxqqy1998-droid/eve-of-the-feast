@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
+import { loadBattleStatusAssets, type BattleStatusEffects } from '../assets/battleStatusAssets';
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
@@ -16,6 +17,7 @@ import type {
 } from '../core/types';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type { DamageType, Direction, EnemyRoute, GridPos, StageDef } from '../data/types';
+import { BattleStatusEffectView } from './BattleStatusEffects';
 import { BattleStatusHud } from './BattleStatusHud';
 import { collectBattleStatuses, getBattleStatusTint, getFullBattleStack } from './battleStatuses';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
@@ -73,6 +75,8 @@ export class DessertBoardRenderer {
   private fxLayer = new Container();
   private overlayLayer = new Container();
   private statusHud = new BattleStatusHud();
+  private statusEffects: BattleStatusEffects = {};
+  private statusEffectTime = 0;
 
   private routeGraphics = new Graphics();
   private highlightGraphics = new Graphics();
@@ -140,7 +144,7 @@ export class DessertBoardRenderer {
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
     const initialResolution = this.computeTargetResolution(containerEl.clientWidth);
-    const [, rigBundles, tileTextures] = await Promise.all([
+    const [, rigBundles, tileTextures, statusAssets] = await Promise.all([
       this.app.init({
         width,
         height,
@@ -155,6 +159,7 @@ export class DessertBoardRenderer {
         return {};
       }),
       loadMapTileTextures(this.assetScope),
+      loadBattleStatusAssets(this.assetScope),
     ]);
 
     if (this.destroyed) {
@@ -164,6 +169,8 @@ export class DessertBoardRenderer {
     }
 
     this.rigBundles = rigBundles;
+    this.statusHud.setIcons(statusAssets.icons);
+    this.statusEffects = statusAssets.effects;
 
     for (const [rigId, bundle] of Object.entries(this.rigBundles)) {
       const rigDef = getRigDef(rigId);
@@ -464,6 +471,7 @@ export class DessertBoardRenderer {
       ? 0
       : dt * (snapshot.isPreviewSlowMo ? 0.2 : snapshot.timeScale);
     this.pulseTime += dt;
+    this.statusEffectTime = snapshot.elapsedTime;
 
     const authoredDt = snapshot.isPaused
       ? 0
@@ -970,7 +978,7 @@ export class DessertBoardRenderer {
     const hudGfx = new Graphics();
     hudGfx.label = 'hud';
 
-    root.addChild(body, hudGfx);
+    root.addChild(body, new BattleStatusEffectView(this.statusEffects), hudGfx);
     return root;
   }
 
@@ -1174,7 +1182,9 @@ export class DessertBoardRenderer {
         .stroke({ width: 1.3, color: 0xffffff });
     }
 
-    const fullStack = getFullBattleStack(statuses);
+    const statusEffects = view.getChildByLabel('statusEffects') as BattleStatusEffectView;
+    const hasFullEffect = statusEffects.draw(statuses, this.statusEffectTime, 19, body.alpha, op.def.id);
+    const fullStack = hasFullEffect ? undefined : getFullBattleStack(statuses);
     if (fullStack) {
       const pulse = (1 + Math.sin(this.pulseTime * 4)) / 2;
       const color = fullStack.color ? hexToNum(fullStack.color) : 0xf59e0b;
@@ -1517,7 +1527,7 @@ export class DessertBoardRenderer {
     const hud = new Graphics();
     hud.label = 'hud';
 
-    root.addChild(body, hud);
+    root.addChild(body, new BattleStatusEffectView(this.statusEffects), hud);
     return root;
   }
 
@@ -1563,6 +1573,8 @@ export class DessertBoardRenderer {
           : 0.42
         : 1;
 
+    const statusEffects = view.getChildByLabel('statusEffects') as BattleStatusEffectView;
+    statusEffects.draw(statuses, this.statusEffectTime, body.y + (enemy.def.isFlying ? 18 : 17), body.alpha);
     hud.clear();
     if (enemy.isLevitated) {
       // Ground shadow & swirling sky-blue cyclone under levitated unit
