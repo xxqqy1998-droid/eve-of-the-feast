@@ -347,8 +347,8 @@ const DELIVERED_SKILL_LINES = {
 const voiceUrls = import.meta.glob<string>([
   '../assets/audio/vo/basic-*/*/*.wav',
   '../assets/audio/vo/*/*/skill2_v2.wav',
-  '../assets/audio/vo/sera/*/skill3.wav',
-  '../assets/audio/vo/cayenne/*/skill3.wav',
+  '../assets/audio/vo/sera/*/*.wav',
+  '../assets/audio/vo/cayenne/*/*.wav',
 ], { eager: true, query: '?url', import: 'default' });
 
 function withVoiceAudio(assetId: string, fileName: string, line: VoiceLineDef): VoiceLineDef {
@@ -372,12 +372,25 @@ export function getStarterVoiceLines(role: OperatorRole): Record<StarterVoiceSlo
 }
 
 type Skill2VoiceAsset = 'souffle' | 'macaron' | 'pudding' | 'blueberry' | 'mint';
-type Skill3VoiceAsset = 'sera' | 'cayenne';
+type EliteVoiceAsset = 'sera' | 'cayenne';
 
 export function getUpdatedSkill2Voice(assetId: Skill2VoiceAsset): VoiceLineDef {
   return withVoiceAudio(assetId, 'skill2_v2', DELIVERED_SKILL_LINES[assetId].skill2);
 }
 
-export function getDeliveredSkill3Voice(assetId: Skill3VoiceAsset): VoiceLineDef {
-  return withVoiceAudio(assetId, 'skill3', DELIVERED_SKILL_LINES[assetId].skill3);
+export function getEliteVoiceLines(
+  assetId: EliteVoiceAsset,
+  lines: Record<Exclude<VoiceLineSlot, 'skill3'>, VoiceLineDef>,
+): Record<VoiceLineSlot, VoiceLineDef> {
+  return {
+    homeTap: withVoiceAudio(assetId, 'homeTap', lines.homeTap),
+    homeTap2: withVoiceAudio(assetId, 'homeTap2', lines.homeTap2),
+    homeTap3: withVoiceAudio(assetId, 'homeTap3', lines.homeTap3),
+    deploy: withVoiceAudio(assetId, 'deploy', lines.deploy),
+    select: withVoiceAudio(assetId, 'select', lines.select),
+    skill1: withVoiceAudio(assetId, 'skill1', lines.skill1),
+    skill2: withVoiceAudio(assetId, 'skill2', lines.skill2),
+    skill3: withVoiceAudio(assetId, 'skill3', DELIVERED_SKILL_LINES[assetId].skill3),
+    victory: withVoiceAudio(assetId, 'victory', lines.victory),
+  };
 }

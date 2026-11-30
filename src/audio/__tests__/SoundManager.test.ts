@@ -137,7 +137,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
     expect(sm.getAudioState().currentBgmScene).toBe('silent');
   });
 
-  it('plays delivered bilingual starter and skill voices and preserves the elites’ earlier subtitles', () => {
+  it('plays bilingual voices for the starter, core and elite operators', () => {
     expect(OPERATORS.length).toBeGreaterThanOrEqual(8);
     const voicedOperatorIds = new Set([
       'op-croissant',
@@ -146,6 +146,8 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       'op-pudding',
       'op-blueberry',
       'op-mint',
+      'op-sera',
+      'op-cayenne',
     ]);
     const allSlots = [
       'homeTap',
@@ -194,6 +196,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       if (op.skills.length === 3) {
         const third = op.voiceLines?.skill3;
         expect(third?.audioUrls?.zh).toBeTruthy();
+        expect(third?.audioUrls?.ja).toBeTruthy();
         expect(third?.textJa).toBeTruthy();
         expect(sm.playVoice(op.id, 'skill3', third)).toMatchObject({ slot: 'skill3', hasAudio: true });
       }

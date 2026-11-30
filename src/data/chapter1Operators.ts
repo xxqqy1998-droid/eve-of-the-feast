@@ -6,7 +6,7 @@ import seraAvatarUrl from '../assets/characters/sera/avatar.webp';
 import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
 import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
 import seraSkill3Url from '../assets/characters/sera/skill_s3.webp';
-import { getDeliveredSkill3Voice } from './starterOperatorProfiles';
+import { getEliteVoiceLines } from './starterOperatorProfiles';
 import type { OffsetPos, OperatorDef } from './types';
 
 const BREAKWATER_RANGE: readonly OffsetPos[] = [
@@ -124,7 +124,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         },
       },
     ],
-    voiceLines: {
+    voiceLines: getEliteVoiceLines('sera', {
       homeTap: {
         text: '别碰我账本，店长。这页油渍还没干——说吧，今晚又欠我多少工钱？',
         textJa: '帳簿に触らないで、店長。このページの油染みはまだ乾いてないの。それで、今夜はいくら私に借りがあるつもり？',
@@ -153,12 +153,11 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         text: '破浪掀锅斩！连锅带浪，一起掀翻。',
         textJa: '破浪・鍋返し斬り！鍋ごと波ごと、まとめてひっくり返すわ！',
       },
-      skill3: getDeliveredSkill3Voice('sera'),
       victory: {
         text: '账本上又添一笔……今天也算没白干。',
         textJa: '帳簿にもう一ページ……今日も無駄働きじゃなかったわね。',
       },
-    },
+    }),
     visual: {
       primaryColor: '#1E3A8A',
       secondaryColor: '#38BDF8',
@@ -285,7 +284,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         effects: { atkMultiplier: 1.75, maxTargets: 3, damageTypeOverride: 'arts' },
       },
     ],
-    voiceLines: {
+    voiceLines: getEliteVoiceLines('cayenne', {
       homeTap: {
         text: '店长，张嘴——啊。新调的辣蜜，甜味在后头，别急着吞。',
         textJa: '店長、口を開けて——はい。新作の辛蜜、甘さは後から来るから、慌てて飲み込まないで。',
@@ -314,12 +313,11 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
         text: '熔芯炙刃，白炽的刀锋会记住你的味道。',
         textJa: '溶芯・炙り刃、白熱の刃はあなたの味を覚えるわ。',
       },
-      skill3: getDeliveredSkill3Voice('cayenne'),
       victory: {
         text: '火候刚好，这一盘……合你胃口吗？',
         textJa: '火加減はちょうどいい。この一皿……あなたの口に合った？',
       },
-    },
+    }),
     visual: {
       primaryColor: '#991B1B',
       secondaryColor: '#F97316',
