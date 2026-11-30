@@ -1010,7 +1010,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-mint-vortex',
         name: '薄荷飓风牵引',
-        description: '立即获得 {{costGain}} 点部署费用，并以力度 {{activationForce}} 将正前方 1 至 4 格内的地面敌人拉向自己。',
+        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害，并以力度 {{activationForce}} 将其拉向自己。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
         accentColor: '#06B6D4',
         iconUrl: mintSkill2Url,
         spType: 'auto',
@@ -1020,10 +1020,17 @@ export const OPERATORS: OperatorDef[] = [
         duration: 0,
         range: MINT_PULL_RANGE,
         effects: {
-          instantCostGain: 4,
+          atkMultiplier: 1.3,
           activationDisplacement: {
             kind: 'pull',
             force: 2,
+          },
+          onHitBuff: {
+            id: 'buff-mint-vortex-chill',
+            label: '薄荷霜流',
+            duration: 3,
+            color: '#06B6D4',
+            effects: { moveSpeedMultiplier: 0.55 },
           },
         },
       },

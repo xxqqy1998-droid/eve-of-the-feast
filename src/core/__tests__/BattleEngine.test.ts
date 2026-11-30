@@ -666,9 +666,13 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(outside.hp).toBe(1);
   });
 
-  it('rotates Mint’s pull lane, reaches beyond basic attacks and excludes lateral and flying targets', () => {
+  it.each([
+    { rank: 1, mastery: 0, moduleLevel: 0, multiplier: 1.3, force: 2 },
+    { rank: 7, mastery: 3, moduleLevel: 3, multiplier: 1.41, force: 3 },
+  ])('applies damage, slow and pull to Mint’s ground lane at rank $rank and mastery $mastery', ({
+    rank, mastery, moduleLevel, multiplier, force,
+  }) => {
     const mint = OPERATOR_MAP['op-mint'];
-    const skill = mint.skills[1];
     const ground = { id: 'ground', label: 'Ground', isAirRoute: false, waypoints: [{ x: 0, y: 1 }, { x: 5, y: 1 }] };
     const stage = createCustomStage({
       initialCost: 99,
@@ -687,17 +691,49 @@ describe('BattleEngine core rules & regression simulations', () => {
         { id: 'flyer', enemyId: 'enemy-drone', routeId: 'air', startTime: 0, count: 1, interval: 0 },
       ],
     });
-    const engine = new BattleEngine(stage, [{ operatorId: mint.id, equippedSkills: [{ ...skill, initSp: skill.maxSp }] }]);
+    const member = buildBattleSquadMember(mint, {
+      ...createDefaultOperatorGrowth(mint),
+      elite: 2,
+      moduleLevel,
+      equippedSkillIndices: [1],
+      skillLevels: [1, rank],
+      masteries: [0, mastery],
+    });
+    const engine = new BattleEngine(stage, [member], { rng: () => 0.99 });
     const op = engine.deployOperator(mint.id, 4, 1, 'LEFT')!;
+    engine.healAndChargeAllOperators();
     engine.step(0.05);
-    expect(engine.getSnapshot().enemies).toHaveLength(3);
-    expect(getOperatorAttackTiles(4, 1, getSkillRange(skill, mint.range)!, 'LEFT', 6, 3)).toEqual([
+    const before = engine.getSnapshot();
+    expect(before.enemies).toHaveLength(3);
+    expect(getOperatorAttackTiles(4, 1, getSkillRange(op.skills[0].def, mint.range)!, 'LEFT', 6, 3)).toEqual([
       { x: 3, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 1 }, { x: 0, y: 1 },
     ]);
+    engine.consumeEvents();
     expect(engine.activateSkill(op.instanceId)).toBe(true);
-    const pulls = engine.consumeEvents().filter((event) => event.type === 'displacement');
-    expect(pulls).toEqual([expect.objectContaining({ kind: 'pull', y: 1, x: expect.closeTo(0, 0) })]);
-    expect(engine.getSnapshot().enemies.filter((enemy) => enemy.displacementRemaining > 0)).toHaveLength(1);
+    const after = engine.getSnapshot();
+    const events = engine.consumeEvents();
+    const center = after.enemies.find((enemy) => enemy.routeId === 'ground')!;
+    const damage = Math.round(op.computedStats.atk.final * multiplier);
+    expect(events.filter((event) => event.type === 'hit')).toEqual([expect.objectContaining({
+      damageType: 'arts', amount: damage, targetId: center.instanceId,
+    })]);
+    expect(center.hp).toBe(center.maxHp - damage);
+    expect(center.buffs).toContainEqual(expect.objectContaining({
+      id: 'buff-mint-vortex-chill', remaining: 3, effects: { moveSpeedMultiplier: 0.55 },
+    }));
+    expect(center.computedStats.moveSpeed.final).toBeLessThan(center.def.moveSpeed);
+    expect(events.filter((event) => event.type === 'displacement')).toEqual([
+      expect.objectContaining({ kind: 'pull', force, y: 1, x: expect.closeTo(0, 0) }),
+    ]);
+    expect(center.displacementRemaining).toBeGreaterThan(0);
+    for (const routeId of ['lateral', 'air']) {
+      const enemy = after.enemies.find((entry) => entry.routeId === routeId)!;
+      expect(enemy.hp).toBe(enemy.maxHp);
+      expect(enemy.buffs).toEqual([]);
+      expect(enemy.displacementRemaining).toBe(0);
+    }
+    expect(after.cost).toBe(before.cost);
+    expect(events.some((event) => event.type === 'cost_gain')).toBe(false);
   });
 
   it('uses Cayenne’s extended arts attack range only while the third skill is active', () => {
@@ -757,13 +793,10 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(trained.operator.computedStats.atk.final).toBeGreaterThan(base.operator.computedStats.atk.final);
   });
 
-  it.each([
-    ['op-croissant', 1, 6, 8],
-    ['op-mint', 0, 4, 5],
-  ] as const)('%s grants the second skill’s displayed deployment cost on activation', (id, row, baseGain, trainedGain) => {
-    const def = OPERATOR_MAP[id];
+  it('grants Croissant’s second skill’s displayed deployment cost on activation', () => {
+    const def = OPERATOR_MAP['op-croissant'];
     const stage = createCustomStage({ initialCost: 60 });
-    for (const [rank, mastery, expectedGain] of [[1, 0, baseGain], [7, 3, trainedGain]]) {
+    for (const [rank, mastery, expectedGain] of [[1, 0, 6], [7, 3, 8]]) {
       const member = buildBattleSquadMember(def, {
         ...createDefaultOperatorGrowth(def),
         elite: 2,
@@ -772,7 +805,7 @@ describe('BattleEngine core rules & regression simulations', () => {
         masteries: [0, mastery],
       });
       const engine = new BattleEngine(stage, [member]);
-      const operator = engine.deployOperator(id, 3, row, 'LEFT')!;
+      const operator = engine.deployOperator(def.id, 3, 1, 'LEFT')!;
       const before = engine.getSnapshot().cost;
 
       engine.healAndChargeAllOperators();

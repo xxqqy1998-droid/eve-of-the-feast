@@ -69,4 +69,4 @@
 - [x] **Stage 24（模块 C-3）**：剧情回放图鉴（Theater Replay Archive）——剧场脚本统一收录、按章节/战前战后间章筛选与关键词检索、回放已收录剧情、通关自动解锁推导规则，`saveVersion` 6 → 7 迁移新增 `theaterArchive` 观看档案（首次收录时间 / 完整观看次数 / 最近观看时间）。
 
 - [x] **Stage 25（模块 B-4）**：干员模组系统 — 为 6 名中坚 + 2 名精英干员实装 10 个专属模组（精英各 2 条分支），采用「数值阶梯 + 天赋呼应 + 技能参数改写」三层结构；`StatPipeline` 新增 `module` 来源便于面板溯源，`buildBattleSquadMember` 在专精缩放后叠加技能改写，`saveVersion` 6 → 7 迁移 `moduleId`；模组弹窗支持分支切换、三阶效果逐条展示与属性前后对比。详见 [module-b §7](./modules/module-b-operators-and-progression.md)。
-- [x] 技能档案、升级预览和战斗共用实际养成数值，可颂和薄荷二技能附带即时回复部署费用。详见[干员与养成](./modules/module-b-operators-and-progression.md)。
+- [x] 技能档案、升级预览和战斗共用实际养成数值。可颂二技能附带回费，薄荷二技能结合牵引、法术伤害和减速。详见[干员与养成](./modules/module-b-operators-and-progression.md)。
