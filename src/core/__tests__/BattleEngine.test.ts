@@ -1450,7 +1450,7 @@ describe('BattleEngine core rules & regression simulations', () => {
       'op-macaron',
       'op-blueberry',
       'op-strawberry',
-    ]);
+    ], { rng: () => 0.99 }); // The dodge behavior itself is covered by the fixed low roll above.
     const sb5Plan: Array<{ id: string; x: number; y: number; dir: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'; done: boolean }> = [
       { id: 'op-croissant', x: 5, y: 2, dir: 'LEFT', done: false },
       { id: 'op-macaron', x: 6, y: 1, dir: 'DOWN', done: false },
