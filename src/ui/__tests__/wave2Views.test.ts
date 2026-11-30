@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ENEMIES } from '../../data/enemies';
 import { DEFAULT_BANNERS } from '../../data/gacha';
-import { OPERATORS } from '../../data/operators';
+import { OPERATORS, OPERATOR_MAP } from '../../data/operators';
 import { CHAPTER1_STAGES } from '../../data/chapter1Stages';
 import { CHAPTER1_SCRIPTS } from '../../data/chapter1Scripts';
 import { loadSaveData, type GameSaveData } from '../../data/saveStore';
@@ -452,6 +452,38 @@ describe('save storage fixture', () => {
     );
     expect(storySelectHtml).toContain('作战关卡选择');
   });
+});
+
+it('shows mastery and the equipped module consistently in Cayenne’s roster and upgrade preview', () => {
+  const cayenne = OPERATOR_MAP['op-cayenne'];
+  const base = fundedSave();
+  const growth = {
+    ...base.operatorGrowth[cayenne.id],
+    elite: 2 as const,
+    skillLevels: [1, 1, 7],
+    masteries: [0, 0, 3],
+    moduleLevel: 3,
+    moduleId: 'mod-cayenne-tasting-chopsticks',
+  };
+  const saveData = {
+    ...base,
+    ownedOperators: { ...base.ownedOperators, [cayenne.id]: true },
+    operatorGrowth: { ...base.operatorGrowth, [cayenne.id]: growth },
+  };
+  const roster = renderToStaticMarkup(createElement(OperatorRosterView, {
+    saveData, operatorCatalog: [cayenne], voiceLanguage: 'zh', onToggleVoiceLanguage: noop, onBack: noop,
+  }));
+  const upgrade = renderToStaticMarkup(createElement(OperatorSkillUpgradeModal, {
+    isOpen: true, onClose: noop, operator: cayenne, growth, skillIndex: 2, saveData, onApplySave: noop,
+  }));
+
+  for (const panel of [roster, upgrade]) {
+    expect(panel).toContain('18 秒内扩大前方攻击范围，攻击力 +102%，每次最多攻击 4 个不同目标');
+    expect(panel).not.toContain('攻击力 +75%');
+    expect(panel).not.toContain('{{');
+  }
+  expect(roster).toContain('14/33 SP');
+  expect(upgrade).toContain('202%');
 });
 
 describe('Stage 21 endless annihilation UI', () => {

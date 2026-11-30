@@ -1,7 +1,7 @@
 import type { StatKey, StatModifier } from '../core/StatPipeline';
 import type { BattleSquadMember } from '../core/types';
 import {
-  applyModuleToSkills,
+  applyModuleToSkill,
   collectModuleStatModifiers,
   getModulesForOperator,
   hasOperatorModules,
@@ -302,21 +302,32 @@ export function scaleSkill(skill: SkillDef, rank: number, mastery: number): Skil
   return { ...cloned, maxSp, initSp: Math.min(skill.initSp, maxSp) };
 }
 
+export function resolveOperatorSkill(
+  operator: OperatorDef,
+  growth: OperatorGrowthState,
+  skillIndex: number,
+  rank = growth.skillLevels[skillIndex] ?? 1,
+  mastery = growth.masteries[skillIndex] ?? 0,
+): SkillDef | undefined {
+  const skill = operator.skills[skillIndex];
+  if (!skill) return undefined;
+
+  const activeModule = growth.elite === 2 ? resolveActiveModule(operator.id, growth) : undefined;
+  const scaled = scaleSkill(skill, rank, growth.elite === 2 ? mastery : 0);
+  // 模组改写在升阶和专精之后叠加，档案与实战都使用这一结果。
+  return applyModuleToSkill(scaled, activeModule, growth.moduleLevel);
+}
+
 export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthState): BattleSquadMember {
   const slots = getUnlockedSkillSlots(growth.elite);
   const selection = equipSkills(op, growth, growth.equippedSkillIndices) ?? createDefaultOperatorGrowth(op);
-  const activeModule = growth.elite === 2 ? resolveActiveModule(op.id, growth) : undefined;
-  const scaledSkills = selection.equippedSkillIndices.map((index) => {
-    const rank = Math.max(1, Math.min(MAX_SKILL_LEVEL, growth.skillLevels[index] ?? 1));
-    const mastery = growth.elite === 2 ? Math.max(0, Math.min(MAX_UPGRADE_TIER, growth.masteries[index] ?? 0)) : 0;
-    return scaleSkill(op.skills[index], rank, mastery);
-  });
   return {
     operatorId: op.id,
     overrides: { level: growth.level, elite: growth.elite, unlockedSkillSlots: slots },
     modifiers: buildGrowthModifiers(op, growth),
-    // 模组对技能的改写必须在专精缩放之后叠加，否则会被 scaleSkill 的倍率覆盖。
-    equippedSkills: applyModuleToSkills(scaledSkills, activeModule, growth.moduleLevel),
+    equippedSkills: selection.equippedSkillIndices
+      .map((index) => resolveOperatorSkill(op, growth, index))
+      .filter((skill) => skill !== undefined),
   };
 }
 

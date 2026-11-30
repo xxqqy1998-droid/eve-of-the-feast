@@ -807,16 +807,6 @@ export function applyModuleToSkill(
   return next;
 }
 
-/** 批量套用：用于 buildBattleSquadMember 里已按专精缩放过的技能。 */
-export function applyModuleToSkills(
-  skills: SkillDef[],
-  module: OperatorModuleDef | undefined,
-  moduleLevel: number,
-): SkillDef[] {
-  if (!module) return skills;
-  return skills.map((skill) => applyModuleToSkill(skill, module, moduleLevel));
-}
-
 /** 判断某个技能在给定模组等级下是否被改写（UI 用来标记「模组强化」）。 */
 export function isSkillModuleEnhanced(
   module: OperatorModuleDef | undefined,

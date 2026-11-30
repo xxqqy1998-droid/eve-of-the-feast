@@ -72,7 +72,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sera-tide-shovel',
         name: '回潮垫铲',
-        description: '可储存 2 次。充能后，下一次普攻造成 145% 攻击力的物理伤害，并以力度 1 推开目标。',
+        description: '可储存 {{charges}} 次。充能后，下一次普攻造成 {{atkPercent}}% 攻击力的物理伤害，并以力度 {{onHitForce}} 推开目标。',
         accentColor: '#0EA5E9',
         iconUrl: seraSkill1Url,
         spType: 'auto',
@@ -90,7 +90,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sera-wave-flip',
         name: '破浪掀锅斩',
-        description: '12 秒内攻击力提高 30%，每次挥铲以力度 2 推开命中的敌人。',
+        description: '{{duration}} 秒内攻击力提高 {{atkBonus}}%，每次挥铲以力度 {{onHitForce}} 推开命中的敌人。',
         accentColor: '#1D4ED8',
         iconUrl: seraSkill2Url,
         spType: 'auto',
@@ -107,7 +107,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sera-breakwater',
         name: '黑盐破潮线',
-        description: '立即以力度 3 推开技能范围内的地面敌人。随后 14 秒保持扩大范围，攻击力 +65%，每次最多攻击两个目标。',
+        description: '立即以力度 {{activationForce}} 推开技能范围内的地面敌人。随后 {{duration}} 秒保持扩大范围，攻击力 +{{atkBonus}}%，每次最多攻击 {{targets}} 个目标。',
         accentColor: '#0369A1',
         iconUrl: seraSkill3Url,
         spType: 'auto',
@@ -237,7 +237,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-cayenne-flash-cut',
         name: '猛火快切',
-        description: '12 秒内攻速 +55，普攻仍能命中空中与地面敌人。',
+        description: '{{duration}} 秒内攻速 +{{aspdBonus}}，普攻仍能命中空中与地面敌人。',
         accentColor: '#F97316',
         iconUrl: cayenneSkill1Url,
         spType: 'attack',
@@ -254,7 +254,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-cayenne-molten-edge',
         name: '熔芯炙刃',
-        description: '14 秒内攻击力提高 35%，普攻无视目标 45% 防御。',
+        description: '{{duration}} 秒内攻击力提高 {{atkBonus}}%，普攻无视目标 {{defPen}}% 防御。',
         accentColor: '#DC2626',
         iconUrl: cayenneSkill2Url,
         spType: 'auto',
@@ -271,7 +271,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
       {
         id: 'sk-cayenne-ring-of-fire',
         name: '炽焰环切',
-        description: '16 秒内扩大前方攻击范围，攻击力 +75%，每次最多攻击三个不同目标，造成法术伤害。',
+        description: '{{duration}} 秒内扩大前方攻击范围，攻击力 +{{atkBonus}}%，每次最多攻击 {{targets}} 个不同目标，造成法术伤害。',
         accentColor: '#F97316',
         iconUrl: cayenneSkill3Url,
         spType: 'auto',

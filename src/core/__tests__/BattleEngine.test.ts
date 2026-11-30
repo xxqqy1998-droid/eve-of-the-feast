@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
+import { buildBattleSquadMember, createDefaultOperatorGrowth } from '../../data/progression';
 import { validateStageDef } from '../../data/stageEditor';
 import {
   ABYSS_PUSH_STAGE,
@@ -385,13 +386,13 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(midOp.skills[0].sp).toBeGreaterThan(OPERATOR_MAP['op-croissant'].skills[0].initSp);
     expect(midOp.skills[1].sp).toBeGreaterThanOrEqual(OPERATOR_MAP['op-croissant'].skills[1].maxSp);
 
-    // Activate S2 (Butter Whirlwind Shield) -> shield and displacement, without bonus cost.
+    // Activate S2 (Butter Whirlwind Shield) -> deployment cost, shield, and displacement.
     const costBeforeS2 = midSnap.cost;
     const hpBeforeS2 = midOp.hp;
     expect(hpBeforeS2).toBeLessThan(midOp.maxHp);
     expect(engine.activateSkill(midOp.instanceId, 1)).toBe(true);
     const afterS2 = engine.getSnapshot();
-    expect(afterS2.cost).toBe(costBeforeS2);
+    expect(afterS2.cost).toBeCloseTo(costBeforeS2 + 6);
     const activeOp = afterS2.operators[0];
     expect(activeOp.skills[1].isActive).toBe(true);
     expect(activeOp.skills[0].isActive).toBe(false);
@@ -723,6 +724,62 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(op.skills[0].isActive).toBe(false);
     expect(op.windupTargetIds).not.toContain(secondEnemy.instanceId);
     expect(secondEnemy.hp).toBe(secondEnemy.maxHp);
+  });
+
+  it('uses the trained skill and equipped module when Cayenne activates her third skill', () => {
+    const cayenne = OPERATOR_MAP['op-cayenne'];
+    const growth = {
+      ...createDefaultOperatorGrowth(cayenne),
+      elite: 2 as const,
+      moduleLevel: 3,
+      moduleId: 'mod-cayenne-tasting-chopsticks',
+      equippedSkillIndices: [2],
+    };
+    const stage = createCustomStage({ initialCost: 60 });
+    const deploy = (rank: number, mastery: number) => {
+      const engine = new BattleEngine(stage, [buildBattleSquadMember(cayenne, {
+        ...growth, skillLevels: [1, 1, rank], masteries: [0, 0, mastery],
+      })]);
+      return { engine, operator: engine.deployOperator(cayenne.id, 4, 1, 'LEFT')! };
+    };
+
+    const base = deploy(1, 0);
+    const trained = deploy(7, 3);
+    expect(base.operator.skills[0].def.maxSp).toBe(46);
+    expect(trained.operator.skills[0].def).toMatchObject({
+      maxSp: 33, duration: 18, effects: { atkMultiplier: 2.02, maxTargets: 4 },
+    });
+
+    for (const { engine, operator } of [base, trained]) {
+      engine.healAndChargeAllOperators();
+      expect(engine.activateSkill(operator.instanceId)).toBe(true);
+    }
+    expect(trained.operator.computedStats.atk.final).toBeGreaterThan(base.operator.computedStats.atk.final);
+  });
+
+  it.each([
+    ['op-croissant', 1, 6, 8],
+    ['op-mint', 0, 4, 5],
+  ] as const)('%s grants the second skill’s displayed deployment cost on activation', (id, row, baseGain, trainedGain) => {
+    const def = OPERATOR_MAP[id];
+    const stage = createCustomStage({ initialCost: 60 });
+    for (const [rank, mastery, expectedGain] of [[1, 0, baseGain], [7, 3, trainedGain]]) {
+      const member = buildBattleSquadMember(def, {
+        ...createDefaultOperatorGrowth(def),
+        elite: 2,
+        equippedSkillIndices: [1],
+        skillLevels: [1, rank],
+        masteries: [0, mastery],
+      });
+      const engine = new BattleEngine(stage, [member]);
+      const operator = engine.deployOperator(id, 3, row, 'LEFT')!;
+      const before = engine.getSnapshot().cost;
+
+      engine.healAndChargeAllOperators();
+      expect(engine.activateSkill(operator.instanceId)).toBe(true);
+      expect(engine.getSnapshot().cost - before).toBe(expectedGain);
+      expect(engine.consumeEvents()).toContainEqual(expect.objectContaining({ type: 'cost_gain', amount: expectedGain }));
+    }
   });
 
   it('applies slow, splash AOE, and boss stun buffs accurately', () => {

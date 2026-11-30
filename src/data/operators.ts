@@ -161,7 +161,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-caramel-charge',
         name: '焦糖冲锋号',
-        description: '立即获得 12 点甜点费用。',
+        description: '立即获得 {{costGain}} 点部署费用。',
         accentColor: '#F59E0B',
         iconUrl: croissantSkill1Url,
         spType: 'auto',
@@ -175,7 +175,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-butter-guard',
         name: '黄油旋风护盾',
-        description: '立即以力度 1 推开普攻范围内的地面敌人，并获得一个持续最多 7 秒的 420 点护盾。',
+        description: '立即获得 {{costGain}} 点部署费用，以力度 {{activationForce}} 推开普攻范围内的地面敌人，并获得一个持续最多 {{buffDuration}} 秒的 {{shield}} 点护盾。',
         accentColor: '#FB923C',
         iconUrl: croissantSkill2Url,
         spType: 'attack',
@@ -184,6 +184,7 @@ export const OPERATORS: OperatorDef[] = [
         maxSp: 8,
         duration: 7,
         effects: {
+          instantCostGain: 6,
           activationDisplacement: {
             kind: 'push',
             force: 1,
@@ -342,7 +343,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-double-cream',
         name: '双倍鲜奶油',
-        description: '12 秒内，单体治疗量提高 45%。',
+        description: '{{duration}} 秒内，单体治疗量提高 {{atkBonus}}%。',
         accentColor: '#FB7185',
         iconUrl: souffleSkill1Url,
         spType: 'auto',
@@ -356,7 +357,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-souffle-intensive-care',
         name: '浓霜急救',
-        description: '立即治疗技能范围内生命比例最低的一名受伤友军，治疗量为攻击力的 185%。正前方比普攻多 1 格。',
+        description: '立即治疗技能范围内生命比例最低的受伤友军，最多 {{targets}} 名，每人治疗量为攻击力的 {{atkPercent}}%。正前方比普攻多 1 格。',
         accentColor: '#F472B6',
         iconUrl: souffleSkill2Url,
         spType: 'auto',
@@ -506,7 +507,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-sugar-burst',
         name: '连珠跳跳糖',
-        description: '由普攻回复技力。蓄满后，下一次普攻自动强化至 175% 攻击力。',
+        description: '由普攻回复技力。蓄满后，下一次普攻自动强化至 {{atkPercent}}% 攻击力。',
         accentColor: '#FACC15',
         iconUrl: macaronSkill1Url,
         spType: 'attack',
@@ -520,7 +521,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-macaron-paired-skewers',
         name: '双签齐射',
-        description: '12 秒内攻击力 +15%，每次最多同时攻击两个不同目标，保持优先对空。',
+        description: '{{duration}} 秒内攻击力 +{{atkBonus}}%，每次最多同时攻击 {{targets}} 个不同目标，保持优先对空。',
         accentColor: '#A3E635',
         iconUrl: macaronSkill2Url,
         spType: 'auto',
@@ -654,7 +655,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-caramel-fortress',
         name: '焦糖铁壁',
-        description: '12 秒内防御力提高 60%。',
+        description: '{{duration}} 秒内防御力提高 {{defBonus}}%。',
         accentColor: '#F59E0B',
         iconUrl: puddingSkill1Url,
         spType: 'hit',
@@ -668,7 +669,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-pudding-layered-shield',
         name: '千层糖衣盾',
-        description: '阻挡数 +1，持续 12 秒。同时获得一个持续最多 12 秒的 550 点护盾。',
+        description: '阻挡数 +{{blockBonus}}，持续 {{buffDuration}} 秒。同时获得一个持续最多 {{buffDuration}} 秒的 {{shield}} 点护盾。',
         accentColor: '#D97706',
         iconUrl: puddingSkill2Url,
         spType: 'auto',
@@ -823,7 +824,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-blueberry-meteor',
         name: '爆浆蓝莓雨',
-        description: '12 秒内攻击力提高 50%，攻击仍会溅射周围敌人。',
+        description: '{{duration}} 秒内攻击力提高 {{atkBonus}}%，攻击仍会溅射周围敌人。{{fragileNote}}',
         accentColor: '#6366F1',
         iconUrl: blueberrySkill1Url,
         spType: 'auto',
@@ -837,7 +838,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-blueberry-dark-cocoa-burst',
         name: '凝缩黑巧',
-        description: '12 秒内，正前方攻击距离增加 1 格，无视目标 40% 法术抗性，维持普通攻击的溅射半径。',
+        description: '{{duration}} 秒内，正前方攻击距离增加 1 格，无视目标 {{resPen}}% 法术抗性，维持普通攻击的溅射半径。',
         accentColor: '#4F46E5',
         iconUrl: blueberrySkill2Url,
         spType: 'auto',
@@ -995,7 +996,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-polar-mint',
         name: '极地薄荷冻',
-        description: '12 秒内攻速 +40，更频繁地施加普通攻击的减速。',
+        description: '{{duration}} 秒内攻速 +{{aspdBonus}}，更频繁地施加普通攻击的减速。{{extraSlowNote}}',
         accentColor: '#14B8A6',
         iconUrl: mintSkill1Url,
         spType: 'auto',
@@ -1009,7 +1010,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-mint-vortex',
         name: '薄荷飓风牵引',
-        description: '以力度 2 将正前方 1 至 4 格内的地面敌人拉向自己。',
+        description: '立即获得 {{costGain}} 点部署费用，并以力度 {{activationForce}} 将正前方 1 至 4 格内的地面敌人拉向自己。',
         accentColor: '#06B6D4',
         iconUrl: mintSkill2Url,
         spType: 'auto',
@@ -1019,6 +1020,7 @@ export const OPERATORS: OperatorDef[] = [
         duration: 0,
         range: MINT_PULL_RANGE,
         effects: {
+          instantCostGain: 4,
           activationDisplacement: {
             kind: 'pull',
             force: 2,

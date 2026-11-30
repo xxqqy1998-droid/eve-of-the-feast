@@ -38,6 +38,7 @@ import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
 import { resolveOperatorDef } from '../data/modRuntime';
 import { calculateClearStars, resolveAnnihilationTierSummary } from '../data/saveStore';
+import { formatSkillDescription } from '../data/skillDescription';
 import type { Direction, OperatorDef, StageDef, VoiceLanguage } from '../data/types';
 import {
   BOARD_PAD_X,
@@ -1711,7 +1712,7 @@ export function BattleView({
                           </span>
                         </div>
                         <p className="mb-1.5 text-[10px] leading-snug text-[#6B4F3B]">
-                          {skill.def.description}
+                          {formatSkillDescription(skill.def)}
                         </p>
                         {hasSkillRange && (
                           <button

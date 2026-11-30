@@ -47,8 +47,10 @@ import {
   isSkillUnlockedForElite,
   MAX_TRUST,
   performEquipSkills,
+  resolveOperatorSkill,
 } from '../data/progression';
 import { loadSaveData, type GameSaveData } from '../data/saveStore';
+import { formatSkillDescription } from '../data/skillDescription';
 import type {
   OffsetPos,
   OperatorDef,
@@ -221,6 +223,14 @@ export function OperatorRosterView({
     () => saveData.operatorGrowth[selected.id] ?? createDefaultOperatorGrowth(selected),
     [saveData.operatorGrowth, selected],
   );
+  const selectedSkills = useMemo(
+    () => selected.skills.map((skill, index) =>
+      isOwned && isSkillUnlockedForElite(selectedGrowth.elite, index, selected)
+        ? resolveOperatorSkill(selected, selectedGrowth, index) ?? skill
+        : skill,
+    ),
+    [selected, selectedGrowth, isOwned],
+  );
   const selectedRarity = getOperatorRarity(selected);
   const eliteMax = getOperatorEliteMax(selected);
   const selectedModule = resolveSelectedModule(selected.id, selectedGrowth);
@@ -341,7 +351,7 @@ export function OperatorRosterView({
       isOwned &&
       isSkillUnlockedForElite(selectedGrowth.elite, previewSkillIndex, selected)
     ) {
-      const sk = selected.skills[previewSkillIndex];
+      const sk = selectedSkills[previewSkillIndex];
       if (sk) {
         if (sk.effects.atkMultiplier && sk.effects.atkMultiplier !== 1) {
           mods.push({
@@ -403,7 +413,7 @@ export function OperatorRosterView({
       }
     }
     return mods;
-  }, [selected, selectedGrowth.elite, isOwned, previewSkillIndex, previewPresets]);
+  }, [selected, selectedGrowth.elite, selectedSkills, isOwned, previewSkillIndex, previewPresets]);
 
   const computedStats = useMemo(
     () => computeOperatorStats(selected, [...growthModifiers, ...simulationModifiers]),
@@ -1223,7 +1233,7 @@ export function OperatorRosterView({
 
               <div className="space-y-2">
                 {Array.from({ length: maxSkillSlotsForOp }, (_, idx) => {
-                  const skill = selected.skills[idx];
+                  const skill = selectedSkills[idx];
                   const isSlotUnlocked =
                     isOwned && isSkillUnlockedForElite(selectedGrowth.elite, idx, selected);
 
@@ -1350,7 +1360,7 @@ export function OperatorRosterView({
                         </div>
 
                         <p className="text-[11px] font-medium leading-relaxed text-[#5C3D2E]">
-                          {skill.description}
+                          {formatSkillDescription(skill)}
                         </p>
                         {skillRange && (
                           <div className="mt-2 flex items-center gap-2 text-[10px] font-bold text-[#6D28D9]">

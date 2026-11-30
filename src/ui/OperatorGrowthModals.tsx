@@ -42,9 +42,10 @@ import {
   performSkillRankUp,
   performTrustGift,
   promoteOperator,
-  scaleSkill,
+  resolveOperatorSkill,
 } from '../data/progression';
 import type { GameSaveData } from '../data/saveStore';
+import { formatSkillDescription } from '../data/skillDescription';
 import type { OperatorDef, OperatorGrowthState } from '../data/types';
 import { OperatorAvatar } from './OperatorAvatar';
 
@@ -1074,7 +1075,7 @@ function OperatorSkillUpgradeModalContent({
   useModalEscape(true, onClose);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const skill = operator.skills[skillIndex];
+  const skill = resolveOperatorSkill(operator, growth, skillIndex);
   if (!skill) return null;
 
   const rank = growth.skillLevels[skillIndex] ?? 1;
@@ -1082,10 +1083,12 @@ function OperatorSkillUpgradeModalContent({
   const isMasteryPhase = rank >= 7;
   const isMaxed = isMasteryPhase && mastery >= 3;
 
-  const curScaled = scaleSkill(skill, rank, mastery);
+  const curScaled = skill;
   const nextRank = isMasteryPhase ? rank : Math.min(7, rank + 1);
   const nextMastery = isMasteryPhase ? Math.min(3, mastery + 1) : mastery;
-  const nextScaled = isMaxed ? curScaled : scaleSkill(skill, nextRank, nextMastery);
+  const nextScaled = isMaxed
+    ? curScaled
+    : resolveOperatorSkill(operator, growth, skillIndex, nextRank, nextMastery) ?? curScaled;
 
   const [matId, need] = Object.entries(
     isMasteryPhase ? getMasteryMaterialCost() : getSkillRankMaterialCost(rank),
@@ -1114,7 +1117,7 @@ function OperatorSkillUpgradeModalContent({
   const atkNext = nextScaled.effects.atkMultiplier ?? nextScaled.effects.selfBuff?.effects.atkMultiplier;
   if (atkCur && atkCur > 1 && atkNext) {
     diffRows.push({
-      label: '攻击加成倍率',
+      label: operator.damageType === 'heal' ? '治疗倍率' : '攻击力倍率',
       cur: `${Math.round(atkCur * 100)}%`,
       next: `${Math.round(atkNext * 100)}%`,
       changed: atkCur !== atkNext,
@@ -1257,7 +1260,7 @@ function OperatorSkillUpgradeModalContent({
         )}
 
         <p className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9] p-3 text-xs font-medium leading-relaxed text-[#5C3D2E]">
-          {skill.description}
+          {formatSkillDescription(skill)}
         </p>
 
         {/* Upgrade Preview Transition Header */}
