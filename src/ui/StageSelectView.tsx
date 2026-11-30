@@ -150,7 +150,7 @@ export function StageSelectView({
   const isSideStoryStage = selectedStage.stageKind === 'side-story';
   const stageTrialOperatorId = selectedStage.trialOperatorId;
   const sideStoryUnlock = isSideStoryStage
-    ? resolveSideStoryStageUnlock(selectedStage, saveData.stageProgress)
+    ? resolveSideStoryStageUnlock(selectedStage, saveData.stageProgress, undefined, saveData.ownedOperators)
     : { unlocked: true };
   const beforeScript = selectedStage.beforeScriptId
     ? THEATER_SCRIPT_MAP[selectedStage.beforeScriptId]
@@ -286,6 +286,14 @@ export function StageSelectView({
               const featuredOp = story.operatorId
                 ? catalog.find((op) => op.id === story.operatorId)
                 : undefined;
+              const albumUnlocked = story.stages[0]
+                ? resolveSideStoryStageUnlock(
+                    story.stages[0],
+                    saveData.stageProgress,
+                    undefined,
+                    saveData.ownedOperators,
+                  )
+                : { unlocked: true };
               return (
                 <button
                   key={story.id}
@@ -331,12 +339,14 @@ export function StageSelectView({
                     <p className="text-xs leading-relaxed font-medium text-[#5C3D2E]">
                       {story.description}
                     </p>
-                    <div className="flex items-center justify-between border-t border-[#F3E8FF] pt-3">
+                    <div className="flex items-center justify-between gap-2 border-t border-[#F3E8FF] pt-3">
                       <span className="tabular-nums text-xs font-black text-[#7E22CE]">
-                        关卡进度：{clearedCount} / {story.stages.length} 关
+                        {albumUnlocked.unlocked
+                          ? `关卡进度：${clearedCount} / ${story.stages.length} 关`
+                          : (albumUnlocked.hint ?? '尚未解锁')}
                       </span>
-                      <span className="rounded-xl bg-gradient-to-r from-[#9333EA] to-[#C026D3] px-3.5 py-1 text-xs font-black text-white shadow-xs">
-                        进入故事集 →
+                      <span className="shrink-0 rounded-xl bg-gradient-to-r from-[#9333EA] to-[#C026D3] px-3.5 py-1 text-xs font-black text-white shadow-xs">
+                        {albumUnlocked.unlocked ? '进入故事集 →' : '查看详情 →'}
                       </span>
                     </div>
                   </div>
@@ -395,7 +405,7 @@ export function StageSelectView({
               stage.stageKind === 'side-story' ? findSideStoryForStage(stage) : undefined;
             const cardSideUnlock =
               stage.stageKind === 'side-story'
-                ? resolveSideStoryStageUnlock(stage, saveData.stageProgress)
+                ? resolveSideStoryStageUnlock(stage, saveData.stageProgress, undefined, saveData.ownedOperators)
                 : { unlocked: true };
 
             return (

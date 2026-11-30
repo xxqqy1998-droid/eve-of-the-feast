@@ -148,6 +148,7 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       'op-mint',
       'op-sera',
       'op-cayenne',
+      'op-merlot',
     ]);
     const allSlots = [
       'homeTap',

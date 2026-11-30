@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
@@ -97,7 +97,7 @@ export class DessertBoardRenderer {
   private crateViews = new Map<string, Graphics>();
   private deviceViews = new Map<string, Container>();
   private impactFlashTimers = new Map<string, number>();
-  private projectileViews = new Map<string, Graphics>();
+  private projectileViews = new Map<string, Container>();
   private projectileMuzzleOffsets = new Map<string, { x: number; y: number }>();
   private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
   private popups: FloatingPopup[] = [];
@@ -970,7 +970,10 @@ export class DessertBoardRenderer {
     const hudGfx = new Graphics();
     hudGfx.label = 'hud';
 
-    root.addChild(body, hudGfx);
+    const skillAura = new Graphics();
+    skillAura.label = 'skillAura';
+
+    root.addChild(skillAura, body, hudGfx);
     return root;
   }
 
@@ -987,8 +990,37 @@ export class DessertBoardRenderer {
     view.position.set(center.x, center.y + yOffset);
 
     const body = view.getChildByLabel('body') as Container;
+    const skillAura = view.getChildByLabel('skillAura') as Graphics | null;
     const dirArrow = body.getChildByLabel('dirArrow') as Graphics;
     const hud = view.getChildByLabel('hud') as Graphics;
+
+    if (skillAura) {
+      skillAura.clear();
+      const activeSkillId = op.skills.find((s) => s.isActive)?.def.id;
+      if (activeSkillId === 'sk-merlot-vintage-flow' || activeSkillId === 'sk-merlot-toast-domain') {
+        const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+        const isToast = activeSkillId === 'sk-merlot-toast-domain';
+        const rx = isToast ? 38 : 30;
+        const ry = isToast ? 20 : 15;
+        skillAura.position.set(0, 14);
+        skillAura.ellipse(0, 0, rx, ry).fill({ color: isToast ? 0x9333ea : 0x7e22ce, alpha: 0.18 });
+        skillAura.ellipse(0, 0, rx, ry).stroke({ width: isToast ? 2.6 : 2.0, color: isToast ? 0xf5d0fe : 0xc084fc, alpha: 0.9 });
+        skillAura.ellipse(0, 0, rx * 0.68, ry * 0.68).stroke({ width: 1.6, color: isToast ? 0xfde047 : 0xa855f7, alpha: 0.78 });
+        const orbCount = isToast ? 8 : 6;
+        for (let i = 0; i < orbCount; i++) {
+          const a = t * (isToast ? 2.6 : 1.7) + (i / orbCount) * Math.PI * 2;
+          const ox = Math.cos(a) * rx;
+          const oy = Math.sin(a) * ry - (isToast ? Math.abs(Math.sin(t * 3 + i)) * 8 : Math.sin(t * 2.5 + i) * 3);
+          const orbColor = isToast && i % 2 === 0 ? 0xfde047 : 0xe9d5ff;
+          skillAura.circle(ox, oy, isToast ? 3.8 : 3.0).fill({ color: orbColor, alpha: 0.92 });
+        }
+        if (isToast) {
+          // 决战技额外的圣窖上升光环与柔光柱
+          const pulseR = 26 + Math.sin(t * 4.5) * 4;
+          skillAura.circle(0, -16, pulseR).stroke({ width: 1.8, color: 0xfde047, alpha: 0.45 });
+        }
+      }
+    }
     const rig = this.operatorRigs.get(op.instanceId);
     const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, op.gridX, op.gridY);
@@ -1734,25 +1766,45 @@ export class DessertBoardRenderer {
 
   private syncProjectiles(projectiles: ProjectileEntity[]): void {
     const aliveIds = new Set(projectiles.map((p) => p.id));
-    for (const [id, gfx] of this.projectileViews.entries()) {
+    for (const [id, view] of this.projectileViews.entries()) {
       if (!aliveIds.has(id)) {
-        this.fxLayer.removeChild(gfx);
-        gfx.destroy();
+        this.fxLayer.removeChild(view);
+        view.destroy({ children: true });
         this.projectileViews.delete(id);
         this.projectileMuzzleOffsets.delete(id);
       }
     }
 
     for (const p of projectiles) {
-      let gfx = this.projectileViews.get(p.id);
+      let view = this.projectileViews.get(p.id);
       const sourceOpId = this.operatorDefIdByInstance.get(p.sourceInstanceId);
       const rigId = sourceOpId ? resolveOperatorDef(sourceOpId)?.visual.rigId : undefined;
       const projStyle = rigId ? getRigDef(rigId).projectileStyle : undefined;
-      if (!gfx) {
-        gfx = new Graphics();
-        this.drawThemedProjectile(gfx, p, projStyle);
-        this.fxLayer.addChild(gfx);
-        this.projectileViews.set(p.id, gfx);
+      if (!view) {
+        if (p.sourceSkillId === 'sk-merlot-bubble-bomb' && this.rigBundles['merlot']?.parts.weapon) {
+          const bottleWrap = new Container();
+          const aura = new Graphics();
+          aura.circle(0, 0, 14).fill({ color: 0xa855f7, alpha: 0.28 });
+          aura.circle(0, 0, 11).stroke({ width: 1.8, color: 0xf5d0fe, alpha: 0.88 });
+          const bottle = new Sprite(this.rigBundles['merlot'].parts.weapon);
+          bottle.anchor.set(0.5);
+          bottle.scale.set(0.11);
+          bottleWrap.addChild(aura, bottle);
+          view = bottleWrap;
+        } else {
+          const gfx = new Graphics();
+          if (p.sourceSkillId === 'sk-merlot-toast-domain') {
+            gfx.circle(0, 0, 15).fill({ color: 0xfde047, alpha: 0.26 });
+            gfx.circle(0, 0, 11.5).fill({ color: 0xa855f7, alpha: 0.92 }).stroke({ width: 2.2, color: 0xfef08a });
+            gfx.circle(0, 0, 5.5).fill({ color: 0xffffff, alpha: 0.92 });
+            gfx.moveTo(-18, 0).lineTo(-4, -7).lineTo(-4, 7).closePath().fill({ color: 0xe879f9, alpha: 0.65 });
+          } else {
+            this.drawThemedProjectile(gfx, p, projStyle);
+          }
+          view = gfx;
+        }
+        this.fxLayer.addChild(view);
+        this.projectileViews.set(p.id, view);
         const muzzle = this.operatorRigs.get(p.sourceInstanceId)?.getProjectileMuzzle();
         if (muzzle) {
           const point = this.fxLayer.toLocal(muzzle);
@@ -1763,11 +1815,13 @@ export class DessertBoardRenderer {
       const pos = this.tileToPixel(p.x, p.y);
       const offset = this.projectileMuzzleOffsets.get(p.id);
       const fade = offset ? Math.max(0, 1 - Math.hypot(p.x - p.startX, p.y - p.startY) / 0.75) : 0;
-      gfx.position.set(pos.x + (offset?.x ?? 0) * fade, pos.y - 6 + (offset?.y ?? 0) * fade);
-      if (projStyle === 'mint_snowflake' || projStyle === 'cream_puff') {
-        gfx.rotation += 0.12;
+      view.position.set(pos.x + (offset?.x ?? 0) * fade, pos.y - 6 + (offset?.y ?? 0) * fade);
+      if (p.sourceSkillId === 'sk-merlot-bubble-bomb') {
+        view.rotation += 0.28;
+      } else if (projStyle === 'mint_snowflake' || projStyle === 'cream_puff') {
+        view.rotation += 0.12;
       } else {
-        gfx.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
+        view.rotation = Math.atan2(p.targetY - p.y, p.targetX - p.x);
       }
     }
   }

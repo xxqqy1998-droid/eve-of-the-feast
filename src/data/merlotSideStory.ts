@@ -225,7 +225,11 @@ export const MERLOT_SIDE_STORY: SideStoryDef = {
   operatorId: 'op-merlot',
   coverUrl: merlotStoryCoverUrl,
   accentColor: '#9333EA',
-  unlockCondition: { kind: 'always' },
+  unlockCondition: {
+    kind: 'operator-owned',
+    operatorId: 'op-merlot',
+    hint: '需先获得「醉酿·梅洛」（常驻池低概率招募，或用通用解锁券开启专属 UP 池获得）',
+  },
   stages: MERLOT_SIDE_STORY_STAGES,
 };
 

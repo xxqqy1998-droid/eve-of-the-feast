@@ -38,6 +38,7 @@ export function resolveSideStoryStageUnlock(
   stage: StageDef,
   stageProgress: Record<string, { clears?: number } | undefined>,
   stories: SideStoryDef[] = SIDE_STORIES,
+  ownedOperators: Record<string, boolean | undefined> = {},
 ): SideStoryUnlockStatus {
   const story = findSideStoryForStage(stage, stories);
   if (!story) return { unlocked: true };
@@ -47,6 +48,13 @@ export function resolveSideStoryStageUnlock(
 
   if (idx === 0) {
     if (story.unlockCondition.kind === 'always') return { unlocked: true };
+    if (story.unlockCondition.kind === 'operator-owned') {
+      const owned = Boolean(ownedOperators[story.unlockCondition.operatorId]);
+      return {
+        unlocked: owned,
+        hint: owned ? undefined : (story.unlockCondition.hint ?? `需先获得干员 ${story.unlockCondition.operatorId}`),
+      };
+    }
     const cleared = (stageProgress[story.unlockCondition.stageId]?.clears ?? 0) > 0;
     return {
       unlocked: cleared,

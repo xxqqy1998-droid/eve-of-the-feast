@@ -261,10 +261,15 @@ describe('Merlot side story progression isolation & 3-stage clear simulation', (
   it('isolates side-story progression and theater archive unlocks from main campaign', () => {
     const save = createDefaultSaveData();
 
-    // Initially MS-1 is unlocked, MS-2 & MS-3 are locked
-    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[0], save.stageProgress).unlocked).toBe(true);
-    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[1], save.stageProgress).unlocked).toBe(false);
-    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[2], save.stageProgress).unlocked).toBe(false);
+    // Initially MS-1 is locked until op-merlot is owned; MS-2 & MS-3 are also locked
+    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[0], save.stageProgress, undefined, save.ownedOperators).unlocked).toBe(false);
+    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[1], save.stageProgress, undefined, save.ownedOperators).unlocked).toBe(false);
+    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[2], save.stageProgress, undefined, save.ownedOperators).unlocked).toBe(false);
+
+    // Owning op-merlot unlocks MS-1, while MS-2 still requires clearing MS-1
+    save.ownedOperators['op-merlot'] = true;
+    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[0], save.stageProgress, undefined, save.ownedOperators).unlocked).toBe(true);
+    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[1], save.stageProgress, undefined, save.ownedOperators).unlocked).toBe(false);
 
     // Sequence stays inside the side story
     expect(getNextStageInSequence(MERLOT_SIDE_STORY_STAGES[0])?.id).toBe('stage-ms-2');
@@ -291,7 +296,8 @@ describe('Merlot side story progression isolation & 3-stage clear simulation', (
     expect(
       isTheaterScriptUnlocked(mainInterlude, sideOnlySave, MERLOT_SIDE_STORY_STAGES),
     ).toBe(false);
-    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[1], sideOnlySave.stageProgress).unlocked).toBe(true);
+    sideOnlySave.ownedOperators['op-merlot'] = true;
+    expect(resolveSideStoryStageUnlock(MERLOT_SIDE_STORY_STAGES[1], sideOnlySave.stageProgress, undefined, sideOnlySave.ownedOperators).unlocked).toBe(true);
 
     const archiveEntries = buildTheaterArchiveEntries(
       MERLOT_SIDE_STORY_SCRIPTS,

@@ -3317,6 +3317,7 @@ export class BattleEngine {
               isCrit: beforeCtx.atk > op.def.atk * 1.15,
               splashRadius: stats.splashRadius,
               canTargetAir: op.def.canTargetAir,
+              sourceSkillId: nextAttack?.def.id ?? op.skills.find((s) => s.isActive)?.def.id,
               defPenFlat: stats.penetration.defPenFlat,
               defPenPct: stats.penetration.defPenPct,
               resPenFlat: stats.penetration.resPenFlat,

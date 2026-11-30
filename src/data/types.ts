@@ -884,7 +884,8 @@ export interface TheaterScriptDef {
 
 export type SideStoryUnlockCondition =
   | { kind: 'always' }
-  | { kind: 'stage-cleared'; stageId: string; hint?: string };
+  | { kind: 'stage-cleared'; stageId: string; hint?: string }
+  | { kind: 'operator-owned'; operatorId: string; hint?: string };
 
 export interface SideStoryDef {
   id: string;

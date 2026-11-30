@@ -20,6 +20,7 @@ EVENT_TO_SLOT = {
     "select": "select",
     "skill1": "skill1",
     "skill2": "skill2",
+    "skill3": "skill3",
     "victory": "victory",
 }
 

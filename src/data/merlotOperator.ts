@@ -2,6 +2,24 @@ import merlotAvatarUrl from '../assets/characters/merlot/avatar.webp';
 import merlotSkill1Url from '../assets/characters/merlot/skill_s1.webp';
 import merlotSkill2Url from '../assets/characters/merlot/skill_s2.webp';
 import merlotSkill3Url from '../assets/characters/merlot/skill_s3.webp';
+import merlotVoJaDeployUrl from '../assets/audio/vo/merlot/ja/deploy.wav';
+import merlotVoJaHomeTapUrl from '../assets/audio/vo/merlot/ja/homeTap.wav';
+import merlotVoJaHomeTap2Url from '../assets/audio/vo/merlot/ja/homeTap2.wav';
+import merlotVoJaHomeTap3Url from '../assets/audio/vo/merlot/ja/homeTap3.wav';
+import merlotVoJaSelectUrl from '../assets/audio/vo/merlot/ja/select.wav';
+import merlotVoJaSkill1Url from '../assets/audio/vo/merlot/ja/skill1.wav';
+import merlotVoJaSkill2Url from '../assets/audio/vo/merlot/ja/skill2.wav';
+import merlotVoJaSkill3Url from '../assets/audio/vo/merlot/ja/skill3.wav';
+import merlotVoJaVictoryUrl from '../assets/audio/vo/merlot/ja/victory.wav';
+import merlotVoZhDeployUrl from '../assets/audio/vo/merlot/zh/deploy.wav';
+import merlotVoZhHomeTapUrl from '../assets/audio/vo/merlot/zh/homeTap.wav';
+import merlotVoZhHomeTap2Url from '../assets/audio/vo/merlot/zh/homeTap2.wav';
+import merlotVoZhHomeTap3Url from '../assets/audio/vo/merlot/zh/homeTap3.wav';
+import merlotVoZhSelectUrl from '../assets/audio/vo/merlot/zh/select.wav';
+import merlotVoZhSkill1Url from '../assets/audio/vo/merlot/zh/skill1.wav';
+import merlotVoZhSkill2Url from '../assets/audio/vo/merlot/zh/skill2.wav';
+import merlotVoZhSkill3Url from '../assets/audio/vo/merlot/zh/skill3.wav';
+import merlotVoZhVictoryUrl from '../assets/audio/vo/merlot/zh/victory.wav';
 import type { OffsetPos, OperatorDef } from './types';
 
 const MERLOT_NORMAL_RANGE: OffsetPos[] = [
@@ -171,38 +189,47 @@ export const MERLOT_OPERATOR: OperatorDef = {
     homeTap: {
       text: '呜……店长身上的麦香味好暖呀，再让我多蹭一会儿嘛，就一小口……',
       textJa: 'んぅ……店長さんのパンの香り、とっても温かいですね。もう少しだけ、そばにいていいですか……？',
+      audioUrls: { zh: merlotVoZhHomeTapUrl, ja: merlotVoJaHomeTapUrl },
     },
     homeTap2: {
       text: '头纱？是为了遮住太阳别晒坏酵母菌啦~ 至于肩带滑掉……大概是酒窖里太闷热了吧，呼唔。',
       textJa: 'ベールですか？酵母ちゃんたちが日差しで弱らないようにですよ。肩紐が落ちてるのは……たぶん、お酒でぽかぽかしてるせいですねぇ。',
+      audioUrls: { zh: merlotVoZhHomeTap2Url, ja: merlotVoJaHomeTap2Url },
     },
     homeTap3: {
       text: '打烊之后，店长要不要陪我下地窖试喝今年新酿？不许跑哦，我会把你藏进最深的那排酒桶里。',
       textJa: '閉店のあと、地下室で今年の新酒を試飲しませんか？逃げちゃダメですよ、一番奥の樽のそばに隠してしまいますから。',
+      audioUrls: { zh: merlotVoZhHomeTap3Url, ja: merlotVoJaHomeTap3Url },
     },
     deploy: {
       text: '呼唔……醒发壶已经冒泡了，就让这些铁皮罐头尝尝陈酿的滋味吧。',
       textJa: 'ふぁ……発酵壺がぷくぷく言ってますね。このブリキの缶詰さんたちにも、熟成の味を教えてあげましょう。',
+      audioUrls: { zh: merlotVoZhDeployUrl, ja: merlotVoJaDeployUrl },
     },
     select: {
       text: '嗯？店长叫我吗……还是想借我的手暖暖？',
       textJa: 'ん……店長さん、呼びましたか？それとも、おててを温めたいんですか？',
+      audioUrls: { zh: merlotVoZhSelectUrl, ja: merlotVoJaSelectUrl },
     },
     skill1: {
       text: '噗通~ 满溢的酸蚀气泡，要炸开咯！',
       textJa: 'ぽちゃん♪ あふれた発酵バブル、はじけちゃいますよっ！',
+      audioUrls: { zh: merlotVoZhSkill1Url, ja: merlotVoJaSkill1Url },
     },
     skill2: {
       text: '这壶老酿啊……一旦倒出来，可就不会轻易停下咯，店长。',
       textJa: 'この古酒はですね……一度注ぎ始めたら、もう簡単には止まりませんよ、店長さん。',
+      audioUrls: { zh: merlotVoZhSkill2Url, ja: merlotVoJaSkill2Url },
     },
     skill3: {
       text: '以百年圣窖之名敬各位一杯——连同铁壳一起，慢慢融化在微醺里吧！',
       textJa: '百年聖窖の名のもとに、乾杯です——硬い殻ごと、ほろ酔いの中にゆっくり溶けてしまいましょう♪',
+      audioUrls: { zh: merlotVoZhSkill3Url, ja: merlotVoJaSkill3Url },
     },
     victory: {
       text: '呼……好热呀，肩带又滑下来了……店长，过来扶我一下嘛，我的脚软软的~',
       textJa: 'ふぅ……ぽかぽかして、また紐がずり落ちちゃいました……店長さん、支えてくださいな。足がふらふらですぅ。',
+      audioUrls: { zh: merlotVoZhVictoryUrl, ja: merlotVoJaVictoryUrl },
     },
   },
   visual: {

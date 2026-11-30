@@ -108,6 +108,7 @@ export interface ProjectileEntity {
   isCrit?: boolean;
   splashRadius?: number;
   canTargetAir?: boolean;
+  sourceSkillId?: string;
   defPenFlat?: number;
   defPenPct?: number;
   resPenFlat?: number;
