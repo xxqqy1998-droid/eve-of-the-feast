@@ -25,6 +25,20 @@ function advance(engine: BattleEngine, seconds: number, stepSize = 0.05): void {
   }
 }
 
+/** 按地块类型列出可部署格（排除装置占据的格），供冒烟测试按关卡而非写死坐标取位。 */
+function deployableTiles(stage: StageDef, deployType: 'ground' | 'high' | 'all') {
+  const blocked = new Set((stage.initialDevices ?? []).map((device) => `${device.gridX},${device.gridY}`));
+  const tiles: { x: number; y: number }[] = [];
+  for (let y = 0; y < stage.rows; y += 1) {
+    for (let x = 0; x < stage.cols; x += 1) {
+      const tile = stage.tiles[y][x];
+      const allowed = deployType === 'all' ? tile === 'ground' || tile === 'high' : tile === deployType;
+      if (allowed && !blocked.has(`${x},${y}`)) tiles.push({ x, y });
+    }
+  }
+  return tiles;
+}
+
 function deployImmediately(
   engine: BattleEngine,
   operatorId: string,
@@ -51,10 +65,15 @@ function runStageSmoke(stageId: string) {
   );
   engine.setInvincibleLife(true);
 
-  deployImmediately(engine, 'op-sera', 1, 1, 'RIGHT');
-  deployImmediately(engine, 'op-cayenne', 2, 3, 'RIGHT');
-  deployImmediately(engine, 'op-blueberry', 1, 0, 'DOWN');
-  deployImmediately(engine, 'op-pudding', 3, 1, 'RIGHT');
+  // 关卡尺寸逐关不同，部署格由地块类型决定，不能再写死坐标。
+  const used = new Set<string>();
+  for (const operatorId of ['op-sera', 'op-cayenne', 'op-blueberry', 'op-pudding']) {
+    const deployType = OPERATOR_MAP[operatorId].deployType;
+    const tile = deployableTiles(stage, deployType).find((pos) => !used.has(`${pos.x},${pos.y}`));
+    expect(tile, `${stage.code} 找不到 ${operatorId} 的合法部署格`).toBeDefined();
+    used.add(`${tile!.x},${tile!.y}`);
+    deployImmediately(engine, operatorId, tile!.x, tile!.y, 'RIGHT');
+  }
 
   advance(engine, 6);
   const snapshot = engine.getSnapshot();
@@ -232,23 +251,53 @@ describe('Chapter 1 operators', () => {
 });
 
 describe('Chapter 1 BattleEngine smoke simulations', () => {
+  // 开篇三关的尺寸各不相同，落位必须逐关给出；这份布防同时也是「Lv.1 初始阵容可通关」的证据。
+  const STARTER_CLEAR_PLANS: Record<string, [string, number, number, Direction][]> = {
+    '1-1': [
+      ['op-basic-defender', 5, 2, 'LEFT'],
+      ['op-basic-guard', 4, 1, 'RIGHT'],
+      ['op-basic-sniper', 4, 0, 'DOWN'],
+      ['op-basic-caster', 6, 1, 'DOWN'],
+      ['op-basic-vanguard', 3, 1, 'RIGHT'],
+      ['op-basic-medic', 2, 0, 'DOWN'],
+    ],
+    '1-2': [
+      ['op-basic-defender', 7, 3, 'LEFT'],
+      ['op-basic-guard', 7, 1, 'LEFT'],
+      ['op-basic-vanguard', 7, 5, 'LEFT'],
+      ['op-basic-caster', 6, 2, 'RIGHT'],
+      ['op-basic-sniper', 5, 2, 'RIGHT'],
+      ['op-basic-medic', 3, 2, 'RIGHT'],
+      ['op-basic-supporter', 2, 2, 'RIGHT'],
+    ],
+    '1-3': [
+      ['op-basic-vanguard', 5, 2, 'UP'],
+      ['op-basic-defender', 6, 3, 'LEFT'],
+      ['op-basic-caster', 8, 2, 'LEFT'],
+      ['op-basic-supporter', 8, 4, 'LEFT'],
+      ['op-basic-sniper', 9, 2, 'LEFT'],
+      ['op-basic-medic', 7, 4, 'LEFT'],
+    ],
+  };
+
   it.each(CHAPTER1_STAGES.slice(0, 3))('clears $code using only level 1 starter recruits', (stage) => {
     const save = createDefaultSaveData();
     const squad = save.lastSquadIds.map((id) => buildBattleSquadMember(OPERATOR_MAP[id], save.operatorGrowth[id]));
     const engine = new BattleEngine(stage, squad, { rng: () => 0.99 });
 
-    deployImmediately(engine, 'op-basic-defender', 4, 1, 'LEFT');
-    deployImmediately(engine, 'op-croissant', 4, 3, 'LEFT');
-    const reserves: [string, number, number, Direction][] = [
-      ['op-basic-caster', 5, 2, 'LEFT'],
-      ['op-basic-medic', 6, 2, 'LEFT'],
-      ['op-basic-sniper', 5, 0, 'DOWN'],
-      ['op-basic-supporter', 5, 4, 'UP'],
-    ];
-    let reserveIndex = 0;
-    for (let tick = 0; tick < 2400 && engine.getSnapshot().phase === 'playing'; tick++) {
-      const reserve = reserves[reserveIndex];
-      if (reserve && engine.deployOperator(...reserve)) reserveIndex++;
+    const plan = STARTER_CLEAR_PLANS[stage.code];
+    expect(plan, `${stage.code} 缺少初始阵容的布防表`).toBeDefined();
+    let next = 0;
+    for (let tick = 0; tick < 6000 && engine.getSnapshot().phase === 'playing'; tick++) {
+      while (next < plan.length) {
+        const [operatorId, gridX, gridY, direction] = plan[next];
+        if (engine.getSnapshot().operators.some((operator) => operator.def.id === operatorId)) {
+          next += 1;
+          continue;
+        }
+        if (!engine.deployOperator(operatorId, gridX, gridY, direction)) break;
+        next += 1;
+      }
       for (const operator of engine.getSnapshot().operators) {
         engine.activateSkill(operator.instanceId);
       }
@@ -286,10 +335,18 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
     }
   });
 
-  it('lets Sera push a blocked biscuit back along the lane', () => {
+  it('lets Sera push a blocked can back along the lane', () => {
     const stage = CHAPTER1_STAGE_MAP['stage-1-5'];
     const engine = new BattleEngine(
-      { ...stage, initialCost: 99, initialLife: 20 },
+      {
+        ...stage,
+        initialCost: 99,
+        initialLife: 20,
+        // 只留一只沙丁鱼：验证的是「被阻挡的敌人可被推回」，不牵扯其它波次。
+        spawns: [
+          { id: 'test-sera-push', enemyId: 'enemy-can-sardine', routeId: 'route-north-platform', startTime: 1, count: 1, interval: 1 },
+        ],
+      },
       ['op-sera'],
       { rng: () => 0.99 },
     );
@@ -358,7 +415,7 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
       );
       engine.setInvincibleLife(true);
       deployImmediately(engine, 'op-sera', 1, 1, 'RIGHT');
-      deployImmediately(engine, 'op-cayenne', 1, 3, 'RIGHT');
+      deployImmediately(engine, 'op-cayenne', 1, 4, 'RIGHT');
 
       advance(engine, 38);
       expect(engine.getSnapshot().enemies.some((enemy) => enemy.def.id === bossId)).toBe(true);
