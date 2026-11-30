@@ -519,7 +519,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         level: 3,
         title: '三味同夹',
         description:
-          '试菜手感回归：白炽试菜攻速更快，炽焰环切能同时切三段、并多烧两秒。',
+          '试菜手感回归：白炽试菜攻速更快，炽焰环切能同时命中四个目标，并多持续两秒。',
         stats: { atkFlat: 15 },
         talentBoost: {
           talentId: 'tal-cayenne-tasting',
@@ -672,6 +672,7 @@ export function collectModuleStatModifiers(
   operator: OperatorDef,
   growth: Pick<OperatorGrowthState, 'moduleLevel' | 'moduleId' | 'elite'>,
 ): StatModifier[] {
+  if (growth.elite !== 2) return [];
   const module = resolveActiveModule(operator.id, growth);
   if (!module) return [];
 
@@ -684,9 +685,7 @@ export function collectModuleStatModifiers(
     }
     if (stage.talentBoost) {
       const talent = (operator.talents ?? []).find((entry) => entry.id === stage.talentBoost?.talentId);
-      // 模组本身在精英 2 解锁，天赋呼应因此也不会低于精英 2 生效。
-      const requiredElite = Math.max(2, talent?.unlockElite ?? 0);
-      if (talent && growth.elite >= requiredElite) {
+      if (talent && growth.elite >= talent.unlockElite) {
         modifiers.push(
           ...talentEffectsToModifiers(stage.talentBoost.effects, operator.id, sourceLabel, talent.id),
         );

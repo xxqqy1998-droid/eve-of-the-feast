@@ -331,7 +331,7 @@ function TheaterDialogPlayerContent({
               </p>
 
               <p className="mt-2.5 text-xs font-bold text-[#8C6D56]">
-                共 {lines.length} 句台词 · 本段剧情已收录进「剧情回放图鉴」，可在大厅随时重看
+                共 {lines.length} 句台词 · 完成本段后，可在大厅的「剧情回放图鉴」重看
               </p>
 
               <div className="mt-5 flex flex-wrap justify-end gap-2.5">

@@ -164,7 +164,9 @@ function normalizePullRecord(record: GachaPullRecord): GachaPullRecord {
   };
 }
 
-function isGrowthState(value: unknown): value is OperatorGrowthState {
+type SavedOperatorGrowth = Omit<OperatorGrowthState, 'moduleId'> & { moduleId?: unknown };
+
+function isGrowthState(value: unknown): value is SavedOperatorGrowth {
   const growth = readRecord(value);
   return (
     isQuantity(growth.level) && growth.level > 0 &&
@@ -175,8 +177,7 @@ function isGrowthState(value: unknown): value is OperatorGrowthState {
     Array.isArray(growth.skillLevels) && growth.skillLevels.every((rank) => isQuantity(rank) && rank >= 1 && rank <= 7) &&
     Array.isArray(growth.masteries) && growth.masteries.every((tier) => isQuantity(tier) && tier <= 3) &&
     Array.isArray(growth.equippedSkillIndices) && growth.equippedSkillIndices.every(isQuantity) &&
-    (growth.activeSkinId === undefined || typeof growth.activeSkinId === 'string') &&
-    (growth.moduleId === undefined || typeof growth.moduleId === 'string')
+    (growth.activeSkinId === undefined || typeof growth.activeSkinId === 'string')
   );
 }
 
@@ -277,7 +278,15 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
   }
 
   const ownedOperators = readTypedRecord(working.ownedOperators, isBoolean);
-  const operatorGrowth = readTypedRecord(working.operatorGrowth, isGrowthState);
+  // Validate optional module ids separately so older or damaged choices never erase trained progress.
+  const operatorGrowth: Record<string, OperatorGrowthState> = Object.fromEntries(
+    Object.entries(readTypedRecord(working.operatorGrowth, isGrowthState)).map(([operatorId, { moduleId, ...growth }]) => {
+      const selectedModule = typeof moduleId === 'string' && moduleId.length > 0
+        ? getOperatorModule(operatorId, moduleId)
+        : undefined;
+      return [operatorId, selectedModule ? { ...growth, moduleId: selectedModule.id } : growth];
+    }),
+  );
 
   if (sourceVersion < 6) {
     // Older saves could rely on implicit ownership of the original starter team.
@@ -309,22 +318,6 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
       ...working,
       theaterArchive: readRecord(working.theaterArchive),
     };
-  }
-
-  // v6 -> v7: operators gained per-branch module ids. Drop ids that no longer
-  // resolve so the operator silently falls back to its default (first) branch
-  // instead of pointing at a module that was renamed or removed.
-  //
-  // This runs unconditionally (not gated on sourceVersion) because it is cheap
-  // and idempotent: whatever version the incoming save claims, a module id that
-  // does not resolve is always wrong. Keeping it version-independent also makes
-  // the step safe if another feature claims the same save version number.
-  for (const [operatorId, growth] of Object.entries(operatorGrowth)) {
-    if (growth.moduleId === undefined) continue;
-    if (getOperatorModule(operatorId, growth.moduleId)) continue;
-    const cleaned = { ...growth };
-    delete cleaned.moduleId;
-    operatorGrowth[operatorId] = cleaned;
   }
 
   const lastSavedAt = typeof working.lastSavedAt === 'number' && Number.isFinite(working.lastSavedAt)

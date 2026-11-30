@@ -28,13 +28,13 @@ import {
   importSaveJson,
   loadDesktopLocalMods,
   loadSaveData,
+  recordTheaterArchiveView,
   upsertCustomStageSave,
   writeSaveData,
   type GameSaveData,
 } from './data/saveStore';
 import { fileSystemAdapter, storageAdapter } from './platform/desktopBridge';
 import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from './data/stages';
-import { withTheaterArchiveView } from './data/theaterArchive';
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
@@ -218,17 +218,9 @@ export function App() {
   }, []);
 
   /** Module C-3：把已观看的剧场脚本写入回放图鉴，并立即持久化。 */
-  const handleRecordTheaterView = useCallback(
-    (scriptId: string | undefined, completed = true) => {
-      if (!scriptId) return;
-      setSaveData((prev) => {
-        const updated = withTheaterArchiveView(prev, scriptId, { completed });
-        writeSaveData(updated);
-        return updated;
-      });
-    },
-    [],
-  );
+  const handleRecordTheaterView = useCallback((scriptId: string | undefined) => {
+    if (scriptId) setSaveData(recordTheaterArchiveView(scriptId));
+  }, []);
 
   const launchStageBattle = useCallback(
     (stage: StageDef, squadIds: string[], returnTo: 'stages' | 'workbench' = 'stages') => {
@@ -581,6 +573,7 @@ export function App() {
             onContinueNext={
               nextStage
                 ? () => {
+                    handleRecordTheaterView(activePostScriptId);
                     setActivePostScriptId(null);
                     handleStartBattle(nextStage, activeSquadIds);
                   }

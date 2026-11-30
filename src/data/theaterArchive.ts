@@ -80,7 +80,7 @@ export const THEATER_TIMING_LABELS: Record<TheaterArchiveTiming, string> = {
 };
 
 function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 export function isTheaterArchiveRecord(value: unknown): value is TheaterArchiveRecord {
@@ -138,12 +138,9 @@ export function isTheaterScriptUnlocked(
     return (save.stageProgress[rule.stageId]?.clears ?? 0) > 0;
   }
 
-  const chapterStages = stages.filter((stage) => stage.chapter === rule.chapter);
-  if (chapterStages.length === 0) {
-    // 没有关卡元数据时退化为「任意关卡已通关」，避免间章永久锁死。
-    return Object.values(save.stageProgress).some((progress) => (progress?.clears ?? 0) > 0);
-  }
-  return chapterStages.some((stage) => (save.stageProgress[stage.id]?.clears ?? 0) > 0);
+  return stages.some(
+    (stage) => stage.chapter === rule.chapter && (save.stageProgress[stage.id]?.clears ?? 0) > 0,
+  );
 }
 
 function parseStageCodeOrder(code: string | undefined): number {
@@ -279,10 +276,10 @@ export function withTheaterArchiveView<T extends { theaterArchive: Record<string
   if (scriptId.trim().length === 0) return save;
   const now = options.now ?? Date.now();
   const completed = options.completed ?? true;
-  const previous = save.theaterArchive?.[scriptId];
+  const previous = readTheaterArchiveRecord(save, scriptId);
   const next: TheaterArchiveRecord = {
     unlockedAt: previous?.unlockedAt ?? now,
-    completedCount: (previous?.completedCount ?? 0) + (completed ? 1 : 0),
+    completedCount: Math.min(Number.MAX_SAFE_INTEGER, (previous?.completedCount ?? 0) + (completed ? 1 : 0)),
     lastViewedAt: now,
   };
   return {

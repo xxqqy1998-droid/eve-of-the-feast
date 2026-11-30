@@ -32,6 +32,7 @@ import {
   SP_TYPE_LABELS,
   TRIGGER_LABELS,
 } from '../data/labels';
+import { resolveSelectedModule } from '../data/operatorModules';
 import { OPERATORS } from '../data/operators';
 import {
   buildGrowthModifiers,
@@ -222,6 +223,7 @@ export function OperatorRosterView({
   );
   const selectedRarity = getOperatorRarity(selected);
   const eliteMax = getOperatorEliteMax(selected);
+  const selectedModule = resolveSelectedModule(selected.id, selectedGrowth);
   const levelCap = getLevelCap(selected, selectedGrowth.elite);
   const atLevelCap = selectedGrowth.level >= levelCap;
   const canPromoteNow = isOwned && atLevelCap && selectedGrowth.elite < eliteMax;
@@ -1527,7 +1529,7 @@ export function OperatorRosterView({
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs font-black text-[#4A3728]">
-                        {selected.codename} 特制风味增幅模组
+                        {selectedModule?.name ?? `${selected.codename} 特制风味增幅模组`}
                       </span>
                       <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
                         {selectedGrowth.elite < 2
@@ -1539,10 +1541,12 @@ export function OperatorRosterView({
                     </div>
                     <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
                       {selectedGrowth.elite < 2
-                        ? '晋升精英二阶后，点击左侧模组展示图即可解锁或精炼升级专属风味模组。'
-                        : selectedGrowth.moduleLevel === 0
-                          ? '精二已达成，点击左侧模组展示图即可激活：每级提供 攻击 +2.5% · 防御 +2.5%。'
-                          : `当前已生效加成：攻击 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}% · 防御 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}%。`}
+                        ? '晋升精英二阶后可激活专属模组。'
+                        : selectedModule
+                          ? selectedModule.summary
+                          : selectedGrowth.moduleLevel === 0
+                            ? '点击左侧激活模组。每级提供攻击 +2.5% 和防御 +2.5%。'
+                            : `当前加成：攻击和防御各 +${(selectedGrowth.moduleLevel * 2.5).toFixed(1)}%。`}
                     </p>
                   </div>
                 </div>

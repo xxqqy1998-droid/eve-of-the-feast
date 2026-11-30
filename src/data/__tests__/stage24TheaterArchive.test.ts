@@ -5,6 +5,8 @@ import { CHAPTER1_SCRIPTS } from '../chapter1Scripts';
 import {
   CURRENT_SAVE_VERSION,
   createDefaultSaveData,
+  exportSaveJson,
+  importSaveJson,
   loadSaveData,
   migrateSaveData,
   recordTheaterArchiveView,
@@ -72,6 +74,7 @@ describe('Stage 24 theater replay archive — save migration', () => {
       theaterArchive: {
         broken: { unlockedAt: 'yesterday', completedCount: 1, lastViewedAt: 2 },
         negative: { unlockedAt: -5, completedCount: 1, lastViewedAt: 2 },
+        fractional: { unlockedAt: 1, completedCount: 1.5, lastViewedAt: 2 },
         'ch1-1-1-before': { unlockedAt: 1000, completedCount: 3, lastViewedAt: 2000 },
       },
     });
@@ -80,6 +83,25 @@ describe('Stage 24 theater replay archive — save migration', () => {
     expect(isTheaterArchiveRecord({ unlockedAt: 0, completedCount: 0, lastViewedAt: 0 })).toBe(true);
     expect(isTheaterArchiveRecord(null)).toBe(false);
     expect(isTheaterArchiveRecord({ unlockedAt: 0 })).toBe(false);
+  });
+
+  it('keeps the theater archive, module branch and trained levels in the same exported save', () => {
+    const base = saveWithClears(['stage-1-1']);
+    const trained: GameSaveData = {
+      ...base,
+      operatorGrowth: {
+        ...base.operatorGrowth,
+        'op-sera': { ...base.operatorGrowth['op-sera'], elite: 2, level: 60, moduleLevel: 3, moduleId: 'mod-sera-ledger-ruler' },
+      },
+    };
+    const save = withTheaterArchiveView(trained, 'ch1-1-1-after', { now: 1234 });
+    const result = importSaveJson(exportSaveJson(save));
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.save.stageProgress).toEqual(save.stageProgress);
+    expect(result.save.theaterArchive).toEqual(save.theaterArchive);
+    expect(result.save.operatorGrowth['op-sera']).toEqual(save.operatorGrowth['op-sera']);
   });
 });
 
@@ -160,6 +182,9 @@ describe('Stage 24 theater replay archive — unlock rules', () => {
       STAGES,
     );
     expect(unlocked[0]?.unlocked).toBe(true);
+
+    const futureChapter = { ...THEATER_SHOWCASE_SCRIPT, chapter: 2 };
+    expect(buildTheaterArchiveEntries([futureChapter], saveWithClears(['stage-1-7']), STAGES)[0]?.unlocked).toBe(false);
   });
 
   it('treats any recorded viewing as unlocked even without stage clears', () => {

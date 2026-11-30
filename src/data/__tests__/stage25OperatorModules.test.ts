@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { BattleEngine } from '../../core/BattleEngine';
+import { CHAPTER1_STAGE_MAP } from '../chapter1Stages';
 import { OPERATOR_MAP, OPERATORS } from '../operators';
 import {
   OPERATOR_MODULES,
@@ -177,7 +179,7 @@ describe('Stage 25 · 模组数值聚合', () => {
 
     // 精英 1 阶段：模组本身无法升级，也不应吃到天赋强化
     const e1 = { ...third, elite: 1 as const };
-    expect(collectModuleStatModifiers(operator, e1).filter((entry) => entry.additivePct)).toEqual([]);
+    expect(collectModuleStatModifiers(operator, e1)).toEqual([]);
   });
 
   it('数值修正真正进入 buildGrowthModifiers（并替换旧的通用 2.5%/阶）', () => {
@@ -306,6 +308,23 @@ describe('Stage 25 · 模组技能改写', () => {
     // 专精缩放仍然生效（护盾值随专精提升，模组在其之上再追加）
     expect(base.effects.selfBuff?.effects.shieldAmount).toBeGreaterThan(420);
   });
+
+  it('实战部署时使用所选模组分支的三技能效果', () => {
+    const operator = op('op-cayenne');
+    const growth = e2Growth(operator.id, { moduleLevel: 3, equippedSkillIndices: [2] });
+    const stage = { ...CHAPTER1_STAGE_MAP['stage-1-1'], initialCost: 120 };
+    const defaultEngine = new BattleEngine(stage, [buildBattleSquadMember(operator, growth)]);
+    const alternateEngine = new BattleEngine(stage, [buildBattleSquadMember(operator, {
+      ...growth, moduleId: 'mod-cayenne-tasting-chopsticks',
+    })]);
+    const baseSkill = defaultEngine.deployOperator(operator.id, 4, 1, 'LEFT')?.skills[0]?.def;
+    const enhancedSkill = alternateEngine.deployOperator(operator.id, 4, 1, 'LEFT')?.skills[0]?.def;
+
+    expect(baseSkill).toMatchObject({ id: 'sk-cayenne-ring-of-fire', effects: { maxTargets: 3 } });
+    expect(enhancedSkill).toMatchObject({
+      id: 'sk-cayenne-ring-of-fire', duration: (baseSkill?.duration ?? 0) + 2, effects: { maxTargets: 4 },
+    });
+  });
 });
 
 describe('Stage 25 · 分支切换事务', () => {
@@ -389,6 +408,7 @@ describe('Stage 25 · 存档迁移（v6 → v7）', () => {
       operatorGrowth: {
         'op-sera': { ...createDefaultOperatorGrowth(op('op-sera')), elite: 2, level: 60, moduleLevel: 2, moduleId: 'mod-does-not-exist' },
         'op-croissant': { ...createDefaultOperatorGrowth(op('op-croissant')), elite: 2, level: 60, moduleLevel: 1 },
+        'op-cayenne': { ...createDefaultOperatorGrowth(op('op-cayenne')), elite: 2, level: 55, moduleLevel: 2, moduleId: 7 },
       },
     };
     const migrated = migrateSaveData(raw);
@@ -397,6 +417,8 @@ describe('Stage 25 · 存档迁移（v6 → v7）', () => {
     expect(resolveSelectedModule('op-sera', migrated.operatorGrowth['op-sera'])?.code).toBe('SER-X');
     expect(migrated.operatorGrowth['op-croissant'].moduleId).toBeUndefined();
     expect(migrated.operatorGrowth['op-croissant'].moduleLevel).toBe(1);
+    expect(migrated.operatorGrowth['op-cayenne']).toMatchObject({ elite: 2, level: 55, moduleLevel: 2 });
+    expect(migrated.operatorGrowth['op-cayenne'].moduleId).toBeUndefined();
   });
 
   it('合法的 moduleId 在迁移后保留', async () => {
