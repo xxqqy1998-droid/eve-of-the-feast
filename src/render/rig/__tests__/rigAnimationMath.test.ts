@@ -138,6 +138,35 @@ describe('rigAnimationMath', () => {
     }
   });
 
+  it('holds Cayenne’s cutting edge down at idle and sweeps the blade below her head', () => {
+    const def = getRigDef('cayenne');
+    const params = def.variants[0].params;
+    const bones = new Map(def.bones.map((bone) => [bone.name, bone]));
+    const weapon = bones.get('weapon')!;
+    expect(weapon.restScaleY).toBe(-1);
+
+    for (const clipId of ['attack', 'skill', 'attack_molten_edge', 'attack_ring_of_fire']) {
+      const tracks = resolveClipTracks(clipId, def.clips);
+      for (let step = 0; step <= 60; step++) {
+        const phase = step / 60;
+        const pointFromTorso = (start: BoneNodeDef, x: number, y: number) => {
+          for (let bone: BoneNodeDef | undefined = start; bone; bone = bone.parent ? bones.get(bone.parent) : undefined) {
+            const pose = sampleBoneTransform(bone, tracks[bone.name], phase, params);
+            const c = Math.cos(pose.rotation);
+            const s = Math.sin(pose.rotation);
+            [x, y] = [pose.x + x * pose.scaleX * c - y * pose.scaleY * s,
+              pose.y + x * pose.scaleX * s + y * pose.scaleY * c];
+          }
+          return { x, y };
+        };
+        // Tip and grip are measured relative to the same pivot in the weapon cutout.
+        const tip = pointFromTorso(weapon, 34.5, -45.7);
+        const chin = pointFromTorso(bones.get('head')!, 0, 0);
+        expect(tip.y, clipId).toBeGreaterThan(chin.y);
+      }
+    }
+  });
+
   it('resolves all built-in rigs and preserves bone parents and inherited animations', () => {
     const rigIds = getRegisteredRigIds();
     const original = ['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint'];

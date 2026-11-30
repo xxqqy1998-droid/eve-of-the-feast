@@ -41,6 +41,7 @@ export class DessertRigPlayer {
   private readonly whirlwindFxLayer = new Container();
   private readonly whirlwindFxGfx = new Graphics();
   private readonly bladeFlashGfx = new Graphics();
+  private bladeFlashOrigin?: { x: number; y: number };
   private readonly chargeFxLayer = new Container();
   private readonly chargeFxGfx = new Graphics();
   private readonly gizmoLayer = new Graphics();
@@ -409,6 +410,7 @@ export class DessertRigPlayer {
 
     this.currentClipId = clipId;
     this.elapsed = 0;
+    this.bladeFlashOrigin = undefined;
     this.hitFired = false;
     this.activeOptions = options;
 
@@ -616,15 +618,25 @@ export class DessertRigPlayer {
     const grip = this.worldMatrices.get('weapon');
     if (!grip || progress < 0 || progress > 0.7) return;
 
-    this.bladeFlashGfx.clear();
-    this.bladeFlashGfx.visible = true;
-    const { color, arcs } = clip.bladeFlash;
-    const alpha = 1 - progress / 0.7;
+    this.bladeFlashOrigin ??= { x: grip.tx, y: grip.ty };
+    const { x, y } = this.bladeFlashOrigin;
+    const { color, arcs, reach, thickness } = clip.bladeFlash;
+    const alpha = 0.86 * (1 - progress / 0.7);
+
+    const g = this.bladeFlashGfx;
+    g.clear();
+    g.visible = true;
     for (let arc = 0; arc < arcs; arc++) {
-      const angle = (arc - (arcs - 1) / 2) * 0.28;
-      this.bladeFlashGfx
-        .arc(grip.tx + 5 + progress * 15, grip.ty, 24 + arc * 6, angle - 0.74, angle + 0.38)
-        .stroke({ color, width: 4 - arc, alpha });
+      const left = x - reach * 0.74 + arc * 8;
+      const right = x + reach + progress * 6 - arc * 3;
+      const startY = y - 2 - arc * 6;
+      const endY = y - 15 - arc * 6;
+      const width = thickness - arc;
+      g.moveTo(left, startY)
+        .bezierCurveTo(left + 11, startY + 22, right - 5, endY + 31, right, endY)
+        .bezierCurveTo(right - 12, endY + 31 - width, left + 16, startY + 22 - width, left, startY)
+        .closePath()
+        .fill({ color, alpha: alpha * (1 - arc * 0.19) });
     }
   }
 

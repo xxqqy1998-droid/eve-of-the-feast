@@ -69,7 +69,7 @@ export interface AnimationClipDef {
   extends?: string;
   /** Normalized time (0..1) where the hit/release frame occurs (scaled with ASPD windup) */
   hitPoint?: number;
-  bladeFlash?: { color: number; arcs: number };
+  bladeFlash?: { color: number; arcs: number; reach: number; thickness: number };
   tracks: Partial<Record<BoneName, Keyframe[]>>;
   /** Partial keyframe overrides applied on top of inherited tracks */
   overrides?: Partial<Record<BoneName, Keyframe[]>>;

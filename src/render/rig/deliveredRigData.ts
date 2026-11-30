@@ -108,7 +108,12 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
       partId: 'sabreForearm', width: 15, height: 22, anchorX: 0.5, anchorY: 5 / 22,
       restRotation: -8,
     },
-    { ...part('weapon', 'forearmFront', [0, 13], 75, fit.weaponGrip), restRotation: 169 },
+    {
+      ...part('weapon', 'forearmFront', [0, 13], 75, fit.weaponGrip),
+      // Reflect the cutting edge around the grip while preserving the grip-to-tip direction.
+      restRotation: 63,
+      restScaleY: -1,
+    },
   ] : [
     part('armBack', 'torso', [14, -22], 30, backShoulder),
     part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
