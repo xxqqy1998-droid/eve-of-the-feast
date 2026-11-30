@@ -13,6 +13,8 @@ interface RigFit {
   frontArm?: readonly [shoulder: Point, hand: Point];
   backArm?: readonly [shoulder: Point, hand: Point];
   hatX?: number;
+  hatY?: number;
+  hatAnchor?: Point;
 }
 
 // Display sizes preserve the proportions of each trimmed source piece. Grip coordinates are normalized.
@@ -75,10 +77,10 @@ const RIG_FITS: Record<string, RigFit> = {
     hatX: -1,
   },
   'merlot': {
-    sizes: { head: [60, 65], hairBack: [66, 86], hat: [66, 78], torso: [46, 56], armFront: [24, 30],
-      armBack: [23, 30], legFront: [16, 44], legBack: [16, 44], weapon: [36, 42], shield: [32, 39] },
+    sizes: { head: [63, 65], hairBack: [70, 86], hat: [70, 76], torso: [46, 56], armFront: [24, 30],
+      armBack: [23, 30], legFront: [16, 44], legBack: [16, 44], weapon: [28, 44], shield: [32, 39] },
     weaponGrip: [0.35, 0.72], offHandGrip: [0.48, 0.68],
-    hatX: -4,
+    hatX: -2, hatY: -54, hatAnchor: [0.50, 0.14],
   },
 };
 
@@ -135,7 +137,7 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     part('torso', 'pelvis', [0, 0], 50, [0.50, 0.73]),
     part('hairBack', 'head', [-1, -44], 10, [0.52, 0.24]),
     part('head', 'torso', [0, -31], 60, [0.51, 0.87]),
-    part('hat', 'head', [fit.hatX ?? -13, -45], 68, [0.50, 0.72]),
+    part('hat', 'head', [fit.hatX ?? -13, fit.hatY ?? -45], 68, fit.hatAnchor ?? [0.50, 0.72]),
     ...armBones,
   ];
 

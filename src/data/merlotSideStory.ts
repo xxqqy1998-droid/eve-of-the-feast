@@ -237,6 +237,7 @@ export const MERLOT_SIDE_STORY_SCRIPTS: TheaterScriptDef[] = [
     sideStoryId: MERLOT_SIDE_STORY_ID,
     stageId: 'stage-ms-1',
     timing: 'before',
+    backdrop: 'frost-border-gate',
     summary: '发酵湿地老修道院地窖内，梅洛因为贪嘴偷喝果酒而体温升高，迷糊间滑落了一侧肩带，却还认真替老酒桶驱赶偷吃酵母的小怪。',
     lines: [
       {
@@ -273,6 +274,7 @@ export const MERLOT_SIDE_STORY_SCRIPTS: TheaterScriptDef[] = [
     sideStoryId: MERLOT_SIDE_STORY_ID,
     stageId: 'stage-ms-1',
     timing: 'after',
+    backdrop: 'frost-border-gate',
     summary: '赶走偷嘴小怪后，梅洛打着哈欠把长头纱拉下来遮住日光，抱着微微发热的醒发壶靠在酒桶边打盹。',
     lines: [
       {
@@ -300,6 +302,7 @@ export const MERLOT_SIDE_STORY_SCRIPTS: TheaterScriptDef[] = [
     sideStoryId: MERLOT_SIDE_STORY_ID,
     stageId: 'stage-ms-2',
     timing: 'before',
+    backdrop: 'border-outpost-night',
     summary: '罐头军团带着蒸汽灭菌炉闯入老修道院，宣称天然发酵属于“腐败隐患”。梅洛清醒了几分，死死抱住最后一罐母菌壶。',
     lines: [
       {
@@ -337,6 +340,7 @@ export const MERLOT_SIDE_STORY_SCRIPTS: TheaterScriptDef[] = [
     sideStoryId: MERLOT_SIDE_STORY_ID,
     stageId: 'stage-ms-2',
     timing: 'after',
+    backdrop: 'border-outpost-night',
     summary: '梅洛虽用酸蚀酒液融穿了先锋铁皮罐，但更多灭菌锅炉正从沼泽另一头逼近。她决定带着最后一壶母菌向南逃往糖霜边境。',
     lines: [
       {
@@ -364,6 +368,7 @@ export const MERLOT_SIDE_STORY_SCRIPTS: TheaterScriptDef[] = [
     sideStoryId: MERLOT_SIDE_STORY_ID,
     stageId: 'stage-ms-3',
     timing: 'before',
+    backdrop: 'bakery-counter-night',
     summary: '梅洛循着烤面包香跌进甜品屋门口，次日罐头追兵堵住后门庭院。可颂与店长二话不说站了出来护住这位醉醺醺的修女。',
     lines: [
       {
@@ -400,6 +405,7 @@ export const MERLOT_SIDE_STORY_SCRIPTS: TheaterScriptDef[] = [
     sideStoryId: MERLOT_SIDE_STORY_ID,
     stageId: 'stage-ms-3',
     timing: 'after',
+    backdrop: 'bakery-counter-night',
     summary: '击退追兵后，酒劲彻底涌上来的梅洛软绵绵地赖进店长怀里，决定把百年母菌壶正式安家在甜品屋后厨。',
     lines: [
       {
