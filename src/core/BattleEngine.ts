@@ -36,6 +36,7 @@ import {
   buildEnemyTerrainModifiers,
   buildOperatorTerrainModifiers,
   findTerrainTraitAt,
+  isEnemyTouchingBurningTerrain,
 } from './TerrainAndDevices';
 import {
   absorbDamageWithShield,
@@ -1569,13 +1570,7 @@ export class BattleEngine {
       }
 
       for (const enemy of this.enemies) {
-        if (enemy.hp <= 0 || enemy.def.isFlying || isUnitSleeping(enemy.buffs)) continue;
-        const trait = findTerrainTraitAt(
-          this.stage.terrainTraits,
-          Math.round(enemy.x),
-          Math.round(enemy.y),
-        );
-        if (trait === 'burn_caramel') {
+        if (isEnemyTouchingBurningTerrain(this.stage.terrainTraits, enemy)) {
           const prevHp = enemy.hp;
           const dmgCtx = {
             side: 'enemy' as const,

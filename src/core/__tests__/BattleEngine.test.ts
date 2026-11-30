@@ -1774,6 +1774,38 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(finalSnap.life).toBeGreaterThan(0);
   });
 
+  it('burns a blocked enemy whose body still overlaps the neighboring caramel tile', () => {
+    const stage = createCustomStage({
+      terrainTraits: [{ x: 2, y: 1, trait: 'burn_caramel' }],
+      spawns: [
+        { id: 'burn-test', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0.05, count: 1, interval: 0 },
+      ],
+    });
+    const engine = new BattleEngine(stage, ['op-croissant'], {
+      externalHooks: [{ id: 'prevent-operator-damage', onBeforeAttack: (event) => { event.cancel = true; } }],
+    });
+    const blocker = engine.deployOperator('op-croissant', 3, 1, 'LEFT')!;
+    advanceEngine(engine, 4.2);
+    const blocked = engine.getSnapshot().enemies[0];
+    expect(blocked.blockedByOperatorId).toBe(blocker.instanceId);
+    expect(Math.round(blocked.x)).toBe(3);
+    expect(blocked.x).toBeLessThan(2.7);
+
+    engine.consumeEvents();
+    advanceEngine(engine, 1.1);
+    expect(engine.getSnapshot().enemies[0].hp).toBe(blocked.hp - 120);
+    expect(engine.consumeEvents().filter(
+      (event) => event.type === 'hit' && event.targetId === blocked.instanceId && event.damageType === 'true',
+    )).toHaveLength(2);
+
+    expect(engine.retreatOperator(blocker.instanceId)).toBe(true);
+    advanceEngine(engine, 0.4);
+    const escaped = engine.getSnapshot().enemies[0];
+    expect(escaped.x).toBeGreaterThan(2.7);
+    advanceEngine(engine, 0.6);
+    expect(engine.getSnapshot().enemies[0].hp).toBe(escaped.hp);
+  });
+
   it('integrates Stage 15 terrain traits, neutral devices (bomb/gramophone/supply), all 8 HookBus events, and SB-08 victory', () => {
     // 1. HookBus captures all 8 lifecycle events + cancellation/mutation + terrain traits + devices
     const seenHooks = new Set<string>();

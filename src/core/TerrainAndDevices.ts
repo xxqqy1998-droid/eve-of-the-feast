@@ -1,5 +1,7 @@
 import type { TerrainTraitPlacement, TerrainTraitType } from '../data/types';
+import { isUnitSleeping } from './CombatMechanics';
 import type { StatModifier } from './StatPipeline';
+import type { EnemyInstance } from './types';
 
 export interface TerrainTraitMeta {
   type: TerrainTraitType;
@@ -34,7 +36,7 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
     type: 'burn_caramel',
     label: '灼烧焦糖格',
     shortTag: '灼烧 120/s',
-    description: '踩中此地块的敌方每秒受到 120 点真实灼烧伤害。',
+    description: '身体接触此地块的地面敌人每秒受到 120 点真实灼烧伤害。',
     fillColor: 0xfecdd3,
     strokeColor: 0xe11d48,
     uiBadgeClass: 'border-[#F43F5E] bg-[#FFE4E6] text-[#9F1239]',
@@ -85,6 +87,23 @@ export function findTerrainTraitAt(
   if (!traits || traits.length === 0) return null;
   const hit = traits.find((t) => t.x === gx && t.y === gy);
   return hit ? hit.trait : null;
+}
+
+// Approximate a ground enemy's footprint in tile units, independently of animation.
+const GROUND_ENEMY_FOOTPRINT_RADIUS = 0.2;
+
+export function isEnemyTouchingBurningTerrain(
+  traits: readonly TerrainTraitPlacement[] | undefined,
+  enemy: Pick<EnemyInstance, 'x' | 'y' | 'hp' | 'def' | 'buffs'>,
+): boolean {
+  if (!traits?.length || enemy.hp <= 0 || enemy.def.isFlying || isUnitSleeping(enemy.buffs)) return false;
+  return traits.some(({ x, y, trait }) => {
+    if (trait !== 'burn_caramel') return false;
+    // Distance to the nearest point of the tile, including corners.
+    const dx = Math.max(0, Math.abs(enemy.x - x) - 0.5);
+    const dy = Math.max(0, Math.abs(enemy.y - y) - 0.5);
+    return dx * dx + dy * dy <= GROUND_ENEMY_FOOTPRINT_RADIUS ** 2;
+  });
 }
 
 export function buildOperatorTerrainModifiers(

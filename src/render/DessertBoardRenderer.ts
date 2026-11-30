@@ -4,7 +4,7 @@ import { loadBattleStatusAssets, type BattleStatusEffects } from '../assets/batt
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
-import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
+import { findTerrainTraitAt, isEnemyTouchingBurningTerrain, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
   BattleEvent,
@@ -1539,7 +1539,7 @@ export class DessertBoardRenderer {
     const hud = view.getChildByLabel('hud') as Graphics;
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, Math.round(enemy.x), Math.round(enemy.y));
     const statuses = collectBattleStatuses(enemy, {
-      burn: terrain === 'burn_caramel' && !enemy.def.isFlying && !enemy.isSleeping
+      burn: isEnemyTouchingBurningTerrain(this.stageDef.terrainTraits, enemy)
         ? TERRAIN_TRAIT_META.burn_caramel.label : undefined,
       conceal: enemy.def.isStealth && !enemy.isRevealed ? '隐匿' : undefined,
       reveal: enemy.def.isStealth && enemy.isRevealed ? '已显形' : undefined,
