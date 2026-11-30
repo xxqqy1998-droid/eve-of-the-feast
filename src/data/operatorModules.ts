@@ -5,6 +5,7 @@ import type {
   OperatorGrowthState,
   SkillDef,
   TalentEffects,
+  TalentMechanicSpec,
 } from './types';
 
 /**
@@ -87,6 +88,8 @@ export interface ModuleTalentBoost {
    * 不经过属性管线，写在这里不会生效——这类强化请改用 skillTweaks 表达。
    */
   effects: TalentEffects;
+  /** 叠加/覆写到该天赋条件触发机制上的参数（Stage 3 机制强化） */
+  mechanicOverrides?: Partial<TalentMechanicSpec>;
   /** 展示用描述，例：「天赋『酥皮护甲』防御加成 +6%」 */
   description: string;
 }
@@ -149,7 +152,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-croissant-pastry-armor',
           effects: { defPct: 0.06 },
-          description: '天赋「酥皮护甲」物理防御加成提升 6%（8% → 14%）',
+          mechanicOverrides: { blockDefPct: 0.28, blockCostMaxPerDeploy: 6 },
+          description:
+            '天赋「酥皮护甲」基础防御 +6%（5% → 11%）；阻挡时防御加成提升至 28%，单次部署阻挡回费上限提升至 6 次',
         },
         skillTweaks: [
           {
@@ -192,7 +197,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-souffle-warm-icing',
           effects: { atkPct: 0.04 },
-          description: '天赋「温热糖衣」攻击加成提升 4%（8% → 12%）',
+          mechanicOverrides: { healThresholdPct: 0.75, healShieldRatio: 0.3 },
+          description:
+            '天赋「温热糖衣」基础治疗力 +4%（5% → 9%）；触发血线放宽至 75%，护盾转化率提升至 30%',
         },
         skillTweaks: [
           { skillId: 'sk-double-cream', durationDelta: 2 },
@@ -231,7 +238,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-macaron-citrus-snap',
           effects: { aspdBonus: 8 },
-          description: '天赋「酸爽连携」攻击速度加成提升 8（10 → 18）',
+          mechanicOverrides: { maxStacks: 6, minRetainedStacks: 2 },
+          description:
+            '天赋「酸爽连携」基础攻速 +8；连携上限提升至 6 层（最高 +48 攻速），切换目标时至少保留 2 层',
         },
         skillTweaks: [
           { skillId: 'sk-sugar-burst', atkMultiplierDelta: 0.15 },
@@ -270,7 +279,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-pudding-caramel-wall',
           effects: { defPct: 0.06 },
-          description: '天赋「焦糖厚壁」物理防御加成提升 6%（12% → 18%）',
+          mechanicOverrides: { hitsPerTrigger: 3, maxStacks: 6, defPctPerStack: 0.05 },
+          description:
+            '天赋「焦糖厚壁」基础防御 +6%（6% → 12%）；受击触发次数降至 3 次，「焦糖硬壳」上限提升至 6 层（每层物防 +5%）',
         },
         skillTweaks: [
           { skillId: 'sk-caramel-fortress', defMultiplierDelta: 0.15 },
@@ -308,11 +319,10 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         stats: { atkFlat: 20 },
         talentBoost: {
           talentId: 'tal-blueberry-dark-cocoa',
-          // 天赋的 resPenFlat 由 BattleEngine 直接读取、不过属性管线，
-          // 因此这里用攻击加成承接「萃取浓度提升」的机制呼应，
-          // 法术穿透的提升则交给下面的 skillTweaks 处理。
           effects: { atkPct: 0.06 },
-          description: '天赋「黑巧秘萃」额外获得 6% 攻击加成（法术输出随之提升）',
+          mechanicOverrides: { extraResPenFlat: 18, triggerOnSlowOrBind: true },
+          description:
+            '天赋「黑巧秘萃」额外获得 6% 攻击加成；无视法抗提升至 18 点，且命中减速/束缚目标时单体也可触发',
         },
         skillTweaks: [
           {
@@ -360,7 +370,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-mint-frost-domain',
           effects: { aspdBonus: 8 },
-          description: '天赋「薄荷霜域」攻击速度加成提升 8（8 → 16）',
+          mechanicOverrides: { auraFragile: 0.18 },
+          description:
+            '天赋「薄荷霜域」基础攻速 +8；攻击范围内受控/显形敌人受到的全伤害增伤光环提升至 18%',
         },
         skillTweaks: [
           {
@@ -408,7 +420,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-sera-ballast',
           effects: { atkPct: 0.06 },
-          description: '天赋「盐海压舱」攻击加成提升 6%（6% → 12%）',
+          mechanicOverrides: { collisionAtkRatio: 0.75 },
+          description:
+            '天赋「盐海压舱」基础攻击 +6%；推拉撞墙/落坑的额外物理撞击伤害提升至 75% 攻击力',
         },
         skillTweaks: [
           { skillId: 'sk-sera-tide-shovel', displacementForceDelta: 1 },
@@ -448,7 +462,9 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-sera-ledger',
           effects: { atkPct: 0.08 },
-          description: '天赋「债务重算」攻击加成提升 8%（10% → 18%）',
+          mechanicOverrides: { maxLedgerStacks: 8 },
+          description:
+            '天赋「债务重算」基础攻击 +8%；「工钱账目」上限提升至 8 层（返费仍封顶于部署费用，溢出层数继续缩短再部署至最高 -40%）',
         },
         skillTweaks: [
           { skillId: 'sk-sera-tide-shovel', maxChargesDelta: 1, maxSpDelta: -1 },
@@ -486,7 +502,13 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-cayenne-ember',
           effects: { atkPct: 0.04 },
-          description: '天赋「龙裔余火」攻击加成提升 4%（8% → 12%）',
+          mechanicOverrides: {
+            burnTrueDamage: true,
+            meleeDefPenPct: 0.3,
+            meleeResPenFlat: 18,
+          },
+          description:
+            '天赋「龙裔余火」基础攻击 +4%（5% → 9%）；近身目标的「余火灼烧」转为真实伤害，近身无视防御提升至 30%、无视法抗提升至 18',
         },
         skillTweaks: [
           { skillId: 'sk-cayenne-molten-edge', defPenPctDelta: 0.15, atkMultiplierDelta: 0.1 },
@@ -524,7 +546,14 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         talentBoost: {
           talentId: 'tal-cayenne-tasting',
           effects: { aspdBonus: 8 },
-          description: '天赋「白炽试菜」攻击速度加成提升 8（12 → 20）',
+          mechanicOverrides: {
+            initHeatStacks: 4,
+            maxStacks: 10,
+            aspdPerStack: 4,
+            atkPctPerStack: 0.03,
+          },
+          description:
+            '天赋「白炽试菜」基础攻速 +8（6 → 14）；部署自带 4 层「火候」，上限提升至 10 层，且每层火候收益提升至 +4 攻速、+3% 攻击力（满层 +40 攻速、+30% 攻击力）',
         },
         skillTweaks: [
           { skillId: 'sk-cayenne-ring-of-fire', maxTargetsDelta: 1, durationDelta: 2 },
@@ -905,4 +934,30 @@ export function describeModuleStage(
 
 export function getModuleSourceLabel(module: OperatorModuleDef | undefined): string {
   return module?.name ?? MODULE_SOURCE_LABEL_FALLBACK;
+}
+
+/**
+ * 解析指定天赋在当前精英度与已激活模组下的最终机制参数（基础机制 + 模组覆盖）。
+ */
+export function resolveTalentMechanic(
+  operator: OperatorDef,
+  talentId: string,
+  growth: Pick<OperatorGrowthState, 'elite' | 'moduleLevel' | 'moduleId'>,
+): TalentMechanicSpec | undefined {
+  const talent = (operator.talents ?? []).find((t) => t.id === talentId);
+  if (!talent || growth.elite < talent.unlockElite || !talent.mechanic) {
+    return undefined;
+  }
+  const merged: TalentMechanicSpec = { ...talent.mechanic };
+  if (growth.elite !== 2) return merged;
+  const module = resolveActiveModule(operator.id, growth);
+  if (!module) return merged;
+
+  for (const stage of getActiveModuleStages(module, growth.moduleLevel)) {
+    const boost = stage.talentBoost;
+    if (boost && boost.talentId === talentId && boost.mechanicOverrides) {
+      Object.assign(merged, boost.mechanicOverrides);
+    }
+  }
+  return merged;
 }

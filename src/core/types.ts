@@ -35,6 +35,9 @@ export interface OperatorRentalOverride {
   redeployTimePct?: number;
   /** Optional skill unlock / override count */
   unlockedSkillSlots?: number;
+  /** Optional active module tier & branch id forwarded to BattleEngine */
+  moduleLevel?: number;
+  moduleId?: string;
 }
 
 /**
@@ -81,6 +84,7 @@ export interface BuffInstance {
   remaining: number;
   tickTimer: number;
   shieldRemaining?: number;
+  sourceOperatorId?: string;
   effects: BuffEffect;
 }
 
@@ -115,6 +119,7 @@ export interface ProjectileEntity {
   resPenPct?: number;
   onHitBuffs?: BuffDef[];
   onHitDisplacements?: DisplacementSpec[];
+  isSecondaryTarget?: boolean;
 }
 
 export interface OperatorInstance {
