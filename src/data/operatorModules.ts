@@ -54,8 +54,10 @@ export interface ModuleStatDelta {
  */
 export interface ModuleSkillTweak {
   skillId: string;
+  initSpDelta?: number;
   maxSpDelta?: number;
   maxChargesDelta?: number;
+  dotMultiplierDelta?: number;
   /** 持续时间增量。若技能带自身 Buff（如护盾），Buff 持续同步延长。 */
   durationDelta?: number;
   atkMultiplierDelta?: number;
@@ -752,11 +754,16 @@ function mergeOnHitBuff(base: BuffDef | undefined, extra: BuffDef): BuffDef {
 
 function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
   const fx = skill.effects;
+  let initSp = skill.initSp;
   let maxSp = skill.maxSp;
   let maxCharges = skill.maxCharges;
   let duration = skill.duration;
 
   if (tweak.maxSpDelta) maxSp = Math.max(1, maxSp + tweak.maxSpDelta);
+  if (tweak.initSpDelta) initSp = Math.max(0, initSp + tweak.initSpDelta);
+  if (tweak.dotMultiplierDelta) {
+    fx.dotMultiplier = Number(((fx.dotMultiplier ?? 1) + tweak.dotMultiplierDelta).toFixed(2));
+  }
   if (tweak.maxChargesDelta) maxCharges = Math.max(1, (maxCharges ?? 1) + tweak.maxChargesDelta);
   if (tweak.durationDelta) {
     duration = Math.max(0, duration + tweak.durationDelta);
@@ -815,7 +822,7 @@ function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
     maxSp,
     ...(maxCharges !== undefined ? { maxCharges } : {}),
     duration,
-    initSp: Math.min(skill.initSp, maxSp),
+    initSp: Math.min(initSp, maxSp),
   };
 }
 
@@ -869,9 +876,11 @@ export function formatModuleStatDelta(delta: ModuleStatDelta | undefined): strin
 }
 
 const SKILL_TWEAK_LABELS: Array<[keyof Omit<ModuleSkillTweak, 'skillId' | 'onHitBuff'>, string]> = [
+  ['initSpDelta', '初始技力'],
   ['maxSpDelta', 'SP 需求'],
   ['maxChargesDelta', '存储次数'],
   ['durationDelta', '持续时间'],
+  ['dotMultiplierDelta', '酸蚀倍率'],
   ['atkMultiplierDelta', '攻击倍率'],
   ['defMultiplierDelta', '防御倍率'],
   ['aspdBonusDelta', '攻击速度'],

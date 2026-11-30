@@ -5,7 +5,8 @@ function percent(ratio: number): number {
 }
 
 const values: Record<string, (skill: SkillDef) => string | number | undefined> = {
-  duration: (skill) => skill.duration,
+  duration: (skill) => (skill.isPermanent ? '永续' : skill.duration),
+  dotMultiplier: (skill) => skill.effects.dotMultiplier ?? 1,
   costGain: (skill) => skill.effects.instantCostGain,
   atkBonus: (skill) => percent((skill.effects.atkMultiplier ?? 1) - 1),
   atkPercent: (skill) => percent(skill.effects.atkMultiplier ?? 1),

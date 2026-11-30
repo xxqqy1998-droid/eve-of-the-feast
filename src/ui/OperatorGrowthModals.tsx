@@ -1236,7 +1236,7 @@ function OperatorSkillUpgradeModalContent({
             </div>
             <p className="text-[11px] font-bold text-[#6B4F3B]">
               {SP_TYPE_LABELS[skill.spType]} · {TRIGGER_LABELS[skill.triggerType]}
-              {skill.duration > 0 ? ` · 持续 ${skill.duration}s` : ''}
+              {skill.isPermanent ? ' · 永续' : skill.duration > 0 ? ` · 持续 ${skill.duration}s` : ''}
             </p>
           </div>
         </div>

@@ -150,6 +150,7 @@ interface OperatorTalentRuntime {
   cayenneHeatDecayDelayTimer: number;
   cayenneHeatDecayTickTimer: number;
   cayenneWhiteHotActive: boolean;
+  merlotAcidSpCooldown: number;
 }
 
 export class BattleEngine {
@@ -1202,7 +1203,10 @@ export class BattleEngine {
       });
     }
 
-    if (skill.def.duration > 0) {
+    if (skill.def.isPermanent) {
+      skill.isActive = true;
+      skill.activeRemaining = Infinity;
+    } else if (skill.def.duration > 0) {
       skill.isActive = true;
       skill.activeRemaining = skill.def.duration;
     }
@@ -1889,6 +1893,40 @@ export class BattleEngine {
     this.syncUnitShieldAndStatus(unit);
   }
 
+  private applySingleDotTick(
+    unit: Parameters<BattleEngine['syncUnitShieldAndStatus']>[0] & { hp: number; maxHp: number },
+    buff: BuffInstance,
+    unitRes: number,
+    pos: { x: number; y: number },
+    enemyInstanceId?: string,
+  ): void {
+    if (!buff.effects.dotPerSec || unit.hp <= 0 || isUnitSleeping(unit.buffs)) return;
+    const rawDot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
+    const dotType = buff.effects.dotDamageType;
+    const dot =
+      dotType === 'arts'
+        ? calculateMitigatedDamage({
+            atk: rawDot,
+            damageType: 'arts',
+            targetDef: 0,
+            targetRes: unitRes,
+          })
+        : rawDot;
+    const prevHp = unit.hp;
+    const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
+    if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
+      this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn', buff.sourceOperatorDefId);
+    }
+    this.pendingEvents.push({
+      type: 'hit',
+      x: pos.x,
+      y: pos.y,
+      amount: dot,
+      damageType: dotType === 'true' ? 'true' : 'arts',
+      shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+    });
+  }
+
   private tickBuffList(
     unit: {
       hp: number;
@@ -1926,30 +1964,7 @@ export class BattleEngine {
           });
         }
         if (buff.effects.dotPerSec && unit.hp > 0 && !isUnitSleeping(unit.buffs)) {
-          const rawDot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
-          const dotType = buff.effects.dotDamageType;
-          const dot =
-            dotType === 'arts'
-              ? calculateMitigatedDamage({
-                  atk: rawDot,
-                  damageType: 'arts',
-                  targetDef: 0,
-                  targetRes: unitRes,
-                })
-              : rawDot;
-          const prevHp = unit.hp;
-          const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
-          if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
-            this.markEnemyKill(enemyInstanceId, buff.sourceOperatorId, 'burn', buff.sourceOperatorDefId);
-          }
-          this.pendingEvents.push({
-            type: 'hit',
-            x: pos.x,
-            y: pos.y,
-            amount: dot,
-            damageType: dotType === 'true' ? 'true' : 'arts',
-            shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
-          });
+          this.applySingleDotTick(unit, buff, unitRes, pos, enemyInstanceId);
         }
       }
 
@@ -1975,6 +1990,7 @@ export class BattleEngine {
           skill.chainCooldownRemaining = Math.max(0, skill.chainCooldownRemaining - dt);
         }
         if (skill.isActive) {
+          if (skill.def.isPermanent) continue;
           skill.activeRemaining -= dt;
           if (skill.activeRemaining <= 0) {
             skill.isActive = false;
@@ -1994,6 +2010,9 @@ export class BattleEngine {
       const rt = this.getOrCreateTalentRuntime(op.instanceId);
       if (rt.seraCollisionSpCooldown > 0) {
         rt.seraCollisionSpCooldown = Math.max(0, rt.seraCollisionSpCooldown - dt);
+      }
+      if (rt.merlotAcidSpCooldown > 0) {
+        rt.merlotAcidSpCooldown = Math.max(0, rt.merlotAcidSpCooldown - dt);
       }
       if (rt.puddingStacks > 0) {
         rt.puddingStackTimer = Math.max(0, rt.puddingStackTimer - dt);
@@ -2856,6 +2875,21 @@ export class BattleEngine {
     }
 
     const sourceOp = this.operators.find((o) => o.instanceId === sourceInstanceId);
+    const merlotAcidMech = sourceOp ? this.getTalentMechanic(sourceOp, 'merlot-acid-dot') : undefined;
+    const merlotAfterglowMech = sourceOp
+      ? this.getTalentMechanic(sourceOp, 'merlot-acid-afterglow')
+      : undefined;
+    const merlotAcidBuffBeforeHit =
+      sourceOp && merlotAfterglowMech
+        ? enemy.buffs.find(
+            (b) => b.id === 'buff-talent-merlot-acid' && b.sourceOperatorId === sourceOp.instanceId,
+          )
+        : undefined;
+    const effectiveAtk =
+      merlotAcidBuffBeforeHit && merlotAfterglowMech?.acidBonusDmgPct
+        ? atk * (1 + merlotAfterglowMech.acidBonusDmgPct)
+        : atk;
+
     const fragile = Math.max(
       getMaxFragileFromBuffs(enemy.buffs),
       this.getMintAuraFragileForEnemy(enemy),
@@ -2876,7 +2910,7 @@ export class BattleEngine {
     }
 
     const rawDmg = calculateMitigatedDamage({
-      atk,
+      atk: effectiveAtk,
       damageType,
       targetDef: enemy.computedStats.def.final,
       targetRes: enemy.computedStats.res.final,
@@ -2991,6 +3025,62 @@ export class BattleEngine {
             effects: {
               dotPerSec: burnPerSec,
               dotDamageType: dotType,
+            },
+          },
+          enemy.def,
+          { x: enemy.x, y: enemy.y },
+          sourceOp.instanceId,
+          sourceOp.def.id,
+        );
+      }
+
+      // 梅洛：命中前已带该干员施加酸蚀 → 仍存活则额外结算一跳（不刷新持续与下一跳）+ Y模组冷却内回技力
+      if (merlotAcidBuffBeforeHit && merlotAfterglowMech) {
+        if (merlotAfterglowMech.acidExtraTick && enemy.hp > 0) {
+          this.applySingleDotTick(
+            enemy,
+            merlotAcidBuffBeforeHit,
+            enemy.computedStats.res.final,
+            { x: enemy.x, y: enemy.y },
+            enemy.instanceId,
+          );
+        }
+        if (merlotAfterglowMech.acidSpGain && merlotAfterglowMech.acidSpGain > 0) {
+          const rt = this.getOrCreateTalentRuntime(sourceOp.instanceId);
+          if (rt.merlotAcidSpCooldown <= 0) {
+            rt.merlotAcidSpCooldown = merlotAfterglowMech.acidSpCooldown ?? 2;
+            this.grantFlatSkillSp(sourceOp, merlotAfterglowMech.acidSpGain);
+          }
+        }
+      }
+
+      // 梅洛：醒发酸蚀（技能期间按当前激活技能 dotMultiplier 缩放新施加或刷新的酸蚀）
+      if (merlotAcidMech && enemy.hp > 0) {
+        let dotMul = 1;
+        for (const sk of sourceOp.skills) {
+          if (
+            sk.isActive &&
+            sk.def.effects.dotMultiplier &&
+            (!sk.def.effects.dotMultiplierTag || sk.def.effects.dotMultiplierTag === 'merlot-acid')
+          ) {
+            dotMul = Math.max(dotMul, sk.def.effects.dotMultiplier);
+          }
+        }
+        const acidPerSec = Math.max(
+          1,
+          Math.round(sourceOp.computedStats.atk.final * (merlotAcidMech.acidAtkRatio ?? 0.15) * dotMul),
+        );
+        this.applyBuffToUnit(
+          enemy,
+          {
+            id: 'buff-talent-merlot-acid',
+            dotVisual: 'poison',
+            label: '醇酿酸蚀',
+            duration: merlotAcidMech.acidDuration ?? 4,
+            color: '#9333EA',
+            effects: {
+              dotPerSec: acidPerSec,
+              dotDamageType: 'arts',
             },
           },
           enemy.def,
@@ -3641,6 +3731,7 @@ export class BattleEngine {
         cayenneHeatDecayDelayTimer: 0,
         cayenneHeatDecayTickTimer: 0,
         cayenneWhiteHotActive: false,
+        merlotAcidSpCooldown: 0,
       };
       this.talentRuntimeMap.set(instanceId, rt);
     }

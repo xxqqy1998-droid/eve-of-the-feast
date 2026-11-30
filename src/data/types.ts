@@ -223,6 +223,10 @@ export interface SkillEffects {
   activationDisplacement?: DisplacementSpec;
   /** Push/pull applied to targets hit while skill is active */
   onHitDisplacement?: DisplacementSpec;
+  /** Multiplier applied to newly applied/refreshed talent DoT while skill is active */
+  dotMultiplier?: number;
+  /** Optional tag matching the operator DoT buff affected by dotMultiplier */
+  dotMultiplierTag?: string;
 }
 
 export interface SkillDef {
@@ -247,6 +251,8 @@ export interface SkillDef {
   requiresTarget?: boolean;
   /** Duration in seconds; 0 means instant trigger */
   duration: number;
+  /** Marks a toggle/permanent skill that stays active until retreat or battle end */
+  isPermanent?: boolean;
   /** Immediately resets basic attack windup/cooldown upon skill activation (Module A §1) */
   resetAttackCooldown?: boolean;
   effects: SkillEffects;
@@ -358,7 +364,9 @@ export type TalentMechanicKind =
   | 'sera-terrain-collision'
   | 'sera-ledger-retreat'
   | 'cayenne-melee-burn'
-  | 'cayenne-heat-stacks';
+  | 'cayenne-heat-stacks'
+  | 'merlot-acid-dot'
+  | 'merlot-acid-afterglow';
 
 export interface TalentMechanicSpec {
   kind: TalentMechanicKind;
@@ -405,6 +413,12 @@ export interface TalentMechanicSpec {
   decayDelay?: number;
   decayInterval?: number;
   whiteHotThreshold?: number;
+  acidAtkRatio?: number;
+  acidDuration?: number;
+  acidBonusDmgPct?: number;
+  acidExtraTick?: boolean;
+  acidSpGain?: number;
+  acidSpCooldown?: number;
 }
 
 export interface TalentDef {
