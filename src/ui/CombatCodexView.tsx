@@ -1,0 +1,319 @@
+import { useState, type ReactNode } from 'react';
+import { ArrowLeft, BookOpen, Clipboard, Search, Shield, Swords } from 'lucide-react';
+import { getEnemyBlockConsume } from '../core/CombatMechanics';
+import { getSkillRange } from '../core/gridUtils';
+import { computeOperatorStats } from '../core/StatPipeline';
+import { getArchetype } from '../data/archetypes';
+import {
+  COMBAT_CODEX, DAMAGE_LABELS, describeBuffEffects, getCodexEnemyStats,
+  getCombatImmunities, matchesCodexEntry, numberText, percentText, type CombatCodexEntry,
+} from '../data/combatCodex';
+import { getDisplacementForceLabel } from '../data/displacementRules';
+import { ROLE_SHORT_LABELS, SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
+import { describeModuleStage, getActiveModuleStages, getModulesForOperator, resolveTalentMechanic } from '../data/operatorModules';
+import {
+  buildGrowthModifiers, createDefaultOperatorGrowth, getLevelCap, getOperatorEliteMax,
+  getOperatorRarity, getUnlockedSkillSlots, isSkillUnlockedForElite, MAX_TRUST, resolveOperatorSkill,
+} from '../data/progression';
+import { formatSkillDescription } from '../data/skillDescription';
+import type { OperatorDef, OperatorGrowthState } from '../data/types';
+import { AttackRangeGrid } from './AttackRangeGrid';
+import { OperatorAvatar } from './OperatorAvatar';
+import { OperatorPortrait } from './OperatorPortrait';
+
+type Kind = CombatCodexEntry['kind'];
+type Stat = readonly [label: string, value: string | number, base?: string | number];
+const control = 'rounded-xl border border-[#D8C9AE] bg-white px-2.5 py-1.5 text-sm text-[#422B20]';
+const card = 'rounded-2xl border border-[#E3D6BF] bg-[#FFFDF8] p-4 sm:p-5';
+const action = `${control} font-bold hover:border-[#98653E] hover:bg-[#FFF1DA]`;
+const deployLabels = { ground: '地面', high: '高台', all: '地面 / 高台' };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section className={card}><h3 className="mb-3 text-lg font-black">{title}</h3>{children}</section>;
+}
+
+const formatValue = (value: string | number) => typeof value === 'number' ? numberText(value) : value;
+
+function Stats({ rows }: { rows: readonly Stat[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      {rows.map(([label, value, base]) => (
+        <div key={label} className="rounded-xl bg-[#F7F0E3] px-3 py-2">
+          <dt className="text-xs font-semibold text-[#6B5140]">{label}</dt>
+          <dd className="text-lg font-black tabular-nums text-[#422B20]">{formatValue(value)}</dd>
+          {base !== undefined && base !== value && <dd className="text-xs text-[#6B5140]">基础 {formatValue(base)}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ReviewNote({ reference }: { reference: string }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [status, setStatus] = useState('');
+  const draft = `${reference}\n修改建议：${note.trim()}`;
+
+  return (
+    <div className="mt-4">
+      <button type="button" className={`${action} inline-flex items-center gap-2`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Clipboard size={16} aria-hidden="true" /> 整理修改意见
+      </button>
+      {open && (
+        <div className="mt-3 space-y-2 border-t border-[#E3D6BF] pt-3">
+          <label className="block text-sm font-bold" htmlFor="combat-review-note">想改哪里，为什么？</label>
+          <textarea id="combat-review-note" className={`${control} block w-full`} rows={3} value={note} onChange={(event) => { setNote(event.target.value); setStatus(''); }} />
+          <label htmlFor="combat-review-draft" className="block text-xs font-semibold text-[#6B5140]">带当前数值的意见稿</label>
+          <textarea id="combat-review-draft" className={`${control} block w-full`} rows={4} readOnly value={draft} />
+          <button type="button" className={action} onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(draft);
+              setStatus('已复制，可以粘贴到聊天里。');
+            } catch {
+              setStatus('可选中上方意见稿，手动复制。');
+            }
+          }}>复制意见稿</button>
+          <p role="status" className="text-sm text-[#6B5140]">{status}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'enemy' }> }) {
+  const { unit, appearances } = entry;
+  const [stageCode, setStageCode] = useState(appearances.find(({ stage }) => stage.stageKind === 'main')?.stage.code ?? '');
+  const appearance = appearances.find(({ stage }) => stage.code === stageCode);
+  const stats = getCodexEnemyStats(unit, appearance?.stage);
+  const immunities = getCombatImmunities(unit);
+  const buff = unit.onHitBuff;
+  const onHit = buff && describeBuffEffects(buff.effects).join('、');
+  const evasion = [unit.physicalDodge && `物理闪避 ${percentText(unit.physicalDodge)}`,
+    unit.artsDodge && `法术闪避 ${percentText(unit.artsDodge)}`].filter(Boolean).join(' · ');
+  const immunity = immunities.length > 0 ? `免疫${immunities.join('、')}` : '';
+  const rows: Stat[] = [
+    ['生命上限', stats.maxHp.final, unit.maxHp], ['攻击力', stats.atk.final, unit.atk],
+    ['物理防御', stats.def.final, unit.def], ['法术抗性', `${stats.res.final}%`],
+    ['移动速度', `${numberText(stats.moveSpeed.final)} 格/秒`, `${numberText(unit.moveSpeed)} 格/秒`],
+    ['普攻间隔', `${numberText(stats.attackInterval)} 秒`],
+    ['攻击距离', unit.attackRange ? `${unit.attackRange} 格半径` : '仅阻挡攻击'], ['重量', `${stats.weight.final} 级`],
+    ['初始护盾', unit.initialShield ?? 0], ['漏怪扣防线', unit.lifePointCost],
+    ['占用阻挡数', unit.unblockable || unit.isFlying ? '无法地面阻挡' : getEnemyBlockConsume(unit)],
+    ['嘲讽等级', stats.tauntLevel.final],
+  ];
+
+  return (
+    <div className="space-y-4">
+      <section className={`${card} grid gap-4 sm:grid-cols-[1fr_9rem]`}>
+        <div>
+          <p className="text-sm font-bold text-[#8B4B2C]">{unit.isFlying ? '空中单位' : '地面单位'} · {DAMAGE_LABELS[unit.damageType]}攻击</p>
+          <h2 className="my-1 text-2xl font-black sm:text-3xl">{unit.name}</h2>
+          <p className="text-sm leading-relaxed text-[#6B5140]">{unit.description}</p>
+          <ReviewNote reference={[`作战图鉴 · ${unit.name}（${unit.id}）`,
+            appearance ? `${stageCode} ${appearance.stage.stageKind === 'challenge' ? '突袭' : '出场'}` : '基础数据',
+            rows.map(([key, value]) => `${key} ${formatValue(value)}`).join(' · '),
+            [evasion, immunity, buff && `${buff.label} · ${buff.duration} 秒 · ${onHit}`].filter(Boolean).join(' · '),
+          ].filter(Boolean).join('\n')} />
+        </div>
+        <div className="hidden h-36 place-items-center overflow-hidden rounded-xl bg-[#F5E6CF] sm:grid">
+          <OperatorPortrait visual={unit.visual} name={unit.name} fallbackSize={95} className="h-full max-h-36 w-full object-contain" />
+        </div>
+      </section>
+
+      <Section title="属性与出场">
+        <label className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold">
+          数据场景
+          <select className={control} value={stageCode} onChange={(event) => setStageCode(event.target.value)}>
+            <option value="">基础属性</option>
+            {appearances.map(({ stage }) => (
+              <option key={stage.code} value={stage.code}>{stage.code} {stage.stageKind === 'challenge' ? '突袭' : stage.name}</option>
+            ))}
+          </select>
+        </label>
+        <Stats rows={rows} />
+        {appearance && (
+          <div className="mt-3 space-y-1 text-sm text-[#6B5140]">
+            {appearance.spawns.map((spawn) => (
+              <p key={spawn.id}>第 {spawn.startTime} 秒 · {appearance.stage.routes.find((route) => route.id === spawn.routeId)?.label ?? spawn.routeId} · {spawn.count} 名{spawn.count > 1 && `，间隔 ${spawn.interval} 秒`}</p>
+            ))}
+            {appearance.inLaterWaves && <p>也会在后续波次出现。这里展示基础数值，剿灭后续波次另有成长。</p>}
+          </div>
+        )}
+        {!appearances.length && <p className="mt-3 text-sm text-[#6B5140]">暂无内置关卡出场记录。</p>}
+      </Section>
+
+      <Section title="战斗机制">
+        <ul className="space-y-2 text-sm leading-relaxed text-[#553829]">
+          <li>{unit.attackRange ? `远程单体普攻，${unit.canAttackHighGround ? '可选中高台干员' : '无法选中高台专属干员'}。${unit.ignoreBlockRangedTarget ? '可越过阻挡者，优先攻击高台。' : '被阻挡时优先攻击阻挡者。'}其余目标先看嘲讽等级，相同时优先攻击后部署的干员。` : '只会普攻阻挡自己的干员。'}</li>
+          {unit.attackWindup !== undefined && <li>普攻前摇 {unit.attackWindup} 秒{unit.projectileSpeed !== undefined && `，远程弹道速度 ${unit.projectileSpeed} 格/秒`}。</li>}
+          {buff && <li><strong>{buff.label}</strong> · 普攻命中后施加 {buff.duration} 秒{onHit && `，${onHit}`}。</li>}
+          {Boolean(unit.initialShield) && <li>出场护盾先吸收伤害，护盾耗尽后扣除生命。</li>}
+          {evasion && <li>{evasion}。</li>}
+          {immunity && <li>{immunity}。</li>}
+          {unit.isStealth && <li>隐匿状态下无法被锁定，受到阻挡或进入反隐范围后可被锁定。</li>}
+          {unit.untargetable && <li>无法被直接选为攻击目标。</li>}
+          {Boolean(unit.defPenFlat || unit.defPenPct || unit.resPenFlat || unit.resPenPct) && <li>普攻穿透 · 无视 {unit.defPenFlat ?? 0} 点及 {percentText(unit.defPenPct ?? 0)} 防御，{unit.resPenFlat ?? 0} 点及 {percentText(unit.resPenPct ?? 0)} 法术抗性。</li>}
+        </ul>
+      </Section>
+    </div>
+  );
+}
+
+function OperatorDetails({ operator }: { operator: OperatorDef }) {
+  const [growth, setGrowth] = useState(() => createDefaultOperatorGrowth(operator));
+  const [skillIndex, setSkillIndex] = useState(0);
+  const [rank, setRank] = useState(1);
+  const [mastery, setMastery] = useState(0);
+  const { elite, level, trust, potential, moduleId, moduleLevel } = growth;
+  const levelCap = getLevelCap(operator, elite);
+  const archetype = getArchetype(operator.archetypeId ?? '');
+  const skill = resolveOperatorSkill(operator, growth, skillIndex, rank, rank === 7 ? mastery : 0);
+  const skillAvailable = Boolean(skill && isSkillUnlockedForElite(elite, skillIndex, operator));
+  const stats = computeOperatorStats(operator, buildGrowthModifiers(operator, growth));
+  const modules = getModulesForOperator(operator.id);
+  const selectedModule = modules.find((item) => item.id === moduleId);
+  const moduleStages = selectedModule ? getActiveModuleStages(selectedModule, moduleLevel) : [];
+  const attackBuff = operator.onHitBuff;
+  const range = skill ? getSkillRange(skill, operator.range) : undefined;
+  const setField = <T extends keyof OperatorGrowthState>(key: T, value: OperatorGrowthState[T]) =>
+    setGrowth((prev) => ({ ...prev, [key]: value }));
+  const rows: Stat[] = [
+    ['生命上限', stats.maxHp.final], ['攻击力', stats.atk.final], ['物理防御', stats.def.final], ['法术抗性', `${stats.res.final}%`],
+    ['部署费用', stats.cost.final], ['阻挡数', stats.blockCount.final], ['攻击速度', stats.aspd.final],
+    ['普攻间隔', `${numberText(stats.attackInterval)} 秒`], ['再部署', `${stats.redeployTime.final} 秒`], ['嘲讽等级', stats.tauntLevel.final],
+  ];
+
+  return (
+    <div className="space-y-4">
+      <section className={card}>
+        <div className="flex items-center gap-3">
+          <OperatorAvatar visual={operator.visual} size={64} />
+          <div>
+            <p className="text-sm font-bold text-[#8B4B2C]">{getOperatorRarity(operator)} 星 · {ROLE_SHORT_LABELS[operator.role]}{archetype && ` · ${archetype.name}`}</p>
+            <h2 className="text-2xl font-black sm:text-3xl">{operator.name}</h2>
+            <p className="text-sm text-[#6B5140]">{deployLabels[operator.deployType]} · {DAMAGE_LABELS[operator.damageType]} · {operator.canTargetAir ? '可对空' : '无对空普攻'}</p>
+          </div>
+        </div>
+        <ReviewNote reference={`作战图鉴 · ${operator.name}（${operator.id}）\n精英 ${elite} · Lv.${level} · 潜能 ${potential} · 信赖 ${trust} · ${!moduleLevel ? '未装备模组' : `${selectedModule?.name ?? '通用模组'} ${moduleLevel} 阶`}\n${rows.map(([key, value]) => `${key} ${value}`).join(' · ')}${skillAvailable && skill ? `\n${skill.name} · Lv.${rank}${elite === 2 && rank === 7 && mastery ? ` 专精 ${mastery}` : ''} · ${skill.initSp}/${skill.maxSp} SP · ${formatSkillDescription(skill)}` : ''}`} />
+      </section>
+
+      <Section title="养成与属性">
+        <p className="mb-3 text-sm text-[#6B5140]">预览只在本页生效。数值包含已选养成和常驻天赋，战场上的临时效果另行计算。</p>
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-bold">
+          <label>精英阶段 <select className={control} value={elite} onChange={({ target }) => {
+            const next = Number(target.value) as OperatorGrowthState['elite'];
+            setGrowth((prev) => ({ ...prev, elite: next, level: Math.min(prev.level, getLevelCap(operator, next)),
+              moduleId: next === 2 ? prev.moduleId : undefined, moduleLevel: next === 2 ? prev.moduleLevel : 0 }));
+            if (next < 2) setMastery(0);
+          }}>{Array.from({ length: getOperatorEliteMax(operator) + 1 }, (_, tier) => <option key={tier} value={tier}>精英 {tier}</option>)}</select></label>
+          <label>等级 <select className={control} value={level} onChange={({ target }) => setField('level', Number(target.value))}>{Array.from({ length: levelCap }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
+          <label>潜能 <select className={control} value={potential} onChange={({ target }) => setField('potential', Number(target.value))}>{[0, 1, 2, 3, 4, 5].map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label>信赖 <input className={`${control} w-22`} type="number" min={0} max={MAX_TRUST} value={trust} onChange={({ target }) => setField('trust', Math.max(0, Math.min(MAX_TRUST, Math.floor(+target.value))))} /></label>
+        </div>
+        <Stats rows={rows} />
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold"><span>普攻范围（朝右）</span><AttackRangeGrid range={operator.range} /></div>
+        {attackBuff && <p className="mt-2 text-sm">普攻命中附加 {attackBuff.label}，{describeBuffEffects(attackBuff.effects).join('、')}，持续 {attackBuff.duration} 秒。</p>}
+        {operator.onHitDisplacement && <p className="mt-2 text-sm">普攻以{getDisplacementForceLabel(operator.onHitDisplacement.force)}{operator.onHitDisplacement.kind === 'push' ? '推开' : '拉近'}目标。</p>}
+        {Boolean(operator.splashRadius) && <p className="mt-2 text-sm">普攻溅射半径 {operator.splashRadius} 格。</p>}
+      </Section>
+
+      <Section title="技能">
+        <div className="mb-3 flex flex-wrap gap-2">
+          {operator.skills.map((entry, index) => (
+            <button type="button" key={entry.id} aria-pressed={skillIndex === index} className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} onClick={() => setSkillIndex(index)}>{index + 1} · {entry.name}</button>
+          ))}
+        </div>
+        {skill && (skillAvailable ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm font-bold">
+              <label>技能等级 <select className={control} value={rank} onChange={({ target }) => { setRank(Number(target.value)); setMastery(0); }}>{[1, 2, 3, 4, 5, 6, 7].map((tier) => <option key={tier}>{tier}</option>)}</select></label>
+              {elite === 2 && rank === 7 && <label>专精 <select className={control} value={mastery} onChange={({ target }) => setMastery(Number(target.value))}>{[0, 1, 2, 3].map((tier) => <option key={tier}>{tier}</option>)}</select></label>}
+              <span>{SP_TYPE_LABELS[skill.spType]} · {TRIGGER_LABELS[skill.triggerType]}</span>
+              <span>{skill.initSp}/{skill.maxSp} SP · {skill.isPermanent ? '永续' : skill.duration > 0 ? `${skill.duration} 秒` : '瞬发'}</span>
+            </div>
+            <p className="text-sm leading-relaxed">{formatSkillDescription(skill)}</p>
+            {skill.enhanceNextAttack && <p className="text-sm">充能后强化下一次普攻。</p>}
+            {(skill.maxCharges ?? 1) > 1 && <p className="text-sm">最多存储 {skill.maxCharges} 次。</p>}
+            {range && <AttackRangeGrid range={range} skill />}
+            <p className="text-xs text-[#6B5140]">当前精英阶段可携带 {getUnlockedSkillSlots(elite)} 个技能。</p>
+          </div>
+        ) : <p className="text-sm">此技能尚未解锁。切到精英 {skillIndex} 查看。</p>)}
+      </Section>
+
+      <Section title="天赋与模组">
+        {(operator.talents ?? []).map((talent) => {
+          const active = elite >= talent.unlockElite;
+          const mechanic = resolveTalentMechanic(operator, talent.id, growth);
+          return (
+            <div key={talent.id} className="mb-3 border-b border-[#E3D6BF] pb-3 text-sm">
+              <p className="font-black">{talent.name} <span className="font-normal text-[#6B5140]">· {active ? '已生效' : `精英 ${talent.unlockElite} 解锁`}</span></p>
+              <p className="mt-1 leading-relaxed">{talent.description}</p>
+              {mechanic && <details className="mt-2"><summary className="cursor-pointer text-[#8B4B2C]">查看实战机制参数</summary><pre className="mt-2 overflow-auto rounded bg-[#F7F0E3] p-2 text-xs">{JSON.stringify(mechanic, null, 2)}</pre></details>}
+            </div>
+          );
+        })}
+        {elite !== 2 ? <p className="text-sm">{getOperatorEliteMax(operator) === 2 ? '精英 2 后可预览模组。' : '该干员无模组阶段。'}</p> : (
+          <div className="space-y-2 text-sm">
+            <div className="flex flex-wrap items-center gap-3 font-bold">
+              <label>装配模组 <select className={control} value={modules.length ? moduleId ?? '' : moduleLevel > 0 ? 'generic' : ''} onChange={({ target }) => {
+                const next = target.value;
+                setGrowth((prev) => ({ ...prev, moduleId: next && next !== 'generic' ? next : undefined, moduleLevel: next ? prev.moduleLevel || 1 : 0 }));
+              }}><option value="">未装配</option>{modules.length ? modules.map((mod) => <option key={mod.id} value={mod.id}>{mod.code} · {mod.name}</option>) : <option value="generic">通用模组</option>}</select></label>
+              {moduleLevel > 0 && <label>模组阶段 <select className={control} value={moduleLevel} onChange={({ target }) => setField('moduleLevel', Number(target.value))}>{[1, 2, 3].map((tier) => <option key={tier}>{tier}</option>)}</select></label>}
+            </div>
+            {moduleStages.map((stage) => {
+              const { statLines, effectLines } = describeModuleStage(stage, operator.skills);
+              return <p key={stage.level}><strong>{stage.level} 阶 · {stage.title}</strong> · {[...statLines, ...effectLines].join('，') || stage.description}</p>;
+            })}
+          </div>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+export function CombatCodexView({ onBack }: { onBack: () => void }) {
+  const [kind, setKind] = useState<Kind>('enemy');
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const entries = COMBAT_CODEX.filter((entry) => entry.kind === kind && matchesCodexEntry(entry, query));
+  const selected = entries.find(({ unit }) => unit.id === selectedId) ?? entries[0];
+
+  return (
+    <div className="min-h-dvh bg-[#F5EDDC] text-[#422B20]">
+      <header className="border-b border-[#E3D6BF] bg-[#FCF7EA]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
+          <button type="button" onClick={onBack} className={`${action} inline-flex items-center gap-2`}><ArrowLeft size={16} /> 返回大厅</button>
+          <BookOpen className="hidden text-[#9C5E33] sm:block" aria-hidden="true" />
+          <h1 className="text-2xl font-black">作战图鉴</h1>
+          <span className="ml-auto text-sm font-semibold text-[#6B5140]">游戏内置资料</span>
+        </div>
+      </header>
+      <main className="mx-auto grid max-w-7xl items-start gap-4 px-4 py-5 md:grid-cols-[16rem_minmax(0,1fr)] sm:px-6">
+        <aside className={`${card} md:sticky md:top-4`} aria-label="检索">
+          <div className="mb-3 flex gap-2">
+            {(['enemy', 'operator'] as const).map((tab) => (
+              <button type="button" key={tab} className={`${action} inline-flex flex-1 items-center justify-center gap-1 aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={kind === tab} onClick={() => { setKind(tab); setQuery(''); setSelectedId(''); }}>
+                {tab === 'enemy' ? <Swords size={15} aria-hidden="true" /> : <Shield size={15} aria-hidden="true" />} {tab === 'enemy' ? '敌人' : '干员'}
+              </button>
+            ))}
+          </div>
+          <label className="relative block">
+            <Search size={16} className="pointer-events-none absolute left-2.5 top-2.5 text-[#6B5140]" aria-hidden="true" />
+            <input type="search" aria-label="搜索单位" placeholder={kind === 'enemy' ? '名称 / 关卡，如 1-10' : '名称 / 职业 / 技能'} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <div className="mt-3 max-h-52 space-y-1 overflow-auto md:max-h-[64vh]" aria-label="搜索结果">
+            {entries.map(({ unit }) => (
+              <button type="button" key={unit.id} aria-pressed={unit.id === selected?.unit.id} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(unit.id)}>
+                <OperatorAvatar visual={unit.visual} size={26} /> {unit.name}
+              </button>
+            ))}
+            {!entries.length && <p className="p-2 text-sm text-[#6B5140]">没有找到对应单位。</p>}
+          </div>
+        </aside>
+        {selected?.kind === 'enemy' && <EnemyDetails key={selected.unit.id} entry={selected} />}
+        {selected?.kind === 'operator' && <OperatorDetails key={selected.unit.id} operator={selected.unit} />}
+      </main>
+    </div>
+  );
+}

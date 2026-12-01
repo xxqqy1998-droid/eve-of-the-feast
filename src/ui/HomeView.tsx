@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Backpack, Bug, Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
+import { Backpack, BookOpen, Bug, Check, Settings, Sparkles, Store, Ticket, Trash2, Wrench } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, acquireHomeWallpaper } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
@@ -33,6 +33,7 @@ interface HomeViewProps {
   onGoShop: () => void;
   onGoWorkbench: () => void;
   onGoTheaterArchive: () => void;
+  onGoCombatCodex: () => void;
   onChangeAssistant: (operatorId: string) => void;
   onChangeWallpaper: (wallpaperId: HomeWallpaperId) => void;
   onToggleMute: () => void;
@@ -102,6 +103,7 @@ export function HomeView({
   onGoShop,
   onGoWorkbench,
   onGoTheaterArchive,
+  onGoCombatCodex,
   onChangeAssistant,
   onChangeWallpaper,
   onToggleMute,
@@ -836,6 +838,15 @@ export function HomeView({
                   />
                 </div>
               </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { soundManager.playUiClick(); onGoCombatCodex(); }}
+              className="dessert-btn-jelly dessert-banner-card flex cursor-pointer items-center gap-2.5 rounded-3xl border-3 border-[#C68F5E] bg-[#FFF4DE] p-3 text-left hover:border-[#9C5E33]"
+            >
+              <BookOpen className="size-6 shrink-0 text-[#9C5E33]" aria-hidden="true" />
+              <span><span className="block text-sm font-black text-[#4A3728]">作战图鉴</span><span className="block text-xs font-bold text-[#805033]">敌人属性 · 干员机制</span></span>
             </button>
 
             {/* Secondary Banner 3: Briefing / Progress Card (Harmonized Honey-Cream Biscuit Style) */}

@@ -1,0 +1,97 @@
+import { computeEnemyStats } from '../core/StatPipeline';
+import { buildChallengeStageModifiers } from '../core/stageEnemyModifiers';
+import { ENEMIES } from './enemies';
+import { ROLE_SHORT_LABELS } from './labels';
+import { OPERATORS } from './operators';
+import { applyChallengeModifier } from './stageEditor';
+import { STAGES } from './stages';
+import { getArchetype } from './archetypes';
+import type { BuffEffect, DamageType, EnemyDef, OperatorDef, SpawnWaveItem, StageDef } from './types';
+
+export const DAMAGE_LABELS: Record<DamageType, string> = { physical: '物理', arts: '法术', true: '真实', heal: '治疗' };
+
+const stageVariants = STAGES.flatMap((stage) => stage.challengeRule ? [stage, applyChallengeModifier(stage)] : [stage]);
+
+export interface EnemyAppearance {
+  stage: StageDef;
+  spawns: SpawnWaveItem[];
+  inLaterWaves: boolean;
+}
+
+function getEnemyAppearances(enemy: EnemyDef): EnemyAppearance[] {
+  return stageVariants.flatMap((stage) => {
+    const spawns = stage.spawns.filter((spawn) => spawn.enemyId === enemy.id);
+    const inLaterWaves = stage.annihilationRule?.waveTemplates.some((wave) =>
+      wave.bossEnemyId === enemy.id || wave.entries.some((entry) => entry.enemyId === enemy.id),
+    ) ?? false;
+    return spawns.length || inLaterWaves ? [{ stage, spawns, inLaterWaves }] : [];
+  });
+}
+
+export function getCodexEnemyStats(enemy: EnemyDef, stage?: StageDef) {
+  return computeEnemyStats(enemy, stage ? buildChallengeStageModifiers(stage) : []);
+}
+
+const enemyEntries = ENEMIES.map((enemy) => ({ enemy, appearances: getEnemyAppearances(enemy) }));
+
+export type CombatCodexEntry = {
+  kind: 'enemy';
+  unit: EnemyDef;
+  appearances: EnemyAppearance[];
+  searchText: string;
+} | {
+  kind: 'operator';
+  unit: OperatorDef;
+  searchText: string;
+};
+
+export const COMBAT_CODEX: readonly CombatCodexEntry[] = [
+  ...enemyEntries.sort((a, b) => Number(b.enemy.id.startsWith('enemy-boss-')) - Number(a.enemy.id.startsWith('enemy-boss-')))
+    .map(({ enemy, appearances }) => ({
+      kind: 'enemy' as const,
+      unit: enemy,
+      appearances,
+      searchText: [enemy.name, enemy.id, enemy.onHitBuff?.label, ...appearances.flatMap(({ stage }) => [stage.code, stage.name])].join(' '),
+    })),
+  ...OPERATORS.map((unit) => ({
+    kind: 'operator' as const,
+    unit,
+    searchText: [unit.name, unit.id, unit.codename, unit.title, ROLE_SHORT_LABELS[unit.role],
+      getArchetype(unit.archetypeId ?? '')?.name, ...unit.skills.map((skill) => skill.name),
+      ...(unit.talents ?? []).map((talent) => talent.name)].join(' '),
+  })),
+];
+
+function normalizeSearch(text: string): string {
+  return text.normalize('NFKC').toLowerCase().replace(/[·「」・]/g, '').trim();
+}
+
+export function matchesCodexEntry(entry: CombatCodexEntry, query: string): boolean {
+  const haystack = normalizeSearch(entry.searchText);
+  return normalizeSearch(query).split(/\s+/).every((term) => haystack.includes(term));
+}
+
+export const numberText = (value: number) => Number(value.toFixed(2)).toLocaleString('zh-CN');
+const signed = (value: number) => `${value > 0 ? '+' : ''}${numberText(value)}`;
+export const percentText = (ratio: number) => `${numberText(ratio * 100)}%`;
+
+export function describeBuffEffects(effects: BuffEffect): string[] {
+  const lines: string[] = [];
+  if (effects.stun) lines.push('眩晕，期间无法攻击或阻挡');
+  if (effects.bind) lines.push('束缚');
+  if (effects.sleep) lines.push('沉睡');
+  if (effects.levitate) lines.push('浮空');
+  if (effects.aspdBonus) lines.push(`攻速 ${signed(effects.aspdBonus)}`);
+  if (effects.moveSpeedMultiplier !== undefined) lines.push(`移速 ×${numberText(effects.moveSpeedMultiplier)}`);
+  if (effects.fragile) lines.push(`受到伤害 +${percentText(effects.fragile)}`);
+  if (effects.artsFragile) lines.push(`受到法术伤害 +${percentText(effects.artsFragile)}`);
+  if (effects.dotPerSec) lines.push(`每秒 ${numberText(effects.dotPerSec)} 点${DAMAGE_LABELS[effects.dotDamageType ?? 'arts']}持续伤害`);
+  if (effects.hotPerSec) lines.push(`每秒恢复 ${numberText(effects.hotPerSec)} 生命`);
+  if (effects.shieldAmount) lines.push(`护盾 ${numberText(effects.shieldAmount)}`);
+  return lines;
+}
+
+export function getCombatImmunities(unit: EnemyDef | OperatorDef): string[] {
+  return [unit.immuneStun && '眩晕', unit.immuneBind && '束缚', unit.immuneSleep && '沉睡',
+    unit.immuneSlow && '减速', unit.immuneLevitate && '浮空'].filter((name): name is string => Boolean(name));
+}

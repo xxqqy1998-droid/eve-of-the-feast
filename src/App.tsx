@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { registerDefaultBgmPack } from './audio/defaultBgmPack';
 import { registerDefaultSfxPack } from './audio/defaultSfxPack';
 import { resolveStageBgm } from './audio/stageBgm';
@@ -55,7 +55,9 @@ import { SweetWorkshopView } from './ui/SweetWorkshopView';
 import { TheaterArchiveView } from './ui/TheaterArchiveView';
 import { TheaterDialogPlayer } from './ui/TheaterDialogPlayer';
 
-type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab' | 'shop' | 'workbench' | 'archive';
+const CombatCodexView = lazy(() => import('./ui/CombatCodexView').then(({ CombatCodexView }) => ({ default: CombatCodexView })));
+
+type Screen = 'home' | 'stages' | 'operators' | 'battle' | 'riglab' | 'shop' | 'workbench' | 'archive' | 'combat-codex';
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -634,6 +636,10 @@ export function App() {
     );
   }
 
+  if (screen === 'combat-codex') {
+    return <Suspense fallback={<p role="status" className="p-6">正在加载作战图鉴…</p>}><CombatCodexView onBack={() => setScreen('home')} /></Suspense>;
+  }
+
   if (screen === 'riglab') {
     return <RigLabView onBack={() => setScreen('home')} />;
   }
@@ -675,6 +681,7 @@ export function App() {
       onGoShop={() => setScreen('shop')}
       onGoWorkbench={() => setScreen('workbench')}
       onGoTheaterArchive={() => setScreen('archive')}
+      onGoCombatCodex={() => setScreen('combat-codex')}
       onChangeAssistant={handleChangeAssistant}
       onChangeWallpaper={handleChangeWallpaper}
       onToggleMute={handleToggleMute}
