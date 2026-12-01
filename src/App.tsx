@@ -170,16 +170,25 @@ export function App() {
     };
   }, []);
 
+  const isStoryOverlayActive = Boolean(
+    pendingPreBattle || activePostScriptId || activeStoryNode,
+  );
+
   useEffect(() => {
     if (screen === 'home') {
       soundManager.setBgmScene('home');
     } else if (screen === 'battle') {
-      const { scene, trackKey } = resolveStageBgm(activeStage, ENEMY_MAP);
-      soundManager.setBgmScene(scene, trackKey);
+      if (isStoryOverlayActive) {
+        // Post-battle AVG or next-stage pre-battle AVG after victory must leave combat/boss BGM
+        soundManager.setBgmScene('stages');
+      } else {
+        const { scene, trackKey } = resolveStageBgm(activeStage, ENEMY_MAP);
+        soundManager.setBgmScene(scene, trackKey);
+      }
     } else {
       soundManager.setBgmScene('stages');
     }
-  }, [screen, activeStage]);
+  }, [screen, activeStage, isStoryOverlayActive]);
 
   const handleToggleMute = useCallback(() => {
     setSaveData((prev) => {

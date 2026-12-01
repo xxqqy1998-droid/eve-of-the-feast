@@ -110,6 +110,10 @@ export class SoundManager {
   };
 
   private lastHitTime = 0;
+  private baseBgmScene: BgmScene = 'silent';
+  private baseBgmTrackKey: string | null = null;
+  private overrideBgmScene: Exclude<BgmScene, 'silent'> | null = null;
+  private overrideBgmTrackKey: string | null = null;
   private currentBgmScene: BgmScene = 'silent';
   private currentBgmTrackKey: string | null = null;
   private bgmUrlOverrides = new Map<BgmScene, string>();
@@ -231,7 +235,35 @@ export class SoundManager {
   }
 
   public setBgmScene(scene: BgmScene, trackKey?: string | null): void {
-    const normalizedTrackKey = scene === 'silent' ? null : (trackKey ?? null);
+    this.baseBgmScene = scene;
+    this.baseBgmTrackKey = scene === 'silent' ? null : (trackKey ?? null);
+    this.applyEffectiveBgm();
+  }
+
+  /**
+   * Temporarily overrides the active BGM (e.g. a theater script or line climax cue)
+   * without clobbering the underlying screen scene tracked by `setBgmScene`.
+   */
+  public setBgmOverride(scene: Exclude<BgmScene, 'silent'>, trackKey?: string | null): void {
+    this.overrideBgmScene = scene;
+    this.overrideBgmTrackKey = trackKey ?? null;
+    this.applyEffectiveBgm();
+  }
+
+  /** Clears any temporary BGM override and restores the underlying base scene BGM. */
+  public clearBgmOverride(): void {
+    if (this.overrideBgmScene === null && this.overrideBgmTrackKey === null) return;
+    this.overrideBgmScene = null;
+    this.overrideBgmTrackKey = null;
+    this.applyEffectiveBgm();
+  }
+
+  private applyEffectiveBgm(): void {
+    const scene = this.overrideBgmScene ?? this.baseBgmScene;
+    const normalizedTrackKey =
+      scene === 'silent'
+        ? null
+        : (this.overrideBgmScene ? this.overrideBgmTrackKey : this.baseBgmTrackKey);
     if (this.currentBgmScene === scene && this.currentBgmTrackKey === normalizedTrackKey) {
       return;
     }

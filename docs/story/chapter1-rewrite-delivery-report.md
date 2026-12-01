@@ -24,20 +24,21 @@
   - [canele.md](./characters/canele.md)（「白锡女爵·卡娜蕾」`enemy-boss-canele`）
 - 包含性格反差、去脸谱化口语习惯、背景经历，以及含**未出场伏笔人物**（如「锚钩」海胆、「珍珠算盘」蛎皇、「赤铁」花椒长老、「焦糖公爵」布里欧、「高压釜统领」萨拉米）的关系网。
 
-### 3. 高潮专用单幅 CG 接入（3 幅）
+### 3. 高潮专用单幅 CG 按台词节点全画幅插入（3 幅）
 - **素材路径**：`src/assets/ui/backdrops/`
-  - `cg_ch1_ringpull_fireworks.webp` → 绑定 `ch1-1-5-before`（1-5 拉环初登场）
-  - `cg_ch1_cayenne_tasting.webp` → 绑定 `ch1-1-7-after`（1-7 绯椒甜辣试菜名场面）
-  - `cg_ch1_canele_border.webp` → 绑定 `ch1-1-10-before`（1-10 白锡女爵登场）
-- **注册与懒加载**：已在 [uiAssets.ts](../../src/assets/uiAssets.ts) 的 `THEATER_BACKDROP_LOADERS` 中注册。
+  - `cg_ch1_ringpull_fireworks.webp` → `ch1-1-5-before` 第 3~4 句（拉环吹口哨初登场）
+  - `cg_ch1_cayenne_tasting.webp` → `ch1-1-7-after` 第 3~5 句（绯椒甜辣试菜名场面）
+  - `cg_ch1_canele_border.webp` → `ch1-1-10-before` 第 3~4 句（白锡女爵·卡娜蕾踏出霜雾自我介绍）
+- **展示架构**（[types.ts](../../src/data/types.ts)、[TheaterDialogPlayer.tsx](../../src/ui/TheaterDialogPlayer.tsx)）：
+  - `TheaterLineDef` 新增 `cgBackdropId?: string` 与 `bgmTrack?: string | null`：平时保持标准场景背景（如 `freight-yard-dusk`、`bakery-kitchen-warm`、`frost-border-gate`）与立绘对话，触发到对应高潮台词时隐藏立绘并以 `object-contain` + 氛围虚化边缘衬底全画幅铺满剧场视口（不裁切头部与构图）。
 
-### 4. 敌方专属 BGM 与剧情高潮 BGM 架构接入（申请并入 `master` 基础架构）
+### 4. 敌方专属 BGM 与剧情高潮逐句 BGM 架构接入（申请并入 `master` 基础架构）
 - **架构改动**：
-  - [types.ts](../../src/data/types.ts)：`EnemyDef` 新增可选 `exclusiveBgm?: string`；`TheaterScriptDef` 新增可选 `bgmTrack?: string`。
+  - [types.ts](../../src/data/types.ts)：`EnemyDef` 新增可选 `exclusiveBgm?: string`；`TheaterScriptDef` 与 `TheaterLineDef` 支持 `bgmTrack`。
   - [chapter1Enemies.ts](../../src/data/chapter1Enemies.ts)：为 `enemy-boss-ringpull` 绑定 `bgm_boss_ringpull`，为 `enemy-boss-canele` 绑定 `bgm_boss_canele`。
-  - [SoundManager.ts](../../src/audio/SoundManager.ts)：新增 `registerNamedBgmTrack` 与 `setBgmScene(scene, trackKey)`，支持按命名音轨切曲并在未注册时优雅回退至默认 `'boss'` / `'battle'` 音轨。
-  - [stageBgm.ts](../../src/audio/stageBgm.ts) & [App.tsx](../../src/App.tsx)：进入战斗时自动解析敌方专属 BGM 并切换。
-  - [TheaterDialogPlayer.tsx](../../src/ui/TheaterDialogPlayer.tsx)：支持播放 `script.bgmTrack` 并在关闭剧场时恢复原 BGM（已绑定至 `ch1-1-8-after` 与 `ch1-1-10-before`）。
+  - [SoundManager.ts](../../src/audio/SoundManager.ts)：新增 `registerNamedBgmTrack`、基础/覆盖双层 BGM 管理（`setBgmScene` + `setBgmOverride` / `clearBgmOverride`），确保剧场逐句高潮切曲与页面主场景切曲互不踩踏。
+  - [stageBgm.ts](../../src/audio/stageBgm.ts) & [App.tsx](../../src/App.tsx)：进入战斗自动解析敌方专属 BGM；在过关后打开战后剧场或点击「继续下一关作战」进入下一关 AVG（`pendingPreBattle` / `activePostScriptId` / `activeStoryNode`）时，自动切回舒缓场景 BGM，停止上一关战斗/Boss 专属曲。
+  - [TheaterDialogPlayer.tsx](../../src/ui/TheaterDialogPlayer.tsx)：通过 `resolveEffectiveLineBgmTrack` 按行触发高潮曲（如 `ch1-1-5-before` 在拉环登场句切入 `bgm_boss_ringpull`、`ch1-1-8-after` 在计划表揭晓句切入 `bgm_theater_tension`、`ch1-1-10-before` 在卡娜蕾登场 CG 句切入 `bgm_theater_tension`），退出剧场自动清除覆盖。
 - **音频落盘与注册**：`bgm_boss_ringpull.mp3`、`bgm_boss_canele.mp3`、`bgm_theater_tension.mp3` 已落盘至 `src/assets/audio/bgm/` 并于 [defaultBgmPack.ts](../../src/audio/defaultBgmPack.ts) 完成注册。
 
 ---
@@ -46,10 +47,10 @@
 
 | 检查项 | 命令 | 结果 |
 | :--- | :--- | :--- |
-| **自动化测试** | `npm test` | **32 个测试文件、316 条测试全部通过**（含 [enemyExclusiveBgm.test.ts](../../src/audio/__tests__/enemyExclusiveBgm.test.ts) 3/3、[chapter1Data.test.ts](../../src/data/__tests__/chapter1Data.test.ts) 13/13、[chapter1Redesign.test.ts](../../src/data/__tests__/chapter1Redesign.test.ts) 20/20、[stage24TheaterArchive.test.ts](../../src/data/__tests__/stage24TheaterArchive.test.ts) 15/15） |
+| **自动化测试** | `npm test` | **32 个测试文件、318 条测试全部通过**（含 [enemyExclusiveBgm.test.ts](../../src/audio/__tests__/enemyExclusiveBgm.test.ts) 5/5、[chapter1Data.test.ts](../../src/data/__tests__/chapter1Data.test.ts) 13/13、[chapter1Redesign.test.ts](../../src/data/__tests__/chapter1Redesign.test.ts) 20/20、[stage24TheaterArchive.test.ts](../../src/data/__tests__/stage24TheaterArchive.test.ts) 15/15、[wave2Views.test.ts](../../src/ui/__tests__/wave2Views.test.ts) 12/12） |
 | **类型检查** | `npx tsc --noEmit` | **0 报错** |
 | **代码规范** | `npm run lint` (`oxlint`) | **0 警告、0 报错**（145 files） |
-| **生产构建** | `npm run build` | **构建成功**（`built in 2.92s`，3 张 CG 与 3 首 BGM 均已正确打包） |
+| **生产构建** | `npm run build` | **构建成功**（`tsc -b && vite build`，`built in 2.05s`，3 张 CG 与 3 首 BGM 均已正确打包） |
 
 ---
 

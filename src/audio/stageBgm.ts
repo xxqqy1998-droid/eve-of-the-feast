@@ -1,4 +1,22 @@
-import type { EnemyDef, StageDef } from '../data/types';
+import type { EnemyDef, StageDef, TheaterLineDef, TheaterScriptDef } from '../data/types';
+
+/**
+ * Resolves the active named BGM track for a theater line by scanning backward
+ * for the most recent line-level `bgmTrack` override, falling back to script default.
+ */
+export function resolveEffectiveLineBgmTrack(
+  script: TheaterScriptDef,
+  lines: TheaterLineDef[],
+  lineIndex: number,
+): string | null {
+  for (let i = Math.min(lineIndex, lines.length - 1); i >= 0; i -= 1) {
+    const lineTrack = lines[i]?.bgmTrack;
+    if (lineTrack !== undefined) {
+      return lineTrack;
+    }
+  }
+  return script.bgmTrack ?? null;
+}
 
 /**
  * Resolves battle BGM scene and optional enemy-exclusive track key for a stage.

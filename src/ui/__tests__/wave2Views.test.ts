@@ -434,6 +434,20 @@ describe('save storage fixture', () => {
     );
     expect(legacyTheaterHtml).toContain('md:h-[33rem]');
 
+    const eventCgTheaterHtml = renderToStaticMarkup(
+      createElement(TheaterDialogPlayer, {
+        isOpen: true,
+        script: {
+          ...CHAPTER1_SCRIPTS[0],
+          lines: [{ ...CHAPTER1_SCRIPTS[0].lines[0], cgBackdropId: 'cg_ch1_ringpull_fireworks' }],
+        },
+        onClose: noop,
+      }),
+    );
+    expect(eventCgTheaterHtml).toContain('data-testid="theater-event-cg"');
+    expect(eventCgTheaterHtml).not.toContain('h-[min(53vh,32rem)]');
+    expect(eventCgTheaterHtml).not.toContain('md:h-[33rem]');
+
     const storyStage = {
       ...CHAPTER1_STAGES[0],
       id: 'stage-story-test',

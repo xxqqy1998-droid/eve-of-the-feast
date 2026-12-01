@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTER1_ENEMY_MAP } from '../../data/chapter1Enemies';
+import { CHAPTER1_SCRIPTS } from '../../data/chapter1Scripts';
 import { CHAPTER1_STAGE_MAP } from '../../data/chapter1Stages';
 import { ENEMY_MAP } from '../../data/enemies';
 import { SoundManager } from '../SoundManager';
 import { registerDefaultBgmPack } from '../defaultBgmPack';
-import { resolveStageBgm } from '../stageBgm';
+import { resolveEffectiveLineBgmTrack, resolveStageBgm } from '../stageBgm';
 
 describe('Enemy exclusive BGM switching', () => {
   const combinedEnemies = { ...ENEMY_MAP, ...CHAPTER1_ENEMY_MAP };
@@ -48,5 +49,41 @@ describe('Enemy exclusive BGM switching', () => {
     expect(manager.resolveBgmUrl('boss', 'bgm_boss_ringpull')).toBeTruthy();
     expect(manager.resolveBgmUrl('boss', 'bgm_boss_canele')).toBeTruthy();
     expect(manager.resolveBgmUrl('theater', 'bgm_theater_tension')).toBeTruthy();
+  });
+
+  it('stops boss BGM when transitioning base scene to stages and supports theater BGM overrides', () => {
+    const manager = new SoundManager();
+    registerDefaultBgmPack(manager);
+
+    // 1-5 Boss battle plays Ring-Pull's exclusive track
+    manager.setBgmScene('boss', 'bgm_boss_ringpull');
+    expect(manager.getAudioState().currentBgmScene).toBe('boss');
+    expect(manager.getAudioState().currentBgmTrackKey).toBe('bgm_boss_ringpull');
+
+    // Clicking "Next Stage" opens 1-6 pre-battle AVG (base moves to 'stages')
+    manager.setBgmScene('stages');
+    expect(manager.getAudioState().currentBgmScene).toBe('stages');
+    expect(manager.getAudioState().currentBgmTrackKey).toBeNull();
+
+    // Climax line triggers theater BGM override, then clearing restores ambient 'stages'
+    manager.setBgmOverride('theater', 'bgm_theater_tension');
+    expect(manager.getAudioState().currentBgmScene).toBe('theater');
+    expect(manager.getAudioState().currentBgmTrackKey).toBe('bgm_theater_tension');
+
+    manager.clearBgmOverride();
+    expect(manager.getAudioState().currentBgmScene).toBe('stages');
+    expect(manager.getAudioState().currentBgmTrackKey).toBeNull();
+  });
+
+  it('resolves per-line BGM cues only starting at the climax line in Chapter 1 scripts', () => {
+    const script15Before = CHAPTER1_SCRIPTS.find((s) => s.id === 'ch1-1-5-before')!;
+    expect(resolveEffectiveLineBgmTrack(script15Before, script15Before.lines, 0)).toBeNull();
+    expect(resolveEffectiveLineBgmTrack(script15Before, script15Before.lines, 1)).toBeNull();
+    expect(resolveEffectiveLineBgmTrack(script15Before, script15Before.lines, 2)).toBe(
+      'bgm_boss_ringpull',
+    );
+    expect(resolveEffectiveLineBgmTrack(script15Before, script15Before.lines, 5)).toBe(
+      'bgm_boss_ringpull',
+    );
   });
 });

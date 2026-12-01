@@ -710,7 +710,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     timing: 'before',
     summary:
       '货运中转站被重型货柜截断，站台涂满嚣张的橙红抓痕。一个单脚踩在弹药箱上的红发少女吹着口哨，点名要跟店长玩一场“烟花试吃”。',
-    backdrop: 'cg_ch1_ringpull_fireworks',
+    backdrop: 'freight-yard-dusk',
     lines: [
       {
         id: 'ch1-1-5-b1',
@@ -734,6 +734,8 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '拉环',
         side: 'right',
         expression: 'happy',
+        cgBackdropId: 'cg_ch1_ringpull_fireworks',
+        bgmTrack: 'bgm_boss_ringpull',
         text: '哟吼——总算来了点会喘气、还会自己烤面包的小甜点啦！',
         highlightTag: '宿敌初见 · 混乱爆破官',
       },
@@ -743,6 +745,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '拉环',
         side: 'right',
         expression: 'normal',
+        cgBackdropId: 'cg_ch1_ringpull_fireworks',
         text: '整天听那帮锡罐头背《保鲜准则》，耳朵都要长茧子了。还是街角小店飘出来的焦糖味提神嘛~',
       },
       {
@@ -1016,7 +1019,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     timing: 'after',
     summary:
       '回到温暖后厨，绯椒用指尖挑起店长围裙角沾到的一滴焦糖红油糊酱尝了一口，当场决定住进后厨做“私人试菜官”，惹得账台旁的汐盐冷脸敲算盘。',
-    backdrop: 'cg_ch1_cayenne_tasting',
+    backdrop: 'bakery-kitchen-warm',
     lines: [
       {
         id: 'ch1-1-7-a1',
@@ -1040,6 +1043,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '绯椒·炙刃',
         side: 'left',
         expression: 'blink',
+        cgBackdropId: 'cg_ch1_cayenne_tasting',
         text: '……唔。',
       },
       {
@@ -1048,6 +1052,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '绯椒·炙刃',
         side: 'left',
         expression: 'happy',
+        cgBackdropId: 'cg_ch1_cayenne_tasting',
         text: '哈哈……焦糖的绵软兜住了烈椒的霸道辣意，收尾居然还带一点海盐的微涩。果然被我赌对了！全大陆大概只有你这种不知天高地厚的小鬼，敢把我的“异端味道”收进盘子里。',
         highlightTag: '私人试菜约定',
       },
@@ -1057,6 +1062,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '绯椒·炙刃',
         side: 'left',
         expression: 'focus',
+        cgBackdropId: 'cg_ch1_cayenne_tasting',
         text: '决定了，从今晚开始你的灶台归我管一半。包吃包住，外加随时替你劈开那些不长眼的铁壳。至于酬劳嘛……糖霜小城的人手心都凉飕飕的，偏偏你的脉搏烫得好听。今晚打烊后，是先试我的新辣酱，还是先尝尝我的温度？',
       },
       {
@@ -1131,7 +1137,6 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     summary:
       '击退夜袭后，薄荷在铁皮内层发现冰冷的古早编号，汐盐从指挥箱抽出《区域封装计划表》，而店长口袋里的祖传旧工牌竟对着古码微弱发亮。',
     backdrop: 'border-outpost-night',
-    bgmTrack: 'bgm_theater_tension',
     lines: [
       {
         id: 'ch1-1-8-a1',
@@ -1147,6 +1152,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '汐盐·焦浪',
         side: 'right',
         expression: 'normal',
+        bgmTrack: 'bgm_theater_tension',
         text: '先别光顾着看铁皮。我从它们指挥箱里抽出一份文件——《区域封装计划表》。上面除了糖霜边境，还把远处好几个国家的名字圈上了红章。',
       },
       {
@@ -1264,15 +1270,32 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     timing: 'before',
     summary:
       '糖霜界碑总封锁线。白锡女爵·卡娜蕾伫立雪雾之中，礼貌而冷峻地讲述黑夜冷库事故的过往，向这支不肯妥协的甜品小队发出最后通牒。',
-    backdrop: 'cg_ch1_canele_border',
-    bgmTrack: 'bgm_theater_tension',
+    backdrop: 'frost-border-gate',
     lines: [
+      {
+        id: 'ch1-1-10-b0a',
+        speakerId: 'op-croissant',
+        speakerName: '泡芙·可颂',
+        side: 'left',
+        expression: 'surprised',
+        text: '好厚的霜雾……界碑前面的白锡队列排成整整一堵铁墙，几乎把路封死了。',
+      },
+      {
+        id: 'ch1-1-10-b0b',
+        speakerId: 'op-sera',
+        speakerName: '汐盐·焦浪',
+        side: 'right',
+        expression: 'focus',
+        text: '不对，队列正在往两侧散开。正中间走出来的那个人……气场跟前面的锡盒完全不一样。',
+      },
       {
         id: 'ch1-1-10-b1',
         speakerId: 'enemy-boss-canele',
         speakerName: '白锡女爵·卡娜蕾',
         side: 'right',
         expression: 'normal',
+        cgBackdropId: 'cg_ch1_canele_border',
+        bgmTrack: 'bgm_theater_tension',
         text: '一路辛劳了。能让拉环狼狈抽身，诸位确实有些本事。请容我自我介绍——白锡女爵，卡娜蕾。',
         highlightTag: '第一章决战 · 理念交锋',
       },
@@ -1282,6 +1305,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
         speakerName: '白锡女爵·卡娜蕾',
         side: 'right',
         expression: 'normal',
+        cgBackdropId: 'cg_ch1_canele_border',
         text: '在动手之前，我想请问一句：你们真的明白，自己拼命守着的那口常温烤炉意味着什么吗？',
       },
       {

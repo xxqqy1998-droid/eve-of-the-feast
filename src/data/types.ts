@@ -869,6 +869,10 @@ export interface TheaterLineDef {
   expression?: TheaterSpeakerExpression;
   portraitId?: string;
   portraitUrl?: string;
+  /** Optional full-frame event CG backdrop key shown on this line (hides character bust sprites). */
+  cgBackdropId?: string;
+  /** Optional named BGM track key cued from this line onward (`null` clears back to ambient). */
+  bgmTrack?: string | null;
   text: string;
   shake?: boolean;
   highlightTag?: string;
