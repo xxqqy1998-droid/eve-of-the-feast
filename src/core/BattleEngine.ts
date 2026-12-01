@@ -10,6 +10,8 @@ import type {
   DamageType,
   Direction,
   DisplacementSpec,
+  EnemyActiveSkill,
+  EnemyBarrageSpec,
   EnemyDef,
   EnemyRoute,
   GridPos,
@@ -98,6 +100,7 @@ import type {
   CrateInstance,
   DeployCardState,
   EnemyInstance,
+  EnemySkillRuntime,
   OperatorInstance,
   ProjectileEntity,
   SkillInstance,
@@ -1725,6 +1728,8 @@ export class BattleEngine {
       ...(waveModifiers ?? []),
     ]);
     const initShield = Math.max(0, def.initialShield ?? 0);
+    // 突袭可以把敌方主动技能的施放节奏整体加快（见 StageChallengeModifier）
+    const skillCooldownScale = this.enemySkillCooldownScale();
 
     const enemy: EnemyInstance = {
       instanceId: `en-inst-${++this.instanceSeq}`,
@@ -1771,6 +1776,19 @@ export class BattleEngine {
       displacementDistanceRemaining: 0,
       displacementRemaining: 0,
       buffs: [],
+      skillStates: (def.activeSkills ?? []).map((skill) => ({
+        id: skill.id,
+        cooldown:
+          skill.firstCastDelay === undefined
+            ? Number.POSITIVE_INFINITY
+            : skill.firstCastDelay * skillCooldownScale,
+        windupRemaining: 0,
+        castCount: 0,
+        triggered: [],
+        points: [],
+      })),
+      auraTimer: 0,
+      auraActive: false,
     };
 
     this.enemies.push(enemy);
@@ -2156,7 +2174,8 @@ export class BattleEngine {
           blocker.hp > 0 &&
           canUnitBlock(blocker.buffs) &&
           blocker.blockedEnemyIds.includes(enemy.instanceId) &&
-          distanceBetween(enemy.x, enemy.y, blocker.gridX, blocker.gridY) <= 0.65
+          distanceBetween(enemy.x, enemy.y, blocker.gridX, blocker.gridY) <=
+            Math.max(0.65, enemy.def.blockRecoverRadius ?? 0)
         ) {
           continue;
         }
@@ -2170,6 +2189,7 @@ export class BattleEngine {
 
       // Try to find an available ground operator with enough free block slots (respecting blockConsume)
       const neededBlock = getEnemyBlockConsume(enemy.def);
+      const recoverRadius = enemy.def.blockRecoverRadius ?? 0.45;
       const candidates = this.operators
         .filter((op) => {
           if (op.hp <= 0 || !canUnitBlock(op.buffs)) return false;
@@ -2178,7 +2198,7 @@ export class BattleEngine {
             this.getOperatorUsedBlockCount(op, activeEnemyMap);
           return (
             freeBlock >= neededBlock &&
-            distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= 0.45
+            distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= recoverRadius
           );
         })
         .sort((a, b) => b.deployOrder - a.deployOrder);
@@ -2320,6 +2340,9 @@ export class BattleEngine {
         enemy.instanceId,
       );
       this.refreshEnemyStats(enemy);
+      this.updateEnemyAura(enemy, dt);
+      const castingSkill = this.updateEnemySkills(enemy, dt);
+      if (enemy.hp <= 0) continue;
       if (enemy.hp > 0 && enemy.displacementRemaining > 0) {
         this.clearEnemyWindup(enemy);
         const stepRes = advanceDisplacementStep({
@@ -2413,6 +2436,13 @@ export class BattleEngine {
       }
       if (enemy.hp <= 0 || !canUnitAttack(enemy.buffs)) {
         this.clearEnemyWindup(enemy);
+        continue;
+      }
+
+      // 正在预警/施放主动技能：站定不动，普攻与移动全部让位给技能
+      if (castingSkill) {
+        this.clearEnemyWindup(enemy);
+        enemy.isAttackingRanged = false;
         continue;
       }
 
@@ -2581,6 +2611,266 @@ export class BattleEngine {
         );
       }
     }
+  }
+
+  /* ======================================================================== *
+   * 敌方主动技能与常驻光环
+   *
+   * 设计约定：
+   * - 主动技能由数据（EnemyDef.activeSkills）驱动，引擎只负责冷却、前摇、
+   *   结算与事件；新增首领不需要再改战斗循环。
+   * - 每次施放都先发 windup 事件（画预警圈），落地时再发 cast 事件，
+   *   保证「玩家看得见」而不是背后偷偷掉血。
+   * - 前摇期间敌人站定不普攻、不移动，这就是玩家读条与反打的窗口。
+   * ======================================================================== */
+
+  /** 常驻光环：按 0.25 秒节拍给圈内干员挂减益，离开后自动失效。 */
+  private updateEnemyAura(enemy: EnemyInstance, dt: number): void {
+    const aura = enemy.def.aura;
+    if (!aura) return;
+    // 由护盾维持的光环：盾一破立刻崩解，把「打穿护盾」变成玩家的输出窗口。
+    if (aura.requiresShield && enemy.shield <= 0) {
+      if (enemy.auraActive) {
+        enemy.auraActive = false;
+        this.emitEnemyAuraEvent(enemy, 'collapse');
+      }
+      return;
+    }
+    if (!enemy.auraActive) {
+      enemy.auraActive = true;
+      if (aura.requiresShield) this.emitEnemyAuraEvent(enemy, 'restore');
+    }
+    enemy.auraTimer = Math.max(0, enemy.auraTimer - dt);
+    if (enemy.auraTimer > 0) return;
+    enemy.auraTimer = 0.25;
+    const buff: BuffDef = { ...aura.debuff, duration: Math.max(aura.debuff.duration, 0.45) };
+    for (const op of this.operators) {
+      if (op.hp <= 0 || isOperatorUntargetable(op)) continue;
+      if (distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) > aura.radius) continue;
+      this.applyBuffToUnit(op, buff, op.def, { x: op.gridX, y: op.gridY });
+      this.refreshOperatorStats(op);
+    }
+  }
+
+  private emitEnemyAuraEvent(enemy: EnemyInstance, phase: 'collapse' | 'restore'): void {
+    const aura = enemy.def.aura;
+    if (!aura) return;
+    this.pendingEvents.push({
+      type: 'enemy_aura',
+      phase,
+      enemyInstanceId: enemy.instanceId,
+      enemyDefId: enemy.def.id,
+      label: aura.debuff.label,
+      x: enemy.x,
+      y: enemy.y,
+      color: aura.color,
+      radius: aura.radius,
+    });
+  }
+
+  /** 推进主动技能的冷却与前摇；返回 true 表示本 tick 敌人被技能占用。 */
+  private updateEnemySkills(enemy: EnemyInstance, dt: number): boolean {
+    const skills = enemy.def.activeSkills;
+    if (!skills || skills.length === 0) return false;
+    if (isUnitStunned(enemy.buffs) || isUnitSleeping(enemy.buffs)) return false;
+
+    let casting = false;
+    for (let i = 0; i < skills.length; i += 1) {
+      const def = skills[i];
+      const state = enemy.skillStates[i];
+      if (!state) continue;
+
+      if (state.windupRemaining > 0) {
+        casting = true;
+        state.windupRemaining -= dt;
+        if (state.windupRemaining <= 0) {
+          state.windupRemaining = 0;
+          this.resolveEnemySkill(enemy, def, state);
+        }
+        continue;
+      }
+
+      // 阶段切换：血量跌破阈值时立刻把冷却清零（每档只触发一次）
+      if (def.hpTriggers?.length) {
+        const ratio = enemy.maxHp > 0 ? enemy.hp / enemy.maxHp : 0;
+        for (const threshold of def.hpTriggers) {
+          if (ratio > threshold || state.triggered.includes(threshold)) continue;
+          state.triggered.push(threshold);
+          state.cooldown = 0;
+        }
+      }
+
+      if (!Number.isFinite(state.cooldown)) continue;
+      state.cooldown = Math.max(0, state.cooldown - dt);
+      if (state.cooldown > 0) continue;
+
+      if (this.beginEnemySkill(enemy, def, state)) {
+        casting = true;
+      } else {
+        // 条件不满足（圈内没有干员 / 护盾已满）：保持待发，下一 tick 继续判定
+        state.cooldown = 0;
+      }
+    }
+    return casting;
+  }
+
+  private beginEnemySkill(
+    enemy: EnemyInstance,
+    def: EnemyActiveSkill,
+    state: EnemySkillRuntime,
+  ): boolean {
+    if (def.kind === 'barrage') {
+      const spec = def.barrage;
+      if (!spec) return false;
+      const points = this.pickBarragePoints(enemy, spec);
+      if (!points) return false;
+      state.points = points;
+      state.windupRemaining = Math.max(0.05, def.windup);
+      this.emitEnemySkillEvent(enemy, def, 'windup', points, spec.radius, def.windup);
+      return true;
+    }
+    if (def.kind === 'selfBuff') {
+      const spec = def.selfBuff;
+      if (!spec) return false;
+      const shieldFull = spec.shield ? enemy.shield >= spec.shield.cap - 0.5 : true;
+      if (shieldFull && !spec.buff) return false;
+      state.points = [];
+      state.windupRemaining = Math.max(0.05, def.windup);
+      this.emitEnemySkillEvent(enemy, def, 'windup', [], 0, def.windup);
+      return true;
+    }
+    return false;
+  }
+
+  /** 计算落点：以自身为圆心时是冲击环，否则围绕索敌目标撒点。 */
+  private pickBarragePoints(enemy: EnemyInstance, spec: EnemyBarrageSpec): GridPos[] | null {
+    const targetable = (op: OperatorInstance): boolean => {
+      if (op.hp <= 0 || isOperatorUntargetable(op) || isOperatorCamouflaged(op)) return false;
+      if (spec.canHitHighGround === false && this.stage.tiles[op.gridY]?.[op.gridX] === 'high') return false;
+      return true;
+    };
+
+    if (spec.selfCentered) {
+      const reach = spec.scatter + spec.radius;
+      const inRing = this.operators.some(
+        (op) => targetable(op) && distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= reach,
+      );
+      if (!inRing) return null;
+      const points: GridPos[] = [];
+      for (let i = 0; i < spec.count; i += 1) {
+        const angle = (Math.PI * 2 * i) / spec.count + this.rng() * 0.4;
+        const dist = spec.scatter * (0.55 + this.rng() * 0.45);
+        points.push({ x: enemy.x + Math.cos(angle) * dist, y: enemy.y + Math.sin(angle) * dist });
+      }
+      return points;
+    }
+
+    const reach = Math.max(spec.castRange, 1);
+    const distOf = (op: OperatorInstance) => distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY);
+    const blocker = this.operators.find(
+      (op) => op.instanceId === enemy.blockedByOperatorId && targetable(op),
+    );
+    const anchor =
+      blocker ??
+      this.operators
+        .filter((op) => targetable(op) && distOf(op) <= reach)
+        .sort((a, b) => distOf(a) - distOf(b))[0];
+    if (!anchor) return null;
+
+    const points: GridPos[] = [];
+    for (let i = 0; i < spec.count; i += 1) {
+      if (i === 0 || spec.scatter <= 0) {
+        points.push({ x: anchor.gridX, y: anchor.gridY });
+        continue;
+      }
+      const angle = this.rng() * Math.PI * 2;
+      const dist = Math.sqrt(this.rng()) * spec.scatter;
+      points.push({ x: anchor.gridX + Math.cos(angle) * dist, y: anchor.gridY + Math.sin(angle) * dist });
+    }
+    return points;
+  }
+
+  private resolveEnemySkill(enemy: EnemyInstance, def: EnemyActiveSkill, state: EnemySkillRuntime): void {
+    state.castCount += 1;
+
+    if (def.kind === 'barrage' && def.barrage) {
+      const spec = def.barrage;
+      const points = state.points.length > 0 ? state.points : [{ x: enemy.x, y: enemy.y }];
+      const rawAtk = Math.max(1, Math.round(enemy.computedStats.atk.final * spec.damageRatio));
+      const penetration = this.getEnemyPenetration(enemy);
+      const hitBuffs = spec.onHitBuff ? [spec.onHitBuff] : undefined;
+      // 一次轰炸对同一个干员只结算一次，避免多圈重叠时伤害成倍翻车
+      for (const op of this.operators) {
+        if (op.hp <= 0 || isOperatorUntargetable(op)) continue;
+        if (spec.canHitHighGround === false && this.stage.tiles[op.gridY]?.[op.gridX] === 'high') continue;
+        const inside = points.some(
+          (point) => distanceBetween(point.x, point.y, op.gridX, op.gridY) <= spec.radius,
+        );
+        if (!inside) continue;
+        this.resolveEnemyHit(
+          rawAtk,
+          enemy.def.damageType,
+          hitBuffs,
+          op,
+          false,
+          penetration,
+          enemy.def.id,
+        );
+      }
+      this.emitEnemySkillEvent(enemy, def, 'cast', points, spec.radius, 0);
+    } else if (def.kind === 'selfBuff' && def.selfBuff) {
+      const spec = def.selfBuff;
+      if (spec.buff) {
+        this.applyBuffToUnit(enemy, spec.buff, enemy.def, { x: enemy.x, y: enemy.y });
+        this.refreshEnemyStats(enemy);
+      }
+      if (spec.shield) {
+        const cap = Math.max(0, spec.shield.cap);
+        enemy.baseShield = Math.min(cap, enemy.baseShield + Math.max(0, spec.shield.amount));
+        this.syncUnitShieldAndStatus(enemy);
+      }
+      this.emitEnemySkillEvent(enemy, def, 'cast', [], 0, 0);
+    }
+
+    state.points = [];
+    state.cooldown = Math.max(0.5, def.cooldown * this.enemySkillCooldownScale());
+  }
+
+  /**
+   * 突袭等挑战规则可以整体压缩敌方技能冷却（enemySkillCooldownMultiplier）。
+   *
+   * 注意：普通关的 StageDef 上也带着 challengeRule（它描述的是「突袭变体」的规则），
+   * 所以这里必须和 buildChallengeStageModifiers 一样，只在 stageKind === 'challenge'
+   * 时才读取，否则普通难度的 Boss 会跟着突袭规则一起缩短冷却。
+   */
+  private enemySkillCooldownScale(): number {
+    if (this.stage.stageKind !== 'challenge') return 1;
+    return Math.max(0.25, this.stage.challengeRule?.enemySkillCooldownMultiplier ?? 1);
+  }
+
+  private emitEnemySkillEvent(
+    enemy: EnemyInstance,
+    def: EnemyActiveSkill,
+    phase: 'windup' | 'cast',
+    points: GridPos[],
+    radius: number,
+    duration: number,
+  ): void {
+    this.pendingEvents.push({
+      type: 'enemy_skill',
+      phase,
+      kind: def.kind,
+      skillId: def.id,
+      skillName: def.name,
+      enemyInstanceId: enemy.instanceId,
+      enemyDefId: enemy.def.id,
+      x: enemy.x,
+      y: enemy.y,
+      color: def.color,
+      points: points.map((p) => ({ ...p })),
+      radius,
+      duration,
+    });
   }
 
   private getOperatorPenetration(op: OperatorInstance, nextAttack?: SkillDef): Required<PenetrationSpec> {
@@ -4079,6 +4369,7 @@ export class BattleEngine {
       enemies: this.enemies.map((e) => ({
         ...e,
         buffs: e.buffs.map((b) => ({ ...b })),
+        skillStates: e.skillStates.map((s) => ({ ...s, triggered: [...s.triggered], points: s.points.map((p) => ({ ...p })) })),
       })),
       projectiles: this.projectiles.map((p) => ({
         ...p,

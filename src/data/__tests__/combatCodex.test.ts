@@ -20,7 +20,8 @@ describe('combat codex', () => {
     expect(matchesCodexEntry(canele, '低温保鲜域')).toBe(true);
     expect(matchesCodexEntry(canele, '可颂')).toBe(false);
     expect(canele.appearances.some(({ inLaterWaves }) => inLaterWaves)).toBe(true);
-    expect(describeBuffEffects(canele.unit.onHitBuff!.effects)).toEqual(['攻速 -25']);
+    // 普攻命中改为「脆化冻伤」（减益是攻速的活已经交给常驻领域了）
+    expect(describeBuffEffects(canele.unit.onHitBuff!.effects)).toEqual(['受到伤害 +8%']);
 
     const cayenne = COMBAT_CODEX.find((entry) => entry.unit.id === 'op-cayenne');
     expect(cayenne?.kind).toBe('operator');
@@ -29,8 +30,9 @@ describe('combat codex', () => {
   });
 
   it.each([
-    ['enemy-boss-ringpull', '1-5-CM', { hp: 8580, atk: 326, def: 190 }],
-    ['enemy-boss-canele', '1-10-CM', { hp: 15525, atk: 462, def: 572 }],
+    // 突袭数值 = 基础值 × 关卡 challengeRule 的乘区（见 chapter1Enemies.ts）
+    ['enemy-boss-ringpull', '1-5-CM', { hp: 11872, atk: 427, def: 240 }],
+    ['enemy-boss-canele', '1-10-CM', { hp: 17250, atk: 495, def: 660 }],
   ])('matches the actual deployed boss stats for %s in %s', (id, stageCode, expected) => {
     const entry = COMBAT_CODEX.find((item) => item.unit.id === id);
     if (entry?.kind !== 'enemy') throw new Error(`Missing enemy ${id}`);

@@ -6,6 +6,7 @@ import type {
   Direction,
   DisplacementKind,
   DisplacementSpec,
+  EnemyActiveSkillKind,
   EnemyDef,
   EnemyRoute,
   GridPos,
@@ -158,6 +159,21 @@ export interface OperatorInstance {
   spawnAnimTimer: number;
 }
 
+export interface EnemySkillRuntime {
+  /** 对应 EnemyDef.activeSkills[i].id */
+  id: string;
+  /** 距离下一次施放的剩余冷却（秒） */
+  cooldown: number;
+  /** 前摇剩余时间（秒）；> 0 表示正在预警，敌人会停下 */
+  windupRemaining: number;
+  /** 已经施放次数，用于表现与调试 */
+  castCount: number;
+  /** 已经触发过的血线阈值（避免重复触发） */
+  triggered: number[];
+  /** 前摇开始时锁定的落点（轰炸用），保证预警圈与爆炸点一致 */
+  points: GridPos[];
+}
+
 export interface EnemyInstance {
   instanceId: string;
   def: EnemyDef;
@@ -202,6 +218,12 @@ export interface EnemyInstance {
   waveIndex?: number;
   waveModifiers?: StatModifier[];
   buffs: BuffInstance[];
+  /** 主动技能运行时状态（与 EnemyDef.activeSkills 一一对应） */
+  skillStates: EnemySkillRuntime[];
+  /** 领域光环的刷新节拍，避免每个 tick 都重刷 buff */
+  auraTimer: number;
+  /** 该敌人的领域光环此刻是否在生效（由护盾维持的光环会随破盾翻转） */
+  auraActive: boolean;
 }
 
 export interface CrateInstance {
@@ -280,6 +302,37 @@ export type BattleEvent =
       y: number;
       targetId?: string;
       damageType: DamageType;
+    }
+  | {
+      type: 'enemy_skill';
+      /** windup = 预警开始（画圈），cast = 实际生效（爆炸/领域展开/护盾回充） */
+      phase: 'windup' | 'cast';
+      kind: EnemyActiveSkillKind;
+      skillId: string;
+      skillName: string;
+      enemyInstanceId: string;
+      enemyDefId: string;
+      x: number;
+      y: number;
+      color: string;
+      /** 落点或领域圆心；selfBuff 时为空数组 */
+      points: GridPos[];
+      /** 单点作用半径（格），用于表现 */
+      radius: number;
+      /** windup 阶段为前摇时长（秒），cast 阶段为 0 */
+      duration: number;
+    }
+  | {
+      type: 'enemy_aura';
+      /** collapse = 光环因护盾被打穿而崩解；restore = 重新封装后重新笼罩 */
+      phase: 'collapse' | 'restore';
+      enemyInstanceId: string;
+      enemyDefId: string;
+      label: string;
+      x: number;
+      y: number;
+      color: string;
+      radius: number;
     }
   | {
       type: 'status_immune';

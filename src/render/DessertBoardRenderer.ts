@@ -63,6 +63,20 @@ interface CandyParticle {
   maxLife: number;
 }
 
+/**
+ * 敌方主动技能的预警圈：外圈固定在最终作用半径上（告诉玩家「站出去」），
+ * 内圈从前摇开始一路涨到满，涨满的一刻正是伤害生效的时刻。
+ */
+interface TelegraphRing {
+  gfx: Graphics;
+  life: number;
+  maxLife: number;
+  fromScale: number;
+  toScale: number;
+  fromAlpha: number;
+  toAlpha: number;
+}
+
 function hexToNum(hex: string): number {
   return Number.parseInt(hex.replace('#', ''), 16);
 }
@@ -117,6 +131,7 @@ export class DessertBoardRenderer {
   private projectileMuzzleOffsets = new Map<string, { x: number; y: number }>();
   private popups: FloatingPopup[] = [];
   private particles: CandyParticle[] = [];
+  private telegraphs: TelegraphRing[] = [];
 
   private pulseTime = 0;
 
@@ -1524,6 +1539,14 @@ export class DessertBoardRenderer {
     const root = new Container();
     const body = new Container();
     body.label = 'body';
+    const aura = enemy.def.aura;
+    if (aura) {
+      // 常驻领域画在敌人脚下，跟着敌人移动；护盾一破就跟着消失。
+      const auraRing = new Graphics();
+      auraRing.label = 'aura';
+      auraRing.alpha = 0;
+      root.addChild(auraRing);
+    }
     const authored = this.enemyAssets.rigs[enemy.def.id];
     if (authored) {
       const rigView = new EnemyRigView(authored);
@@ -1722,6 +1745,24 @@ export class DessertBoardRenderer {
 
     const statusEffects = view.getChildByLabel('statusEffects') as BattleStatusEffectView;
     statusEffects.draw(statuses, this.statusEffectTime, body.y + (enemy.def.isFlying ? 18 : 17), body.alpha);
+
+    const auraRing = view.getChildByLabel('aura') as Graphics | null;
+    if (auraRing) {
+      const aura = enemy.def.aura;
+      auraRing.clear();
+      if (aura && enemy.auraActive) {
+        const color = hexToNum(aura.color);
+        const radiusPx = aura.radius * TILE_SIZE;
+        const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 2.1);
+        auraRing.circle(0, 0, radiusPx).fill({ color, alpha: 0.05 + pulse * 0.045 });
+        auraRing.circle(0, 0, radiusPx).stroke({ width: 2.2, color, alpha: 0.28 + pulse * 0.2 });
+        auraRing.circle(0, 0, radiusPx * 0.66).stroke({ width: 1.2, color, alpha: 0.12 });
+        auraRing.alpha = 1;
+      } else {
+        auraRing.alpha = 0;
+      }
+    }
+
     hud.clear();
     if (enemy.isLevitated) {
       // Ground shadow & swirling sky-blue cyclone under levitated unit
@@ -2114,6 +2155,83 @@ export class DessertBoardRenderer {
         txt.position.set(pos.x, pos.y - 42);
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -22, life: 1.0, maxLife: 1.0 });
+      } else if (ev.type === 'enemy_skill') {
+        const color = hexToNum(ev.color);
+        const radiusPx = Math.max(18, ev.radius * TILE_SIZE);
+        const points = ev.points.length ? ev.points : [{ x: ev.x, y: ev.y }];
+        if (ev.phase === 'windup') {
+          // 前摇：外圈定死最终作用范围，内圈涨满即命中。
+          for (const pt of points) {
+            const p = this.tileToPixel(pt.x, pt.y);
+            this.addTelegraphRing(p.x, p.y, radiusPx, color, ev.duration, 1.16, 1, 0.34, 0.72, 'outline');
+            this.addTelegraphRing(p.x, p.y, radiusPx, color, ev.duration, 0.06, 1, 0.1, 0.4, 'fill');
+          }
+          const origin = this.tileToPixel(ev.x, ev.y);
+          const txt = new Text({
+            text: ev.skillName,
+            style: {
+              fontSize: 13,
+              fontWeight: '900',
+              fill: color,
+              stroke: { color: 0xfffbeb, width: 3.2 },
+            },
+          });
+          txt.anchor.set(0.5);
+          txt.position.set(origin.x, origin.y - 46);
+          this.fxLayer.addChild(txt);
+          this.popups.push({ text: txt, vx: 0, vy: -8, life: Math.max(0.35, ev.duration), maxLife: Math.max(0.35, ev.duration) });
+        } else {
+          // 生效：每个落点炸开一圈，再把范围涂成实色闪一下。
+          for (const pt of points) {
+            const p = this.tileToPixel(pt.x, pt.y);
+            this.addTelegraphRing(p.x, p.y, radiusPx, color, 0.24, 1, 1.12, 0.85, 0.1, 'outline');
+            for (let i = 0; i < 5; i++) {
+              const shard = new Graphics();
+              shard.circle(0, 0, 2.6).fill({ color, alpha: 0.9 });
+              shard.position.set(p.x, p.y);
+              this.fxLayer.addChild(shard);
+              const angle = (Math.PI * 2 * i) / 5 + Math.random() * 0.5;
+              this.particles.push({
+                gfx: shard,
+                vx: Math.cos(angle) * 74,
+                vy: Math.sin(angle) * 46 - 16,
+                life: 0.36,
+                maxLife: 0.36,
+              });
+            }
+          }
+          if (ev.kind === 'selfBuff') {
+            const origin = this.tileToPixel(ev.x, ev.y);
+            this.addTelegraphRing(origin.x, origin.y, 34, color, 0.34, 0.3, 1.5, 0.9, 0.05, 'outline');
+            const txt = new Text({
+              text: ev.skillName,
+              style: { fontSize: 12, fontWeight: '900', fill: color, stroke: { color: 0xfffbeb, width: 3 } },
+            });
+            txt.anchor.set(0.5);
+            txt.position.set(origin.x, origin.y - 44);
+            this.fxLayer.addChild(txt);
+            this.popups.push({ text: txt, vx: 0, vy: -26, life: 0.9, maxLife: 0.9 });
+          }
+        }
+      } else if (ev.type === 'enemy_aura') {
+        const color = hexToNum(ev.color);
+        const radiusPx = Math.max(24, ev.radius * TILE_SIZE);
+        const pos = this.tileToPixel(ev.x, ev.y);
+        if (ev.phase === 'collapse') {
+          // 护盾被打穿：冷雾向外炸散，明确告诉玩家「窗口来了」。
+          this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.5, 0.35, 1.25, 0.95, 0.05, 'fill');
+          this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.5, 1, 1.05, 0.9, 0.05, 'outline');
+          const txt = new Text({
+            text: `${ev.label} 崩解`,
+            style: { fontSize: 14, fontWeight: '900', fill: 0x0ea5e9, stroke: { color: 0xfffbeb, width: 3.6 } },
+          });
+          txt.anchor.set(0.5);
+          txt.position.set(pos.x, pos.y - 52);
+          this.fxLayer.addChild(txt);
+          this.popups.push({ text: txt, vx: 0, vy: -30, life: 1.1, maxLife: 1.1 });
+        } else {
+          this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.55, 1.3, 1, 0.05, 0.6, 'outline');
+        }
       } else if (ev.type === 'enemy_die') {
         const effect = ev.enemyDefId && getEnemyEffects(ev.enemyDefId)?.defeat;
         if (effect && this.enemyAssets.effects[effect]) {
@@ -2196,6 +2314,36 @@ export class DessertBoardRenderer {
     });
   }
 
+  private addTelegraphRing(
+    x: number,
+    y: number,
+    radiusPx: number,
+    color: number,
+    duration: number,
+    fromScale: number,
+    toScale: number,
+    fromAlpha: number,
+    toAlpha: number,
+    mode: 'outline' | 'fill',
+  ): void {
+    const gfx = new Graphics();
+    if (mode === 'fill') gfx.circle(0, 0, radiusPx).fill({ color });
+    else gfx.circle(0, 0, radiusPx).stroke({ width: 2.6, color });
+    gfx.position.set(x, y);
+    gfx.scale.set(fromScale);
+    gfx.alpha = fromAlpha;
+    this.fxLayer.addChild(gfx);
+    this.telegraphs.push({
+      gfx,
+      life: Math.max(0.05, duration),
+      maxLife: Math.max(0.05, duration),
+      fromScale,
+      toScale,
+      fromAlpha,
+      toAlpha,
+    });
+  }
+
   private addEnemyEffect(id: EnemyEffectId, x: number, y: number, width: number): void {
     const texture = this.enemyAssets.effects[id];
     if (!texture) return;
@@ -2256,6 +2404,21 @@ export class DessertBoardRenderer {
         pt.gfx.x += pt.vx * dt;
         pt.gfx.y += pt.vy * dt;
         pt.gfx.alpha = pt.life / pt.maxLife;
+      }
+    }
+
+    // 敌方技能预警圈
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      const ring = this.telegraphs[i];
+      ring.life -= dt;
+      if (ring.life <= 0) {
+        this.fxLayer.removeChild(ring.gfx);
+        ring.gfx.destroy();
+        this.telegraphs.splice(i, 1);
+      } else {
+        const progress = 1 - ring.life / ring.maxLife;
+        ring.gfx.scale.set(ring.fromScale + (ring.toScale - ring.fromScale) * progress);
+        ring.gfx.alpha = ring.fromAlpha + (ring.toAlpha - ring.fromAlpha) * progress;
       }
     }
   }

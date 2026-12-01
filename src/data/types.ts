@@ -501,6 +501,73 @@ export interface OperatorDef {
   source?: string;
 }
 
+/** 敌方主动技能类型：轰炸 / 自我强化（含护盾回充）。 */
+export type EnemyActiveSkillKind = 'barrage' | 'selfBuff';
+
+/** 轰炸：在目标附近（或以自身为圆心）落下多个爆炸点，每个点独立结算伤害与附加效果。 */
+export interface EnemyBarrageSpec {
+  /** 单次轰炸的落点数量 */
+  count: number;
+  /** 单点基础伤害 = 敌人攻击力 × ratio */
+  damageRatio: number;
+  /** 单点爆炸半径（格） */
+  radius: number;
+  /** 落点散布半径（格）：以自身为圆心时是冲击环半径，以目标为锚点时是散布范围 */
+  scatter: number;
+  /** 以自身为圆心撒点（霜环类 AOE）；为 false 时围绕索敌目标撒点 */
+  selfCentered?: boolean;
+  /** 施放所需的最大索敌距离（格）；圈内没有干员时不会施放 */
+  castRange: number;
+  /** 是否可以命中高台干员（默认 true） */
+  canHitHighGround?: boolean;
+  /** 每个落点对命中干员施加的效果（眩晕等） */
+  onHitBuff?: BuffDef;
+}
+
+/** 自我强化：给自身套增益，可选同时回充护盾。 */
+export interface EnemySelfBuffSpec {
+  /** 施加给自身的增益（攻速、闪避、防御等） */
+  buff?: BuffDef;
+  /** 护盾回充量与上限 */
+  shield?: { amount: number; cap: number };
+}
+
+export interface EnemyActiveSkill {
+  id: string;
+  name: string;
+  /** 图鉴里展示的一句话说明（机制 + 应对方向） */
+  description: string;
+  kind: EnemyActiveSkillKind;
+  /** 两次施放的间隔（秒） */
+  cooldown: number;
+  /** 出场后第一次施放的延迟（秒）；省略表示只靠血线触发，没有固定节奏 */
+  firstCastDelay?: number;
+  /** 前摇/预警时长（秒），期间敌人停下并画出预警圈 */
+  windup: number;
+  /** 生命比例触发：血量跌破这些比例时立刻追加一次施放（阶段切换） */
+  hpTriggers?: number[];
+  /** 技能配色（预警圈、飘字） */
+  color: string;
+  barrage?: EnemyBarrageSpec;
+  selfBuff?: EnemySelfBuffSpec;
+}
+
+/** 常驻光环：不需要施放，只要该敌人在场就一直生效。 */
+export interface EnemyAuraSpec {
+  radius: number;
+  color: string;
+  /** 圈内干员持续承受的减益 */
+  debuff: BuffDef;
+  /**
+   * 光环由护盾维持：只有该敌人身上还有护盾时才生效。
+   * 护盾被打穿 → 光环立即崩解（减益在 debuff.duration 内自然消失），
+   * 这是「打穿护盾 = 抢回输出窗口」的机制来源，也是玩家可读的正反馈。
+   */
+  requiresShield?: boolean;
+  /** 光环崩解时是否再追加一次「崩解」表现事件（默认跟随 requiresShield） */
+  collapseCue?: boolean;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -526,6 +593,12 @@ export interface EnemyDef {
   blockConsume?: number;
   /** Ground unit that cannot be blocked by operators */
   unblockable?: boolean;
+  /**
+   * 重新被阻挡的判定半径（格），默认 0.45。
+   * 用于「眩晕会打断阻挡」类首领：把半径放大到 0.8~0.9 之后，
+   * 被打断的阻挡能在敌人走出该范围前重新接回，避免永久漏怪。
+   */
+  blockRecoverRadius?: number;
   /** Initial permanent white shield upon spawning */
   initialShield?: number;
   /** Armor / RES penetration & dodge [0..1] */
@@ -552,6 +625,10 @@ export interface EnemyDef {
   untargetable?: boolean;
   /** Optional buff applied to attacked operators (e.g. stun) */
   onHitBuff?: BuffDef;
+  /** 敌方主动技能（1..N 个，各自独立冷却） */
+  activeSkills?: EnemyActiveSkill[];
+  /** 常驻光环（例如低温保鲜域），在场即生效 */
+  aura?: EnemyAuraSpec;
   visual: CharacterVisualDef;
 }
 
@@ -645,6 +722,8 @@ export interface StageChallengeModifier {
   enemyAtkMultiplier?: number;
   enemyDefMultiplier?: number;
   enemyMoveSpeedMultiplier?: number;
+  /** 敌方主动技能冷却倍率（0.75 = 施放节奏加快 25%） */
+  enemySkillCooldownMultiplier?: number;
   costRegenMultiplier?: number;
   deploymentLimitOverride?: number;
   banRoles?: OperatorRole[];
