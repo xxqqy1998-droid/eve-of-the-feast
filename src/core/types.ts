@@ -349,6 +349,7 @@ export type BattleEvent =
     }
   | {
       type: 'enemy_leak';
+      enemyDefId?: string;
       x: number;
       y: number;
     };

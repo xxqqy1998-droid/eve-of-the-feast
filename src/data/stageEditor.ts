@@ -5,8 +5,8 @@ import { getStageCostRegen } from './stageRules';
 import type { GridPos, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
 
 const TILE_TYPES = new Set<TileType>(['ground', 'high', 'wall', 'spawn', 'goal', 'pit', 'no_deploy_ground']);
-const TERRAIN_TRAITS = new Set(['atk_icing', 'heal_cream', 'burn_caramel', 'haste_belt', 'aa_rune', 'taunt_up', 'taunt_down']);
-const DEVICE_TYPES = new Set(['preset_crate', 'candy_bomb', 'gramophone', 'supply_station']);
+const TERRAIN_TRAITS = new Set(['atk_icing', 'heal_cream', 'burn_caramel', 'haste_belt', 'aa_rune', 'taunt_up', 'taunt_down', 'boiling_oil']);
+const DEVICE_TYPES = new Set(['preset_crate', 'candy_bomb', 'gramophone', 'supply_station', 'geothermal_valve']);
 const STAGE_KINDS = new Set(['sandbox', 'main', 'challenge', 'trial', 'endless', 'custom']);
 
 function mapDimension(value: number, min: number, max: number, fallback: number): number {

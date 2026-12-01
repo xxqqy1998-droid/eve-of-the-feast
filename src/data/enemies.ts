@@ -1,4 +1,5 @@
 import { CHAPTER1_ENEMIES } from './chapter1Enemies';
+import { CHAPTER2_ENEMIES } from './chapter2Enemies';
 import type { EnemyDef } from './types';
 
 export const ENEMIES: EnemyDef[] = [
@@ -321,6 +322,7 @@ export const ENEMIES: EnemyDef[] = [
     },
   },
   ...CHAPTER1_ENEMIES,
+  ...CHAPTER2_ENEMIES,
 ];
 
 export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(

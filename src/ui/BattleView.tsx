@@ -1797,7 +1797,9 @@ export function BattleView({
           const dev = snapshot.devices.find((d) => d.id === selectedDeviceId && !d.consumed);
           if (!dev) return null;
           const canTrigger =
-            (dev.def.type === 'candy_bomb' || dev.def.type === 'supply_station') &&
+            (dev.def.type === 'candy_bomb' ||
+              dev.def.type === 'supply_station' ||
+              dev.def.type === 'geothermal_valve') &&
             dev.cooldownRemaining <= 0 &&
             snapshot.cost >= (dev.def.triggerCost ?? 0);
           return (
@@ -1823,7 +1825,9 @@ export function BattleView({
                   {dev.def.description}
                 </p>
               </div>
-              {(dev.def.type === 'candy_bomb' || dev.def.type === 'supply_station') && (
+              {(dev.def.type === 'candy_bomb' ||
+                dev.def.type === 'supply_station' ||
+                dev.def.type === 'geothermal_valve') && (
                 <button
                   type="button"
                   disabled={!canTrigger}
@@ -1838,7 +1842,7 @@ export function BattleView({
                 >
                   {dev.cooldownRemaining > 0
                     ? `冷却 ${dev.cooldownRemaining.toFixed(1)}s`
-                    : `${dev.def.type === 'candy_bomb' ? '引爆' : '补给'} (${dev.def.triggerCost ?? 0} DP)`}
+                    : `${dev.def.type === 'candy_bomb' ? '引爆' : dev.def.type === 'geothermal_valve' ? '泄压' : '补给'} (${dev.def.triggerCost ?? 0} DP)`}
                 </button>
               )}
               <button
