@@ -520,6 +520,8 @@ export interface EnemyDef {
   damageType: 'physical' | 'arts' | 'true';
   canAttackHighGround: boolean;
   lifePointCost: number;
+  /** Optional exclusive BGM track key played when this enemy appears in a stage */
+  exclusiveBgm?: string;
   /** Block slots consumed while blocked (default 1) */
   blockConsume?: number;
   /** Ground unit that cannot be blocked by operators */

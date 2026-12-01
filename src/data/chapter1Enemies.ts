@@ -135,6 +135,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-boss-ringpull',
     name: '「拉环」· 混乱爆破副官',
+    exclusiveBgm: 'bgm_boss_ringpull',
     description:
       '黑漆马口铁甲上涂满红橙抓痕涂鸦，边吹口哨边乱丢调味爆弹，身影滑溜得难以捉摸。',
     isFlying: false,
@@ -181,6 +182,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-boss-canele',
     name: '「白锡女爵 · 卡娜蕾」',
+    exclusiveBgm: 'bgm_boss_canele',
     description:
       '罐头军团前线总督察。纯白镀锡礼服裙甲与真空密封护盾，让她看起来像一座缓缓逼近的冷库。',
     isFlying: false,
