@@ -520,6 +520,8 @@ export interface EnemyDef {
   damageType: 'physical' | 'arts' | 'true';
   canAttackHighGround: boolean;
   lifePointCost: number;
+  /** Optional named battle track for stages that feature this enemy. */
+  exclusiveBgm?: string;
   /** Block slots consumed while blocked (default 1) */
   blockConsume?: number;
   /** Ground unit that cannot be blocked by operators */
@@ -716,6 +718,8 @@ export interface StageDef {
   stageKind?: StageKind;
   recommendedLevel?: string;
   isBossStage?: boolean;
+  /** Optional named battle track that takes priority over enemy themes. */
+  bgmTrack?: string;
   /** Marks a pure AVG theater node without tactical combat encounters. */
   isStoryOnly?: boolean;
   /** Explicit AVG theater script ID used for pure story-only stage nodes. */
@@ -867,6 +871,10 @@ export interface TheaterLineDef {
   expression?: TheaterSpeakerExpression;
   portraitId?: string;
   portraitUrl?: string;
+  /** Optional full-frame event CG backdrop key shown on this line (hides character bust sprites). */
+  cgBackdropId?: string;
+  /** Optional named BGM track key cued from this line onward (`null` clears back to ambient). */
+  bgmTrack?: string | null;
   text: string;
   shake?: boolean;
   highlightTag?: string;
@@ -882,6 +890,8 @@ export interface TheaterScriptDef {
   timing?: 'before' | 'after' | 'interlude';
   summary: string;
   backdrop?: string;
+  /** Optional named BGM track key played while this theater script is active */
+  bgmTrack?: string;
   lines: TheaterLineDef[];
 }
 

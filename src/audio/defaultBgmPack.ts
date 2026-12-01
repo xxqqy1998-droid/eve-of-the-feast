@@ -1,5 +1,8 @@
-import bgmHomeUrl from '../assets/audio/bgm/bgm_home.mp3';
 import bgmBossUrl from '../assets/audio/bgm/bgm_boss.ogg';
+import bgmBossCaneleUrl from '../assets/audio/bgm/bgm_boss_canele.mp3';
+import bgmBossRingpullUrl from '../assets/audio/bgm/bgm_boss_ringpull.mp3';
+import bgmHomeUrl from '../assets/audio/bgm/bgm_home.mp3';
+import bgmTheaterTensionUrl from '../assets/audio/bgm/bgm_theater_tension.mp3';
 import type { SoundManager } from './SoundManager';
 
 export function registerDefaultBgmPack(manager: SoundManager): void {
@@ -7,4 +10,8 @@ export function registerDefaultBgmPack(manager: SoundManager): void {
   manager.registerBgmTrack('home', bgmHomeUrl);
   manager.registerBgmTrack('stages', bgmHomeUrl);
   manager.registerBgmTrack('boss', bgmBossUrl);
+  manager.registerBgmTrack('theater', bgmHomeUrl);
+  manager.registerNamedBgmTrack('bgm_boss_ringpull', bgmBossRingpullUrl);
+  manager.registerNamedBgmTrack('bgm_boss_canele', bgmBossCaneleUrl);
+  manager.registerNamedBgmTrack('bgm_theater_tension', bgmTheaterTensionUrl);
 }

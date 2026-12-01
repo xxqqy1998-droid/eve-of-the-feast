@@ -1,15 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHAPTER1_SCRIPTS } from '../../data/chapter1Scripts';
+import recordedVoices from '../../assets/audio/battlefield/voiceLines.json';
 import { getEnemyVoice, getTheaterLineVoice, playBattlefieldAudio } from '../battlefieldAudio';
 import { registerDefaultBgmPack } from '../defaultBgmPack';
 import { SoundManager } from '../SoundManager';
 
 describe('battlefield audio delivery', () => {
-  it('matches all ten current theater lines, in both languages, by ID and exact text', () => {
-    const lines = CHAPTER1_SCRIPTS.flatMap((script) => script.lines);
-    const recorded = lines.filter((line) => getTheaterLineVoice(line));
-    expect(recorded).toHaveLength(10);
-    for (const line of recorded) {
+  it('resolves the archived theater recordings only when the ID and recorded text both match', () => {
+    for (const [id, clips] of Object.entries(recordedVoices.story)) {
+      const line = { id, text: clips.zh[1] };
       const voice = getTheaterLineVoice(line);
       expect(voice?.audioUrls?.zh).toMatch(/\.ogg/);
       expect(voice?.audioUrls?.ja).toMatch(/\.ogg/);

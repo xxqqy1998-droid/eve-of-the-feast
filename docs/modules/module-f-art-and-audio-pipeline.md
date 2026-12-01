@@ -66,7 +66,7 @@
 
 1. **BGM 音乐轨道（Suno `Songs + Advanced`）**：
    - 生成时保持 `Lyrics` 为空以输出纯音乐，并在 `Styles` 加入 `instrumental, no vocals, loopable background music`。
-   - **实机资源**：`Pastry Shop Waltz.mp3` 在大厅、图鉴和选关共享播放。首领场景使用 40 秒循环《锡门前的对峙》（`bgm_boss.ogg`），常规战斗沿用程序配乐。[配乐注册](../../src/audio/defaultBgmPack.ts)
+   - **实机资源**：`Pastry Shop Waltz.mp3` 在大厅、图鉴和选关共享播放。战斗优先读取关卡 `bgmTrack`，接着按出场配置顺序选首领或其他敌人的 `exclusiveBgm`。缺少配置或音轨未注册时，首领场景使用 40 秒循环《锡门前的对峙》（`bgm_boss.ogg`），常规战斗沿用程序配乐。1-5、1-10 分别使用拉环和卡娜蕾的战曲，剧情高潮曲按台词触发。[配乐注册](../../src/audio/defaultBgmPack.ts)
    - **音频引擎机制**：[SoundManager.ts](../../src/audio/SoundManager.ts) 内置首次用户手势自动恢复播放解锁、BGM/VO 独立静音与音量记忆、以及播放语音时对 BGM 自动温柔压低闪避（`* 0.55`）。
 2. **SFX 音效轨道（Kenney CC0 11 条基础包）**：
    - 存放于 `src/assets/audio/sfx/`（附 [LICENSE-KENNEY-CC0.txt](../../src/assets/audio/sfx/LICENSE-KENNEY-CC0.txt)），由 [defaultSfxPack.ts](../../src/audio/defaultSfxPack.ts) 预加载解码至 Web Audio 内存池，保留程序化合成作为无文件兜底。
@@ -101,5 +101,5 @@
 ## 6. 战场道具与敌方声音接入
 
 - 装置以解算结果驱动 `device.json` 的动作。留声机按充能、接管和实弹发射切换动作，唱片在盘面旋转，弹道从号角口出发。糖果炸弹在触发帧隐藏主体并播爆破。补给台在实际回复时播周期动作，手动补给优先显示。预设箱和玩家箱分别加载，玩家箱放置和拆除各有动作。
-- 20 个中日剧场音频文件按台词 ID 和与现行中文台词的文字匹配选择。修改台词后同一 ID 的旧录音会暂停适用，直到交付匹配的重录。翻页、跳过与关闭都停止上一句。战斗中根据出场、出手、护盾、闪避与退场播短句。
+- 中日剧场录音按台词 ID 和现行中文台词匹配。第一章重写后，已保留的 20 个旧版剧场音频文件暂不触发，新台词以字幕展示，等待重录。翻页、跳过与关闭都停止上一句。战斗中根据出场、出手、护盾、闪避与退场继续播短句。
 - 音频交付的 WAV 原件留在交接包。游戏使用转码的 Ogg。随事件使用 55 条音效，另四条口哨、短笑或衣物拟音留作剧情演出备选。

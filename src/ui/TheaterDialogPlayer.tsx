@@ -4,6 +4,7 @@ import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { acquireTheaterBackdrop } from '../assets/uiAssets';
 import { getTheaterLineVoice } from '../audio/battlefieldAudio';
 import { soundManager } from '../audio/SoundManager';
+import { resolveEffectiveLineBgmTrack } from '../audio/stageBgm';
 import { ENEMY_MAP } from '../data/enemies';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type {
@@ -67,9 +68,29 @@ function findLatestLineForSide(
   return null;
 }
 
+function useLoadedTheaterImage(imageId?: string): string | undefined {
+  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null);
+
+  useEffect(() => {
+    if (!imageId) return;
+
+    const scope = assetLifecycleManager.createScope('theater-backdrop:' + imageId);
+    void acquireTheaterBackdrop(scope, imageId)
+      .then((url) => {
+        if (url && !scope.isDisposed()) setLoaded({ id: imageId, url });
+      })
+      .catch(() => {
+        // The basic stage background remains visible if art is missing.
+      });
+    return () => scope.dispose();
+  }, [imageId]);
+
+  return loaded && loaded.id === imageId ? loaded.url : undefined;
+}
+
 export function TheaterDialogPlayer({ isOpen, ...rest }: TheaterDialogPlayerProps) {
   if (!isOpen) return null;
-  return <TheaterDialogPlayerContent {...rest} />;
+  return <TheaterDialogPlayerContent key={rest.script.id} {...rest} />;
 }
 
 function TheaterDialogPlayerContent({
@@ -86,10 +107,12 @@ function TheaterDialogPlayerContent({
   const [showSummary, setShowSummary] = useState(false);
 
   const line = lines[lineIndex] ?? FALLBACK_LINE;
+  const eventCgUrl = useLoadedTheaterImage(showSummary ? undefined : line.cgBackdropId);
+  const effectiveBgmTrack = showSummary ? null : resolveEffectiveLineBgmTrack(script, lines, lineIndex);
   const currentSide = resolveSide(line, lineIndex);
-  const leftLine = findLatestLineForSide(lines, lineIndex, 'left');
-  const rightLine = findLatestLineForSide(lines, lineIndex, 'right');
-  const centerLine = currentSide === 'center' ? line : null;
+  const leftLine = eventCgUrl ? null : findLatestLineForSide(lines, lineIndex, 'left');
+  const rightLine = eventCgUrl ? null : findLatestLineForSide(lines, lineIndex, 'right');
+  const centerLine = !eventCgUrl && currentSide === 'center' ? line : null;
   const isRevealed = revealedCount >= line.text.length;
   const isLastLine = lineIndex >= lines.length - 1;
 
@@ -142,6 +165,20 @@ function TheaterDialogPlayerContent({
   }, [handleFinish, onContinueNext]);
 
   useEffect(() => {
+    if (effectiveBgmTrack) {
+      soundManager.setBgmOverride('theater', effectiveBgmTrack);
+    } else {
+      soundManager.clearBgmOverride();
+    }
+  }, [effectiveBgmTrack]);
+
+  useEffect(() => {
+    return () => {
+      soundManager.clearBgmOverride();
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -184,7 +221,13 @@ function TheaterDialogPlayerContent({
         `}</style>
 
         {/* Top Theater Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-5 py-3 sm:px-7 sm:py-3.5">
+        <div
+          className={`relative z-30 flex items-center justify-between gap-3 border-b px-5 py-3 sm:px-7 sm:py-3.5 ${
+            eventCgUrl
+              ? 'border-white/25 bg-[#FFF7EA]/82 backdrop-blur-md'
+              : 'border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA]'
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25] shadow-xs">
               <Sparkles className="h-5 w-5" />
@@ -229,11 +272,15 @@ function TheaterDialogPlayerContent({
           </div>
         </div>
 
-        {/* Enlarged Half-Body Character Bust Stage */}
-        <div className="relative min-h-[21rem] flex-1 overflow-hidden sm:min-h-[26rem]">
-          <TheaterBackdrop backdropId={script.backdrop} />
-          <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_130px_rgba(74,55,40,0.20)]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9]/80 to-transparent" />
+        {/* Enlarged Half-Body Character Bust Stage (hidden while a full-frame event CG is active) */}
+        <div className={`relative z-10 flex-1 overflow-hidden ${eventCgUrl ? 'min-h-0' : 'min-h-[21rem] sm:min-h-[26rem]'}`}>
+          {eventCgUrl ? <TheaterEventCg url={eventCgUrl} /> : (
+            <>
+              <TheaterBackdrop backdropId={script.backdrop} />
+              <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_130px_rgba(74,55,40,0.20)]" />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#FFFDF9]/80 to-transparent" />
+            </>
+          )}
 
           {leftLine && (
             <div
@@ -260,11 +307,19 @@ function TheaterDialogPlayerContent({
           )}
 
           {/* Soft Ground Mist Gradient Connecting Upper-Body Portraits to Dialogue Box */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-25 h-16 bg-gradient-to-t from-[#FFF8EE] via-[#FFF8EE]/65 to-transparent" />
+          {!eventCgUrl && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-25 h-16 bg-gradient-to-t from-[#FFF8EE] via-[#FFF8EE]/65 to-transparent" />
+          )}
         </div>
 
         {/* Larger Cinema Dialogue Console */}
-        <div className="relative z-30 border-t border-[#EEDCC5] bg-gradient-to-b from-[#FFFDF9]/98 via-[#FFF8EE] to-[#FDF1E0] px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-3.5">
+        <div
+          className={`relative z-30 border-t px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-3.5 ${
+            eventCgUrl
+              ? 'shrink-0 border-white/30 bg-[#FFFDF9]/85 backdrop-blur-md'
+              : 'border-[#EEDCC5] bg-gradient-to-b from-[#FFFDF9]/98 via-[#FFF8EE] to-[#FDF1E0]'
+          }`}
+        >
           <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-[#F1E1CE]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] via-[#E59856] to-[#FB923C] transition-all duration-300"
@@ -377,23 +432,7 @@ function TheaterDialogPlayerContent({
 }
 
 function TheaterBackdrop({ backdropId }: { backdropId?: string }) {
-  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null);
-
-  useEffect(() => {
-    if (!backdropId) return;
-
-    const scope = assetLifecycleManager.createScope('theater-backdrop:' + backdropId);
-    void acquireTheaterBackdrop(scope, backdropId)
-      .then((url) => {
-        if (url && !scope.isDisposed()) setLoaded({ id: backdropId, url });
-      })
-      .catch(() => {
-        // The basic stage background remains visible if art is missing.
-      });
-    return () => scope.dispose();
-  }, [backdropId]);
-
-  const url = loaded?.id === backdropId ? loaded?.url : undefined;
+  const url = useLoadedTheaterImage(backdropId);
 
   return (
     <div
@@ -404,6 +443,31 @@ function TheaterBackdrop({ backdropId }: { backdropId?: string }) {
       }}
     >
       {url && <img src={url} alt="" className="h-full w-full object-cover" draggable={false} />}
+    </div>
+  );
+}
+
+/**
+ * Fits the full event CG between the header and the dialogue console.
+ */
+function TheaterEventCg({ url }: { url: string }) {
+  return (
+    <div
+      data-testid="theater-event-cg"
+      className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#1E140E]"
+    >
+      <img
+        src={url}
+        alt=""
+        className="absolute inset-0 h-full w-full scale-105 object-cover opacity-45 blur-xl select-none"
+        draggable={false}
+      />
+      <img
+        src={url}
+        alt=""
+        className="relative h-full w-full object-contain select-none"
+        draggable={false}
+      />
     </div>
   );
 }

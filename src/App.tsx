@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { registerDefaultBgmPack } from './audio/defaultBgmPack';
 import { registerDefaultSfxPack } from './audio/defaultSfxPack';
+import { resolveStageBgm } from './audio/stageBgm';
 import { soundManager } from './audio/SoundManager';
 import type { BattleSquadMember } from './core/types';
+import { ENEMY_MAP } from './data/enemies';
 
 registerDefaultSfxPack(soundManager);
 registerDefaultBgmPack(soundManager);
@@ -168,23 +170,25 @@ export function App() {
     };
   }, []);
 
+  const isStoryOverlayActive = Boolean(
+    pendingPreBattle || activePostScriptId || activeStoryNode,
+  );
+
   useEffect(() => {
     if (screen === 'home') {
       soundManager.setBgmScene('home');
     } else if (screen === 'battle') {
-      const hasBoss =
-        Boolean(activeStage.isBossStage) ||
-        activeStage.spawns.some((s) => s.enemyId.includes('boss')) ||
-        Boolean(
-          activeStage.annihilationRule?.waveTemplates.some((tpl) =>
-            tpl.bossEnemyId?.includes('boss'),
-          ),
-        );
-      soundManager.setBgmScene(hasBoss ? 'boss' : 'battle');
+      if (isStoryOverlayActive) {
+        // Post-battle AVG or next-stage pre-battle AVG after victory must leave combat/boss BGM
+        soundManager.setBgmScene('stages');
+      } else {
+        const { scene, trackKey } = resolveStageBgm(activeStage, ENEMY_MAP);
+        soundManager.setBgmScene(scene, trackKey);
+      }
     } else {
       soundManager.setBgmScene('stages');
     }
-  }, [screen, activeStage]);
+  }, [screen, activeStage, isStoryOverlayActive]);
 
   const handleToggleMute = useCallback(() => {
     setSaveData((prev) => {

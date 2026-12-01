@@ -110,8 +110,14 @@ export class SoundManager {
   };
 
   private lastHitTime = 0;
+  private baseBgmScene: BgmScene = 'silent';
+  private baseBgmTrackKey: string | null = null;
+  private overrideBgmScene: Exclude<BgmScene, 'silent'> | null = null;
+  private overrideBgmTrackKey: string | null = null;
   private currentBgmScene: BgmScene = 'silent';
+  private currentBgmTrackKey: string | null = null;
   private bgmUrlOverrides = new Map<BgmScene, string>();
+  private bgmNamedOverrides = new Map<string, string>();
   private sfxUrlOverrides = new Map<SfxKey, string>();
   private sfxBufferCache = new Map<string, AudioBuffer>();
   private sfxBufferLoading = new Map<string, Promise<AudioBuffer | null>>();
@@ -179,21 +185,43 @@ export class SoundManager {
     muted: boolean;
     bgmMuted: boolean;
     currentBgmScene: BgmScene;
+    currentBgmTrackKey: string | null;
     volumes: AudioTrackVolumes;
   } {
     return {
       muted: this.muted,
       bgmMuted: this.bgmMuted,
       currentBgmScene: this.currentBgmScene,
+      currentBgmTrackKey: this.currentBgmTrackKey,
       volumes: { ...this.volumes },
     };
   }
 
   public registerBgmTrack(scene: Exclude<BgmScene, 'silent'>, url: string): void {
     this.bgmUrlOverrides.set(scene, url);
-    if (this.currentBgmScene === scene && !this.muted && !this.bgmMuted) {
+    if (this.currentBgmScene === scene && this.activeBgmUrl !== this.resolveBgmUrl(scene, this.currentBgmTrackKey)) {
       this.startBgmForScene(scene);
     }
+  }
+
+  /** Registers a named BGM track (e.g. enemy-exclusive boss theme) */
+  public registerNamedBgmTrack(trackKey: string, url: string): void {
+    this.bgmNamedOverrides.set(trackKey, url);
+    if (
+      this.currentBgmTrackKey === trackKey &&
+      this.currentBgmScene !== 'silent' &&
+      this.activeBgmUrl !== url
+    ) {
+      this.startBgmForScene(this.currentBgmScene);
+    }
+  }
+
+  public resolveBgmUrl(scene: Exclude<BgmScene, 'silent'>, trackKey?: string | null): string | undefined {
+    if (trackKey) {
+      const namedUrl = this.bgmNamedOverrides.get(trackKey);
+      if (namedUrl) return namedUrl;
+    }
+    return this.bgmUrlOverrides.get(scene);
   }
 
   public registerSfxOverride(key: SfxKey, url: string): void {
@@ -208,9 +236,40 @@ export class SoundManager {
     await Promise.all(urls.map((url) => this.decodeSfxUrl(url)));
   }
 
-  public setBgmScene(scene: BgmScene): void {
-    if (this.currentBgmScene === scene) return;
-    const nextUrl = this.bgmUrlOverrides.get(scene);
+  public setBgmScene(scene: BgmScene, trackKey?: string | null): void {
+    this.baseBgmScene = scene;
+    this.baseBgmTrackKey = scene === 'silent' ? null : (trackKey ?? null);
+    this.applyEffectiveBgm();
+  }
+
+  /**
+   * Temporarily overrides the active BGM (e.g. a theater script or line climax cue)
+   * without clobbering the underlying screen scene tracked by `setBgmScene`.
+   */
+  public setBgmOverride(scene: Exclude<BgmScene, 'silent'>, trackKey?: string | null): void {
+    this.overrideBgmScene = scene;
+    this.overrideBgmTrackKey = trackKey ?? null;
+    this.applyEffectiveBgm();
+  }
+
+  /** Clears any temporary BGM override and restores the underlying base scene BGM. */
+  public clearBgmOverride(): void {
+    if (this.overrideBgmScene === null) return;
+    this.overrideBgmScene = null;
+    this.overrideBgmTrackKey = null;
+    this.applyEffectiveBgm();
+  }
+
+  private applyEffectiveBgm(): void {
+    const scene = this.overrideBgmScene ?? this.baseBgmScene;
+    const normalizedTrackKey =
+      scene === 'silent'
+        ? null
+        : (this.overrideBgmScene ? this.overrideBgmTrackKey : this.baseBgmTrackKey);
+    if (this.currentBgmScene === scene && this.currentBgmTrackKey === normalizedTrackKey) {
+      return;
+    }
+    const nextUrl = scene === 'silent' ? undefined : this.resolveBgmUrl(scene, normalizedTrackKey);
     // Keep playing seamlessly if adjacent menus share the exact same BGM file
     if (
       scene !== 'silent' &&
@@ -221,10 +280,12 @@ export class SoundManager {
       this.activeBgmUrl === nextUrl
     ) {
       this.currentBgmScene = scene;
+      this.currentBgmTrackKey = normalizedTrackKey;
       return;
     }
 
     this.currentBgmScene = scene;
+    this.currentBgmTrackKey = normalizedTrackKey;
     this.bgmStepIndex = 0;
     this.stopBgmPlayback();
 
@@ -438,7 +499,7 @@ export class SoundManager {
     }
     this.stopBgmPlayback();
 
-    const customUrl = this.bgmUrlOverrides.get(scene);
+    const customUrl = this.resolveBgmUrl(scene, this.currentBgmTrackKey);
     if (customUrl && typeof Audio !== 'undefined') {
       try {
         const audio = new Audio(customUrl);

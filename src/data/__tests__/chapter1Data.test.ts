@@ -423,16 +423,14 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
   });
 
   it('links every stage theater script anchor and preserves diegetic dialogue rules', () => {
-    const referencedScripts = CHAPTER1_STAGES.flatMap((stage) =>
-      [stage.beforeScriptId, stage.afterScriptId].filter((id): id is string => Boolean(id)),
-    );
-    expect(referencedScripts.length).toBeGreaterThanOrEqual(8);
-    for (const scriptId of referencedScripts) {
-      const script = THEATER_SCRIPT_MAP[scriptId];
-      expect(script).toBeDefined();
-      expect(script.lines.length).toBeGreaterThanOrEqual(2);
-      for (const line of script.lines) {
-        expect(line.text).not.toMatch(FORBIDDEN_DIALOGUE);
+    for (const stage of CHAPTER1_STAGES) {
+      for (const [timing, scriptId] of [['before', stage.beforeScriptId], ['after', stage.afterScriptId]] as const) {
+        const script = scriptId ? THEATER_SCRIPT_MAP[scriptId] : undefined;
+        expect(script).toMatchObject({ stageId: stage.id, timing });
+        expect(script!.lines.length).toBeGreaterThanOrEqual(2);
+        for (const line of script!.lines) {
+          expect(line.text).not.toMatch(FORBIDDEN_DIALOGUE);
+        }
       }
     }
   });
