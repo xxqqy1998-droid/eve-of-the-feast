@@ -184,7 +184,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-butter-guard',
         name: '黄油旋风护盾',
-        description: '立即获得 {{costGain}} 点部署费用，以力度 {{activationForce}} 推开普攻范围内的地面敌人，并获得一个持续最多 {{buffDuration}} 秒的 {{shield}} 点护盾。',
+        description: '立即获得 {{costGain}} 点部署费用，以{{activationForce}}推开普攻范围内的地面敌人，并获得一个持续最多 {{buffDuration}} 秒的 {{shield}} 点护盾。',
         accentColor: '#FB923C',
         iconUrl: croissantSkill2Url,
         spType: 'attack',
@@ -1059,7 +1059,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-mint-vortex',
         name: '薄荷飓风牵引',
-        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害，并以力度 {{activationForce}} 将其拉向自己。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
+        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害，并以{{activationForce}}将其拉向自己。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
         accentColor: '#06B6D4',
         iconUrl: mintSkill2Url,
         spType: 'auto',

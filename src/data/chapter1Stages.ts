@@ -267,7 +267,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 5,
     initialCost: 14,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 5,
     deploymentLimit: 8,
     tiles: decodeTiles([
@@ -327,7 +326,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 7,
     initialCost: 14,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 5,
     deploymentLimit: 8,
     tiles: decodeTiles([
@@ -406,7 +404,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 6,
     initialCost: 15,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 5,
     deploymentLimit: 7,
     tiles: decodeTiles([
@@ -482,7 +479,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 7,
     initialCost: 16,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 5,
     deploymentLimit: 7,
     tiles: decodeTiles([
@@ -551,7 +547,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 8,
     initialCost: 18,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 6,
     deploymentLimit: 7,
     useDynamicPathfinding: true,
@@ -632,7 +627,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 5,
     initialCost: 16,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 5,
     deploymentLimit: 7,
     tiles: decodeTiles([
@@ -709,7 +703,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 7,
     initialCost: 18,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 6,
     deploymentLimit: 8,
     tiles: decodeTiles([
@@ -793,7 +786,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 9,
     initialCost: 22,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 6,
     deploymentLimit: 7,
     useDynamicPathfinding: true,
@@ -889,7 +881,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 8,
     initialCost: 22,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 6,
     deploymentLimit: 7,
     tiles: decodeTiles([
@@ -974,7 +965,6 @@ export const CHAPTER1_STAGES: StageDef[] = [
     rows: 10,
     initialCost: 26,
     maxCost: 99,
-    costRegenPerSec: 1,
     initialLife: 8,
     deploymentLimit: 8,
     tiles: decodeTiles([
@@ -1078,7 +1068,6 @@ export const CHAPTER1_TRIAL_STAGES: StageDef[] = [
     rows: 6,
     initialCost: 30,
     maxCost: 99,
-    costRegenPerSec: 1.4,
     initialLife: 5,
     deploymentLimit: 10,
     tiles: buildTiles('pit'),
@@ -1119,7 +1108,6 @@ export const CHAPTER1_TRIAL_STAGES: StageDef[] = [
     rows: 6,
     initialCost: 32,
     maxCost: 99,
-    costRegenPerSec: 1.45,
     initialLife: 5,
     deploymentLimit: 10,
     tiles: buildTiles('pit'),

@@ -14,7 +14,6 @@ export const SANDBOX_STAGE: StageDef = {
   rows: 6,
   initialCost: 14,
   maxCost: 99,
-  costRegenPerSec: 1.0,
   initialLife: 5,
   // 10 cols x 6 rows
   // Row 0: wall/high ground border
@@ -136,7 +135,6 @@ export const DUAL_LANE_STAGE: StageDef = {
   rows: 6,
   initialCost: 16,
   maxCost: 99,
-  costRegenPerSec: 1.1,
   initialLife: 5,
   tiles: [
     ['wall', 'wall', 'high', 'high', 'wall', 'high', 'high', 'wall', 'wall', 'wall'],
@@ -246,7 +244,6 @@ export const FORTRESS_STAGE: StageDef = {
   rows: 6,
   initialCost: 20,
   maxCost: 99,
-  costRegenPerSec: 1.2,
   initialLife: 5,
   tiles: [
     ['wall', 'high', 'high', 'high', 'wall', 'high', 'high', 'high', 'wall', 'wall'],
@@ -357,7 +354,6 @@ export const SHADOW_MAZE_STAGE: StageDef = {
   rows: 6,
   initialCost: 24,
   maxCost: 99,
-  costRegenPerSec: 1.4,
   initialLife: 5,
   tiles: [
     ['wall', 'high', 'high', 'high', 'high', 'high', 'high', 'high', 'wall', 'wall'],
@@ -472,7 +468,6 @@ export const SHIELD_TRIAL_STAGE: StageDef = {
   rows: 6,
   initialCost: 28,
   maxCost: 99,
-  costRegenPerSec: 1.75,
   initialLife: 5,
   deploymentLimit: 8,
   // prettier-ignore
@@ -567,7 +562,6 @@ export const ABYSS_PUSH_STAGE: StageDef = {
   rows: 6,
   initialCost: 26,
   maxCost: 99,
-  costRegenPerSec: 1.65,
   initialLife: 5,
   deploymentLimit: 8,
   // prettier-ignore
@@ -667,7 +661,6 @@ export const CRATE_MAZE_STAGE: StageDef = {
   rows: 6,
   initialCost: 30,
   maxCost: 99,
-  costRegenPerSec: 1.85,
   initialLife: 5,
   deploymentLimit: 4,
   useDynamicPathfinding: true,
@@ -774,7 +767,6 @@ export const WORKSHOP_FINALE_STAGE: StageDef = {
   rows: 6,
   initialCost: 30,
   maxCost: 99,
-  costRegenPerSec: 1.9,
   initialLife: 5,
   deploymentLimit: 7,
   useDynamicPathfinding: true,

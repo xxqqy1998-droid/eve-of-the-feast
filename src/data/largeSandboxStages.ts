@@ -31,7 +31,6 @@ export const CARAMEL_JUNCTION_STAGE: StageDef = {
   rows: 8,
   initialCost: 58,
   maxCost: 99,
-  costRegenPerSec: 2.0,
   initialLife: 5,
   deploymentLimit: 6,
   useDynamicPathfinding: true,
@@ -81,7 +80,6 @@ export const TRIPLE_LANE_STAGE: StageDef = {
   rows: 10,
   initialCost: 76,
   maxCost: 99,
-  costRegenPerSec: 2.1,
   initialLife: 6,
   deploymentLimit: 7,
   tiles: decodeTiles([

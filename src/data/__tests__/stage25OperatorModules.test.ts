@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BattleEngine } from '../../core/BattleEngine';
 import { CHAPTER1_STAGE_MAP } from '../chapter1Stages';
+import { formatSkillDescription } from '../skillDescription';
 import { OPERATOR_MAP, OPERATORS } from '../operators';
 import {
   OPERATOR_MODULES,
@@ -388,6 +389,15 @@ describe('Stage 25 · 模组文案', () => {
     expect(text).toContain('+120');
     expect(text).toContain('1 秒');
     expect(formatModuleSkillTweak({ skillId: 'x' })).toBe('无参数改写');
+  });
+
+  it('shows the effective named force after equipping a displacement module', () => {
+    const sera = op('op-sera');
+    const skill = sera.skills[2];
+    const module = MODULE_MAP['mod-sera-ballast-hammer'];
+    expect(formatSkillDescription(skill)).toContain('以大力推开');
+    expect(formatSkillDescription(applyModuleToSkill(skill, module, 3))).toContain('以超大力推开');
+    expect(describeModuleStage(module.stages[2], sera.skills).effectLines.join(' ')).toContain('推拉力度调整为超大力');
   });
 
   it('describeModuleStage 同时给出数值行与机制行', () => {

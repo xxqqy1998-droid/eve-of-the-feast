@@ -13,6 +13,7 @@ import {
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from '../data/chapter1Stages';
+import { normalizeEnemyWeight } from '../data/displacementRules';
 import { ENEMY_MAP } from '../data/enemies';
 import { ROLE_SHORT_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
@@ -20,6 +21,7 @@ import { resolveOperatorDef } from '../data/modRuntime';
 import { OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
 import { applyChallengeModifier } from '../data/stageEditor';
+import { getStageCostRegen } from '../data/stageRules';
 import {
   ENDLESS_STAGES,
   SANDBOX_STAGES,
@@ -700,7 +702,7 @@ export function StageSelectView({
                       红门出怪 · 蓝门守备 {effectiveStage.initialLife}
                     </span>
                     <span className="tabular-nums rounded-lg bg-[#FEFCE8] px-2.5 py-1 text-[#B45309]">
-                      初始费用 {effectiveStage.initialCost} (+{effectiveStage.costRegenPerSec.toFixed(1)}/s)
+                      初始费用 {effectiveStage.initialCost} (+{getStageCostRegen(effectiveStage)}/s)
                     </span>
                     <span className="tabular-nums rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[#0369A1]">
                       部署上限 {effectiveStage.deploymentLimit ?? 8}
@@ -788,9 +790,12 @@ export function StageSelectView({
                   >
                     <ChibiAvatar visual={enemy.visual} size={42} />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-xs font-black text-[#4A3728]">
                           {enemy.name}
+                        </span>
+                        <span className="shrink-0 rounded bg-[#EFE3D5] px-1 text-[9px] font-bold text-[#785A43]">
+                          重量 {normalizeEnemyWeight(enemy.weight)} 级
                         </span>
                         {enemy.isFlying && (
                           <span className="shrink-0 rounded bg-[#E0F2FE] px-1 text-[9px] font-bold text-[#0369A1]">
@@ -830,11 +835,6 @@ export function StageSelectView({
                         {((enemy.physicalDodge ?? 0) > 0 || (enemy.artsDodge ?? 0) > 0) && (
                           <span className="shrink-0 rounded bg-[#E0E7FF] px-1 text-[9px] font-bold text-[#3730A3]">
                             闪避
-                          </span>
-                        )}
-                        {enemy.weight !== undefined && (
-                          <span className="shrink-0 rounded bg-[#FEF3C7] px-1 text-[9px] font-bold text-[#78350F]">
-                            重{enemy.weight}
                           </span>
                         )}
                       </div>

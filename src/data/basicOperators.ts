@@ -168,7 +168,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     growth: { hpPerLevel: 6, atkPerLevel: 1.3, defPerLevel: 0.85 },
     attackDetails: { attackWindup: 0.24 },
     skill: {
-      name: '基础推击', description: '立即以力度 {{activationForce}} 推开攻击范围内的地面敌人，距离取决于敌人重量。',
+      name: '基础推击', description: '立即以{{activationForce}}推开攻击范围内的地面敌人，距离取决于敌人重量。',
       initSp: 10, maxSp: 20, duration: 0, effects: { activationDisplacement: { kind: 'push', force: 1 } },
     },
     talent: { description: '生命上限 +6%。', effects: { maxHpPct: 0.06 } },

@@ -17,7 +17,9 @@ import type {
   ProjectileEntity,
 } from '../core/types';
 import { resolveOperatorDef } from '../data/modRuntime';
-import type { DamageType, Direction, EnemyRoute, GridPos, StageDef } from '../data/types';
+import { getDisplacementForceLabel } from '../data/displacementRules';
+import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
+import type { RoutePreviewFrame } from './BattleRoutePreview';
 import { BattleStatusEffectView } from './BattleStatusEffects';
 import { BattleStatusHud } from './BattleStatusHud';
 import { EnemyEffectView, EnemyRigView } from './EnemyRigView';
@@ -426,6 +428,7 @@ export class DessertBoardRenderer {
       selectedDeviceId?: string | null;
       selectedTerrainTile?: GridPos | null;
       previewSkillId?: string;
+      routePreview?: RoutePreviewFrame | null;
     },
   ): void {
     if (!this.initialized || this.destroyed) return;
@@ -464,7 +467,7 @@ export class DessertBoardRenderer {
       }
     }
 
-    this.drawRoutes(snapshot.dynamicRoutes);
+    this.drawRoutePreview(options?.routePreview);
     this.drawHighlights(
       snapshot,
       selectedOperatorId,
@@ -525,29 +528,26 @@ export class DessertBoardRenderer {
     }
   }
 
-  private drawRoutes(routes: EnemyRoute[] = this.stageDef.routes): void {
+  private drawRoutePreview(frame?: RoutePreviewFrame | null): void {
     const g = this.routeGraphics;
+    if (!frame && !g.visible) return;
     g.clear();
+    g.visible = Boolean(frame);
+    if (!frame) return;
 
-    for (const route of routes) {
-      const color = route.isAirRoute ? 0x38bdf8 : 0xfb7185;
-      const alpha = route.isAirRoute ? 0.42 : 0.34;
-      const wps = route.waypoints;
-      for (let i = 0; i < wps.length - 1; i++) {
-        const a = this.tileToPixel(wps[i].x, wps[i].y);
-        const b = this.tileToPixel(wps[i + 1].x, wps[i + 1].y);
-        const dist = Math.hypot(b.x - a.x, b.y - a.y);
-        const step = 18;
-        const offset = (this.pulseTime * 28) % step;
-
-        for (let d = offset; d < dist; d += step) {
-          const t = d / dist;
-          const px = a.x + (b.x - a.x) * t;
-          const py = a.y + (b.y - a.y) * t - (route.isAirRoute ? 10 : 0);
-          g.circle(px, py, 2.8).fill({ color, alpha });
-        }
-      }
+    const color = frame.isAirRoute ? 0x0284c7 : 0xe11d48;
+    const lift = frame.isAirRoute ? 10 : 0;
+    const points = frame.points.map((point) => this.tileToPixel(point.x, point.y));
+    const start = points[0];
+    const tip = points[points.length - 1];
+    g.moveTo(start.x, start.y - lift);
+    for (const point of points.slice(1)) {
+      g.lineTo(point.x, point.y - lift);
     }
+    g.stroke({ color, width: 4, alpha: frame.alpha * 0.65, cap: 'round', join: 'round' });
+    g.circle(start.x, start.y - lift, 6).stroke({ color, width: 2, alpha: frame.alpha });
+    g.circle(tip.x, tip.y - lift, 7).fill({ color, alpha: frame.alpha });
+    g.circle(tip.x, tip.y - lift, 3).fill({ color: 0xfffbeb, alpha: frame.alpha });
   }
 
   private drawHighlights(
@@ -1909,8 +1909,8 @@ export class DessertBoardRenderer {
         this.popups.push({ text: txt, vx: 0, vy: -24, life: 0.75, maxLife: 0.75 });
       } else if (ev.type === 'displacement') {
         const pos = this.tileToPixel(ev.x, ev.y);
-        const label =
-          ev.distance <= 0.05 ? '重量免疫' : ev.kind === 'push' ? '强力击退!' : '漩涡牵引!';
+        const label = ev.distance <= 0.05 ? '重量免疫'
+          : `${getDisplacementForceLabel(ev.force)}${ev.kind === 'push' ? '击退' : '牵引'}`;
         const txt = new Text({
           text: label,
           style: {

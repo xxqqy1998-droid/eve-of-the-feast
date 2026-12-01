@@ -18,6 +18,7 @@ import {
   importStageJson,
   validateStageDef,
 } from '../data/stageEditor';
+import { DEFAULT_COST_REGEN_PER_SEC } from '../data/stageRules';
 import type {
   BattlefieldDeviceType,
   EnemyRoute,
@@ -171,8 +172,8 @@ export function StageWorkbenchView({
   const patchDraft = (updates: Partial<StageDef>) => setDraft((prev) => ({ ...prev, ...updates }));
   const patchNumber = (
     key: 'initialCost' | 'maxCost' | 'costRegenPerSec' | 'initialLife' | 'deploymentLimit' | 'initialCrateStock',
-    value: number,
-  ) => setDraft((prev) => ({ ...prev, [key]: value } as StageDef));
+    value: number | undefined,
+  ) => setDraft((prev) => ({ ...prev, [key]: value }));
 
   const selectMode = (mode: BrushMode) => {
     soundManager.playUiClick();
@@ -759,8 +760,11 @@ export function StageWorkbenchView({
                   {label}
                   <input
                     type="number"
-                    value={draft[key] ?? 0}
-                    onChange={(event) => patchNumber(key, Number(event.target.value))}
+                    value={draft[key] ?? (key === 'costRegenPerSec' ? '' : 0)}
+                    placeholder={key === 'costRegenPerSec' ? String(DEFAULT_COST_REGEN_PER_SEC) : undefined}
+                    step={key === 'costRegenPerSec' ? 'any' : 1}
+                    onChange={(event) => patchNumber(key, key === 'costRegenPerSec' && !event.target.value
+                      ? undefined : Number(event.target.value))}
                     className={fieldClass()}
                   />
                 </label>

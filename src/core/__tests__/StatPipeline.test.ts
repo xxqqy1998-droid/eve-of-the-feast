@@ -4,6 +4,14 @@ import { OPERATOR_MAP } from '../../data/operators';
 import { computeEnemyStats, computeOperatorStats, computeStatDetail, type StatModifier } from '../StatPipeline';
 
 describe('StatPipeline (3-stage formula & target scoping)', () => {
+  it('keeps the effective enemy weight within tiers 1 to 4, including older definitions', () => {
+    const enemy = ENEMY_MAP['enemy-toffee-golem'];
+    const lighter: StatModifier = { id: 'light', stat: 'weight', sourceKind: 'buff', sourceLabel: '失重', flat: -1, targetSide: 'enemy' };
+    expect(computeEnemyStats({ ...enemy, weight: 0 }, [lighter]).weight.final).toBe(1);
+    expect(computeEnemyStats({ ...enemy, weight: 7 }, [lighter]).weight.final).toBe(3);
+    expect(computeEnemyStats(enemy, [{ ...lighter, flat: 3 }]).weight.final).toBe(4);
+  });
+
   it('computes Final = (Base + Flat) * (1 + AdditivePct) * IndependentMultiplier', () => {
     const mods: StatModifier[] = [
       { id: 'm1', stat: 'atk', sourceKind: 'rental', sourceLabel: '信赖加成', flat: 50 },

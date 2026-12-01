@@ -92,7 +92,6 @@ export const ENDLESS_STAGES: StageDef[] = [
     rows: 6,
     initialCost: 28,
     maxCost: 99,
-    costRegenPerSec: 1.2,
     initialLife: 3,
     deploymentLimit: 10,
     tiles: STANDARD_TILES,
@@ -170,7 +169,6 @@ export const ENDLESS_STAGES: StageDef[] = [
     rows: 6,
     initialCost: 30,
     maxCost: 99,
-    costRegenPerSec: 1.4,
     initialLife: 4,
     deploymentLimit: 11,
     tiles: BEND_TILES,
@@ -255,7 +253,6 @@ export const ENDLESS_STAGES: StageDef[] = [
     rows: 6,
     initialCost: 36,
     maxCost: 99,
-    costRegenPerSec: 1.6,
     initialLife: 5,
     deploymentLimit: 12,
     terrainTraits: [

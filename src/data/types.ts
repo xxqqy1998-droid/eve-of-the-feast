@@ -99,7 +99,7 @@ export type DisplacementKind = 'push' | 'pull';
 
 export interface DisplacementSpec {
   kind: DisplacementKind;
-  /** Push/pull force strength compared against enemy effective weight */
+  /** Push/pull tier (1–5) compared against enemy effective weight. */
   force: number;
 }
 
@@ -540,6 +540,7 @@ export interface EnemyDef {
   immuneSlow?: boolean;
   immuneLevitate?: boolean;
   /** Optional physical weight (0..7) & taunt level (Module A) */
+  /** Enemy weight tier (1–4, defaults to 1). */
   weight?: number;
   tauntLevel?: number;
   /** Stealth enemies cannot be locked onto unless blocked or inside a reveal zone */
@@ -738,7 +739,8 @@ export interface StageDef {
   rows: number;
   initialCost: number;
   maxCost: number;
-  costRegenPerSec: number;
+  /** Optional special stage rate. Normal battles regenerate 1 DP per second. */
+  costRegenPerSec?: number;
   initialLife: number;
   /** Optional max simultaneous deployed units counting toward limit (defaults to 8) */
   deploymentLimit?: number;

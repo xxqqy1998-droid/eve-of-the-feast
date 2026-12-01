@@ -3,6 +3,7 @@ import { defaultContentRegistry } from '../data/contentRegistry';
 import { resolveTalentMechanic } from '../data/operatorModules';
 import { OPERATOR_MAP } from '../data/operators';
 import { getUnlockedSkillSlots } from '../data/progression';
+import { getStageCostRegen } from '../data/stageRules';
 import type {
   AnnihilationStageRule,
   BuffDef,
@@ -746,6 +747,39 @@ export class BattleEngine {
     this.initBattle();
   }
 
+  /** One preview per used route, in order of its first scheduled spawn. */
+  public getOpeningRoutes(): EnemyRoute[] {
+    const routeIds = new Set(this.scheduledSpawns.map((spawn) => spawn.routeId));
+    const rule = this.stage.annihilationRule;
+    if (rule?.mode === 'endless' && routeIds.size < this.dynamicRoutes.length) {
+      const upcoming: { routeId: string; wave: number; delay: number }[] = [];
+      const cycleLength = rule.waveTemplates.length;
+      for (const [index, template] of rule.waveTemplates.entries()) {
+        const firstWave = index + 2;
+        for (const entry of template.entries) {
+          if (entry.count > 0) upcoming.push({ routeId: entry.routeId, wave: firstWave, delay: entry.delaySec });
+        }
+        const { bossEveryNWaves, bossRouteId, bossEnemyId } = template;
+        if (!bossEveryNWaves || !bossRouteId || !bossEnemyId) continue;
+        const firstMultiple = Math.ceil(firstWave / bossEveryNWaves) * bossEveryNWaves;
+        // The pattern of eligible boss waves repeats after at most one cycle of multiples.
+        for (let offset = 0; offset < cycleLength; offset++) {
+          const wave = firstMultiple + offset * bossEveryNWaves;
+          if ((wave - firstWave) % cycleLength !== 0) continue;
+          upcoming.push({ routeId: bossRouteId, wave, delay: 4 });
+          break;
+        }
+      }
+      upcoming.sort((a, b) => a.wave - b.wave || a.delay - b.delay);
+      for (const spawn of upcoming) routeIds.add(spawn.routeId);
+    }
+    const routes = new Map(this.dynamicRoutes.map((route) => [route.id, route]));
+    return [...routeIds].flatMap((id) => {
+      const route = routes.get(id);
+      return route ? [route] : [];
+    });
+  }
+
   public setPaused(paused: boolean): void {
     this.isPaused = paused;
   }
@@ -1395,7 +1429,7 @@ export class BattleEngine {
     this.elapsedTime += dt;
 
     // 1. DP regeneration & redeploy timers
-    this.cost = Math.min(this.stage.maxCost, this.cost + this.stage.costRegenPerSec * dt);
+    this.cost = Math.min(this.stage.maxCost, this.cost + getStageCostRegen(this.stage) * dt);
     for (const card of this.cards) {
       if (!card.isDeployed && card.redeployRemaining > 0) {
         card.redeployRemaining = Math.max(0, card.redeployRemaining - dt);
@@ -2722,6 +2756,7 @@ export class BattleEngine {
     this.refreshEnemyStats(enemy);
     const weight = enemy.computedStats.weight.final;
     const impulse = computeDisplacementImpulse(spec.force, weight);
+    const force = impulse.delta + weight;
 
     if (impulse.distance <= 0) {
       this.pendingEvents.push({
@@ -2729,7 +2764,7 @@ export class BattleEngine {
         x: enemy.x,
         y: enemy.y,
         kind: spec.kind,
-        force: spec.force,
+        force,
         weight,
         distance: 0,
       });
@@ -2783,7 +2818,7 @@ export class BattleEngine {
       x: enemy.x,
       y: enemy.y,
       kind: spec.kind,
-      force: spec.force,
+      force,
       weight,
       distance: cappedDist,
     });

@@ -1,6 +1,7 @@
 import { computeRemainingRouteDistance } from '../core/gridUtils';
 import { computeCheckpointPath, gridKey, isGroundTilePassable, resolveRouteCheckpoints } from '../core/Pathfinding';
 import { MATERIAL_MAP } from './materials';
+import { getStageCostRegen } from './stageRules';
 import type { GridPos, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
 
 const TILE_TYPES = new Set<TileType>(['ground', 'high', 'wall', 'spawn', 'goal', 'pit', 'no_deploy_ground']);
@@ -27,7 +28,7 @@ export function createEmptyStageTemplate(
   return {
     id, code, name: '焦糖工坊通道', subtitle: '自定义测试关卡', description: '在甜品工坊绘制并检验的新防线，可随时编辑地形与波次。',
     stageKind: 'custom', cols, rows, tiles,
-    initialCost: 25, maxCost: 99, initialLife: 3, costRegenPerSec: 1, useDynamicPathfinding: true,
+    initialCost: 25, maxCost: 99, initialLife: 3, useDynamicPathfinding: true,
     routes: [{
       id: 'corridor', label: '焦糖主路', isAirRoute: false,
       waypoints: [{ x: 0, y: corridor }, { x: cols - 1, y: corridor }],
@@ -107,7 +108,9 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
     error('INVALID_MAX_COST', 'Maximum cost must be at least the initial cost.', 'maxCost');
   }
   if (!isPositiveNumber(stage.initialLife)) error('INVALID_INITIAL_LIFE', 'Initial life must be positive.', 'initialLife');
-  if (!isPositiveNumber(stage.costRegenPerSec)) error('INVALID_COST_REGEN', 'Cost regeneration must be positive.', 'costRegenPerSec');
+  if (stage.costRegenPerSec !== undefined && !isPositiveNumber(stage.costRegenPerSec)) {
+    error('INVALID_COST_REGEN', 'Cost regeneration must be positive.', 'costRegenPerSec');
+  }
   for (const key of ['deploymentLimit', 'initialCrateStock', 'crateCost'] as const) {
     if (stage[key] !== undefined && !isQuantity(stage[key])) {
       error('INVALID_BATTLE_SETTING', 'Battle setting must be a non-negative integer.', key);
@@ -373,7 +376,7 @@ export function applyChallengeModifier(stage: StageDef): StageDef {
     code: `${stage.code}-CM`,
     name: `${stage.name} (Challenge)`,
     description: [snapshot.description, rule.description, enemyNote].filter(Boolean).join('\n'),
-    costRegenPerSec: snapshot.costRegenPerSec * (rule.costRegenMultiplier ?? 1),
+    costRegenPerSec: getStageCostRegen(snapshot) * (rule.costRegenMultiplier ?? 1),
     deploymentLimit: rule.deploymentLimitOverride ?? snapshot.deploymentLimit,
     spawns: [...snapshot.spawns, ...(rule.extraSpawns ?? [])],
   };

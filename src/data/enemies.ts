@@ -90,6 +90,7 @@ export const ENEMIES: EnemyDef[] = [
     damageType: 'physical',
     canAttackHighGround: false,
     lifePointCost: 1,
+    weight: 3,
     visual: {
       primaryColor: '#FDBA74',
       secondaryColor: '#9A3412',
@@ -115,6 +116,7 @@ export const ENEMIES: EnemyDef[] = [
     damageType: 'arts',
     canAttackHighGround: true,
     lifePointCost: 3,
+    weight: 4,
     onHitBuff: {
       id: 'buff-boss-stun',
       label: '可可震慑',
@@ -273,7 +275,7 @@ export const ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-marshmallow-puff',
     name: '轻飘棉花糖兵',
-    description: '重量仅 0 的轻盈甜点，受推拉技能时会飞出极远距离，是“落坑地形杀”的绝佳目标。',
+    description: '重量 1 级的小甜点，小力就能明显推开，适合用落坑处理。',
     isFlying: false,
     maxHp: 1300,
     atk: 190,
@@ -285,7 +287,7 @@ export const ENEMIES: EnemyDef[] = [
     damageType: 'physical',
     canAttackHighGround: false,
     lifePointCost: 1,
-    weight: 0,
+    weight: 1,
     visual: {
       primaryColor: '#FDF2F8',
       secondaryColor: '#F472B6',
@@ -297,7 +299,7 @@ export const ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-toffee-golem',
     name: '太妃糖重岩卫',
-    description: '重量高达 3 的重装甜点，常规 2 级推力仅会令其微颤，需要搭配“失重（重量 -1）”才能顺畅推拉进坑洞！',
+    description: '重量 3 级的重装甜点。中力只会让它轻微挪动，施加失重后，中力也能明显推开它。',
     isFlying: false,
     maxHp: 3200,
     atk: 340,

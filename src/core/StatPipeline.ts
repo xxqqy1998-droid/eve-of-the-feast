@@ -1,3 +1,4 @@
+import { MAX_ENEMY_WEIGHT, MIN_ENEMY_WEIGHT, normalizeEnemyWeight } from '../data/displacementRules';
 import type { DeployTerrain, EnemyDef, OperatorDef, OperatorRole } from '../data/types';
 
 export type StatKey =
@@ -113,7 +114,7 @@ const STAT_RULES: Record<StatKey, StatRule> = {
   aspd: { min: 20, max: 600, roundMode: 'int', polarity: 'higher-better' },
   moveSpeed: { min: 0.05, roundMode: 'decimal2', polarity: 'higher-better' },
   blockCount: { min: 0, roundMode: 'int', polarity: 'higher-better' },
-  weight: { min: 0, roundMode: 'int', polarity: 'higher-better' },
+  weight: { min: MIN_ENEMY_WEIGHT, max: MAX_ENEMY_WEIGHT, roundMode: 'int', polarity: 'higher-better' },
   tauntLevel: { min: -10, max: 10, roundMode: 'int', polarity: 'higher-better' },
   cost: { min: 0, roundMode: 'int', polarity: 'lower-better' },
   redeployTime: { min: 1, roundMode: 'decimal1', polarity: 'lower-better' },
@@ -250,7 +251,7 @@ export function computeEnemyStats(
     aspd,
     attackInterval: def.attackInterval * (100 / Math.max(20, aspd.final)),
     moveSpeed: computeStatDetail('moveSpeed', def.moveSpeed, applicable),
-    weight: computeStatDetail('weight', def.weight ?? 1, applicable),
+    weight: computeStatDetail('weight', normalizeEnemyWeight(def.weight), applicable),
     tauntLevel: computeStatDetail('tauntLevel', def.tauntLevel ?? 0, applicable),
   };
 }

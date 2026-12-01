@@ -1,3 +1,4 @@
+import { normalizeDisplacementForce } from '../data/displacementRules';
 import type { DisplacementKind, Direction, TileType } from '../data/types';
 
 export interface DisplacementImpulse {
@@ -36,13 +37,13 @@ export interface DisplacementStepResult {
  * Translates force vs effective weight delta into distance & velocity (Module A §2).
  * delta <= -2: immune to displacement
  * delta === -1: brief micro-shove tremor (0.25 tiles)
- * delta >= 0: 1.0 + delta * 0.8 tiles (clamped to 4.0)
+ * delta >= 0: 1.0 + delta * 0.8 tiles, up to 4.2 at tier 5 vs weight 1.
  */
 export function computeDisplacementImpulse(
   force: number,
   effectiveWeight: number,
 ): DisplacementImpulse {
-  const delta = force - effectiveWeight;
+  const delta = normalizeDisplacementForce(force) - effectiveWeight;
   if (delta <= -2) {
     return { delta, distance: 0, speed: 0, duration: 0 };
   }
@@ -51,8 +52,8 @@ export function computeDisplacementImpulse(
     const speed = 2.5;
     return { delta, distance, speed, duration: distance / speed };
   }
-  const distance = Math.min(4.0, 1.0 + delta * 0.8);
-  const speed = Math.min(12.0, 5.5 + delta * 1.6);
+  const distance = 1.0 + delta * 0.8;
+  const speed = 5.5 + delta * 1.6;
   return {
     delta,
     distance,

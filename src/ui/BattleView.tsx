@@ -39,6 +39,7 @@ import { getMaterial } from '../data/materials';
 import { resolveOperatorDef } from '../data/modRuntime';
 import { calculateClearStars, resolveAnnihilationTierSummary } from '../data/saveStore';
 import type { Direction, GridPos, OperatorDef, StageDef, VoiceLanguage } from '../data/types';
+import { getRoutePreviewFrame, prepareRoutePreview } from '../render/BattleRoutePreview';
 import {
   BOARD_PAD_X,
   BOARD_PAD_Y,
@@ -231,6 +232,9 @@ export function BattleView({
   }, [logicalW, logicalH]);
 
   const [snapshot, setSnapshot] = useState<BattleSnapshot>(() => engine.getSnapshot());
+  const [initialRoutes] = useState(() => prepareRoutePreview(engine.getOpeningRoutes()));
+  const [showRoutePreview, setShowRoutePreview] = useState(initialRoutes.length > 0);
+  const routePreviewRef = useRef(initialRoutes.length > 0 ? { routes: initialRoutes, elapsed: 0 } : null);
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
   const [previewOperatorId, setPreviewOperatorId] = useState<string | null>(null);
   const skillPreviewRef = useRef<{ operatorId: string; skillId: string } | null>(null);
@@ -479,11 +483,11 @@ export function BattleView({
     rendererRef.current = renderer;
     let rafId = 0;
     let cancelled = false;
-    let lastTime = performance.now();
     let uiAcc = 0;
 
     void renderer.mount(container).then(() => {
       if (cancelled) return;
+      let lastTime = performance.now();
 
       const loop = (now: number) => {
         if (cancelled) return;
@@ -491,9 +495,20 @@ export function BattleView({
         lastTime = now;
 
         const engine = engineRef.current!;
-        engine.step(dt);
+        const preview = routePreviewRef.current;
+        const routeFrame = preview ? getRoutePreviewFrame(preview.routes, preview.elapsed) : null;
+        if (!routeFrame) {
+          if (preview) {
+            routePreviewRef.current = null;
+            setShowRoutePreview(false);
+          }
+          engine.step(dt);
+        }
         const events = engine.consumeEvents();
         const snap = engine.getSnapshot();
+        if (preview && routeFrame && !snap.isPaused && !showSettingsModalRef.current) {
+          preview.elapsed += Math.min(dt, 0.05);
+        }
 
         for (const ev of events) {
           if (ev.type === 'deploy') soundManager.playDeploy();
@@ -530,6 +545,7 @@ export function BattleView({
             selectedTerrainTile: selectedTerrainTileRef.current,
             previewSkillId: skillPreviewRef.current?.operatorId === selectedOpIdRef.current
               ? skillPreviewRef.current?.skillId : undefined,
+            routePreview: routeFrame,
           },
         );
 
@@ -909,7 +925,10 @@ export function BattleView({
     battleEndReportedRef.current = false;
     defeatSoundPlayedRef.current = false;
     setLeakFlash(false);
-    engineRef.current?.reset();
+    const engine = engineRef.current;
+    engine.reset();
+    routePreviewRef.current = initialRoutes.length > 0 ? { routes: initialRoutes, elapsed: 0 } : null;
+    setShowRoutePreview(initialRoutes.length > 0);
     setSelectedOpId(null);
     setPreviewOperatorId(null);
     setSelectedTerrainTile(null);
@@ -918,7 +937,7 @@ export function BattleView({
     setCrateArmed(false);
     setCrateHover(null);
     cancelDeploy();
-    setSnapshot(engineRef.current!.getSnapshot());
+    setSnapshot(engine.getSnapshot());
   };
 
   const handleRetreat = (instanceId: string) => {
@@ -1262,6 +1281,18 @@ export function BattleView({
         ref={boardMainRef}
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2"
       >
+        {showRoutePreview && (
+          <button
+            type="button"
+            onClick={() => {
+              routePreviewRef.current = null;
+              setShowRoutePreview(false);
+            }}
+            className="absolute top-3 left-1/2 z-40 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/95 px-3 py-1.5 text-xs font-black text-[#785A43] shadow-md hover:bg-[#FEF3C7]"
+          >
+            <SkipForward className="size-3.5" aria-hidden="true" /> 跳过路线预演
+          </button>
+        )}
         {leakFlash && (
           <div className="pointer-events-none absolute inset-0 z-10 border-8 border-[#F43F5E]/55 bg-[#F43F5E]/10 transition-opacity" />
         )}

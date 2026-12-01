@@ -7,12 +7,21 @@ import {
 import type { TileType } from '../../data/types';
 
 describe('DisplacementPhysics (Module A-5)', () => {
-  it('scales displacement distance & speed with force - weight delta', () => {
-    expect(computeDisplacementImpulse(0, 2).distance).toBe(0);
-    expect(computeDisplacementImpulse(1, 2).distance).toBe(0.25);
-    expect(computeDisplacementImpulse(1, 1).distance).toBeCloseTo(1.0, 5);
-    expect(computeDisplacementImpulse(2, 1).distance).toBeCloseTo(1.8, 5);
-    expect(computeDisplacementImpulse(3, 0).distance).toBeCloseTo(3.4, 5);
+  it('keeps the original three forces and lets super and extreme force move weight-4 enemies', () => {
+    const expectedDistances = [
+      [1, 0.25, 0, 0],
+      [1.8, 1, 0.25, 0],
+      [2.6, 1.8, 1, 0.25],
+      [3.4, 2.6, 1.8, 1],
+      [4.2, 3.4, 2.6, 1.8],
+    ];
+    for (const [forceIndex, distances] of expectedDistances.entries()) {
+      for (const [weightIndex, distance] of distances.entries()) {
+        expect(computeDisplacementImpulse(forceIndex + 1, weightIndex + 1).distance).toBeCloseTo(distance);
+      }
+    }
+    expect(computeDisplacementImpulse(5, 1).speed).toBeGreaterThan(computeDisplacementImpulse(4, 1).speed);
+    expect(computeDisplacementImpulse(6, 1)).toEqual(computeDisplacementImpulse(5, 1));
   });
 
   it('computes push/pull directional vectors with facing fallback', () => {

@@ -1,3 +1,4 @@
+import { getDisplacementForceLabel } from './displacementRules';
 import type { SkillDef } from './types';
 
 function percent(ratio: number): number {
@@ -17,8 +18,8 @@ const values: Record<string, (skill: SkillDef) => string | number | undefined> =
   shield: (skill) => skill.effects.selfBuff?.effects.shieldAmount,
   buffDuration: (skill) => skill.effects.selfBuff?.duration,
   blockBonus: (skill) => skill.effects.selfBuff?.effects.blockCountBonus,
-  activationForce: (skill) => skill.effects.activationDisplacement?.force,
-  onHitForce: (skill) => skill.effects.onHitDisplacement?.force,
+  activationForce: (skill) => skill.effects.activationDisplacement && getDisplacementForceLabel(skill.effects.activationDisplacement.force),
+  onHitForce: (skill) => skill.effects.onHitDisplacement && getDisplacementForceLabel(skill.effects.onHitDisplacement.force),
   defPen: (skill) => percent(skill.effects.defPenPct ?? 0),
   resPen: (skill) => percent(skill.effects.resPenPct ?? 0),
   onHitDuration: (skill) => skill.effects.onHitBuff?.duration,

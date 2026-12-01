@@ -6,7 +6,8 @@ import type { TerrainTraitMeta } from '../core/TerrainAndDevices';
 import type { BattleSquadMember, DeployCardState, OperatorInstance, SkillInstance } from '../core/types';
 import { DIRECTION_LABELS, ROLE_SHORT_LABELS } from '../data/labels';
 import { formatKeyCodeLabel, type BattleKeybindings } from '../data/keybindings';
-import { getModuleSourceLabel, resolveActiveModule } from '../data/operatorModules';
+import { getActiveModuleStages, getModuleSourceLabel, resolveActiveModule } from '../data/operatorModules';
+import { getUnlockedTalents } from '../data/progression';
 import { formatSkillDescription } from '../data/skillDescription';
 import type { OperatorDef, SkillDef } from '../data/types';
 import { OperatorPortrait } from './OperatorPortrait';
@@ -147,6 +148,34 @@ function LoadoutBadges({ operator, member }: { operator: OperatorDef; member?: B
   );
 }
 
+function ActiveTalents({ operator, member }: { operator: OperatorDef; member?: BattleSquadMember }) {
+  const { elite = 2, moduleLevel = 0, moduleId } = member?.overrides ?? {};
+  const talents = getUnlockedTalents(operator, elite);
+  if (!talents.length) return null;
+
+  const module = elite === 2 ? resolveActiveModule(operator.id, { moduleLevel, moduleId }) : undefined;
+  const boosts = module ? getActiveModuleStages(module, moduleLevel).flatMap((stage) =>
+    stage.talentBoost ? [stage.talentBoost] : [],
+  ) : [];
+
+  return (
+    <section aria-label="已激活天赋" className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/90 px-2.5 py-1.5">
+      <div className="flex items-center gap-1 text-[10px] font-black text-[#785A43]">
+        <Sparkles aria-hidden="true" className="size-3 text-[#D97706]" /> 已激活天赋
+      </div>
+      {talents.map((talent) => (
+        <details key={talent.id} className="mt-1 rounded-lg bg-[#FEF3C7]/80 px-2 py-1 text-[11px] text-[#785A43]">
+          <summary className="cursor-pointer font-black text-[#92400E]">{talent.name}</summary>
+          <p className="mt-1 leading-snug">{talent.description}</p>
+          {boosts.filter((boost) => boost.talentId === talent.id).map((boost) => (
+            <p key={boost.description} className="mt-1 leading-snug text-[#4338CA]">模组强化 · {boost.description}</p>
+          ))}
+        </details>
+      ))}
+    </section>
+  );
+}
+
 export function BattleOperatorPanel({
   card, member, deployed, blockedCount, drawerOnLeft, deploymentStatus, terrain,
   keybindings, onClose, onRetreat, onInspectTerrain, onPreviewSkill,
@@ -255,6 +284,8 @@ export function BattleOperatorPanel({
             </button>
           </div>
         </div>
+
+        <ActiveTalents operator={def} member={member} />
 
         {showStats && (
           <div className={`dessert-scroll-subtle max-h-32 min-h-16 w-[65%] shrink-0 overflow-y-auto rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/94 p-1.5 ${drawerOnLeft ? 'ml-auto' : ''}`}>

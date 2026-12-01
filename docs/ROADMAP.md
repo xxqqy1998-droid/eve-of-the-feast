@@ -81,3 +81,5 @@
 - [ ] 七种特殊地块与战场装置补专属贴图和分件。优先验收灼烧焦糖格与留声机。[制作需求单](./art-prompts/terrain-and-enemies-assets-brief.md)
 - [x] 增加[关卡设计委托](./stage-design-agent-prompt.md)，覆盖旧关修缮、新关原型、素材提需和实机验收。
 - [x] 重做第一章 1-1 至 1-10 的地图、敌人路线和波次。逐关用首通前可获得的阵容跑通，实测 1-8 三路改道与 1-10 防空高台。原关卡编号、剧场和奖励继续兼容旧存档。[新版关卡与验收](./stages/chapter1-redesign.md)
+- [x] 关卡默认每秒回 1 费。开战前逐条预演敌人进军路线，战斗开始后隐藏。干员看板可展开已激活天赋与模组强化。推拉扩充为五档，敌人重量统一为四级。[战斗机制](./modules/module-a-combat-core.md) · [关卡规则](./modules/module-c-campaign-and-theater.md)
+- 已有[专项 Agent 交付清单](./agent-contributions.md)。

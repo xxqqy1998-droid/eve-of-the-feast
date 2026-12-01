@@ -293,6 +293,55 @@ describe('BattleEngine core rules & regression simulations', () => {
     });
   });
 
+  it('uses the default 1 DP per second for a stage without a custom rate', () => {
+    const engine = new BattleEngine(createCustomStage({ costRegenPerSec: undefined }), []);
+    advanceEngine(engine, 3);
+    expect(engine.getSnapshot().cost).toBeCloseTo(23);
+  });
+
+  it('previews each used route once in spawn order, including later endless waves and checkpoints', () => {
+    const stage = createCustomStage({
+      spawns: [
+        { id: 'repeat', enemyId: 'enemy-drone', routeId: 'air', startTime: 5, count: 1, interval: 1 },
+        { id: 'north', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 2, count: 2, interval: 3 },
+        { id: 'air', enemyId: 'enemy-drone', routeId: 'air', startTime: 1, count: 1, interval: 1 },
+      ],
+    });
+    stage.tiles[0][3] = 'ground';
+    stage.routes[0].checkpoints = [{ x: 0, y: 1 }, { x: 3, y: 0 }, { x: 5, y: 1 }];
+    for (const id of ['air', 'late', 'unused']) {
+      stage.routes.push({ ...stage.routes[0], id, isAirRoute: true });
+    }
+    const makeTemplate = (routeId: string) => ({
+      waveLabel: routeId,
+      entries: [{ routeId, enemyId: 'enemy-drone', count: 1, interval: 1, delaySec: 0 }],
+    });
+    stage.annihilationRule = createAnnihilationStage({
+      mode: 'endless', waveTemplates: [makeTemplate('air'), makeTemplate('late')],
+    }).annihilationRule;
+    const engine = new BattleEngine(stage, []);
+    expect(engine.getOpeningRoutes().map(({ id }) => id)).toEqual(['air', 'r-main', 'late']);
+    expect(engine.getOpeningRoutes()[1].waypoints).toContainEqual({ x: 3, y: 0 });
+  });
+
+  it('applies the two highest forces to a weight-4 boss through a deployed skill', () => {
+    const stage = createCustomStage({
+      initialCost: 99,
+      spawns: [{ id: 'boss', enemyId: 'enemy-boss', routeId: 'r-main', startTime: 0, count: 1, interval: 1 }],
+    });
+    const base = OPERATOR_MAP['op-croissant'].skills[1];
+    for (const [force, distance] of [[4, 1], [5, 1.8]]) {
+      const skill = { ...base, effects: { ...base.effects, activationDisplacement: { kind: 'push' as const, force } } };
+      const engine = new BattleEngine(stage, [{ operatorId: 'op-croissant', equippedSkills: [skill] }]);
+      const operator = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+      advanceEngine(engine, 4);
+      engine.healAndChargeAllOperators();
+      expect(engine.activateSkill(operator.instanceId, 0)).toBe(true);
+      const event = engine.consumeEvents().find((entry) => entry.type === 'displacement');
+      expect(event).toMatchObject({ force, weight: 4, distance });
+    }
+  });
+
   it('regenerates DP up to maxCost, refunds 50% on retreat, and enforces redeploy cooldown', () => {
     const stage = createCustomStage({ initialCost: 15, maxCost: 30, costRegenPerSec: 2 });
     const engine = new BattleEngine(stage, ['op-croissant']);

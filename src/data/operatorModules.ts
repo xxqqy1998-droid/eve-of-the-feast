@@ -1,4 +1,5 @@
 import type { StatModifier } from '../core/StatPipeline';
+import { getDisplacementForceLabel, normalizeDisplacementForce } from './displacementRules';
 import type {
   BuffDef,
   OperatorDef,
@@ -882,13 +883,13 @@ function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
     if (fx.onHitDisplacement) {
       fx.onHitDisplacement = {
         ...fx.onHitDisplacement,
-        force: Math.max(0, fx.onHitDisplacement.force + tweak.displacementForceDelta),
+        force: normalizeDisplacementForce(fx.onHitDisplacement.force + tweak.displacementForceDelta),
       };
     }
     if (fx.activationDisplacement) {
       fx.activationDisplacement = {
         ...fx.activationDisplacement,
-        force: Math.max(0, fx.activationDisplacement.force + tweak.displacementForceDelta),
+        force: normalizeDisplacementForce(fx.activationDisplacement.force + tweak.displacementForceDelta),
       };
     }
   }
@@ -971,11 +972,10 @@ const SKILL_TWEAK_LABELS: Array<[keyof Omit<ModuleSkillTweak, 'skillId' | 'onHit
   ['defPenPctDelta', '无视防御'],
   ['resPenFlatDelta', '法术穿透'],
   ['resPenPctDelta', '无视法抗'],
-  ['displacementForceDelta', '推拉力度'],
 ];
 
 /** 把技能改写翻译成玩家可读的短句，例：「攻击倍率 +0.15」 */
-export function formatModuleSkillTweak(tweak: ModuleSkillTweak, skillName?: string): string {
+export function formatModuleSkillTweak(tweak: ModuleSkillTweak, skillName?: string, effects?: SkillDef['effects']): string {
   const parts: string[] = [];
   for (const [key, label] of SKILL_TWEAK_LABELS) {
     const value = tweak[key];
@@ -987,6 +987,12 @@ export function formatModuleSkillTweak(tweak: ModuleSkillTweak, skillName?: stri
         ? `${value > 0 ? '+' : ''}${value}${key === 'durationDelta' ? ' 秒' : ''}`
         : `${value > 0 ? '+' : ''}${value}`;
     parts.push(`${label} ${rendered}`);
+  }
+  const forceDelta = tweak.displacementForceDelta;
+  if (forceDelta) {
+    const labels = new Set([effects?.onHitDisplacement, effects?.activationDisplacement]
+      .flatMap((spec) => spec ? [getDisplacementForceLabel(spec.force + forceDelta)] : []));
+    parts.push(labels.size ? `推拉力度调整为${[...labels].join('、')}` : `推拉力度${forceDelta > 0 ? '提高' : '降低'}`);
   }
   if (tweak.onHitBuff) {
     const fx = tweak.onHitBuff.effects;
@@ -1014,8 +1020,8 @@ export function describeModuleStage(
   const effectLines: string[] = [];
   if (stage.talentBoost) effectLines.push(stage.talentBoost.description);
   for (const tweak of stage.skillTweaks ?? []) {
-    const skillName = skills?.find((skill) => skill.id === tweak.skillId)?.name;
-    effectLines.push(formatModuleSkillTweak(tweak, skillName));
+    const skill = skills?.find((skill) => skill.id === tweak.skillId);
+    effectLines.push(formatModuleSkillTweak(tweak, skill?.name, skill?.effects));
   }
   return { statLines, effectLines };
 }

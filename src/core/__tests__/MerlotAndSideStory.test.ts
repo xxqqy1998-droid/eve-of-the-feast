@@ -373,9 +373,9 @@ describe('Merlot side story progression isolation & 3-stage clear simulation', (
         { id: 'op-strawberry', x: 5, y: 1, dir: 'LEFT' },
       ],
       'stage-ms-2': [
-        { id: 'op-pudding', x: 5, y: 2, dir: 'LEFT' },
         { id: 'op-croissant', x: 6, y: 1, dir: 'LEFT' },
         { id: 'op-merlot', x: 3, y: 1, dir: 'RIGHT' },
+        { id: 'op-pudding', x: 5, y: 2, dir: 'LEFT' },
         { id: 'op-strawberry', x: 4, y: 1, dir: 'RIGHT' },
       ],
       'stage-ms-3': [
@@ -387,7 +387,7 @@ describe('Merlot side story progression isolation & 3-stage clear simulation', (
     };
 
     for (const stage of MERLOT_SIDE_STORY_STAGES) {
-      const engine = new BattleEngine(stage, squad);
+      const engine = new BattleEngine(stage, squad, { rng: () => 0.99 });
       const pending = [...deployments[stage.id]];
       for (let tick = 0; tick < 3600 && engine.getSnapshot().phase === 'playing'; tick++) {
         while (pending.length > 0 && engine.getSnapshot().cost >= OPERATOR_MAP[pending[0].id].cost) {
@@ -398,12 +398,12 @@ describe('Merlot side story progression isolation & 3-stage clear simulation', (
             break;
           }
         }
-        // Activate Merlot S3 whenever ready
+        // Activate Merlot S3 and use Croissant's recovery skill at the normal DP rate.
         for (const op of engine.getSnapshot().operators) {
-          if (op.def.id === 'op-merlot' && op.skills[1] && !op.skills[1].isActive) {
-            if (op.skills[1].sp >= op.skills[1].def.maxSp) {
-              engine.activateSkill(op.instanceId, 1);
-            }
+          const slot = op.def.id === 'op-merlot' ? 1 : op.def.id === 'op-croissant' ? 0 : -1;
+          const skill = op.skills[slot];
+          if (skill && !skill.isActive && skill.sp >= skill.def.maxSp) {
+            engine.activateSkill(op.instanceId, slot);
           }
         }
         engine.step(0.05);

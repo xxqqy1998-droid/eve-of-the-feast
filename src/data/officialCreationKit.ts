@@ -1,6 +1,7 @@
 import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
 import type { BoneName, BoneNodeDef, RigModParameters } from '../render/rig/types';
 import { ARCHETYPE_MAP, BASE_CLASS_MAP, getArchetypesByBaseClass } from './archetypes';
+import { normalizeDisplacementForce } from './displacementRules';
 import type {
   MotionTemplateDef,
   SfxPresetDef,
@@ -222,9 +223,9 @@ function buildSkillEffects(effects: SkillBlockEffectSpec, block: SkillBlockRule)
   const pushForce = optionalNumber(effects.pushForce);
   const pullForce = optionalNumber(effects.pullForce);
   if (pushForce !== undefined && pushForce > 0) {
-    result.activationDisplacement = { kind: 'push', force: pushForce };
+    result.activationDisplacement = { kind: 'push', force: normalizeDisplacementForce(pushForce) };
   } else if (pullForce !== undefined && pullForce > 0) {
-    result.activationDisplacement = { kind: 'pull', force: pullForce };
+    result.activationDisplacement = { kind: 'pull', force: normalizeDisplacementForce(pullForce) };
   }
 
   if (effects.stopBlocking) {

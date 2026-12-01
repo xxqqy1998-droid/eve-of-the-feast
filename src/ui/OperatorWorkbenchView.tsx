@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { soundManager, type SfxKey } from '../audio/SoundManager';
 import { BASE_CLASSES, getArchetypesByBaseClass } from '../data/archetypes';
+import { DISPLACEMENT_FORCE_LABELS } from '../data/displacementRules';
 import { validateModFormula } from '../data/modFormula';
 import { validateModPackage, hydrateModRigDef } from '../data/modRuntime';
 import { exportModPackageToZip } from '../data/modZip';
@@ -101,11 +102,9 @@ const SKILL_EFFECT_FIELDS = [
   { key: 'defPenFlat', label: '无视防御', min: 0, max: 2000, step: 10 },
   { key: 'slowMultiplier', label: '减速倍率', min: 0, max: 1.5, step: 0.05 },
   { key: 'stunDuration', label: '眩晕时长', min: 0, max: 10, step: 0.1 },
-  { key: 'pushForce', label: '推力', min: 0, max: 6, step: 0.1 },
-  { key: 'pullForce', label: '拉力', min: 0, max: 6, step: 0.1 },
 ] as const;
 
-type SkillEffectKey = (typeof SKILL_EFFECT_FIELDS)[number]['key'];
+type SkillEffectKey = (typeof SKILL_EFFECT_FIELDS)[number]['key'] | 'pushForce' | 'pullForce';
 
 const DEFAULT_EFFECT_VALUES: Record<SkillEffectKey, number> = {
   atkMultiplier: 2.2,
@@ -1131,6 +1130,24 @@ export function OperatorWorkbenchView({
                       }))
                     }
                   />
+                ))}
+                {(['pushForce', 'pullForce'] as const).map((key) => (
+                  <label key={key} className="flex flex-col gap-1 text-[11px] font-black text-[#8C6D56]">
+                    {key === 'pushForce' ? '推力' : '拉力'}
+                    <select
+                      value={effectValues[key]}
+                      onChange={(event) => {
+                        const force = Number(event.target.value);
+                        setEffectValues((prev) => ({ ...prev, [key]: force }));
+                      }}
+                      className={fieldClass()}
+                    >
+                      <option value={0}>无</option>
+                      {DISPLACEMENT_FORCE_LABELS.map((label, index) => (
+                        <option key={label} value={index + 1}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
                 ))}
                 <label className="flex items-center gap-2 rounded-xl border-2 border-[#E6CDB2] bg-[#FFFDF9] px-2.5 py-2 text-[11px] font-black text-[#5C3D2E]">
                   <input
