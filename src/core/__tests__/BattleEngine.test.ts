@@ -938,6 +938,91 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(stunned.skills.map(({ sp, charges }) => ({ sp, charges }))).toEqual(chargedSkills);
   });
 
+  it('keeps and acquires blocks under freeze while deferring attacks and new skill activations', () => {
+    const freezerId = 'test-melee-freezer';
+    ENEMY_MAP[freezerId] = {
+      ...ENEMY_MAP['enemy-gingerbread'],
+      id: freezerId,
+      moveSpeed: 1.6,
+      attackWindup: 0.1,
+      attackInterval: 4,
+      onHitBuff: {
+        id: 'test-freeze', label: '冻结', color: '#62B4E5', duration: 2,
+        effects: { freeze: { physicalFragile: 0.25 } },
+      },
+    };
+    try {
+      const stage = createCustomStage({
+        initialCost: 50,
+        spawns: [
+          { id: 'freezer', enemyId: freezerId, routeId: 'r-main', startTime: 0, count: 1, interval: 0 },
+          { id: 'follower', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0.9, count: 1, interval: 0 },
+        ],
+      });
+      const [manual] = OPERATOR_MAP['op-pudding'].skills;
+      const automatic: SkillDef = {
+        ...manual, id: 'test-freeze-auto', triggerType: 'auto', initSp: 0,
+        requiresTarget: false, duration: 2, effects: {},
+      };
+      const engine = new BattleEngine(stage, [{
+        operatorId: 'op-pudding', equippedSkills: [manual, automatic],
+      }], { rng: () => 0.99 });
+      const deployed = engine.deployOperator('op-pudding', 1, 1, 'LEFT')!;
+      advanceEngine(engine, 0.8);
+      const before = engine.getSnapshot();
+      expect(before.operators[0].buffs.some(({ effects }) => effects.freeze)).toBe(true);
+      expect(before.enemies[0].blockedByOperatorId).toBe(deployed.instanceId);
+      engine.healAndChargeAllOperators();
+      expect(engine.activateSkill(deployed.instanceId)).toBe(false);
+      expect(engine.activateSkill(deployed.instanceId, 1)).toBe(false);
+      advanceEngine(engine, 1.2);
+
+      const frozen = engine.getSnapshot();
+      expect(frozen.operators[0].blockedEnemyIds).toEqual(frozen.enemies.map((enemy) => enemy.instanceId));
+      expect(frozen.enemies).toHaveLength(2);
+      expect(frozen.enemies[0].hp).toBe(before.enemies[0].hp);
+      expect(frozen.operators[0].skills.every((skill) => !skill.isActive && skill.sp === skill.def.maxSp)).toBe(true);
+      advanceEngine(engine, 1);
+      const thawed = engine.getSnapshot().operators[0];
+      expect(thawed.buffs.some(({ effects }) => effects.freeze)).toBe(false);
+      expect(thawed.skills[1].isActive).toBe(true);
+    } finally {
+      delete ENEMY_MAP[freezerId];
+    }
+  });
+
+  it('allows forced push during freeze and resumes voluntary movement after thawing', () => {
+    const stage = createCustomStage({
+      initialCost: 50,
+      spawns: [{ id: 'soldier', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 0, count: 1, interval: 0 }],
+    });
+    const skill: SkillDef = {
+      ...OPERATOR_MAP['op-croissant'].skills[1],
+      triggerType: 'manual',
+      duration: 0,
+      effects: {
+        activationDisplacement: { kind: 'push', force: 2 },
+        onHitBuff: { id: 'test-freeze', label: '冻结', color: '#62B4E5', duration: 2, effects: { freeze: {} } },
+      },
+    };
+    const engine = new BattleEngine(stage, [{ operatorId: 'op-croissant', equippedSkills: [skill] }]);
+    const op = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
+    advanceEngine(engine, 1.6);
+    const beforeX = engine.getSnapshot().enemies[0].x;
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(op.instanceId)).toBe(true);
+    advanceEngine(engine, 0.5);
+    const pushed = engine.getSnapshot().enemies[0];
+    expect(pushed.buffs.some(({ effects }) => effects.freeze)).toBe(true);
+    expect(pushed.x).toBeLessThan(beforeX);
+    expect(pushed.displacementRemaining).toBe(0);
+
+    advanceEngine(engine, 0.5);
+    expect(engine.getSnapshot().enemies[0].x).toBe(pushed.x);
+    advanceEngine(engine, 1.25);
+    expect(engine.getSnapshot().enemies[0].x).toBeGreaterThan(pushed.x);
+  });
+
   it('clears SB-03 (蜜糖高墙要塞) to victory with 6-operator combined arms squad', () => {
     const squad = [
       'op-croissant',

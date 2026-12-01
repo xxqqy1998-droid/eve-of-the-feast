@@ -4,11 +4,13 @@ import {
   calculateMitigatedDamage,
   canUnitAttack,
   canUnitBlock,
+  canUnitCastSkill,
   canUnitMove,
   combineDodgeChances,
   filterBuffForImmunities,
   getEnemyBlockConsume,
   getMaxFragileFromBuffs,
+  getMaxPhysicalFragileFromBuffs,
   isEnemyBlockable,
   isUnitTargetableByControlState,
   mergePenetration,
@@ -196,5 +198,35 @@ describe('CombatMechanics (Module A-4)', () => {
     );
     expect(getEnemyBlockConsume({ blockConsume: 2 })).toBe(2);
     expect(getEnemyBlockConsume({})).toBe(1);
+  });
+
+  it('keeps blocking under freeze and separates freeze immunity from stun immunity', () => {
+    const frozen = makeBuff({ freeze: { physicalFragile: 0.25 } });
+    expect(canUnitBlock([frozen])).toBe(true);
+    expect(isEnemyBlockable({ def: { isFlying: false }, buffs: [frozen] })).toBe(true);
+    expect(canUnitMove([frozen])).toBe(false);
+    expect(canUnitAttack([frozen])).toBe(false);
+    expect(canUnitCastSkill([frozen])).toBe(false);
+
+    const stunImmune = filterBuffForImmunities(frozen, { immuneStun: true });
+    expect(stunImmune.filtered?.effects).toEqual(frozen.effects);
+    const freezeImmune = filterBuffForImmunities(frozen, { immuneFreeze: true });
+    expect(freezeImmune).toEqual({ filtered: null, resisted: ['冻结'] });
+    const compound = makeBuff({ ...frozen.effects, stun: true, physicalFragile: 0.1 });
+    expect(filterBuffForImmunities(compound, { immuneFreeze: true }).filtered?.effects)
+      .toEqual({ stun: true, physicalFragile: 0.1 });
+  });
+
+  it('uses the strongest physical vulnerability and multiplies it by general vulnerability', () => {
+    const buffs = [
+      makeBuff({ freeze: { physicalFragile: 0.25 }, fragile: 0.2 }),
+      makeBuff({ physicalFragile: 0.15 }),
+    ];
+    const physicalFragile = getMaxPhysicalFragileFromBuffs(buffs);
+    expect(physicalFragile).toBe(0.25);
+    const input = { atk: 200, targetDef: 100, targetRes: 50, fragile: 0.2, physicalFragile };
+    expect(calculateMitigatedDamage({ ...input, damageType: 'physical' })).toBe(150);
+    expect(calculateMitigatedDamage({ ...input, damageType: 'arts' })).toBe(120);
+    expect(calculateMitigatedDamage({ ...input, damageType: 'true' })).toBe(240);
   });
 });

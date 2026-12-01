@@ -54,6 +54,7 @@ import {
   getEnemyBlockConsume,
   getMaxArtsFragileFromBuffs,
   getMaxFragileFromBuffs,
+  getMaxPhysicalFragileFromBuffs,
   isEnemyBlockable,
   isUnitBound,
   isUnitLevitated,
@@ -2446,6 +2447,8 @@ export class BattleEngine {
                   damageType: 'physical',
                   targetDef: enemy.computedStats.def.final,
                   targetRes: enemy.computedStats.res.final,
+                  fragile: Math.max(getMaxFragileFromBuffs(enemy.buffs), this.getMintAuraFragileForEnemy(enemy)),
+                  physicalFragile: getMaxPhysicalFragileFromBuffs(enemy.buffs),
                 });
                 const prevHp = enemy.hp;
                 const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, colDmg);
@@ -2738,6 +2741,7 @@ export class BattleEngine {
       targetRes: target.computedStats.res.final,
       penetration,
       fragile,
+      physicalFragile: getMaxPhysicalFragileFromBuffs(target.buffs),
       artsFragile: getMaxArtsFragileFromBuffs(target.buffs),
       damageTakenMultiplier: getDamageTakenMultiplier(target.buffs, damageType),
     });
@@ -3056,6 +3060,7 @@ export class BattleEngine {
       targetRes: enemy.computedStats.res.final,
       penetration: effectivePenetration,
       fragile,
+      physicalFragile: getMaxPhysicalFragileFromBuffs(enemy.buffs),
       artsFragile,
       damageTakenMultiplier: getDamageTakenMultiplier(enemy.buffs, damageType),
     });
@@ -3723,6 +3728,7 @@ export class BattleEngine {
             targetDef: targetEnemy.computedStats.def.final,
             targetRes: targetEnemy.computedStats.res.final,
             fragile,
+            physicalFragile: getMaxPhysicalFragileFromBuffs(targetEnemy.buffs),
             artsFragile: getMaxArtsFragileFromBuffs(targetEnemy.buffs),
             damageTakenMultiplier: getDamageTakenMultiplier(targetEnemy.buffs, dmgType),
           });

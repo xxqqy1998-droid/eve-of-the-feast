@@ -120,6 +120,11 @@ export interface BuffEffect {
   moveSpeedMultiplier?: number;
   /** Stun disables movement, attacks, skill activation, and blocking */
   stun?: boolean;
+  /** Disables voluntary movement, attacks, and skill activation while allowing blocking and displacement */
+  freeze?: {
+    /** Physical vulnerability removed together with freeze if resisted */
+    physicalFragile?: number;
+  };
   /** Bind disables movement while still allowing attacks and blocking */
   bind?: boolean;
   /** Sleep disables movement, attacks, and blocking, making the target untargetable and invulnerable */
@@ -155,6 +160,8 @@ export interface BuffEffect {
   hotPerSec?: number;
   /** Fragile bonus multiplier (0.25 = target takes +25% damage from physical, arts, and true attacks) */
   fragile?: number;
+  /** Physical-only fragile bonus independent of freeze */
+  physicalFragile?: number;
   /** Arts-only fragile bonus multiplier (0.10 = target takes +10% arts damage) */
   artsFragile?: number;
   /** Incoming damage multipliers. 0.65 reduces matching damage by 35%. */
@@ -516,6 +523,7 @@ export interface OperatorDef {
   artsDodge?: number;
   /** Crowd-control immunity flags */
   immuneStun?: boolean;
+  immuneFreeze?: boolean;
   immuneBind?: boolean;
   immuneSleep?: boolean;
   immuneSlow?: boolean;
@@ -566,6 +574,7 @@ export interface EnemyDef {
   artsDodge?: number;
   /** Crowd-control immunity flags */
   immuneStun?: boolean;
+  immuneFreeze?: boolean;
   immuneBind?: boolean;
   immuneSleep?: boolean;
   immuneSlow?: boolean;
