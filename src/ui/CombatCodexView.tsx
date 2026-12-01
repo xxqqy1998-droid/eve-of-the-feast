@@ -164,6 +164,44 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
           {Boolean(unit.defPenFlat || unit.defPenPct || unit.resPenFlat || unit.resPenPct) && <li>普攻穿透 · 无视 {unit.defPenFlat ?? 0} 点及 {percentText(unit.defPenPct ?? 0)} 防御，{unit.resPenFlat ?? 0} 点及 {percentText(unit.resPenPct ?? 0)} 法术抗性。</li>}
         </ul>
       </Section>
+
+      {(unit.aura || (unit.activeSkills?.length ?? 0) > 0) && (
+        <Section title="主动技能与领域">
+          {unit.aura && (
+            <div className="mb-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
+              <p className="text-sm font-black text-[#1D4ED8]">{unit.aura.debuff.label} · 常驻领域</p>
+              <p className="mt-1 text-sm leading-relaxed text-[#334155]">
+                半径 {numberText(unit.aura.radius)} 格内的我方干员持续承受{describeBuffEffects(unit.aura.debuff.effects).join('、') || '减益'}。
+                {unit.aura.requiresShield
+                  ? '领域由护盾维持——护盾被打穿时领域当场崩解，减益随即失效，直到它重新封装护盾。'
+                  : '离开半径后减益自然消失。'}
+              </p>
+            </div>
+          )}
+          <ul className="space-y-3 text-sm leading-relaxed text-[#553829]">
+            {(unit.activeSkills ?? []).map((skill) => {
+              const timing = [
+                skill.firstCastDelay !== undefined ? `入场 ${numberText(skill.firstCastDelay)} 秒首次施放` : undefined,
+                skill.hpTriggers?.length ? `生命降至 ${skill.hpTriggers.map((value) => percentText(value)).join(' / ')} 时各追加一次` : undefined,
+                `冷却 ${numberText(skill.cooldown)} 秒`,
+              ].filter(Boolean).join(' · ');
+              const shape = skill.barrage
+                ? `${skill.barrage.count} 个落点，单点半径 ${numberText(skill.barrage.radius)} 格，单点伤害为攻击力的 ${percentText(skill.barrage.damageRatio)}`
+                : skill.selfBuff?.shield
+                  ? `回充 ${skill.selfBuff.shield.amount} 点护盾（上限 ${skill.selfBuff.shield.cap}）`
+                  : '';
+              return (
+                <li key={skill.id} className="rounded-xl border border-[#E3D6BF] bg-[#FFFDF8] p-3">
+                  <p className="text-sm font-black" style={{ color: skill.color }}>{skill.name}</p>
+                  <p className="mt-1">{skill.description}</p>
+                  {shape && <p className="mt-1 text-[#6B5140]">数值 · {shape}</p>}
+                  <p className="mt-1 text-[#6B5140]">节奏 · {timing} · 前摇 {numberText(skill.windup)} 秒</p>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
     </div>
   );
 }

@@ -51,7 +51,10 @@ export const COMBAT_CODEX: readonly CombatCodexEntry[] = [
       kind: 'enemy' as const,
       unit: enemy,
       appearances,
-      searchText: [enemy.name, enemy.id, enemy.onHitBuff?.label, ...appearances.flatMap(({ stage }) => [stage.code, stage.name])].join(' '),
+      searchText: [enemy.name, enemy.id, enemy.onHitBuff?.label,
+        ...(enemy.activeSkills ?? []).map((skill) => `${skill.name} ${skill.description}`),
+        enemy.aura?.debuff.label,
+        ...appearances.flatMap(({ stage }) => [stage.code, stage.name])].join(' '),
     })),
   ...OPERATORS.map((unit) => ({
     kind: 'operator' as const,
