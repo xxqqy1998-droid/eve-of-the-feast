@@ -76,6 +76,7 @@ export interface SkillInstance {
   chainCooldownRemaining?: number;
   isActive: boolean;
   activeRemaining: number;
+  costProgress?: number;
 }
 
 export interface BuffInstance extends BuffDef {

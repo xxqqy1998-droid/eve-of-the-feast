@@ -1,5 +1,6 @@
 import type { StatKey, StatModifier } from '../core/StatPipeline';
 import type { BattleSquadMember } from '../core/types';
+import { getOperatorBaseMaxTargets } from './archetypes';
 import {
   applyModuleToSkill,
   collectModuleStatModifiers,
@@ -250,6 +251,7 @@ export function buildGrowthModifiers(op: OperatorDef, growth: OperatorGrowthStat
     if (fx.blockCountFlat) pushTalent('blockCount', { flat: fx.blockCountFlat });
     if (fx.costFlat) pushTalent('cost', { flat: fx.costFlat });
     if (fx.redeployTimePct) pushTalent('redeployTime', { additivePct: fx.redeployTimePct });
+    if (fx.retreatRefundRateFlat) pushTalent('retreatRefundRate', { flat: fx.retreatRefundRateFlat });
   }
 
   return modifiers;
@@ -318,7 +320,7 @@ export function resolveOperatorSkill(
   const activeModule = growth.elite === 2 ? resolveActiveModule(operator.id, growth) : undefined;
   const scaled = scaleSkill(skill, rank, growth.elite === 2 ? mastery : 0);
   // 模组改写在升阶和专精之后叠加，档案与实战都使用这一结果。
-  return applyModuleToSkill(scaled, activeModule, growth.moduleLevel);
+  return applyModuleToSkill(scaled, activeModule, growth.moduleLevel, getOperatorBaseMaxTargets(operator));
 }
 
 export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthState): BattleSquadMember {

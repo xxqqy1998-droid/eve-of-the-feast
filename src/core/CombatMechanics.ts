@@ -3,6 +3,7 @@ import type { BuffInstance } from './types';
 
 export interface UnitImmunityFlags {
   immuneStun?: boolean;
+  immuneFreeze?: boolean;
   immuneBind?: boolean;
   immuneSleep?: boolean;
   immuneSlow?: boolean;
@@ -23,7 +24,9 @@ export interface DamageCalculationInput {
   targetRes: number;
   penetration?: PenetrationSpec;
   fragile?: number;
+  physicalFragile?: number;
   artsFragile?: number;
+  damageTakenMultiplier?: number;
 }
 
 export interface ShieldAbsorbResult {
@@ -109,6 +112,15 @@ export function getMaxFragileFromBuffs(buffs: Pick<BuffInstance, 'effects'>[]): 
   return best;
 }
 
+/** Uses the strongest physical vulnerability, including the one granted by freeze. */
+export function getMaxPhysicalFragileFromBuffs(buffs: Pick<BuffInstance, 'effects'>[]): number {
+  let best = 0;
+  for (const { effects } of buffs) {
+    best = Math.max(best, effects.physicalFragile ?? 0, effects.freeze?.physicalFragile ?? 0);
+  }
+  return best;
+}
+
 /**
  * Uses the highest active arts-only fragile bonus on target buffs (e.g. 0.10 = +10% arts damage taken).
  */
@@ -123,18 +135,37 @@ export function getMaxArtsFragileFromBuffs(buffs: Pick<BuffInstance, 'effects'>[
   return best;
 }
 
+export function getDamageTakenMultiplier(
+  buffs: readonly Pick<BuffInstance, 'effects'>[],
+  damageType: DamageType,
+  isDot = false,
+): number {
+  let dotFactor = 1;
+  let artsFactor = 1;
+  for (const { effects } of buffs) {
+    if (isDot && effects.dotDamageTakenMultiplier !== undefined && Number.isFinite(effects.dotDamageTakenMultiplier)) {
+      dotFactor = Math.min(dotFactor, clamp01(effects.dotDamageTakenMultiplier));
+    }
+    if (damageType === 'arts' && effects.artsDamageTakenMultiplier !== undefined && Number.isFinite(effects.artsDamageTakenMultiplier)) {
+      artsFactor = Math.min(artsFactor, clamp01(effects.artsDamageTakenMultiplier));
+    }
+  }
+  return dotFactor * artsFactor;
+}
+
 /**
  * Calculates final damage after armor/RES penetration, 5% floor, and fragile multiplier.
  * True damage ignores def, res, and 5% floor calculations, but is amplified by fragile.
  */
 export function calculateMitigatedDamage(input: DamageCalculationInput): number {
   const atk = Math.max(0, input.atk);
-  if (atk <= 0) return 0;
+  const takenMultiplier = input.damageTakenMultiplier ?? 1;
+  if (atk <= 0 || takenMultiplier <= 0) return 0;
 
   const fragileMul = 1 + Math.max(0, input.fragile ?? 0);
 
   if (input.damageType === 'true') {
-    return Math.max(1, Math.round(atk * fragileMul));
+    return Math.max(1, Math.round(atk * fragileMul * takenMultiplier));
   }
 
   if (input.damageType === 'physical') {
@@ -142,7 +173,8 @@ export function calculateMitigatedDamage(input: DamageCalculationInput): number 
     const penPct = clamp01(input.penetration?.defPenPct ?? 0);
     const effDef = Math.max(0, input.targetDef * (1 - penPct) - penFlat);
     const raw = Math.max(atk * 0.05, atk - effDef);
-    return Math.max(1, Math.round(raw * fragileMul));
+    const physicalFragileMul = 1 + Math.max(0, input.physicalFragile ?? 0);
+    return Math.max(1, Math.round(raw * fragileMul * physicalFragileMul * takenMultiplier));
   }
 
   const penFlat = Math.max(0, input.penetration?.resPenFlat ?? 0);
@@ -151,7 +183,7 @@ export function calculateMitigatedDamage(input: DamageCalculationInput): number 
   const resFactor = Math.max(0.05, 1 - effRes / 100);
   const raw = Math.max(atk * 0.05, atk * resFactor);
   const artsFragileMul = 1 + Math.max(0, input.artsFragile ?? 0);
-  return Math.max(1, Math.round(raw * fragileMul * artsFragileMul));
+  return Math.max(1, Math.round(raw * fragileMul * artsFragileMul * takenMultiplier));
 }
 
 /**
@@ -206,6 +238,10 @@ export function filterBuffForImmunities(
     delete nextEffects.stun;
     resisted.push('眩晕');
   }
+  if (immunities.immuneFreeze && nextEffects.freeze) {
+    delete nextEffects.freeze;
+    resisted.push('冻结');
+  }
   if (immunities.immuneBind && nextEffects.bind) {
     delete nextEffects.bind;
     resisted.push('束缚');
@@ -245,6 +281,10 @@ export function isUnitStunned(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
   return buffs.some((b) => Boolean(b.effects.stun));
 }
 
+export function isUnitFrozen(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
+  return buffs.some((b) => Boolean(b.effects.freeze));
+}
+
 export function isUnitBound(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
   return buffs.some((b) => Boolean(b.effects.bind));
 }
@@ -258,11 +298,15 @@ export function isUnitLevitated(buffs: Pick<BuffInstance, 'effects'>[]): boolean
 }
 
 export function canUnitMove(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
-  return !isUnitStunned(buffs) && !isUnitBound(buffs) && !isUnitSleeping(buffs) && !isUnitLevitated(buffs);
+  return canUnitAttack(buffs) && !isUnitBound(buffs);
 }
 
 export function canUnitAttack(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
-  return !isUnitStunned(buffs) && !isUnitSleeping(buffs) && !isUnitLevitated(buffs);
+  return !isUnitStunned(buffs) && !isUnitSleeping(buffs) && !isUnitLevitated(buffs) && !isUnitFrozen(buffs);
+}
+
+export function canUnitCastSkill(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
+  return canUnitAttack(buffs);
 }
 
 export function canUnitBlock(buffs: Pick<BuffInstance, 'effects'>[]): boolean {

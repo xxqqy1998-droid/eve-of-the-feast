@@ -138,11 +138,17 @@ export const UI_GACHA_ART = {
   boxR3: gachaBoxR3,
 } as const;
 
-export function getGachaBannerArt(bannerId: string, customPoster?: string): string {
+export function getGachaBannerPoster(bannerId: string, customPoster?: string): string | undefined {
   if (customPoster) return customPoster;
   if (bannerId === 'banner-sera-up') return UI_GACHA_ART.posterSera;
   if (bannerId === 'banner-cayenne-up') return UI_GACHA_ART.posterCayenne;
   if (bannerId === 'banner-merlot-up') return UI_GACHA_ART.posterMerlot;
+  return undefined;
+}
+
+export function getGachaBannerArt(bannerId: string, customPoster?: string): string {
+  const poster = getGachaBannerPoster(bannerId, customPoster);
+  if (poster) return poster;
   if (bannerId === 'banner-starter') return UI_GACHA_ART.bgStarter;
   return UI_GACHA_ART.bgStandard;
 }

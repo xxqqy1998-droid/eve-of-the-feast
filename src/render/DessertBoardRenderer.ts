@@ -5,7 +5,7 @@ import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadBattlefieldArt, type BattlefieldArt, type BattlefieldPropKind } from '../assets/battlefieldArt';
 import { getEnemyEffects, loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
-import { getEnemyBlockConsume } from '../core/CombatMechanics';
+import { canUnitCastSkill, getEnemyBlockConsume } from '../core/CombatMechanics';
 import { findTerrainTraitAt, isEnemyTouchingBurningTerrain, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
@@ -1298,7 +1298,8 @@ export class DessertBoardRenderer {
       hud.roundRect(-20, -31.2 + barYOffset, 40 * spRatio, 3, 1.5).fill({ color: spColor });
     }
 
-    const hasReadySkill = op.skills.some((s) => !s.isActive && (s.charges > 0 || s.sp >= s.def.maxSp));
+    const hasReadySkill = canUnitCastSkill(op.buffs) &&
+      op.skills.some((s) => !s.isActive && (s.charges > 0 || s.sp >= s.def.maxSp));
     if (hasReadySkill) {
       const bobY = -25 + barYOffset + Math.sin(this.pulseTime * 7) * 1.5;
       hud.poly([
