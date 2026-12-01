@@ -1,6 +1,7 @@
 # 第一章（1-1 ~ 1-10）关卡重设计方案
 
 > 分支 `codex/stage-ch1-redesign` · 起点提交 `7f64018` · 当前交付 `5909e2c` · 本文档是关卡数据的说明与验收依据。
+> **交付说明（做了什么、怎么验收、还剩什么）见 `docs/chapter1-rework-delivery-report.md`**；本文档负责逐关设计细节。
 > 上位文档：`docs/CHAPTER_1_DESIGN.md`（剧情节拍与敌人定稿）、`docs/modules/module-a-combat-core.md`（战斗内核）、`docs/modules/module-c-campaign-and-theater.md`（战役规则）。
 >
 > 阅读顺序：第一、二节是问题与原则；**第三节是第二轮试玩反馈的整改对照**；第四节逐关方案；第五节素材；第六节验收记录；**第七节是「同一红门多路线」的机制调研**（面向后续关卡设计的可用性说明，不涉及本轮改动）。
