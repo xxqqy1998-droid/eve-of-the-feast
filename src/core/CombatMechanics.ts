@@ -285,6 +285,10 @@ export function canUnitAttack(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
   return !isUnitStunned(buffs) && !isUnitSleeping(buffs) && !isUnitLevitated(buffs);
 }
 
+export function canUnitCastSkill(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
+  return canUnitAttack(buffs);
+}
+
 export function canUnitBlock(buffs: Pick<BuffInstance, 'effects'>[]): boolean {
   return !isUnitStunned(buffs) && !isUnitSleeping(buffs) && !isUnitLevitated(buffs);
 }

@@ -46,6 +46,7 @@ import {
   calculateMitigatedDamage,
   canUnitAttack,
   canUnitBlock,
+  canUnitCastSkill,
   canUnitMove,
   combineDodgeChances,
   filterBuffForImmunities,
@@ -1174,7 +1175,7 @@ export class BattleEngine {
   public activateSkill(instanceId: string, skillIndex = 0): boolean {
     if (this.phase !== 'playing') return false;
     const op = this.operators.find((o) => o.instanceId === instanceId);
-    if (!op) return false;
+    if (!op || !canUnitCastSkill(op.buffs)) return false;
 
     const skill = op.skills[skillIndex];
     if (!skill || skill.def.enhanceNextAttack) return false;
@@ -3768,9 +3769,6 @@ export class BattleEngine {
   private hasAutoSkillValidTarget(op: OperatorInstance, skill: SkillInstance): boolean {
     const aura = getSkillAuraRange(skill.def);
     if (!(skill.def.requiresTarget ?? (!aura && Boolean(getSkillRange(skill.def, op.def.range))))) return true;
-    if (!canUnitAttack(op.buffs) || isUnitStunned(op.buffs) || isUnitSleeping(op.buffs)) {
-      return false;
-    }
     const attackTiles = getOperatorAttackTiles(
       op.gridX,
       op.gridY,
@@ -3818,6 +3816,7 @@ export class BattleEngine {
   private tryTriggerReadyAutoSkill(op: OperatorInstance, skillIndex: number): void {
     const skill = op.skills[skillIndex];
     if (!skill || skill.def.triggerType !== 'auto' || skill.def.enhanceNextAttack || skill.isActive) return;
+    if (!canUnitCastSkill(op.buffs)) return;
     if (this.hasActiveNonAutoSkill(op)) return;
     if (skill.chainCooldownRemaining && skill.chainCooldownRemaining > 0) return;
     if (skill.charges <= 0 && skill.sp < skill.def.maxSp) return;

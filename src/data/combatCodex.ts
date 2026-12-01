@@ -77,7 +77,7 @@ export const percentText = (ratio: number) => `${numberText(ratio * 100)}%`;
 
 export function describeBuffEffects(effects: BuffEffect): string[] {
   const lines: string[] = [];
-  if (effects.stun) lines.push('眩晕，期间无法攻击或阻挡');
+  if (effects.stun) lines.push('眩晕，期间无法攻击或发动技能，并解除阻挡');
   if (effects.bind) lines.push('束缚');
   if (effects.sleep) lines.push('沉睡');
   if (effects.levitate) lines.push('浮空');

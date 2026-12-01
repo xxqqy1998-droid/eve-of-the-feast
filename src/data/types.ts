@@ -118,7 +118,7 @@ export type OperatorTargetPriority =
 export interface BuffEffect {
   /** Multiplier on movement speed (e.g. 0.55 = 45% slow) */
   moveSpeedMultiplier?: number;
-  /** Stun disables movement, attacks, and blocking */
+  /** Stun disables movement, attacks, skill activation, and blocking */
   stun?: boolean;
   /** Bind disables movement while still allowing attacks and blocking */
   bind?: boolean;

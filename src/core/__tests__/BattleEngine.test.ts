@@ -335,6 +335,7 @@ describe('BattleEngine core rules & regression simulations', () => {
       const engine = new BattleEngine(stage, [{ operatorId: 'op-croissant', equippedSkills: [skill] }]);
       const operator = engine.deployOperator('op-croissant', 2, 1, 'LEFT')!;
       advanceEngine(engine, 4);
+      for (let i = 0; i < 20 && operator.isStunned; i++) engine.step(0.05);
       engine.healAndChargeAllOperators();
       expect(engine.activateSkill(operator.instanceId, 0)).toBe(true);
       const event = engine.consumeEvents().find((entry) => entry.type === 'displacement');
@@ -906,8 +907,16 @@ describe('BattleEngine core rules & regression simulations', () => {
         { id: 's-boss', enemyId: 'enemy-boss', routeId: 'r-main', startTime: 0.1, count: 1, interval: 1 },
       ],
     });
-    const bossEngine = new BattleEngine(bossStage, ['op-pudding']);
-    bossEngine.deployOperator('op-pudding', 1, 1, 'LEFT');
+    const [manual] = OPERATOR_MAP['op-pudding'].skills;
+    const automatic: SkillDef = {
+      ...manual, id: 'test-no-target-auto', triggerType: 'auto', initSp: 0,
+      requiresTarget: false, duration: 2, effects: {},
+    };
+    const bossEngine = new BattleEngine(bossStage, [{
+      operatorId: 'op-pudding',
+      equippedSkills: [manual, automatic],
+    }]);
+    const deployed = bossEngine.deployOperator('op-pudding', 1, 1, 'LEFT')!;
     advanceEngine(bossEngine, 0.75);
     const midBossSnap = bossEngine.getSnapshot();
     expect(midBossSnap.projectiles.length).toBeGreaterThan(0);
@@ -919,6 +928,14 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(defender.hp).toBeLessThan(defender.maxHp);
     expect(defender.buffs.some((b) => b.effects.stun)).toBe(true);
     expect(defender.blockedEnemyIds.length).toBe(0);
+
+    bossEngine.healAndChargeAllOperators();
+    const chargedSkills = deployed.skills.map(({ sp, charges }) => ({ sp, charges }));
+    expect(bossEngine.activateSkill(deployed.instanceId)).toBe(false);
+    bossEngine.step(0.05);
+    const stunned = bossEngine.getSnapshot().operators[0];
+    expect(stunned.skills.every((skill) => !skill.isActive)).toBe(true);
+    expect(stunned.skills.map(({ sp, charges }) => ({ sp, charges }))).toEqual(chargedSkills);
   });
 
   it('clears SB-03 (蜜糖高墙要塞) to victory with 6-operator combined arms squad', () => {
