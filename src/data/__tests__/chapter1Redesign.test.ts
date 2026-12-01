@@ -35,15 +35,16 @@ const STARTER = {
 } as const;
 
 const REFERENCE_SOLUTIONS: Record<string, { squad: string[]; plan: Placement[]; devices?: { id: string; atSec: number }[] }> = {
-  // 9×5 S 形单街：守住 (4,2) 拐角，高台同时看两段路面
+  // 9×5 S 形单街：守住 (4,2) 拐角，高台同时看两段路面。
+  // 初始费用只有 14，开局的正确第一手是先锋——他一边挡人一边自己把费用挣回来
   '1-1': {
-    squad: [STARTER.defender, STARTER.guard, STARTER.sniper, STARTER.caster, STARTER.vanguard, STARTER.medic],
+    squad: [STARTER.vanguard, STARTER.defender, STARTER.guard, STARTER.sniper, STARTER.caster, STARTER.medic],
     plan: [
+      { op: STARTER.vanguard, x: 3, y: 1, dir: 'RIGHT' },
       { op: STARTER.defender, x: 5, y: 2, dir: 'LEFT' },
       { op: STARTER.guard, x: 4, y: 1, dir: 'RIGHT' },
       { op: STARTER.sniper, x: 4, y: 0, dir: 'DOWN' },
       { op: STARTER.caster, x: 6, y: 1, dir: 'DOWN' },
-      { op: STARTER.vanguard, x: 3, y: 1, dir: 'RIGHT' },
       { op: STARTER.medic, x: 2, y: 0, dir: 'DOWN' },
     ],
   },
@@ -111,65 +112,67 @@ const REFERENCE_SOLUTIONS: Record<string, { squad: string[]; plan: Placement[]; 
       { op: STARTER.supporter, x: 2, y: 2, dir: 'RIGHT' },
     ],
   },
-  // 15×7 双商道 + 首次空袭：高台射手兼管北道与无人机航线
+  // 15×7 双商道 + 首次空袭：南道车队借 x4 竖井爬上北街，走一段再从 x12 竖井下来，
+  // 于是北街 x4~x12 是两线共用的主战场。所有地面敌人都会经过 (11,1)，
+  // 铁厨堵 (12,1)、绯椒站 (11,1) 反向把整条北街东段包进火候范围；
+  // 无人机贴着北街低空掠过咽喉、再从 x13 俯冲南街尾，高台射手 (13,2) 朝下正好封住这段航路。
   '1-7': {
-    squad: [STARTER.vanguard, STARTER.defender, STARTER.guard, STARTER.caster, STARTER.sniper, STARTER.medic, STARTER.supporter, 'op-cayenne'],
+    squad: [STARTER.defender, 'op-cayenne', STARTER.caster, STARTER.medic, STARTER.supporter, STARTER.sniper],
     plan: [
-      { op: STARTER.vanguard, x: 9, y: 1, dir: 'LEFT' },
       { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
-      { op: STARTER.caster, x: 8, y: 0, dir: 'DOWN' },
-      { op: STARTER.supporter, x: 11, y: 0, dir: 'DOWN' },
-      { op: STARTER.sniper, x: 10, y: 3, dir: 'LEFT' },
-      { op: STARTER.guard, x: 9, y: 4, dir: 'LEFT' },
-      { op: 'op-cayenne', x: 12, y: 4, dir: 'LEFT' },
-      { op: STARTER.medic, x: 13, y: 2, dir: 'LEFT' },
+      { op: 'op-cayenne', x: 11, y: 1, dir: 'RIGHT' },
+      { op: STARTER.supporter, x: 9, y: 2, dir: 'RIGHT' },
+      { op: STARTER.caster, x: 12, y: 0, dir: 'DOWN' },
+      { op: STARTER.medic, x: 11, y: 0, dir: 'DOWN' },
+      { op: STARTER.sniper, x: 13, y: 2, dir: 'DOWN' },
     ],
   },
-  // 16×9 双街 + 底层货运道：北街被货柜截断，北口先挡、南口再挡
-  // 16×9 双街 + 底层货运道：预设货箱把北街封在 x7-x8，北线敌人只能从 x6 竖井绕到南街，
-  // 所以阻挡位要放在合流竖井而不是货箱之前的北街（否则高 DEF 沙丁鱼会被物理先锋堵在原地僵持）。
+  // 16×9 三线夜战：北街、南街、底层货运道各有入口。
+  // 货运线借 x5 竖井上到南街，与南线汇合于 (5,4)，所以真正要守的是两条横街。
+  // 北街四只沙丁鱼（DEF 460）只能靠法伤与绯椒的余火啃，铁厨堵 (13,1) 提供 block 3；
+  // 南街由绯椒在 (10,4) 挡住，射手站在 (9,5) 的高台上同时看住货运与南街两股人流。
   '1-8': {
-    squad: [STARTER.vanguard, STARTER.defender, STARTER.guard, STARTER.caster, STARTER.sniper, STARTER.medic, STARTER.supporter],
+    squad: ['op-cayenne', STARTER.defender, STARTER.supporter, STARTER.caster, STARTER.sniper, STARTER.medic, STARTER.vanguard],
     plan: [
-      { op: STARTER.vanguard, x: 10, y: 4, dir: 'LEFT' },
-      { op: STARTER.defender, x: 8, y: 4, dir: 'LEFT' },
-      { op: STARTER.caster, x: 8, y: 3, dir: 'DOWN' },
-      { op: STARTER.sniper, x: 9, y: 2, dir: 'DOWN' },
-      { op: STARTER.medic, x: 5, y: 0, dir: 'DOWN' },
-      { op: STARTER.guard, x: 12, y: 3, dir: 'DOWN' },
-      { op: STARTER.supporter, x: 14, y: 2, dir: 'LEFT' },
+      { op: 'op-cayenne', x: 10, y: 4, dir: 'LEFT' },
+      { op: STARTER.defender, x: 13, y: 1, dir: 'LEFT' },
+      { op: STARTER.supporter, x: 13, y: 0, dir: 'DOWN' },
+      { op: STARTER.caster, x: 14, y: 2, dir: 'LEFT' },
+      { op: STARTER.vanguard, x: 11, y: 4, dir: 'LEFT' },
+      { op: STARTER.medic, x: 14, y: 0, dir: 'DOWN' },
+      { op: STARTER.sniper, x: 9, y: 5, dir: 'UP' },
     ],
   },
-  // 13×8 双哨卡 + 三条横通道：高台太少，只能靠 6 个站位排出正确顺序
+  // 13×8 双哨卡 + 检票横巷：两条线在 x3 竖井处分头下沉/上行，最终都汇进 row3 横巷，
+  // 于是 (4,3) 是全图唯一的公共咽喉。整张图只有 (2,2)(2,4) 两块高台够得着它——
+  // 六人上限里，铁厨吃伤害、绯椒烧甲壳、炼味师与食疗师各占一块高台，就是标准答案。
   '1-9': {
-    squad: [STARTER.vanguard, STARTER.defender, STARTER.guard, STARTER.caster, STARTER.sniper, STARTER.medic, 'op-cayenne'],
+    squad: [STARTER.defender, 'op-cayenne', STARTER.caster, STARTER.medic, STARTER.sniper],
     plan: [
-      { op: STARTER.vanguard, x: 6, y: 1, dir: 'LEFT' },
-      { op: STARTER.defender, x: 9, y: 1, dir: 'LEFT' },
-      { op: STARTER.caster, x: 9, y: 2, dir: 'UP' },
-      { op: STARTER.guard, x: 9, y: 5, dir: 'LEFT' },
-      { op: STARTER.sniper, x: 9, y: 4, dir: 'DOWN' },
-      { op: 'op-cayenne', x: 6, y: 5, dir: 'LEFT' },
-      { op: STARTER.medic, x: 6, y: 6, dir: 'UP' },
+      { op: STARTER.defender, x: 4, y: 3, dir: 'LEFT' },
+      { op: 'op-cayenne', x: 5, y: 3, dir: 'LEFT' },
+      { op: STARTER.caster, x: 2, y: 2, dir: 'RIGHT' },
+      { op: STARTER.medic, x: 2, y: 4, dir: 'RIGHT' },
+      { op: STARTER.sniper, x: 9, y: 2, dir: 'LEFT' },
     ],
   },
-  // 16×10 双封锁线 + 边巡：卡娜蕾被堵在烧着的封锁线尽头，热熔开罐器补最后一刀。
-  // 绯椒放 (11,4) 而不是 Boss 面前：空巡航线在 x10-x11 附近穿过她的射程，
-  // 漏掉她就会漏无人机；Boss 的伤害由炼味师 + 空射 + 开罐器负责。
+  // 16×10 双封锁线 + 底层空巡：无人机不在天上走直线，而是贴着 y7 货运道低空掠过再爬升，
+  // 所以防空火力必须压在底部三段高台上，(6,8) 的猎手就是这段航路的答案。
+  // 北封锁线由铁厨堵 (12,1) 接住卡娜蕾，南封锁线交给绯椒 (12,4) 处理沙丁鱼与辣油炮罐
   '1-10': {
-    squad: [STARTER.vanguard, STARTER.defender, STARTER.guard, STARTER.caster, STARTER.sniper, STARTER.medic, STARTER.supporter, 'op-cayenne'],
+    squad: [STARTER.vanguard, STARTER.defender, STARTER.caster, STARTER.sniper, 'op-cayenne', STARTER.supporter, STARTER.medic, STARTER.guard],
     plan: [
       { op: STARTER.vanguard, x: 5, y: 1, dir: 'LEFT' },
-      { op: STARTER.defender, x: 13, y: 1, dir: 'LEFT' },
-      { op: STARTER.caster, x: 8, y: 0, dir: 'DOWN' },
-      { op: STARTER.supporter, x: 12, y: 0, dir: 'DOWN' },
-      { op: STARTER.guard, x: 13, y: 4, dir: 'LEFT' },
-      { op: STARTER.sniper, x: 13, y: 5, dir: 'UP' },
-      { op: STARTER.medic, x: 13, y: 2, dir: 'UP' },
-      { op: 'op-cayenne', x: 11, y: 4, dir: 'LEFT' },
+      { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
+      { op: STARTER.caster, x: 12, y: 0, dir: 'DOWN' },
+      { op: STARTER.sniper, x: 6, y: 8, dir: 'UP' },
+      { op: 'op-cayenne', x: 12, y: 4, dir: 'LEFT' },
+      { op: STARTER.supporter, x: 13, y: 3, dir: 'DOWN' },
+      { op: STARTER.medic, x: 14, y: 2, dir: 'LEFT' },
+      { op: STARTER.guard, x: 14, y: 4, dir: 'LEFT' },
     ],
-    // 卡娜蕾 30 秒入场、移速 0.35，50 秒正好经过开罐器 (7,1) 的半径 2
-    devices: [{ id: 'dev-ch1-thermal-opener', atSec: 50 }],
+    // 卡娜蕾 32 秒入场、移速 0.35，52 秒正好经过开罐器的引爆圈
+    devices: [{ id: 'dev-ch1-thermal-opener', atSec: 52 }],
   },
 };
 
@@ -357,15 +360,15 @@ describe('Chapter 1 redesign — stage data', () => {
  */
 const CLEAR_TIME_BUDGET: Record<string, number> = {
   '1-1': 70,
-  '1-2': 75,
-  '1-3': 75,
-  '1-4': 70,
-  '1-5': 95,
-  '1-6': 75,
-  '1-7': 90,
-  '1-8': 120,
-  '1-9': 90,
-  '1-10': 170,
+  '1-2': 77,
+  '1-3': 78,
+  '1-4': 72,
+  '1-5': 85,
+  '1-6': 78,
+  '1-7': 103,
+  '1-8': 112,
+  '1-9': 78,
+  '1-10': 155,
 };
 
 describe('Chapter 1 redesign — reference solutions', () => {
