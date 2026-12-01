@@ -169,7 +169,7 @@ const THERMAL_OPENER_DEVICE: BattlefieldDeviceDef = {
   id: 'dev-ch1-thermal-opener',
   type: 'candy_bomb',
   name: '热熔开罐器',
-  description: '消耗 4 点甜点费用引爆，喷出高温焦糖射流，对半径 2 内敌人造成 1400 点真实伤害并震晕 4 秒。',
+  description: '消耗 4 点甜点费用引爆，对半径 2 格内的敌人造成 1400 点真实伤害。可被眩晕的敌人会停顿 4 秒。',
   gridX: 7,
   gridY: 1,
   triggerCost: 4,
@@ -221,8 +221,8 @@ const MARKET_BURN_TRAITS: TerrainTraitPlacement[] = [
 ];
 
 const CARAVAN_HASTE_TRAITS: TerrainTraitPlacement[] = [
-  { x: 5, y: 4, trait: 'haste_belt' },
-  { x: 6, y: 4, trait: 'haste_belt' },
+  { x: 2, y: 4, trait: 'haste_belt' },
+  { x: 3, y: 4, trait: 'haste_belt' },
 ];
 
 const OUTPOST_TAUNT_TRAITS: TerrainTraitPlacement[] = [
@@ -234,8 +234,8 @@ const FINALE_TRAITS: TerrainTraitPlacement[] = [
   { x: 6, y: 3, trait: 'atk_icing' },
   { x: 11, y: 1, trait: 'burn_caramel' },
   { x: 12, y: 1, trait: 'burn_caramel' },
-  { x: 6, y: 7, trait: 'heal_cream' },
-  { x: 9, y: 7, trait: 'heal_cream' },
+  { x: 6, y: 8, trait: 'heal_cream' },
+  { x: 10, y: 8, trait: 'heal_cream' },
 ];
 
 /* ========================================================================== *
@@ -614,7 +614,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     name: '焦糖界碑集市',
     subtitle: '第一章 · 高速怪群',
     description:
-      '界碑集市的两条长街被焦糖烤得滚烫，胀气鲱鱼警戒罐免疫减速，顶着绿雾横冲直撞。中间六块高台能同时照看两街，但你只有六个人。',
+      '界碑集市的两条长街被焦糖烤得滚烫，胀气鲱鱼警戒罐免疫减速，顶着绿雾横冲直撞。利用中段高台照看两街，再把地面防线布在焦糖格旁。',
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.25-40',
@@ -771,9 +771,9 @@ export const CHAPTER1_STAGES: StageDef[] = [
     id: 'stage-1-8',
     code: '1-8',
     name: '古码罐群夜间围城',
-    subtitle: '第一章 · 双线夜战',
+    subtitle: '第一章 · 三路夜战',
     description:
-      '夜色里，印着古码的罐群从北街、南街和底下的货运道同时压来。三条线各有出口，也各有一条捷径——手里的三块路障，决定哪条线要多绕一个来回。',
+      '夜色里，印着古码的罐群从北街、南街和底下的货运道同时压来。货运道通往南街，摆下路障可以迫使敌人绕行，再选一个好守的位置迎击。',
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.35-50',
@@ -803,13 +803,13 @@ export const CHAPTER1_STAGES: StageDef[] = [
     tiles: decodeTiles([
       '#HH##HH##HH##HH#',
       'SGGGGGGGGGGGGGGB',
-      '##HH#GG#HH#GG#H#',
+      '##HH#GGGGH#GG#H#',
       '##HH#GG#HH#GG#H#',
       'SGGGGGGGGGGGGGGB',
       '##HH#GG#HH#GG#H#',
-      '##HH#GG#HH#GG#H#',
-      '##SGGGGGGGGGGG##',
-      '################',
+      '##HH#G##HH#GG#H#',
+      '##SGGGGG#GGGGG##',
+      '#######GGGGG####',
     ]),
     routes: [
       {
@@ -840,13 +840,11 @@ export const CHAPTER1_STAGES: StageDef[] = [
         id: 'route-night-freight',
         label: '底层货运道',
         isAirRoute: false,
-        waypoints: [{ x: 2, y: 7 }, { x: 5, y: 7 }, { x: 5, y: 4 }, { x: 15, y: 4 }],
-        // 货运道自己到不了蓝门，必须借 x5/x6 与 x11/x12 两组竖井上到南街；
-        // 默认走西侧竖井，玩家若在 (5,7)/(5,6) 放路障，整条货运线会改走东侧竖井，路径多出十余格
+        waypoints: [{ x: 2, y: 7 }, { x: 15, y: 4 }],
+        // 西井是捷径。(5,6) 被路障堵住后，经底层绕道前往东井，仍可到达南街蓝门。
         checkpoints: [
           { x: 2, y: 7 },
-          { x: 5, y: 7 },
-          { x: 5, y: 4 },
+          { x: 4, y: 7 },
           { x: 11, y: 4 },
           { x: 15, y: 4 },
         ],
@@ -872,7 +870,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     name: '无菌圣典前沿哨卡',
     subtitle: '第一章 · 精英混编',
     description:
-      '哨卡只有三排检票口，整张图上找不出第八块高台。焦糖重甲骑士、沙丁鱼列阵、辣油炮罐轮番过检——你必须在最少的站位里排出正确的顺序。',
+      '焦糖重甲骑士、沙丁鱼列队罐和辣油炮罐轮番过检。两路敌人在横巷汇合，能照看入口的高台很少，要留出法术火力对付重甲。',
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.40-55',
@@ -1078,9 +1076,9 @@ export const CHAPTER1_TRIAL_STAGES: StageDef[] = [
     },
     cols: 10,
     rows: 6,
-    initialCost: 20,
+    initialCost: 30,
     maxCost: 99,
-    costRegenPerSec: 1,
+    costRegenPerSec: 1.4,
     initialLife: 5,
     deploymentLimit: 10,
     tiles: buildTiles('pit'),
@@ -1119,9 +1117,9 @@ export const CHAPTER1_TRIAL_STAGES: StageDef[] = [
     },
     cols: 10,
     rows: 6,
-    initialCost: 20,
+    initialCost: 32,
     maxCost: 99,
-    costRegenPerSec: 1,
+    costRegenPerSec: 1.45,
     initialLife: 5,
     deploymentLimit: 10,
     tiles: buildTiles('pit'),

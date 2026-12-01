@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BattleEngine } from '../../core/BattleEngine';
 import { findGridPath, gridKey, resolveRouteCheckpoints } from '../../core/Pathfinding';
+import { INITIAL_OPERATOR_IDS } from '../basicOperators';
 import { CHAPTER1_STAGES, CHAPTER1_STAGE_MAP } from '../chapter1Stages';
 import { ENEMY_MAP } from '../enemies';
 import { OPERATOR_MAP } from '../operators';
+import { buildBattleSquadMember, createDefaultOperatorGrowth } from '../progression';
 import { validateStageDef } from '../stageEditor';
 import type { Direction, GridPos, StageDef } from '../types';
 
@@ -17,7 +19,7 @@ function validate(stage: StageDef) {
  * 参考解（正解）——每关一套人工布防顺序，用来在引擎里跑通关验证
  *
  * 设计约定：
- * - 干员按剧情解锁顺序取用：1-1~1-3 只用初始七人，1-3 起可用汐盐，1-7 起可用绯椒；
+ * - 干员使用初始阵容或已经过关领取的首通干员。汐盐从 1-4 可用，绯椒从 1-8 可用。
  * - 布防顺序即真实开局的费用节奏（先上便宜的先锋/铁厨，再补远程与治疗）；
  * - 每套布防都必须做到「零漏怪通关」，Boss 关也不例外。
  * ========================================================================== */
@@ -73,17 +75,16 @@ const REFERENCE_SOLUTIONS: Record<string, { squad: string[]; plan: Placement[]; 
       { op: STARTER.medic, x: 7, y: 4, dir: 'LEFT' },
     ],
   },
-  // 12×7 单车道 + 六个坑洞：汐盐在 (2,2) 朝下把人铲进 (2,4) 的焦糖深渊
+  // 12×7 单车道 + 六个坑洞：汐盐先上高台，等第二只棉花糖兵经过时自动推入坑洞。
   '1-4': {
-    squad: [STARTER.vanguard, 'op-sera', STARTER.caster, STARTER.sniper, STARTER.defender, STARTER.guard, STARTER.medic],
+    squad: [STARTER.vanguard, 'op-sera', STARTER.caster, STARTER.sniper, STARTER.defender, STARTER.medic],
     plan: [
-      { op: STARTER.vanguard, x: 4, y: 3, dir: 'LEFT' },
-      { op: 'op-sera', x: 2, y: 2, dir: 'DOWN' },
+      { op: 'op-sera', x: 3, y: 2, dir: 'DOWN' },
+      { op: STARTER.vanguard, x: 7, y: 3, dir: 'LEFT' },
       { op: STARTER.caster, x: 5, y: 2, dir: 'DOWN' },
       { op: STARTER.sniper, x: 8, y: 2, dir: 'LEFT' },
       { op: STARTER.defender, x: 8, y: 3, dir: 'LEFT' },
       { op: STARTER.medic, x: 4, y: 1, dir: 'DOWN' },
-      { op: STARTER.guard, x: 10, y: 3, dir: 'LEFT' },
     ],
   },
   // 12×8 双站台 + 两只货箱：汐盐在货场通道拦住拉环，把他一路推回北站台
@@ -114,17 +115,17 @@ const REFERENCE_SOLUTIONS: Record<string, { squad: string[]; plan: Placement[]; 
   },
   // 15×7 双商道 + 首次空袭：南道车队借 x4 竖井爬上北街，走一段再从 x12 竖井下来，
   // 于是北街 x4~x12 是两线共用的主战场。所有地面敌人都会经过 (11,1)，
-  // 铁厨堵 (12,1)、绯椒站 (11,1) 反向把整条北街东段包进火候范围；
-  // 无人机贴着北街低空掠过咽喉、再从 x13 俯冲南街尾，高台射手 (13,2) 朝下正好封住这段航路。
+  // 侍者先回费，射手在 (13,2) 朝上拦截无人机，铁厨在北街接住地面敌人。
   '1-7': {
-    squad: [STARTER.defender, 'op-cayenne', STARTER.caster, STARTER.medic, STARTER.supporter, STARTER.sniper],
+    squad: [STARTER.defender, STARTER.guard, STARTER.caster, STARTER.medic, STARTER.supporter, STARTER.sniper, STARTER.vanguard],
     plan: [
-      { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
-      { op: 'op-cayenne', x: 11, y: 1, dir: 'RIGHT' },
-      { op: STARTER.supporter, x: 9, y: 2, dir: 'RIGHT' },
+      { op: STARTER.vanguard, x: 13, y: 4, dir: 'LEFT' },
+      { op: STARTER.sniper, x: 13, y: 2, dir: 'UP' },
       { op: STARTER.caster, x: 12, y: 0, dir: 'DOWN' },
+      { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
       { op: STARTER.medic, x: 11, y: 0, dir: 'DOWN' },
-      { op: STARTER.sniper, x: 13, y: 2, dir: 'DOWN' },
+      { op: STARTER.supporter, x: 10, y: 2, dir: 'RIGHT' },
+      { op: STARTER.guard, x: 13, y: 1, dir: 'LEFT' },
     ],
   },
   // 16×9 三线夜战：北街、南街、底层货运道各有入口。
@@ -213,10 +214,21 @@ function runSolution(
   seconds = 300,
 ) {
   const { squad, plan, devices = [] } = solution;
-  const engine = new BattleEngine({ ...stage, initialLife: 30 }, squad, { rng: () => 0.99 });
+  const members = squad.map((id) => {
+    const operator = OPERATOR_MAP[id];
+    return buildBattleSquadMember(operator, createDefaultOperatorGrowth(operator));
+  });
+  let seed = 0x5eed;
+  const engine = new BattleEngine(stage, members, {
+    rng: () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    },
+  });
   let next = 0;
   let pendingDevices = [...devices];
   const firedDevices: string[] = [];
+  let pitKills = 0;
   const steps = Math.round(seconds / 0.05);
   for (let i = 0; i < steps && engine.getSnapshot().phase === 'playing'; i += 1) {
     while (next < plan.length) {
@@ -239,8 +251,9 @@ function runSolution(
       return false;
     });
     engine.step(0.05);
+    pitKills += engine.consumeEvents().filter(({ type }) => type === 'pit_kill').length;
   }
-  return { snapshot: engine.getSnapshot(), deployed: next, firedDevices, expectedDevices: devices.length };
+  return { snapshot: engine.getSnapshot(), deployed: next, firedDevices, expectedDevices: devices.length, pitKills };
 }
 
 /* ========================================================================== *
@@ -309,6 +322,17 @@ describe('Chapter 1 redesign — stage data', () => {
     const all = CHAPTER1_STAGES;
     const airStages = all.filter((stage) => stage.routes.some((route) => route.isAirRoute));
     expect(airStages.map((stage) => stage.code)).toEqual(expect.arrayContaining(['1-7', '1-10']));
+    for (const stage of airStages) {
+      for (const route of stage.routes.filter(({ isAirRoute }) => isAirRoute)) {
+        expect(stage.spawns.some(({ routeId, enemyId }) => routeId === route.id && ENEMY_MAP[enemyId]?.isFlying)).toBe(true);
+      }
+    }
+
+    const caravan = CHAPTER1_STAGE_MAP['stage-1-7'];
+    const southPath = expandRoute(caravan, 'route-caravan-south');
+    const hasteTiles = caravan.terrainTraits?.filter(({ trait }) => trait === 'haste_belt');
+    expect(hasteTiles).toHaveLength(2);
+    for (const { x, y } of hasteTiles ?? []) expect(southPath).toContainEqual({ x, y });
 
     const traitTypes = new Set(all.flatMap((stage) => (stage.terrainTraits ?? []).map((trait) => trait.trait)));
     expect([...traitTypes]).toEqual(
@@ -351,6 +375,40 @@ describe('Chapter 1 redesign — stage data', () => {
       }
     }
   });
+
+  it('lets both cargo station roadblocks be placed while preserving every route', () => {
+    const engine = new BattleEngine(CHAPTER1_STAGE_MAP['stage-1-5'], []);
+    const before = engine.getSnapshot();
+    expect(engine.placeCrate(4, 2)).toBeTruthy();
+    expect(engine.placeCrate(7, 2)).toBeTruthy();
+    const after = engine.getSnapshot();
+    expect(after.crateStock).toBe(0);
+    expect(after.cost).toBe(before.cost - 8);
+    expect(after.dynamicRoutes).not.toEqual(before.dynamicRoutes);
+    expect(after.dynamicRoutes.map(({ id, waypoints }) => [id, waypoints.at(-1)])).toEqual(
+      before.dynamicRoutes.map(({ id, waypoints }) => [id, waypoints.at(-1)]),
+    );
+  });
+
+  it('diverts the 1-8 freight route to the eastern shaft as soon as the west shaft is blocked', () => {
+    const engine = new BattleEngine(CHAPTER1_STAGE_MAP['stage-1-8'], []);
+    const getFreightWaypoints = () => engine.getSnapshot().dynamicRoutes.find(({ id }) => id === 'route-night-freight')?.waypoints;
+    expect(getFreightWaypoints()).toContainEqual({ x: 5, y: 7 });
+    expect(engine.placeCrate(5, 6)).toBeTruthy();
+    const diverted = getFreightWaypoints();
+    expect(diverted?.some(({ y }) => y === 8)).toBe(true);
+    expect(diverted?.at(-1)).toEqual({ x: 15, y: 4 });
+    expect(engine.placeCrate(7, 1)).toBeTruthy();
+    expect(engine.placeCrate(8, 4)).toBeTruthy();
+    expect(engine.getSnapshot().crateStock).toBe(0);
+  });
+
+  it('puts the finale healing spots on deployable anti-air platforms', () => {
+    const stage = CHAPTER1_STAGE_MAP['stage-1-10'];
+    const healingTiles = stage.terrainTraits?.filter(({ trait }) => trait === 'heal_cream');
+    expect(healingTiles).toHaveLength(2);
+    expect(healingTiles?.every(({ x, y }) => stage.tiles[y][x] === 'high')).toBe(true);
+  });
 });
 
 /**
@@ -372,15 +430,22 @@ const CLEAR_TIME_BUDGET: Record<string, number> = {
 };
 
 describe('Chapter 1 redesign — reference solutions', () => {
+  const availableOperators = new Set(INITIAL_OPERATOR_IDS);
   for (const stage of CHAPTER1_STAGES) {
+    const solution = REFERENCE_SOLUTIONS[stage.code];
+    const unavailableOperators = solution?.squad.filter((id) => !availableOperators.has(id));
+    const rewardId = stage.firstClearRewards?.unlocksOperatorId;
+    if (rewardId) availableOperators.add(rewardId);
     it(`${stage.code} is cleared by its reference deployment without a single leak`, () => {
-      const solution = REFERENCE_SOLUTIONS[stage.code];
       expect(solution, `${stage.code} 缺少参考解`).toBeDefined();
+      expect(unavailableOperators, `${stage.code} 参考解用了首通前未持有的干员`).toEqual([]);
 
       const problems = placementProblems(stage, solution.plan);
       expect(problems, `${stage.code} 参考解落位非法：\n${problems.join('\n')}`).toHaveLength(0);
 
-      const { snapshot, deployed, firedDevices, expectedDevices } = runSolution(stage, solution);
+      const { snapshot, deployed, firedDevices, expectedDevices, pitKills } = runSolution(stage, solution);
+      if (stage.code === '1-4') expect(pitKills).toBeGreaterThan(0);
+      if (stage.code === '1-3') expect(snapshot.devices.find(({ def }) => def.type === 'gramophone')?.owner).toBe('friendly');
       expect(deployed, `${stage.code} 参考解有未能上场的干员`).toBe(solution.plan.length);
       expect(firedDevices, `${stage.code} 有计划内的装置没能引爆`).toHaveLength(expectedDevices);
       expect(snapshot.leakedEnemies, `${stage.code} 出现漏怪`).toBe(0);
