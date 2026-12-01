@@ -15,6 +15,7 @@ import { DELIVERED_RIG_DEFS } from '../../render/rig/deliveredRigData';
 import { getRigDef } from '../../render/rig/rigRegistry';
 import { getBannerThemeMeta } from '../../ui/gachaVisuals';
 import { BattleEngine } from '../BattleEngine';
+import { getSkillAuraRange, getSkillRangeOverride } from '../gridUtils';
 
 function makeStage(overrides: Partial<StageDef> = {}): StageDef {
   return {
@@ -141,6 +142,30 @@ describe('Chapter 2 Five Operators Data, Battle & Rig Integration', () => {
     expect(deployed.shield).toBeGreaterThanOrEqual(1400);
   });
 
+  it('Anise gains her S1 shield only when the charged strike is launched, with the equipped module bonus', () => {
+    const member = buildMember('op-anise', { skillIndex: 0, moduleId: 'mod-anise-lid', moduleLevel: 3 });
+    let allowAttack = false;
+    const engine = new BattleEngine(makeStage({
+      spawns: [{ id: 's1', enemyId: 'enemy-gingerbread', routeId: 'r1', startTime: 0, count: 1, interval: 1 }],
+    }), [member], {
+      externalHooks: [{
+        id: 'test-anise-shield',
+        onBeforeAttack: (ctx) => { if (!allowAttack) ctx.cancel = true; },
+        onTakeDamage: (ctx) => { if (ctx.side === 'operator') ctx.cancel = true; },
+      }],
+    });
+    const anise = engine.deployOperator('op-anise', 1, 1, 'LEFT')!;
+    engine.healAndChargeAllOperators();
+    const expectedShield = anise.skills[0].def.effects.instantShield!;
+    expect(expectedShield).toBe(560);
+    expect(formatSkillDescription(anise.skills[0].def)).toContain('560 点炽铜护盾');
+    advance(engine, 3);
+    expect(anise.shield).toBe(0);
+    allowAttack = true;
+    advance(engine, 1.25);
+    expect(anise.shield).toBe(expectedShield);
+  });
+
   it('Ginger heals 3 allies natively via medic-aoe and applies Sweet Dew damage reduction + S3 aura', () => {
     const template = getArchetype('medic-aoe')!;
     expect(template.defaultMaxTargets).toBe(3);
@@ -187,10 +212,13 @@ describe('Chapter 2 Five Operators Data, Battle & Rig Integration', () => {
     const e2 = new BattleEngine(makeStage({ initialCost: 30 }), [cassiaS2, ally]);
     const c2 = e2.deployOperator('op-cassia', 1, 1, 'RIGHT')!;
     const m = e2.deployOperator('op-misha', 1, 0, 'RIGHT')!;
+    expect(getSkillRangeOverride(c2.skills[0].def)).toBeUndefined();
+    expect(getSkillAuraRange(c2.skills[0].def)).toHaveLength(8);
     const costAfterDeploy2 = e2.getSnapshot().cost;
     c2.skills[0].sp = c2.skills[0].def.maxSp;
     expect(e2.activateSkill(c2.instanceId)).toBe(true);
     expect(m.computedStats.aspd.final).toBeGreaterThan(100);
+    expect(c2.buffs.some((buff) => buff.id === 'skill-aura:buff-cassia-night-rally')).toBe(false);
     advance(e2, 15.1);
     expect(e2.getSnapshot().cost).toBe(costAfterDeploy2 + 18);
   });

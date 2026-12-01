@@ -125,7 +125,7 @@ export const ANISE_OPERATOR: OperatorDef = {
       id: 'sk-anise-lid-parry',
       name: '八角护盖',
       description:
-        '可储能 {{charges}} 次；下次出手敲响铜盖重砸，造成 {{atkPercent}}% 攻击力的物理打击，同时在身前撑起 420 点炽铜护盾。',
+        '可储能 {{charges}} 次；下次出手敲响铜盖重砸，造成 {{atkPercent}}% 攻击力的物理打击，同时在身前撑起 {{instantShield}} 点炽铜护盾。',
       accentColor: '#F59E0B',
       iconUrl: aniseSkill1Url,
       spType: 'auto',
@@ -202,6 +202,7 @@ export const ANISE_OPERATOR: OperatorDef = {
         enemyAura: {
           id: 'aura-anise-boiling-domain',
           label: '沸锅滚汤',
+          dotVisual: 'burn',
           duration: 0.5,
           color: '#DC2626',
           effects: { dotPerSec: 120, dotDamageType: 'arts', moveSpeedMultiplier: 0.65, aspdBonus: -30 },
@@ -534,8 +535,6 @@ export const CASSIA_OPERATOR: OperatorDef = {
       initSp: 6,
       maxSp: 26,
       duration: 15,
-      range: SURROUNDING_AURA_RANGE,
-      auraRange: SURROUNDING_AURA_RANGE,
       effects: {
         costPerSec: 1.2,
         blockCountBonus: -1,
