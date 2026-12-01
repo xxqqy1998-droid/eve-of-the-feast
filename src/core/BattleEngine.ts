@@ -2760,7 +2760,10 @@ export class BattleEngine {
   private updateEnemySkills(enemy: EnemyInstance, dt: number): boolean {
     const skills = enemy.def.activeSkills;
     if (!skills || skills.length === 0) return false;
-    if (isUnitStunned(enemy.buffs) || isUnitSleeping(enemy.buffs)) return false;
+    // 统一走公共判定：眩晕 / 睡眠 / 浮空 / 冻结都算「无法发动技能」。
+    // 冻结不清空阻挡、也不清空已激活技能的计时，所以这里只是提前返回，
+    // 冷却与已开始的前摇都保持原样，解冻后接着走。
+    if (!canUnitCastSkill(enemy.buffs)) return false;
 
     let casting = false;
     for (let i = 0; i < skills.length; i += 1) {

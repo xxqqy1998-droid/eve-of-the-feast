@@ -294,7 +294,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         id: 'skill-canele-sterile-ring',
         name: '无菌霜环',
         description:
-          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，被命中的干员冻结 0.6 秒。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
+          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，被命中的干员冻结 0.6 秒。冻结期间干员无法攻击、无法开新技能，但仍站在原地保持阻挡，并且承受的物理伤害提高 25%。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
         kind: 'barrage',
         cooldown: 20,
         firstCastDelay: 5,
@@ -312,7 +312,9 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
             label: '霜封冻结',
             duration: 0.6,
             color: '#BFDBFE',
-            effects: { stun: true },
+            // 第一轮只做「直接冻结」：寒冷叠层（减攻速 → 满层转冻结）等试玩结果再定。
+            // physicalFragile 写在 freeze 内部，因此它随冻结一起失效、也一起被 immuneFreeze 免疫。
+            effects: { freeze: { physicalFragile: 0.25 } },
           },
         },
       },

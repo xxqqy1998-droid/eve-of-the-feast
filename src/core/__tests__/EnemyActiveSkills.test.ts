@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ENEMY_MAP } from '../../data/enemies';
 import { OPERATOR_MAP } from '../../data/operators';
 import { buildBattleSquadMember, createDefaultOperatorGrowth } from '../../data/progression';
-import type { EnemyDef, StageDef } from '../../data/types';
+import type { EnemyDef, OperatorDef, StageDef } from '../../data/types';
 import type { BattleEvent } from '../types';
 import { BattleEngine } from '../BattleEngine';
 
@@ -15,6 +15,7 @@ import { BattleEngine } from '../BattleEngine';
 
 const TEST_ENEMY_ID = 'enemy-test-warden';
 const RESTORE_IDS = new Set<string>();
+const RESTORE_OPERATOR_IDS = new Set<string>();
 
 function makeEnemy(overrides: Partial<EnemyDef> = {}): EnemyDef {
   return {
@@ -50,9 +51,25 @@ function registerEnemy(def: EnemyDef): void {
   ENEMY_MAP[def.id] = def;
 }
 
+/** 测试用的「打中就冻结」干员：现有干员数据里还没有冻结，先临时造一个来观察引擎行为。 */
+function registerOperator(def: OperatorDef): void {
+  if (!RESTORE_OPERATOR_IDS.has(def.id)) RESTORE_OPERATOR_IDS.add(def.id);
+  OPERATOR_MAP[def.id] = def;
+}
+
+const FREEZE_ON_HIT = {
+  id: 'buff-test-freeze-on-hit',
+  label: '冻结',
+  duration: 1.5,
+  color: '#62B4E5',
+  effects: { freeze: { physicalFragile: 0.25 } },
+};
+
 afterEach(() => {
   for (const id of RESTORE_IDS) delete ENEMY_MAP[id];
+  for (const id of RESTORE_OPERATOR_IDS) delete OPERATOR_MAP[id];
   RESTORE_IDS.clear();
+  RESTORE_OPERATOR_IDS.clear();
 });
 
 function makeStage(overrides: Partial<StageDef> = {}): StageDef {
@@ -421,5 +438,94 @@ describe('阻挡回贴半径', () => {
       if (enemy?.blockedByOperatorId) sawBlock = true;
     }
     expect(sawBlock).toBe(true);
+  });
+});
+
+describe('冻结 — 敌方施法走公共控制判定', () => {
+  const FREEZER_DEFENDER = 'op-test-freeze-defender';
+  const FREEZER_SNIPER = 'op-test-freeze-sniper';
+
+  it('被冻结的敌人保持阻挡，但不会开始新的施法，也不再普攻', () => {
+    // 冻结不是眩晕：它不清阻挡，所以被冻住的敌人应该还贴在阻挡位上。
+    registerEnemy(makeEnemy({
+      maxHp: 30000,
+      moveSpeed: 0.5,
+      activeSkills: [{ ...BARRAGE_SKILL, firstCastDelay: 6, cooldown: 99 }],
+    }));
+    registerOperator({
+      ...OPERATOR_MAP['op-basic-defender'],
+      id: FREEZER_DEFENDER,
+      attackInterval: 0.8,
+      onHitBuff: FREEZE_ON_HIT,
+    });
+    const stage = makeStage({ spawns: [{ id: 'w1', enemyId: TEST_ENEMY_ID, routeId: 'r-main', startTime: 0, count: 1, interval: 1 }] });
+    const engine = buildEngine(stage, [FREEZER_DEFENDER]);
+    const defender = engine.deployOperator(FREEZER_DEFENDER, 3, 1, 'LEFT')!;
+
+    const events: BattleEvent[] = [];
+    runFor(engine, 10, events);
+
+    const enemy = engine.getSnapshot().enemies[0];
+    expect(enemy.buffs.some((buff) => Boolean(buff.effects.freeze))).toBe(true);
+    expect(enemy.blockedByOperatorId).toBe(defender.instanceId);
+    // 冷却在冻结期间停摆，所以连前摇都不该出现
+    expect(skillEvents(events, 'windup')).toHaveLength(0);
+    expect(skillEvents(events, 'cast')).toHaveLength(0);
+    // 普攻同样被冻结拦下：铁厨全程没挨打
+    const after = engine.getSnapshot().operators[0];
+    expect(after.hp).toBe(after.maxHp);
+  });
+
+  it('冻结期间前摇停摆，解冻后按剩余时间完成施法', () => {
+    registerOperator({
+      ...OPERATOR_MAP['op-basic-sniper'],
+      id: FREEZER_SNIPER,
+      attackInterval: 30, // 只打一发，冻一次就够
+      onHitBuff: FREEZE_ON_HIT,
+    });
+    // 移速拉到 3，让它在 0.4 秒前摇开始时就走进高台射程（x≥1）
+    registerEnemy(makeEnemy({
+      maxHp: 30000,
+      moveSpeed: 3,
+      activeSkills: [{ ...BARRAGE_SKILL, firstCastDelay: 0.4, cooldown: 99, windup: 2 }],
+    }));
+    const stage = makeStage({ spawns: [{ id: 'w1', enemyId: TEST_ENEMY_ID, routeId: 'r-main', startTime: 0, count: 1, interval: 1 }] });
+    const engine = buildEngine(stage, [FREEZER_SNIPER]);
+    engine.deployOperator(FREEZER_SNIPER, 1, 0, 'DOWN');
+
+    const events: BattleEvent[] = [];
+    let castAt = -1;
+    for (let i = 0; i < 240; i += 1) {
+      engine.step(0.05);
+      const fired = engine.consumeEvents();
+      events.push(...fired);
+      if (castAt < 0 && skillEvents(fired, 'cast').length) castAt = engine.getSnapshot().elapsedTime;
+    }
+
+    expect(castAt).toBeGreaterThan(0);
+    // 不冻结时 0.4 + 2.0 ≈ 2.4 秒就该落地；被冻 1.5 秒后必须明显推后，
+    // 而且不是「取消」——解冻后剩余前摇照旧读完。
+    expect(castAt).toBeGreaterThan(3.2);
+  });
+});
+
+describe('卡娜蕾「无菌霜环」— 冻结接入', () => {
+  it('霜环命中挂冻结而非眩晕，并附带 25% 物理易伤', () => {
+    const ring = ENEMY_MAP['enemy-boss-canele'].activeSkills
+      ?.find((skill) => skill.id === 'skill-canele-sterile-ring');
+    expect(ring).toBeDefined();
+    const buff = ring?.barrage?.onHitBuff;
+    // 首轮只换 effects：ID、标签、时长和预警配置都保持原样，避免美术与音频返工
+    expect(buff?.id).toBe('buff-canele-sterile-chill');
+    expect(buff?.duration).toBe(0.6);
+    expect(buff?.effects.stun).toBeUndefined();
+    expect(buff?.effects.freeze).toEqual({ physicalFragile: 0.25 });
+  });
+
+  it('拉环「爆弹雨」等其它技能仍然用眩晕，没有被顺手改成冻结', () => {
+    const barrage = ENEMY_MAP['enemy-boss-ringpull'].activeSkills
+      ?.find((skill) => skill.id === 'skill-ringpull-bombardment');
+    expect(barrage?.barrage?.onHitBuff?.effects.stun).toBe(true);
+    expect(barrage?.barrage?.onHitBuff?.effects.freeze).toBeUndefined();
   });
 });

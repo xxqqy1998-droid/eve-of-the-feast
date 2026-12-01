@@ -1,8 +1,10 @@
 # 提需工程主控：新增「寒冷 → 冻结」状态管线
 
 > 提出人：敌方单位设计与平衡 Agent
-> 状态：**未实装**，等待工程主控评审接口后再动公共战斗规则
-> 关联：`docs/enemies/ch1-boss-audit-1-5-1-10.md` 第 10 节（本轮已实装的部分）
+> 状态：**已过评审、P0 已实装**（主线 `f099424`，接入说明 `docs/enemies/freeze-engine-handoff.md`）。
+> 敌方侧已迁到冻结并完成复测，见 `ch1-boss-audit-1-5-1-10.md` 第 11 节；
+> **P1 的寒冷叠层（`chillAspdPerStack` / `freezeAtStacks`）尚未实装**，等第一轮试玩结果再定。
+> 关联：`docs/enemies/ch1-boss-audit-1-5-1-10.md` 第 10、11 节
 
 ---
 

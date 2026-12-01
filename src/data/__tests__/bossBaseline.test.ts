@@ -22,6 +22,11 @@ import { BattleEngine } from '../../core/BattleEngine';
  * - 随机种子、队伍、练度、布防、装置使用方式全部写死，不得临时改动；
  * - 数值变了要【有意】更新，并在注释里写清「从多少变成多少、为什么」；
  * - 1-10 的布防与 `chapter1Redesign.test.ts` 的参考解保持一致，改那边记得同步。
+ *
+ * 冻结接入（霜环 stun → freeze + 25% 物理易伤）后的复测结论：
+ * 普通难度逐位未变，突袭晚 1.5 秒 —— 原因不是冻结没生效，而是 0.6 秒窗口里
+ * 几乎没有物理伤害落地（霜环自身是法术伤害，卡娜蕾普攻间隔 2.9 秒），
+ * 详见 docs/enemies/ch1-boss-audit-1-5-1-10.md 第 11 节。
  * ========================================================================== */
 
 const SEED = 0x5eed;
@@ -274,7 +279,9 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(0);
     expect(m.life).toBe('8/8');
-    // 基线：卡娜蕾 152.3s 倒下，铁厨那一刻 408/2210，全程最低 113
+    // 卡娜蕾 152.3s 倒下，铁厨那一刻 408/2210，全程最低 113。
+    // 冻结接入前后完全一致：这段里霜环窗口内只有它自己的法术伤害（428×4），
+    // 物理易伤一次都没被结算，所以难度没有实质变化 —— 这不是「冻结没接上」。
     expect(m.bossDown['enemy-boss-canele']).toBeTypeOf('number');
     expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(152.3, 1);
     expect(m.frontlineMinHp).toBe(113);
@@ -295,11 +302,15 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     });
     console.log(report('1-10 突袭', m, SQUAD_1_10.length));
 
-    // 基线：124.5s 通关，5/8 防线，漏 1。这条线本来就是「险胜」，不作零漏要求。
+    // 冻结前 124.5s，冻结后 126.0s（+1.5s）。这条线本来就是「险胜」，不作零漏要求：
+    // 铁厨在冻结窗口里不再放开阻挡，卡娜蕾少走到一次更靠前的位置，
+    // 于是最后一段被磨掉的时间往后挪了一点点；漏怪数与防线都没变。
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(1);
     expect(m.life).toBe('5/8');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(124.5, 1);
+    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(126, 1);
+    // 前排最低血量 177 → 173：冻结窗口内吃到的那一下物理伤害被 +25% 放大了。
+    expect(m.frontlineMinHp).toBe(173);
   });
 
   // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。
