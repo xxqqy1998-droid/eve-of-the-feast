@@ -1,7 +1,9 @@
 # 第一章（1-1 ~ 1-10）关卡重设计方案
 
-> 分支 `codex/stage-ch1-redesign` · 起点提交 `7f64018` · 本文档是关卡数据的说明与验收依据。
+> 分支 `codex/stage-ch1-redesign` · 起点提交 `7f64018` · 当前交付 `5909e2c` · 本文档是关卡数据的说明与验收依据。
 > 上位文档：`docs/CHAPTER_1_DESIGN.md`（剧情节拍与敌人定稿）、`docs/modules/module-a-combat-core.md`（战斗内核）、`docs/modules/module-c-campaign-and-theater.md`（战役规则）。
+>
+> 阅读顺序：第一、二节是问题与原则；**第三节是第二轮试玩反馈的整改对照**；第四节逐关方案；第五节素材；第六节验收记录；**第七节是「同一红门多路线」的机制调研**（面向后续关卡设计的可用性说明，不涉及本轮改动）。
 
 ---
 
@@ -380,3 +382,77 @@ SGGGGGGGGGGGGGGB
 | `npm run lint`（oxlint） | 0 warnings / 0 errors，139 files |
 | `npx vitest run` | 30 files / 304 tests 全绿 |
 | `npm run build` | ✓ built in 5.28s |
+
+---
+
+## 七、机制调研：同一红门能否分派多条路线
+
+> 结论：**支持，不需要改动引擎**。单独验证这一条，是因为 1-8 的三路出怪目前用的是三个独立红门，而「一个门分两股」在设计上更省地图面积、也更容易做出「同一波敌人分头包夹」的效果。以下结论均基于当前 HEAD 的实跑验证。
+
+### 7.1 数据结构：路线绑在波次上，不在红门上
+
+`SpawnWaveItem` 自带 `routeId`（`src/data/types.ts:564`）：
+
+```ts
+export interface SpawnWaveItem {
+  id: string;
+  enemyId: string;
+  routeId: string;   // 每条波次独立指定路线
+  startTime: number;
+  count: number;
+  interval: number;
+}
+```
+
+引擎出怪时也只读这一条路线，出生点取**路线起点**而不是地图 `S` 格（`BattleEngine.ts` → `spawnEnemy`）：
+
+```ts
+const activeRoute = this.dynamicRoutes.find((r) => r.id === routeId) ?? baseRoute;
+const start = activeRoute.waypoints[0];
+// ...
+x: start.x,
+y: start.y,
+```
+
+因此「同一个红门」在数据层面的严格含义是：**多条路线的 `waypoints[0]` / `checkpoints[0]` 指向同一格**。地图上的 `S` 只是 `TileType`（禁止部署 + 视觉入口标记），与路线之间没有任何强制绑定。一个 `S` 格配几条路线、几条路线共用一个 `S` 格，都可以自由组合。
+
+### 7.2 实测
+
+用一张 9×4 的临时图验证（`S(0,1)` 单门、`B(8,1)` 单门、y2 一条横巷），两条路线的 `checkpoints` 起点同为 `(0,1)`：
+
+| 路线 | checkpoints | 展开后拐点数 |
+| :--- | :--- | :--- |
+| `fork-upper` | `(0,1) (8,1)` | 2 |
+| `fork-lower` | `(0,1) (0,2) (8,2) (8,1)` | 4 |
+
+三条断言全部成立：
+
+1. **同格出生**：两条波次 `startTime` 相同，出怪瞬间两只敌人坐标都是 `(0,1)`；
+2. **路径分化**：`fork-upper` 的 `waypoints` 为 `[(0,1),(8,1)]` 全在 y1，`fork-lower` 含 `(0,2)(8,2)`，出怪后立即分道；
+3. **改道互不牵连**：在 `(4,1)` 放一块路障后，`fork-upper` 路径变长并改走 y2 横巷，`fork-lower` 的路径长度不变。
+
+另一个顺带确认的事实：`computeCheckpointPath()` 返回的是**压缩后的拐点序列**，不是逐格数组——`compactCollinearPath()` 会把共线的中继格折叠掉。所以 `waypoints.length` 不能当作路径长度用，要衡量路程得看 `computeRemainingRouteDistance()`。
+
+> 验证脚本为一次性调试文件，跑完即删，未进仓库。
+
+### 7.3 三个需要留意的坑
+
+**① 死红门是静默的。** `validateStageDef` 对波次只做存在性检查：
+
+```ts
+if (!routeIds.has(spawn.routeId)) error('UNKNOWN_SPAWN_ROUTE', ...);
+```
+
+它**不检查**某个 `S` 格是否有路线从它出发，也**不检查**路线起点是否落在 `S` 格上。于是「地图上画了门但没路线」→ 永远不出怪且不报错；「路线起点在普通地面上」→ 敌人从空地冒出来也不报错。1-10 的空巡航线当初就是这么坏掉的（航线在，但没有波次引用它）。
+
+**② 改道是全局重算，不是只改被堵的那条。** `placeCrate()` 调 `rebuildDynamicRoutes()`，后者遍历**所有**地面路线重跑 `computeCheckpointPath`。实测里后巷线长度恰好没变，但那是运气而非保证——A\* 可能给没被堵的线找出另一条等价路径。所以做同门双线时，两条线最好走结构性不同的通道（一条主街、一条横巷），不要指望「堵一条、另一条完全静止」。
+
+**③ 航线连 A\* 都不跑。** `isAirRoute` 的路线在 `validateStageDef` 里被直接 `continue` 跳过，起点写错、落在墙里都查不出来。空中红门是最容易画错、也最难发现的一类。
+
+### 7.4 一个正面副作用
+
+`getSnapshot().upcomingWaves` 的分组 key 是 `${enemyId}::${routeId}`，所以同门多线在出怪预告面板里会**分成多条显示**，各带自己的 `label`。玩家能提前看到「主街：沙丁鱼」和「后巷：沙丁鱼」两股，这对同门分流的设计是有利的。
+
+### 7.5 对本章的落点
+
+1-8 目前是三个独立红门三条路线，已经满足「多路」需求，**本轮不改动**。若后续想把「同一波敌人分头包夹」做成机制点，最自然的落点是 **1-10 北封锁线**：新增一条 `route-border-north-b`，起点同样取 `(0,1)`，让它在 x5 下沉绕过两块 `atk_icing` 地块再爬回北街，波次里把一半沙丁鱼派过去。这样同一个门出两股、预告面板也会分开显示，而无需扩大地图。
