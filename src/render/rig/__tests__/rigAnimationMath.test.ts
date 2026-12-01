@@ -212,6 +212,7 @@ describe('rigAnimationMath', () => {
       ...original,
       'basic-vanguard', 'basic-guard', 'basic-defender', 'basic-sniper', 'basic-caster',
       'basic-medic', 'basic-supporter', 'basic-specialist', 'sera', 'cayenne', 'merlot',
+      'anise', 'ginger', 'cassia', 'cumin', 'misha',
     ]);
 
     const skillFxStyles = new Set<string>();

@@ -6,6 +6,11 @@ const cutouts = import.meta.glob<{ default: string }>([
   '../../assets/characters/sera_rig/*.png',
   '../../assets/characters/cayenne_rig/*.png',
   '../../assets/characters/merlot_rig/*.png',
+  '../../assets/characters/anise_rig/*.png',
+  '../../assets/characters/ginger_rig/*.png',
+  '../../assets/characters/cassia_rig/*.png',
+  '../../assets/characters/cumin_rig/*.png',
+  '../../assets/characters/misha_rig/*.png',
 ]);
 
 const PARTS = ['head', 'hairBack', 'hat', 'torso', 'armFront', 'armBack', 'legFront', 'legBack', 'weapon', 'shield'];
@@ -30,6 +35,13 @@ const MERLOT_PART_LABELS = {
   weapon: '紫晶发酵醒发壶',
   shield: '金色高脚圣杯',
 };
+const CH2_PART_LABELS: Record<string, Record<string, string>> = {
+  anise: { hat: '暗红龙角发饰', torso: '黑网纱铜甲裙', weapon: '铸铜汤勺长戟', shield: '八角铜火锅盖盾' },
+  ginger: { hat: '琥珀姜糖发簪', torso: '薄荷花瓣短裙', weapon: '铜蜂巢熏香杖', shield: '冰镇桂蜜葫芦壶' },
+  cassia: { hat: '肉桂双卷发髻', torso: '夜市围裙短裙', weapon: '黄铜手摇铜铃', shield: '漩涡纹木烘铲' },
+  cumin: { hat: '红片护目镜', torso: '轻装裹胸热裤', weapon: '碳钢主手串叉', shield: '副手串叉与辣罐' },
+  misha: { hat: '焦脆锅巴发卡', torso: '防火围裙工装', weapon: '铸铁平底锅铲', shield: '手摇铁皮鼓风箱' },
+};
 const EXPRESSIONS = ['happy', 'focus', 'hurt', 'blink'] as const satisfies readonly ExpressionMood[];
 
 export function loadDeliveredRigBundle(rigId: string) {
@@ -40,7 +52,11 @@ export function loadDeliveredRigBundle(rigId: string) {
   };
   const isCayenne = rigId === 'cayenne';
   const parts = isCayenne ? CAYENNE_PARTS : PARTS;
-  const partLabels = isCayenne ? CAYENNE_PART_LABELS : rigId === 'merlot' ? MERLOT_PART_LABELS : undefined;
+  const partLabels = isCayenne
+    ? CAYENNE_PART_LABELS
+    : rigId === 'merlot'
+      ? MERLOT_PART_LABELS
+      : CH2_PART_LABELS[rigId];
   return loadCharacterRigBundle(
     rigId,
     Object.fromEntries(parts.map((part) => [part, getPart(part)])),

@@ -1215,10 +1215,7 @@ export class BattleEngine {
       });
     }
 
-    if (skill.def.effects.instantShield && skill.def.effects.instantShield > 0) {
-      op.baseShield += skill.def.effects.instantShield;
-      this.syncUnitShieldAndStatus(op);
-    }
+    this.grantInstantSkillShield(op, skill.def.effects.instantShield);
 
     if (skill.def.effects.selfBuff) {
       this.applyBuffToUnit(op, skill.def.effects.selfBuff, op.def, {
@@ -1829,6 +1826,13 @@ export class BattleEngine {
     unit.isBound = isUnitBound(unit.buffs);
     unit.isSleeping = isUnitSleeping(unit.buffs);
     unit.isLevitated = isUnitLevitated(unit.buffs);
+  }
+
+  private grantInstantSkillShield(op: OperatorInstance, amount = 0): void {
+    if (amount > 0) {
+      op.baseShield += amount;
+      this.syncUnitShieldAndStatus(op);
+    }
   }
 
   private applyShieldAndHpDamage(
@@ -3282,6 +3286,7 @@ export class BattleEngine {
   private finishEnhancedAttack(op: OperatorInstance, skill: SkillInstance, attackLaunched: boolean): void {
     if (attackLaunched) {
       this.consumeAutoSkillCharge(skill);
+      this.grantInstantSkillShield(op, skill.def.effects.instantShield);
       this.emitSkillActivation(op, skill, op.skills.indexOf(skill));
     }
     this.grantSkillSp(op, 'attack', skill);

@@ -20,6 +20,7 @@ const values: Record<string, (skill: SkillDef) => string | number | undefined> =
   targets: (skill) => skill.effects.maxTargets ?? 1,
   charges: (skill) => skill.maxCharges ?? 1,
   shield: (skill) => skill.effects.selfBuff?.effects.shieldAmount,
+  instantShield: (skill) => skill.effects.instantShield,
   buffDuration: (skill) => skill.effects.selfBuff?.duration,
   blockBonus: (skill) => skill.effects.selfBuff?.effects.blockCountBonus,
   activationForce: (skill) => skill.effects.activationDisplacement && getDisplacementForceLabel(skill.effects.activationDisplacement.force),

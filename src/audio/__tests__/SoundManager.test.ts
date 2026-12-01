@@ -149,6 +149,11 @@ describe('SoundManager (3-track audio & VO slots)', () => {
       'op-sera',
       'op-cayenne',
       'op-merlot',
+      'op-anise',
+      'op-ginger',
+      'op-cassia',
+      'op-cumin',
+      'op-misha',
     ]);
     const allSlots = [
       'homeTap',

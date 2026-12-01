@@ -1,3 +1,4 @@
+import { CH2_COMBAT_MOTIONS } from './ch2CombatMotions';
 import { SERA_COMBAT_MOTION } from './seraCombatMotion';
 import { STARTER_COMBAT_MOTIONS } from './starterCombatMotions';
 import type { AnimationClipDef, Keyframe, RigCharacterDef } from './types';
@@ -244,6 +245,7 @@ const merlotSkill3: AnimationClipDef = {
 
 export const DELIVERED_COMBAT_MOTIONS: Partial<Record<string, CombatMotion>> = {
   ...STARTER_COMBAT_MOTIONS,
+  ...CH2_COMBAT_MOTIONS,
   sera: SERA_COMBAT_MOTION,
   'basic-defender': {
     clips: { idle: oatIdle, attack: oatAttack, skill: oatBrace },

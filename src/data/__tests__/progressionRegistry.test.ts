@@ -104,7 +104,7 @@ describe('content registry', () => {
 
   it('gives every built-in operator the skills, talents and growth cap for their rarity', () => {
     const oneStars = OPERATORS.filter(({ rarity }) => rarity === 1);
-    expect(oneStars.map(({ role }) => role).sort()).toEqual(BASE_CLASSES.map(({ id }) => id).sort());
+    expect(Array.from(new Set(oneStars.map(({ role }) => role))).sort()).toEqual(BASE_CLASSES.map(({ id }) => id).sort());
 
     for (const operator of OPERATORS) {
       const rarity = getOperatorRarity(operator);

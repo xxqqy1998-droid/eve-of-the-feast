@@ -298,6 +298,11 @@ export const DELIVERED_RIG_IDS = [
   'sera',
   'cayenne',
   'merlot',
+  'anise',
+  'ginger',
+  'cassia',
+  'cumin',
+  'misha',
 ];
 
 const DELIVERED_SKILL_LINES = {

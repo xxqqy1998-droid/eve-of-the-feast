@@ -51,6 +51,16 @@ const BANNER_THEME_MAP: Record<string, BannerArtThemeMeta> = {
     accentBarGradientCss: 'linear-gradient(90deg, #C084FC 0%, #FDE68A 58%, transparent 100%)',
     pillClass: 'border-[#E9D5FF]/75 bg-[#4C1D95]/82 text-[#F3E8FF]',
   },
+  'banner-scorchspire-up': {
+    englishTagline: 'SCORCHSPIRE · AMBER & BRONZE COVENANT',
+    artTitle: '炽焰甘露 · 双味契约',
+    featuredLabel: '★3 炙铜·茴香 × ★3 蜜珀·姜花 联袂概率UP',
+    titleGradientCss:
+      'linear-gradient(180deg, #FFFBEB 0%, #FDE68A 34%, #FB923C 68%, #6EE7B7 100%)',
+    outlineShadowCss: '0 6px 26px rgba(69, 26, 3, 0.95)',
+    accentBarGradientCss: 'linear-gradient(90deg, #FB923C 0%, #FDE047 50%, #34D399 100%)',
+    pillClass: 'border-[#FDE68A]/80 bg-[#7C2D12]/82 text-[#FEF3C7]',
+  },
   'banner-starter': {
     englishTagline: 'SUNLIT PATISSERIE · WELCOME BANQUET',
     artTitle: '甜品屋新手迎新池',

@@ -1,3 +1,4 @@
+import gachaPosterScorchspire from '../assets/ui/gacha/gacha_poster_scorchspire.webp';
 import { ENEMIES } from './enemies';
 import { OPERATORS } from './operators';
 import { createDefaultOperatorGrowth } from './progression';
@@ -59,6 +60,16 @@ export const DEFAULT_BANNERS: GachaBannerDef[] = [
     featuredRarity2Ids: ['op-mint'],
     featuredRarity3Ids: ['op-merlot'],
     accentColor: '#A855F7',
+  },
+  {
+    id: 'banner-scorchspire-up', name: '炽焰甘露 · 双味契约', subtitle: '炙铜·茴香 × 蜜珀·姜花 联袂概率提升',
+    description: '可使用卡池解锁券开启。双 ★3 精英「炙铜·茴香」「蜜珀·姜花」共同领衔当期 ★3 概率提升，偕同「琥珀·卡西」「炽砂·库敏」「脆釜·米莎」限时集结！',
+    poolType: 'rate_up', unlockTicketCost: 1, singlePullCost: 180, tenPullCost: 1800,
+    rateUpOperatorIds: ['op-anise', 'op-ginger', 'op-cassia', 'op-cumin', 'op-misha'],
+    featuredRarity2Ids: ['op-cassia', 'op-cumin'],
+    featuredRarity3Ids: ['op-anise', 'op-ginger'],
+    bannerPoster: gachaPosterScorchspire,
+    accentColor: '#F59E0B',
   },
 ];
 
