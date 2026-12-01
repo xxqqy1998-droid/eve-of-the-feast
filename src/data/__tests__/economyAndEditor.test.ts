@@ -208,7 +208,7 @@ describe('gacha', () => {
   it('allows recruiting 3-star elite operators in the standard pool at the 4% rate tier', () => {
     const save = fundedSave();
     const hit = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.01, 0.99) }));
-    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-merlot', isNew: true, rarity: 3 });
+    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-ginger', isNew: true, rarity: 3 });
     const regular = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.25, 0) }));
     expect(regular.result.records[0]).toMatchObject({ operatorId: croissant.id, rarity: 2 });
     const basic = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.5, 0) }));
@@ -250,7 +250,7 @@ describe('gacha', () => {
     expect(registry.registerBanner(banner)).toBe(true);
     expect(registry.registerBanner({ ...banner, name: 'Conflict' })).toBe(false);
     expect(registry.getBanner(banner.id)).toBe(banner);
-    expect(registry.listBanners()).toHaveLength(6);
+    expect(registry.listBanners()).toHaveLength(7);
     expect(registry.listPlayableOperatorsForBanner(banner.id, catalog)).toEqual([three]);
     const result = success(rollGacha({ banner, save: fundedSave(), count: 10, operatorCatalog: catalog, rng: () => 0.99 }));
     expect(result.result.records.every(({ operatorId }) => operatorId === three.id)).toBe(true);
