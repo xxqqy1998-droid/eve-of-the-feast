@@ -537,7 +537,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     repeatRewards: { tokens: 90, drops: REWARD_DROPS_RANK2 },
     challengeRule: {
       title: '红线封锁',
-      description: '拉环的爆弹雨来得更勤，他自己也更快一步；南站台还会多出两名罐头先锋。',
+      description: '拉环的爆弹雨来得更勤，罐头军团也更耐打、攻击更强；南站台会多出两名罐头先锋。',
       enemyHpMultiplier: 1.12,
       enemyAtkMultiplier: 1.08,
       enemySkillCooldownMultiplier: 0.75,
@@ -963,7 +963,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     repeatRewards: { tokens: 140, drops: REWARD_DROPS_RANK3 },
     challengeRule: {
       title: '无菌圣典总封锁',
-      description: '真空封装回充更快、盾更厚，罐头军团的攻防也被推到极限。',
+      description: '真空封装回充更勤，罐头军团的生命、攻击和防御也有所提升。',
       enemyHpMultiplier: 1.15,
       enemyAtkMultiplier: 1.1,
       enemyDefMultiplier: 1.1,

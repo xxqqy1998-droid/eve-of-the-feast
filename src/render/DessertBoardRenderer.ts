@@ -6,7 +6,7 @@ import { loadBattlefieldArt, type BattlefieldArt, type BattlefieldPropKind } fro
 import { getEnemyEffects, loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { canUnitCastSkill, getEnemyBlockConsume } from '../core/CombatMechanics';
-import { findTerrainTraitAt, isEnemyTouchingBurningTerrain, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
+import { findTerrainTraitAt, resolveEnemyScaldingTrait, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
   BattleEvent,
@@ -1062,11 +1062,13 @@ export class DessertBoardRenderer {
     const rig = this.operatorRigs.get(op.instanceId);
     const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, op.gridX, op.gridY);
+    const onBoilingOil = terrain === 'boiling_oil';
     const statuses = collectBattleStatuses(op, {
       reveal: op.def.revealsStealth ? '反隐范围' : undefined,
       conceal: op.isCamouflaged && !op.buffs.some((b) => b.effects.camouflage) ? '迷彩' : undefined,
       heal: terrain === 'heal_cream' ? TERRAIN_TRAIT_META.heal_cream.label : undefined,
-      up: terrain && terrain !== 'burn_caramel' && terrain !== 'heal_cream'
+      burn: onBoilingOil ? TERRAIN_TRAIT_META.boiling_oil.label : undefined,
+      up: terrain && terrain !== 'burn_caramel' && terrain !== 'heal_cream' && !onBoilingOil
         ? TERRAIN_TRAIT_META[terrain].label : undefined,
     });
     const statusTint = getBattleStatusTint(statuses);
@@ -1412,6 +1414,13 @@ export class DessertBoardRenderer {
             .fill({ color: 0xfde047 })
             .stroke({ width: 2.4, color: 0xb45309 });
           body.circle(0, -14, 5).fill({ color: 0xfef9c3 });
+        } else if (dev.def.type === 'geothermal_valve') {
+          body.roundRect(-18, 4, 36, 13, 4).fill(0x9a5030).stroke({ width: 2, color: 0x592d24 });
+          body.roundRect(-4, -6, 8, 13, 2).fill(0xb87342);
+          body.circle(0, -10, 12).fill(0xffe3ba).stroke({ width: 3, color: 0xb4432c });
+          body.moveTo(-9, -10).lineTo(9, -10).moveTo(0, -19).lineTo(0, -1)
+            .stroke({ width: 3, color: 0xb4432c });
+          body.circle(0, -10, 3.5).fill(0x8a3224);
         } else {
           // supply_station
           body.roundRect(-17, -14, 34, 30, 10)
@@ -1450,10 +1459,10 @@ export class DessertBoardRenderer {
         hud.roundRect(-16, -32.2, 32 * ratio, 3.4, 2).fill({
           color: dev.owner === 'friendly' ? 0x38bdf8 : 0xfacc15,
         });
-      } else if (dev.def.type === 'supply_station') {
+      } else if (dev.def.type === 'supply_station' || dev.def.type === 'geothermal_valve') {
         art?.setBaseClip(dev.cooldownRemaining > 0 ? 'cooldown' : 'idle');
         if (dev.cooldownRemaining > 0) {
-          const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? 10)));
+          const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? (dev.def.type === 'geothermal_valve' ? 12 : 10))));
           hud.roundRect(-16, -28, 32 * cdRatio, 3, 1.5).fill({ color: 0x94a3b8 });
         }
       } else if (dev.def.type === 'candy_bomb') {
@@ -1466,6 +1475,7 @@ export class DessertBoardRenderer {
       if (event.deviceType === 'candy_bomb') art.play('trigger', true, true);
       if (event.deviceType === 'gramophone') art.play(event.action === 'fire' ? 'fire' : 'capture', false, true);
       if (event.deviceType === 'supply_station') art.play(event.action === 'periodic' ? 'periodic' : 'manual', false, true);
+      if (event.deviceType === 'geothermal_valve') art.play(event.action === 'rupture' ? 'rupture' : 'vent', false, true);
     }
     for (const [id, view] of this.deviceViews) {
       const art = view.getChildByLabel('propArt') as BattlefieldPropView | null;
@@ -1541,8 +1551,8 @@ export class DessertBoardRenderer {
     const body = new Container();
     body.label = 'body';
     const aura = enemy.def.aura;
-    if (aura) {
-      // 常驻领域画在敌人脚下，跟着敌人移动；护盾一破就跟着消失。
+    if (aura || enemy.def.phaseMechanic) {
+      // 领域画在敌人脚下，跟着敌人移动，并随实际状态消失。
       const auraRing = new Graphics();
       auraRing.label = 'aura';
       auraRing.alpha = 0;
@@ -1707,9 +1717,9 @@ export class DessertBoardRenderer {
     const body = view.getChildByLabel('body') as Container;
     const hud = view.getChildByLabel('hud') as Graphics;
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, Math.round(enemy.x), Math.round(enemy.y));
+    const scalding = resolveEnemyScaldingTrait(this.stageDef.terrainTraits, enemy);
     const statuses = collectBattleStatuses(enemy, {
-      burn: isEnemyTouchingBurningTerrain(this.stageDef.terrainTraits, enemy)
-        ? TERRAIN_TRAIT_META.burn_caramel.label : undefined,
+      burn: scalding ? TERRAIN_TRAIT_META[scalding].label : undefined,
       conceal: enemy.def.isStealth && !enemy.isRevealed ? '隐匿' : undefined,
       reveal: enemy.def.isStealth && enemy.isRevealed ? '已显形' : undefined,
       up: terrain === 'haste_belt' ? TERRAIN_TRAIT_META.haste_belt.label : undefined,
@@ -1750,10 +1760,15 @@ export class DessertBoardRenderer {
     const auraRing = view.getChildByLabel('aura') as Graphics | null;
     if (auraRing) {
       const aura = enemy.def.aura;
+      const pressure = enemy.def.phaseMechanic;
+      const pressureActive = pressure && enemy.buffs.some(({ id }) => id === pressure.selfBuff.id);
+      const visibleAura = pressureActive
+        ? { color: pressure.selfBuff.color, radius: pressure.auraRadius }
+        : enemy.auraActive ? aura : undefined;
       auraRing.clear();
-      if (aura && enemy.auraActive) {
-        const color = hexToNum(aura.color);
-        const radiusPx = aura.radius * TILE_SIZE;
+      if (visibleAura) {
+        const color = hexToNum(visibleAura.color);
+        const radiusPx = visibleAura.radius * TILE_SIZE;
         const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 2.1);
         auraRing.circle(0, 0, radiusPx).fill({ color, alpha: 0.05 + pulse * 0.045 });
         auraRing.circle(0, 0, radiusPx).stroke({ width: 2.2, color, alpha: 0.28 + pulse * 0.2 });

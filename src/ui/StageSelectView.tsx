@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -24,6 +24,7 @@ import { applyChallengeModifier } from '../data/stageEditor';
 import { getStageCostRegen } from '../data/stageRules';
 import {
   ENDLESS_STAGES,
+  MAIN_STAGES,
   SANDBOX_STAGES,
   SIDE_STORY_STAGES,
   STAGES,
@@ -38,6 +39,12 @@ import { OperatorAvatar } from './OperatorAvatar';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
 
 type StageCategoryTab = 'main' | 'side-story' | 'endless' | 'trial' | 'sandbox' | 'custom';
+
+/** 主线页签里的章节分节标题：第一章沿用原章节名，第二章用总纲标题。 */
+const MAIN_CHAPTER_LABELS: Record<number, string> = {
+  1: '第一章 · 焦糖王国',
+  2: '第二章 · 赤焰炽邦的甜辣账单',
+};
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
@@ -133,7 +140,7 @@ export function StageSelectView({
       ? SIDE_STORIES.find((story) => story.id === selectedSideStoryId)
       : undefined;
   const stageGroups: Record<StageCategoryTab, StageDef[]> = {
-    main: CHAPTER1_STAGES,
+    main: MAIN_STAGES,
     'side-story': activeSideStory ? activeSideStory.stages : SIDE_STORY_STAGES,
     endless: ENDLESS_STAGES,
     trial: CHAPTER1_TRIAL_STAGES,
@@ -226,7 +233,7 @@ export function StageSelectView({
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { id: 'main', label: `第一章主线 (${CHAPTER1_STAGES.length})` },
+              { id: 'main', label: `主线 (${MAIN_STAGES.length})` },
               { id: 'side-story', label: `故事集 (${SIDE_STORIES.length})` },
               { id: 'endless', label: `无尽剿灭 (${ENDLESS_STAGES.length})` },
               { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
@@ -393,8 +400,13 @@ export function StageSelectView({
               )}
             </div>
           ) : (
-            visibleStages.map((stage) => {
+            visibleStages.map((stage, stageIndex) => {
             const active = stage.id === selectedStage.id;
+            const previousStage = stageIndex > 0 ? visibleStages[stageIndex - 1] : undefined;
+            const chapterBreak: number | null =
+              category === 'main' && previousStage !== undefined && previousStage.chapter !== stage.chapter
+                ? (stage.chapter ?? null)
+                : null;
             const stProg = saveData.stageProgress[stage.id];
             const earnedStars = stProg?.stars ?? 0;
             const annihilationRecord = saveData.annihilationRecords[stage.id];
@@ -406,8 +418,17 @@ export function StageSelectView({
                 : { unlocked: true };
 
             return (
+              <Fragment key={stage.id}>
+              {chapterBreak !== null && (
+                <div className="mt-1 flex items-center gap-2 px-1 pt-1">
+                  <span className="h-px flex-1 bg-[#E6CDB2]" />
+                  <span className="rounded-full border border-[#E59856] bg-[#FAD6A5] px-2.5 py-0.5 text-[10px] font-black text-[#5C3D2E]">
+                    {MAIN_CHAPTER_LABELS[chapterBreak] ?? `第 ${chapterBreak} 章`}
+                  </span>
+                  <span className="h-px flex-1 bg-[#E6CDB2]" />
+                </div>
+              )}
               <button
-                key={stage.id}
                 type="button"
                 onClick={() => {
                   soundManager.playUiClick();
@@ -521,6 +542,7 @@ export function StageSelectView({
                   </div>
                 )}
               </button>
+              </Fragment>
             );
           })
           )}

@@ -165,7 +165,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
         </ul>
       </Section>
 
-      {(unit.aura || (unit.activeSkills?.length ?? 0) > 0) && (
+      {(unit.aura || unit.phaseMechanic || (unit.activeSkills?.length ?? 0) > 0) && (
         <Section title="主动技能与领域">
           {unit.aura && (
             <div className="mb-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
@@ -178,6 +178,16 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
               </p>
             </div>
           )}
+            {unit.phaseMechanic && (
+              <div className="mb-3 rounded-xl border border-[#F5C1A8] bg-[#FFF1E8] p-3">
+                <p className="text-sm font-black text-[#9A381C]">{unit.phaseMechanic.selfBuff.label}</p>
+                <p className="mt-1 text-sm leading-relaxed text-[#553829]">
+                  每 {numberText(unit.phaseMechanic.interval)} 秒开启一次，持续 {numberText(unit.phaseMechanic.duration)} 秒。
+                  半径 {numberText(unit.phaseMechanic.auraRadius)} 格内的干员每秒受到 {numberText(unit.phaseMechanic.auraDotPerSec)} 点真实伤害。
+                  用泄压阀命中可结束领域，并使首领进入 {numberText(unit.phaseMechanic.overheatBuff.duration)} 秒过热虚弱。
+                </p>
+              </div>
+            )}
           <ul className="space-y-3 text-sm leading-relaxed text-[#553829]">
             {(unit.activeSkills ?? []).map((skill) => {
               const timing = [

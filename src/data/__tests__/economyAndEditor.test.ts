@@ -14,6 +14,7 @@ import {
 } from '../saveStore';
 import { purchaseShopItem, SHOP_ITEMS } from '../shop';
 import { CHAPTER1_STAGES } from '../chapter1Stages';
+import { CHAPTER2_STAGES } from '../chapter2Stages';
 import { ENDLESS_STAGES } from '../endlessStages';
 import { MATERIALS } from '../materials';
 import { getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from '../stages';
@@ -523,7 +524,10 @@ describe('stage editor', () => {
     });
 
     expect(getNextStageInSequence(CHAPTER1_STAGES[0])?.id).toBe(CHAPTER1_STAGES[1].id);
-    expect(getNextStageInSequence(CHAPTER1_STAGES[CHAPTER1_STAGES.length - 1])).toBeUndefined();
+    // 主线序列已经跨章连起来：1-10 的下一关就是 2-1，第二章末关才是序列终点。
+    expect(getNextStageInSequence(CHAPTER1_STAGES[CHAPTER1_STAGES.length - 1])?.id).toBe(CHAPTER2_STAGES[0].id);
+    expect(getNextStageInSequence(CHAPTER2_STAGES[0])?.id).toBe(CHAPTER2_STAGES[1].id);
+    expect(getNextStageInSequence(CHAPTER2_STAGES[CHAPTER2_STAGES.length - 1])).toBeUndefined();
   });
 });
 

@@ -667,7 +667,30 @@ export interface EnemyDef {
   activeSkills?: EnemyActiveSkill[];
   /** 常驻光环（例如低温保鲜域），在场即生效 */
   aura?: EnemyAuraSpec;
+  /**
+   * Optional periodic boss mechanic (Chapter 2): the unit cycles into an armored
+   * "overpressure domain" that scalds nearby operators, and can be forcibly
+   * vented by a `geothermal_valve` device, which strips the domain and applies
+   * the overheat debuff instead.
+   */
+  phaseMechanic?: PressureDomainMechanic;
   visual: CharacterVisualDef;
+}
+
+export interface PressureDomainMechanic {
+  type: 'pressure_domain';
+  /** Seconds the domain stays open once triggered. */
+  duration: number;
+  /** Seconds between two domain openings. */
+  interval: number;
+  /** Buff applied to the unit itself while the domain is open. */
+  selfBuff: BuffDef;
+  /** Radius in tiles of the scalding aura emitted while open. */
+  auraRadius: number;
+  /** True damage per second dealt to operators standing inside the aura. */
+  auraDotPerSec: number;
+  /** Buff applied instead when a relief valve forcibly breaks the domain. */
+  overheatBuff: BuffDef;
 }
 
 export type TileType =
@@ -704,7 +727,9 @@ export type TerrainTraitType =
   | 'haste_belt'
   | 'aa_rune'
   | 'taunt_up'
-  | 'taunt_down';
+  | 'taunt_down'
+  /** Chapter 2: boiling oil ground that scathes BOTH enemies and operators standing on it. */
+  | 'boiling_oil';
 
 export interface TerrainTraitPlacement {
   x: number;
@@ -716,7 +741,9 @@ export type BattlefieldDeviceType =
   | 'preset_crate'
   | 'candy_bomb'
   | 'gramophone'
-  | 'supply_station';
+  | 'supply_station'
+  /** Chapter 2: vent cold steam, damaging and breaking enemy overpressure states. */
+  | 'geothermal_valve';
 
 export interface BattlefieldDeviceDef {
   id: string;

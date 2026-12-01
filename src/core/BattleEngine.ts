@@ -41,7 +41,7 @@ import {
   buildEnemyTerrainModifiers,
   buildOperatorTerrainModifiers,
   findTerrainTraitAt,
-  isEnemyTouchingBurningTerrain,
+  resolveEnemyScaldingTrait,
 } from './TerrainAndDevices';
 import {
   absorbDamageWithShield,
@@ -172,6 +172,9 @@ export class BattleEngine {
   private hookBus = new HookBus();
   private externalHookListeners: BattleHookListener[] = [];
   private terrainTickTimer = 0;
+  /** Chapter 2 pressure-domain boss mechanic: per-instance time of the next domain opening. */
+  private pressureDomainNextAt = new Map<string, number>();
+  private pressureDomainTickTimer = 0;
   private killAttribution = new Map<
     string,
     { sourceOperatorId?: string; sourceOperatorDefId?: string; cause: 'damage' | 'pit' | 'device' | 'burn' }
@@ -620,6 +623,8 @@ export class BattleEngine {
     this.crateStock = Math.max(0, this.stage.initialCrateStock ?? 0);
     this.crateCost = Math.max(0, this.stage.crateCost ?? 5);
     this.terrainTickTimer = 0;
+    this.pressureDomainNextAt.clear();
+    this.pressureDomainTickTimer = 0;
     this.killAttribution.clear();
     this.talentRuntimeMap.clear();
     this.enemyLastDisplacer.clear();
@@ -1445,6 +1450,7 @@ export class BattleEngine {
     this.updateOperatorsTimersAndSkills(dt);
     this.syncSkillAuras();
     this.updateTerrainTraits(dt);
+    this.updatePressureDomains(dt);
     this.updateDevices(dt);
     this.resolveBlocking();
     this.updateStealthAndCamouflageState();
@@ -1564,6 +1570,71 @@ export class BattleEngine {
       return true;
     }
 
+    if (dev.def.type === 'geothermal_valve') {
+      this.cost -= cost;
+      dev.cooldownRemaining = dev.def.cooldown ?? 12;
+      const radius = dev.def.radius ?? 3.2;
+      const dmg = dev.def.power ?? 500;
+      let ventedDomain = false;
+
+      for (const enemy of this.enemies) {
+        if (enemy.hp <= 0 || isUnitSleeping(enemy.buffs)) continue;
+        if (distanceBetween(dev.gridX, dev.gridY, enemy.x, enemy.y) > radius) continue;
+
+        const prevHp = enemy.hp;
+        const dmgCtx = {
+          side: 'enemy' as const,
+          targetEnemy: enemy,
+          amount: dmg,
+          damageType: 'true' as const,
+          cancel: false,
+        };
+        this.hookBus.emit('onTakeDamage', dmgCtx);
+        if (!dmgCtx.cancel && dmgCtx.amount > 0) {
+          const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, dmgCtx.amount);
+          if (prevHp > 0 && enemy.hp <= 0) {
+            this.markEnemyKill(enemy.instanceId, undefined, 'device');
+          }
+          this.pendingEvents.push({
+            type: 'hit',
+            x: enemy.x,
+            y: enemy.y,
+            amount: dmgCtx.amount,
+            damageType: 'true',
+            isCrit: true,
+            shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+            targetId: enemy.instanceId,
+          });
+        }
+        if (enemy.hp <= 0) continue;
+
+        // 白汽压平热浪：剥掉身上的灼烧，再判断是否为高压领域。
+        enemy.buffs = enemy.buffs.filter((b) => b.dotVisual !== 'burn');
+        const mechanic = enemy.def.phaseMechanic;
+        if (mechanic?.type === 'pressure_domain') {
+          const hadDomain = enemy.buffs.some((b) => b.id === mechanic.selfBuff.id);
+          if (hadDomain) {
+            enemy.buffs = enemy.buffs.filter((b) => b.id !== mechanic.selfBuff.id);
+            this.applyBuffToUnit(enemy, mechanic.overheatBuff, enemy.def, { x: enemy.x, y: enemy.y });
+            ventedDomain = true;
+          }
+        }
+        this.syncUnitShieldAndStatus(enemy);
+        this.refreshEnemyStats(enemy);
+      }
+
+      this.pendingEvents.push({
+        type: 'device_trigger',
+        deviceId: dev.id,
+        deviceType: 'geothermal_valve',
+        action: ventedDomain ? 'rupture' : 'vent',
+        x: dev.gridX,
+        y: dev.gridY,
+        label: ventedDomain ? '泄压破防!' : '冷汽泄压',
+      });
+      return true;
+    }
+
     return false;
   }
 
@@ -1578,6 +1649,69 @@ export class BattleEngine {
     }
   }
 
+  /**
+   * Chapter 2 boss mechanic: periodically open an overpressure domain that
+   * greatly boosts the boss's own DEF/RES and scalds nearby operators. A
+   * `geothermal_valve` device can strip the domain (see `triggerDevice`) and
+   * replace it with the overheat debuff, which is the intended damage window.
+   */
+  private updatePressureDomains(dt: number): void {
+    this.pressureDomainTickTimer += dt;
+    const doTick = this.pressureDomainTickTimer >= 0.5;
+    if (doTick) this.pressureDomainTickTimer -= 0.5;
+
+    for (const enemy of this.enemies) {
+      const mechanic = enemy.def.phaseMechanic;
+      if (!mechanic || mechanic.type !== 'pressure_domain' || enemy.hp <= 0) continue;
+
+      const domainOpen = enemy.buffs.some((b) => b.id === mechanic.selfBuff.id);
+      if (!domainOpen) {
+        // 首次见到这名敌人时把「下一次蓄压」钉死，之后只在下一次蓄压落地时推进。
+        // 不能写成 `?? this.elapsedTime + interval`：那样每帧都重算基准，
+        // 条件恒为假，领域永远不会开启。
+        let nextAt = this.pressureDomainNextAt.get(enemy.instanceId);
+        if (nextAt === undefined) {
+          nextAt = this.elapsedTime + mechanic.interval;
+          this.pressureDomainNextAt.set(enemy.instanceId, nextAt);
+        }
+        if (this.elapsedTime >= nextAt) {
+          this.applyBuffToUnit(enemy, { ...mechanic.selfBuff, duration: mechanic.duration }, enemy.def, enemy);
+          this.pressureDomainNextAt.set(enemy.instanceId, this.elapsedTime + mechanic.interval);
+        }
+        continue;
+      }
+
+      if (!doTick) continue;
+      for (const op of this.operators) {
+        if (distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) > mechanic.auraRadius) continue;
+        this.applyOperatorEnvironmentalDot(op, mechanic.auraDotPerSec * 0.5);
+      }
+    }
+  }
+
+  private applyOperatorEnvironmentalDot(op: OperatorInstance, damage: number): void {
+    if (op.hp <= 0 || isUnitSleeping(op.buffs) || op.buffs.some(({ effects }) => effects.invulnerable)) return;
+    const context = {
+      side: 'operator' as const,
+      targetOperator: op,
+      amount: damage * getDamageTakenMultiplier(op.buffs, 'true', true),
+      damageType: 'true' as const,
+      cancel: false,
+    };
+    this.hookBus.emit('onTakeDamage', context);
+    if (context.cancel || context.amount <= 0) return;
+    const { shieldAbsorbed } = this.applyShieldAndHpDamage(op, context.amount);
+    this.pendingEvents.push({
+      type: 'hit',
+      x: op.gridX,
+      y: op.gridY,
+      amount: context.amount,
+      damageType: 'true',
+      shieldAbsorbed: shieldAbsorbed || undefined,
+      targetId: op.instanceId,
+    });
+  }
+
   private updateTerrainTraits(dt: number): void {
     if (!this.stage.terrainTraits || this.stage.terrainTraits.length === 0) return;
     this.terrainTickTimer += dt;
@@ -1585,8 +1719,16 @@ export class BattleEngine {
       this.terrainTickTimer -= 0.5;
 
       for (const op of this.operators) {
-        if (op.hp <= 0 || op.hp >= op.maxHp) continue;
+        if (op.hp <= 0) continue;
         const trait = findTerrainTraitAt(this.stage.terrainTraits, op.gridX, op.gridY);
+        if (trait === 'boiling_oil') {
+          // 沸油不挑人：站在上面的人也要被烫，满血时不会免疫。
+          // 20/跳（=40/秒）刻意低于单个单体治疗的抬血速度，让「站油位」变成
+          // 需要治疗的交换，而不是直接判死。
+          this.applyOperatorEnvironmentalDot(op, 20);
+          continue;
+        }
+        if (op.hp >= op.maxHp) continue;
         if (trait === 'heal_cream') {
           const heal = 35;
           op.hp = Math.min(op.maxHp, op.hp + heal);
@@ -1602,12 +1744,13 @@ export class BattleEngine {
       }
 
       for (const enemy of this.enemies) {
-        if (isEnemyTouchingBurningTerrain(this.stage.terrainTraits, enemy)) {
+        const scalding = resolveEnemyScaldingTrait(this.stage.terrainTraits, enemy);
+        if (scalding) {
           const prevHp = enemy.hp;
           const dmgCtx = {
             side: 'enemy' as const,
             targetEnemy: enemy,
-            amount: Math.round(60 * getDamageTakenMultiplier(enemy.buffs, 'true', true)),
+            amount: Math.round((scalding === 'boiling_oil' ? 90 : 60) * getDamageTakenMultiplier(enemy.buffs, 'true', true)),
             damageType: 'true' as const,
             cancel: false,
           };
@@ -4350,6 +4493,7 @@ export class BattleEngine {
       if (enemy.hp <= 0) {
         this.defeatedEnemies += 1;
         this.defeatedOrLeakedEnemies += 1;
+        this.pressureDomainNextAt.delete(enemy.instanceId);
         const attr = this.killAttribution.get(enemy.instanceId);
         this.killAttribution.delete(enemy.instanceId);
         this.enemyLastDisplacer.delete(enemy.instanceId);
@@ -4405,10 +4549,12 @@ export class BattleEngine {
         }
         this.leakedEnemies += 1;
         this.defeatedOrLeakedEnemies += 1;
+        this.pressureDomainNextAt.delete(enemy.instanceId);
         this.enemyLastDisplacer.delete(enemy.instanceId);
         this.mintRevealSources.delete(enemy.instanceId);
         this.pendingEvents.push({
           type: 'enemy_leak',
+          enemyDefId: enemy.def.id,
           x: enemy.x,
           y: enemy.y,
         });

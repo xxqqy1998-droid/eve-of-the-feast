@@ -373,7 +373,7 @@ export type BattleEvent =
       type: 'device_trigger';
       deviceId: string;
       deviceType: BattlefieldDeviceType;
-      action?: 'fire' | 'periodic';
+      action?: 'fire' | 'periodic' | 'vent' | 'rupture';
       x: number;
       y: number;
       label: string;
@@ -403,6 +403,7 @@ export type BattleEvent =
     }
   | {
       type: 'enemy_leak';
+      enemyDefId?: string;
       x: number;
       y: number;
     };
