@@ -6,13 +6,14 @@ interface OperatorAvatarProps {
   name?: string;
   size?: number;
   className?: string;
+  loading?: 'eager' | 'lazy';
 }
 
 /**
  * Lightweight operator square thumbnail (128x128 WebP when available,
  * falling back cleanly to the procedural vector ChibiAvatar).
  */
-export function OperatorAvatar({ visual, name = '', size = 56, className = '' }: OperatorAvatarProps) {
+export function OperatorAvatar({ visual, name = '', size = 56, className = '', loading }: OperatorAvatarProps) {
   if (visual.avatarUrl) {
     return (
       <img
@@ -20,6 +21,7 @@ export function OperatorAvatar({ visual, name = '', size = 56, className = '' }:
         alt={name}
         width={size}
         height={size}
+        loading={loading}
         style={{ width: size, height: size }}
         className={`shrink-0 select-none object-contain ${className}`}
         draggable={false}

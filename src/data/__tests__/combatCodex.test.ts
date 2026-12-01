@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { getEnemyCodexImage } from '../../assets/enemyCodexArt';
 import { BattleEngine } from '../../core/BattleEngine';
 import { COMBAT_CODEX, describeBuffEffects, getCodexEnemyStats, matchesCodexEntry } from '../combatCodex';
 
 describe('combat codex', () => {
+  it('provides a standalone image for every built-in enemy', () => {
+    for (const entry of COMBAT_CODEX) {
+      if (entry.kind === 'enemy') {
+        expect(getEnemyCodexImage(entry.unit.id)?.split('?')[0]).toMatch(/\.webp$/);
+      }
+    }
+  });
+
   it('finds built-in units by name, skill, and stage and records later annihilation appearances', () => {
     const canele = COMBAT_CODEX.find((entry) => entry.unit.id === 'enemy-boss-canele');
     expect(canele?.kind).toBe('enemy');

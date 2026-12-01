@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, Clipboard, Search, Shield, Swords } from 'lucide-react';
+import { getEnemyCodexImage } from '../assets/enemyCodexArt';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { getSkillRange } from '../core/gridUtils';
 import { computeOperatorStats } from '../core/StatPipeline';
@@ -82,6 +83,8 @@ function ReviewNote({ reference }: { reference: string }) {
 
 function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'enemy' }> }) {
   const { unit, appearances } = entry;
+  const { visual } = unit;
+  const hasPortrait = Boolean(visual.portraitId || visual.portraitUrl);
   const [stageCode, setStageCode] = useState(appearances.find(({ stage }) => stage.stageKind === 'main')?.stage.code ?? '');
   const appearance = appearances.find(({ stage }) => stage.code === stageCode);
   const stats = getCodexEnemyStats(unit, appearance?.stage);
@@ -115,8 +118,14 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
             [evasion, immunity, buff && `${buff.label} · ${buff.duration} 秒 · ${onHit}`].filter(Boolean).join(' · '),
           ].filter(Boolean).join('\n')} />
         </div>
-        <div className="hidden h-36 place-items-center overflow-hidden rounded-xl bg-[#F5E6CF] sm:grid">
-          <OperatorPortrait visual={unit.visual} name={unit.name} fallbackSize={95} className="h-full max-h-36 w-full object-contain" />
+        <div className="grid h-36 place-items-center overflow-hidden rounded-xl bg-[#F5E6CF] p-2">
+          <OperatorPortrait
+            visual={visual}
+            directUrl={hasPortrait ? undefined : getEnemyCodexImage(unit.id)}
+            name={unit.name}
+            fallbackSize={95}
+            className="h-full min-h-0 w-full object-contain"
+          />
         </div>
       </section>
 
@@ -303,11 +312,15 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
             <input type="search" aria-label="搜索单位" placeholder={kind === 'enemy' ? '名称 / 关卡，如 1-10' : '名称 / 职业 / 技能'} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <div className="mt-3 max-h-52 space-y-1 overflow-auto md:max-h-[64vh]" aria-label="搜索结果">
-            {entries.map(({ unit }) => (
-              <button type="button" key={unit.id} aria-pressed={unit.id === selected?.unit.id} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(unit.id)}>
-                <OperatorAvatar visual={unit.visual} size={26} /> {unit.name}
-              </button>
-            ))}
+            {entries.map(({ unit, kind: unitKind }) => {
+              const avatarUrl = unitKind === 'enemy' ? getEnemyCodexImage(unit.id) : undefined;
+              const visual = avatarUrl ? { ...unit.visual, avatarUrl } : unit.visual;
+              return (
+                <button type="button" key={unit.id} aria-pressed={unit.id === selected?.unit.id} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(unit.id)}>
+                  <OperatorAvatar visual={visual} size={unitKind === 'enemy' ? 32 : 26} loading={unitKind === 'enemy' ? 'lazy' : undefined} /> {unit.name}
+                </button>
+              );
+            })}
             {!entries.length && <p className="p-2 text-sm text-[#6B5140]">没有找到对应单位。</p>}
           </div>
         </aside>
