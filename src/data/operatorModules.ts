@@ -33,7 +33,8 @@ export type ModuleStatKey =
   | 'aspd'
   | 'blockCount'
   | 'cost'
-  | 'redeployTime';
+  | 'redeployTime'
+  | 'retreatRefundRate';
 
 export interface ModuleStatDelta {
   atkFlat?: number;
@@ -47,6 +48,7 @@ export interface ModuleStatDelta {
   blockCountFlat?: number;
   costFlat?: number;
   redeployTimePct?: number;
+  retreatRefundRateFlat?: number;
 }
 
 /**
@@ -744,6 +746,7 @@ export function moduleStatDeltaToModifiers(
   pushModifier(modifiers, operatorId, sourceLabel, stage, 'blockCount', { flat: delta.blockCountFlat });
   pushModifier(modifiers, operatorId, sourceLabel, stage, 'cost', { flat: delta.costFlat });
   pushModifier(modifiers, operatorId, sourceLabel, stage, 'redeployTime', { additivePct: delta.redeployTimePct });
+  pushModifier(modifiers, operatorId, sourceLabel, stage, 'retreatRefundRate', { flat: delta.retreatRefundRateFlat });
   return modifiers;
 }
 
@@ -772,6 +775,7 @@ function talentEffectsToModifiers(
   push('blockCount', { flat: effects.blockCountFlat });
   push('cost', { flat: effects.costFlat });
   push('redeployTime', { additivePct: effects.redeployTimePct });
+  push('retreatRefundRate', { flat: effects.retreatRefundRateFlat });
   return modifiers;
 }
 
@@ -832,7 +836,7 @@ function mergeOnHitBuff(base: BuffDef | undefined, extra: BuffDef): BuffDef {
   };
 }
 
-function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
+function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak, baseMaxTargets: number): SkillDef {
   const fx = skill.effects;
   let initSp = skill.initSp;
   let maxSp = skill.maxSp;
@@ -872,7 +876,7 @@ function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
   if (tweak.instantCostGainDelta) {
     fx.instantCostGain = Math.max(0, (fx.instantCostGain ?? 0) + tweak.instantCostGainDelta);
   }
-  if (tweak.maxTargetsDelta) fx.maxTargets = Math.max(1, (fx.maxTargets ?? 1) + tweak.maxTargetsDelta);
+  if (tweak.maxTargetsDelta) fx.maxTargets = Math.max(1, (fx.maxTargets ?? baseMaxTargets) + tweak.maxTargetsDelta);
   if (tweak.splashRadiusDelta) {
     fx.aoeSplashRadius = Math.max(0, (fx.aoeSplashRadius ?? 0) + tweak.splashRadiusDelta);
   }
@@ -911,6 +915,7 @@ export function applyModuleToSkill(
   skill: SkillDef,
   module: OperatorModuleDef | undefined,
   moduleLevel: number,
+  baseMaxTargets = 1,
 ): SkillDef {
   if (!module) return skill;
   const tweaks = getActiveModuleStages(module, moduleLevel)
@@ -919,7 +924,7 @@ export function applyModuleToSkill(
   if (tweaks.length === 0) return skill;
 
   let next = structuredClone(skill);
-  for (const tweak of tweaks) next = applyTweakToSkill(next, tweak);
+  for (const tweak of tweaks) next = applyTweakToSkill(next, tweak, baseMaxTargets);
   return next;
 }
 
@@ -952,6 +957,7 @@ export function formatModuleStatDelta(delta: ModuleStatDelta | undefined): strin
   if (delta.blockCountFlat) lines.push(`阻挡数 +${delta.blockCountFlat}`);
   if (delta.costFlat) lines.push(`部署费用 ${delta.costFlat > 0 ? '+' : ''}${delta.costFlat}`);
   if (delta.redeployTimePct) lines.push(`再部署时间 ${pct(delta.redeployTimePct)}`);
+  if (delta.retreatRefundRateFlat) lines.push(`撤退返费率 +${pct(delta.retreatRefundRateFlat)}`);
   return lines;
 }
 

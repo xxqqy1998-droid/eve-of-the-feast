@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { BattleEngine } from '../../core/BattleEngine';
+import { ShopAndGachaView } from '../../ui/ShopAndGachaView';
 import { BASIC_OPERATORS } from '../basicOperators';
 import { ENEMIES } from '../enemies';
 import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBanner, computeBannerOdds } from '../gacha';
@@ -73,6 +76,45 @@ function rolls(...values: number[]): () => number {
 }
 
 describe('gacha', () => {
+  it('shows all five Chapter 2 rate-ups and discloses the exact dual-featured guarantee', () => {
+    const names = ['炙铜·茴香', '蜜珀·姜花', '琥珀·卡西', '炽砂·库敏', '脆釜·米莎'];
+    const lineup = ['op-anise', 'op-ginger', 'op-cassia', 'op-cumin', 'op-misha'].map((id, index): OperatorDef => ({
+      ...croissant, id, name: names[index], rarity: index < 2 ? 3 : index < 4 ? 2 : 1,
+      visual: { ...croissant.visual, portraitUrl: `/${id}.webp` },
+    }));
+    const banner: GachaBannerDef = {
+      ...seraBanner, id: 'banner-scorchspire-up', name: '炽焰甘露 · 双味契约',
+      featuredRarity3Ids: ['op-anise', 'op-ginger'], featuredRarity2Ids: ['op-cassia', 'op-cumin'],
+      rateUpOperatorIds: ['op-misha'], operatorPoolIds: [...lineup, ...modCatalog].map(({ id }) => id),
+    };
+    const catalog = [...lineup, ...modCatalog];
+    const base = computeBannerOdds(banner, catalog);
+    expect(base.operatorOdds.filter(({ isRateUp }) => isRateUp).map(({ operator }) => operator.name)).toEqual(names);
+    expect(base.operatorOdds.filter(({ rarity, isRateUp }) => rarity === 3 && isRateUp).map(({ ratePct }) => ratePct)).toEqual([1, 1]);
+    const state = pity({ guaranteedFeaturedNext: true, pullsSinceThreeStar: 39, pullsSinceTwoStar: 9 });
+    const guaranteed = computeBannerOdds(banner, catalog, state);
+    expect(guaranteed.featuredGuaranteeRarity).toBe(3);
+    expect(guaranteed.operatorOdds.filter(({ rarity }) => rarity === 3).map(({ ratePct }) => ratePct)).toEqual([50, 50, 0]);
+    const save = { ...fundedSave(), unlockedBannerIds: [banner.id], bannerStates: { [banner.id]: state } };
+    for (const [draw, id] of [[0.1, 'op-anise'], [0.9, 'op-ginger']] as const) {
+      const result = success(rollGacha({ banner, save, count: 1, operatorCatalog: catalog, rng: rolls(draw) }));
+      expect(result.result.records[0].operatorId).toBe(id);
+      expect(result.nextSave.bannerStates[banner.id].guaranteedFeaturedNext).toBe(false);
+    }
+    const html = renderToStaticMarkup(createElement(ShopAndGachaView, {
+      saveData: save, operatorCatalog: catalog, banners: [banner], onUpdateSave: () => {}, onBack: () => {},
+    }));
+    names.forEach((name) => expect(html).toContain(name));
+    expect(html).toContain('/op-anise.webp');
+    expect(html).toContain('/op-ginger.webp');
+    const withPoster = renderToStaticMarkup(createElement(ShopAndGachaView, {
+      saveData: save, operatorCatalog: catalog, banners: [{ ...banner, bannerPoster: '/joint-poster.webp' }],
+      onUpdateSave: () => {}, onBack: () => {},
+    }));
+    expect(withPoster).toContain('/joint-poster.webp');
+    expect(withPoster).not.toContain('/op-anise.webp');
+  });
+
   it('unlocks paid banners once and leaves the input save untouched on success and failure', () => {
     const save = fundedSave();
     expect(rollGacha({ banner: seraBanner, save, count: 1 })).toMatchObject({ ok: false });

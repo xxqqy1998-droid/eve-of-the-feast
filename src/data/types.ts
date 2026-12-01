@@ -42,6 +42,7 @@ export interface ArchetypeDef {
   traitDescription: string;
   deployType: DeployTerrain;
   defaultBlockCount: number;
+  defaultMaxTargets?: number;
   defaultRange: OffsetPos[];
   defaultDamageType: DamageType;
   defaultCanTargetAir: boolean;
@@ -156,6 +157,9 @@ export interface BuffEffect {
   fragile?: number;
   /** Arts-only fragile bonus multiplier (0.10 = target takes +10% arts damage) */
   artsFragile?: number;
+  /** Incoming damage multipliers. 0.65 reduces matching damage by 35%. */
+  dotDamageTakenMultiplier?: number;
+  artsDamageTakenMultiplier?: number;
   /** Independent white shield capacity granted while buff is active */
   shieldAmount?: number;
   /** Flat DEF ignored by attacker [0..inf) */
@@ -189,6 +193,8 @@ export interface BuffDef {
 export interface SkillEffects {
   /** Instant DP gain upon activation */
   instantCostGain?: number;
+  /** Whole deployment points are earned over the active skill's simulated time. */
+  costPerSec?: number;
   /** Attack multiplier while active (e.g., 1.25 = +25% ATK) */
   atkMultiplier?: number;
   /** Defense multiplier while active */
@@ -197,6 +203,11 @@ export interface SkillEffects {
   aspdBonus?: number;
   /** Max simultaneous targets while active (e.g., medic healing 2 allies) */
   maxTargets?: number;
+  /** Block adjustment for the exact duration of the skill. */
+  blockCountBonus?: number;
+  /** In-range status while active. The aura lifetime supersedes BuffDef.duration. */
+  allyAura?: BuffDef;
+  enemyAura?: BuffDef;
   /** Splash damage radius in tiles */
   aoeSplashRadius?: number;
   /** Buff applied to targets hit while skill is active */
@@ -243,6 +254,8 @@ export interface SkillDef {
   maxSp: number;
   /** Facing-right offsets for this skill. 'self' hides the range overlay. Otherwise defaults to normal reach. */
   range?: readonly OffsetPos[] | 'self';
+  /** Optional aura-only facing-right offsets. Defaults to the skill range or the surrounding eight tiles. */
+  auraRange?: readonly OffsetPos[];
   /** An automatic, duration-zero skill that enhances a normal attack instead of firing independently. */
   enhanceNextAttack?: true;
   /** Max stored activation charges for auto-trigger skills (defaults to 1). */
@@ -350,6 +363,7 @@ export interface TalentEffects {
   blockCountFlat?: number;
   costFlat?: number;
   redeployTimePct?: number;
+  retreatRefundRateFlat?: number;
   defPenPct?: number;
   resPenFlat?: number;
 }
@@ -366,7 +380,11 @@ export type TalentMechanicKind =
   | 'cayenne-melee-burn'
   | 'cayenne-heat-stacks'
   | 'attack-dot'
-  | 'attack-dot-followup';
+  | 'attack-dot-followup'
+  | 'kill-cost'
+  | 'hit-defense-stack'
+  | 'retaliate-on-hit'
+  | 'heal-apply-buff';
 
 export interface TalentMechanicSpec {
   kind: TalentMechanicKind;
@@ -420,6 +438,15 @@ export interface TalentMechanicSpec {
   dotExtraTick?: boolean;
   dotSpGain?: number;
   dotSpCooldown?: number;
+  killCostGain?: number;
+  /** Optional defensive stack status applied when an enemy attack lands. */
+  hitStackBuff?: BuffDef;
+  /** Enemy status on a successful incoming attack, including attacks absorbed by shields. */
+  retaliationBuff?: BuffDef;
+  retaliationRequiresBlock?: boolean;
+  retaliationRequiresShieldOrSkill?: boolean;
+  /** Ally status applied after a successful heal. */
+  onHealBuff?: BuffDef;
 }
 
 export interface TalentDef {
@@ -451,6 +478,8 @@ export interface OperatorDef {
   cost: number;
   redeployTime: number;
   blockCount: number;
+  /** Base simultaneous targets, overriding the archetype default. */
+  maxTargets?: number;
   maxHp: number;
   atk: number;
   def: number;

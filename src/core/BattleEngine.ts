@@ -1,4 +1,5 @@
 import { ENEMY_MAP } from '../data/enemies';
+import { getOperatorBaseMaxTargets } from '../data/archetypes';
 import { defaultContentRegistry } from '../data/contentRegistry';
 import { resolveTalentMechanic } from '../data/operatorModules';
 import { OPERATOR_MAP } from '../data/operators';
@@ -48,6 +49,7 @@ import {
   canUnitMove,
   combineDodgeChances,
   filterBuffForImmunities,
+  getDamageTakenMultiplier,
   getEnemyBlockConsume,
   getMaxArtsFragileFromBuffs,
   getMaxFragileFromBuffs,
@@ -67,6 +69,7 @@ import {
   distanceBetween,
   getOperatorAttackTiles,
   getSkillRange,
+  getSkillAuraRange,
   getSkillRangeOverride,
   isPointInTileSet,
 } from './gridUtils';
@@ -130,6 +133,8 @@ interface OperatorTalentRuntime {
   attackDotSpCooldown: number;
 }
 
+const SKILL_AURA_BUFF_PREFIX = 'skill-aura:';
+
 export class BattleEngine {
   private stage: StageDef;
   private squadMembers: BattleSquadMember[];
@@ -140,6 +145,7 @@ export class BattleEngine {
   private readonly rng: () => number;
   private phase: BattlePhase = 'playing';
   private elapsedTime = 0;
+  private hasAppliedSkillAuras = false;
   private cost: number;
   private life: number;
   private isPaused = false;
@@ -259,6 +265,9 @@ export class BattleEngine {
 
     for (const sk of op.skills) {
       if (!sk.isActive) continue;
+      if (sk.def.effects.blockCountBonus) {
+        mods.push({ id: `skill:${sk.def.id}:block`, stat: 'blockCount', sourceKind: 'skill', sourceLabel: sk.def.name, flat: sk.def.effects.blockCountBonus });
+      }
       if (sk.def.effects.atkMultiplier && sk.def.effects.atkMultiplier !== 1) {
         mods.push({
           id: `skill:${sk.def.id}:atk`,
@@ -594,6 +603,7 @@ export class BattleEngine {
   private initBattle(): void {
     this.phase = 'playing';
     this.elapsedTime = 0;
+    this.hasAppliedSkillAuras = false;
     this.cost = this.stage.initialCost;
     this.life = this.stage.initialLife;
     this.deployCounter = 0;
@@ -1111,6 +1121,7 @@ export class BattleEngine {
       x: gridX,
       y: gridY,
     });
+    this.syncSkillAuras();
     return instance;
   }
 
@@ -1154,6 +1165,7 @@ export class BattleEngine {
       card.effectiveRedeployTime = finalRedeploy;
     }
 
+    this.syncSkillAuras();
     this.updateStealthAndCamouflageState();
     this.hookBus.emit('onRetreat', { operator: op, refundCost: refund });
     return true;
@@ -1220,6 +1232,7 @@ export class BattleEngine {
       skill.isActive = true;
       skill.activeRemaining = skill.def.duration;
     }
+    skill.costProgress = 0;
 
     if (skill.def.resetAttackCooldown) {
       op.attackCooldown = 0;
@@ -1228,6 +1241,7 @@ export class BattleEngine {
     }
 
     this.refreshOperatorStats(op);
+    if (skill.isActive && (skill.def.effects.allyAura || skill.def.effects.enemyAura)) this.syncSkillAuras();
     this.updateStealthAndCamouflageState();
 
     if (skill.def.effects.activationDisplacement) {
@@ -1427,6 +1441,7 @@ export class BattleEngine {
 
     // 3. Update operator timers, skills, blocking, terrain traits, devices & stealth zones
     this.updateOperatorsTimersAndSkills(dt);
+    this.syncSkillAuras();
     this.updateTerrainTraits(dt);
     this.updateDevices(dt);
     this.resolveBlocking();
@@ -1434,6 +1449,7 @@ export class BattleEngine {
 
     // 4. Update enemy movement & enemy attacks
     this.updateEnemies(dt);
+    this.syncSkillAuras();
 
     // 5. Update operator attacks / healing
     this.updateOperatorActions(dt);
@@ -1444,6 +1460,7 @@ export class BattleEngine {
     // 7. Dispatch frame tick hook, clean up units, and evaluate stage outcome
     this.hookBus.emit('onTick', { dt, elapsedTime: this.elapsedTime, cost: this.cost });
     this.cleanupAndEvaluate();
+    this.syncSkillAuras();
   }
 
   public triggerDevice(deviceId: string): boolean {
@@ -1588,7 +1605,7 @@ export class BattleEngine {
           const dmgCtx = {
             side: 'enemy' as const,
             targetEnemy: enemy,
-            amount: 60,
+            amount: Math.round(60 * getDamageTakenMultiplier(enemy.buffs, 'true', true)),
             damageType: 'true' as const,
             cancel: false,
           };
@@ -1924,15 +1941,15 @@ export class BattleEngine {
     if (!buff.effects.dotPerSec || unit.hp <= 0 || isUnitSleeping(unit.buffs)) return;
     const rawDot = Math.max(1, Math.round(buff.effects.dotPerSec * 0.5));
     const dotType = buff.effects.dotDamageType;
-    const dot =
-      dotType === 'arts'
-        ? calculateMitigatedDamage({
-            atk: rawDot,
-            damageType: 'arts',
-            targetDef: 0,
-            targetRes: unitRes,
-          })
-        : rawDot;
+    const damageType = dotType === 'true' ? 'true' : 'arts';
+    const dot = calculateMitigatedDamage({
+      atk: rawDot,
+      damageType,
+      targetDef: 0,
+      targetRes: dotType === 'arts' ? unitRes : 0,
+      damageTakenMultiplier: getDamageTakenMultiplier(unit.buffs, damageType, true),
+    });
+    if (dot <= 0) return;
     const prevHp = unit.hp;
     const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dot);
     if (enemyInstanceId && prevHp > 0 && unit.hp <= 0) {
@@ -1943,9 +1960,62 @@ export class BattleEngine {
       x: pos.x,
       y: pos.y,
       amount: dot,
-      damageType: dotType === 'true' ? 'true' : 'arts',
+      damageType,
       shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+      targetId: unit.instanceId,
     });
+  }
+
+  private syncSkillAuras(): void {
+    const sources = this.phase === 'playing' ? this.operators.filter((op) =>
+      op.hp > 0 && op.skills.some((skill) => skill.isActive && (skill.def.effects.allyAura || skill.def.effects.enemyAura)),
+    ) : [];
+    if (!sources.length && !this.hasAppliedSkillAuras) return;
+    this.hasAppliedSkillAuras = sources.length > 0;
+
+    const desired = new Map<OperatorInstance | EnemyInstance, Map<string, { buff: BuffDef; source: OperatorInstance }>>();
+    for (const source of sources) {
+      for (const skill of source.skills) {
+        const range = skill.isActive && getSkillAuraRange(skill.def);
+        if (!range) continue;
+        const tiles = getOperatorAttackTiles(source.gridX, source.gridY, range, source.direction, this.stage.cols, this.stage.rows);
+        const { allyAura, enemyAura } = skill.def.effects;
+        const addAura = (unit: OperatorInstance | EnemyInstance, x: number, y: number, buff: BuffDef) => {
+          if (unit.hp <= 0 || !isPointInTileSet(x, y, tiles)) return;
+          const key = `${SKILL_AURA_BUFF_PREFIX}${buff.id}`;
+          const buffs = desired.get(unit) ?? new Map();
+          if (!buffs.has(key)) buffs.set(key, { buff, source });
+          desired.set(unit, buffs);
+        };
+        if (allyAura) for (const ally of this.operators) addAura(ally, ally.gridX, ally.gridY, allyAura);
+        if (enemyAura) for (const enemy of this.enemies) addAura(enemy, enemy.x, enemy.y, enemyAura);
+      }
+    }
+
+    for (const unit of [...this.operators, ...this.enemies]) {
+      const auras = desired.get(unit);
+      const previousCount = unit.buffs.length;
+      for (let i = previousCount - 1; i >= 0; i--) {
+        const { id } = unit.buffs[i];
+        if (id.startsWith(SKILL_AURA_BUFF_PREFIX) && !auras?.has(id)) unit.buffs.splice(i, 1);
+      }
+      let changed = unit.buffs.length !== previousCount;
+      const isEnemy = 'waypoints' in unit;
+      const position = isEnemy ? { x: unit.x, y: unit.y } : { x: unit.gridX, y: unit.gridY };
+      for (const [id, { buff, source }] of auras ?? []) {
+        const applied = unit.buffs.find((item) => item.id === id);
+        if (applied?.sourceOperatorId === source.instanceId) continue;
+        const { filtered } = filterBuffForImmunities({ ...buff, id, duration: Infinity }, unit.def);
+        if (!filtered) continue;
+        this.applyBuffToUnit(unit, filtered, unit.def, position, source.instanceId, source.def.id);
+        changed = true;
+      }
+      if (changed) {
+        this.syncUnitShieldAndStatus(unit);
+        if (isEnemy) this.refreshEnemyStats(unit);
+        else this.refreshOperatorStats(unit);
+      }
+    }
   }
 
   private tickBuffList(
@@ -1991,7 +2061,7 @@ export class BattleEngine {
       op.attackAnimTimer = Math.max(0, op.attackAnimTimer - dt);
       op.spawnAnimTimer = Math.max(0, op.spawnAnimTimer - dt);
       op.attackCooldown = Math.max(0, op.attackCooldown - dt);
-      this.tickBuffList(op, { x: op.gridX, y: op.gridY }, dt);
+      this.tickBuffList(op, { x: op.gridX, y: op.gridY }, dt, op.computedStats.res.final);
 
       const autoPaused = this.hasActiveNonAutoSkill(op);
       for (let i = 0; i < op.skills.length; i++) {
@@ -2000,6 +2070,19 @@ export class BattleEngine {
           skill.chainCooldownRemaining = Math.max(0, skill.chainCooldownRemaining - dt);
         }
         if (skill.isActive) {
+          const rate = skill.def.effects.costPerSec;
+          if (op.hp > 0 && rate && rate > 0 && Number.isFinite(rate)) {
+            const earned = (skill.costProgress ?? 0) + rate * Math.min(dt, skill.activeRemaining);
+            const points = Math.floor(earned + 1e-8);
+            skill.costProgress = Math.max(0, earned - points);
+            if (points > 0) {
+              const granted = Math.min(points, this.stage.maxCost - this.cost);
+              if (granted > 0) {
+                this.cost += granted;
+                this.pendingEvents.push({ type: 'cost_gain', x: op.gridX, y: op.gridY, amount: granted });
+              }
+            }
+          }
           if (skill.def.isPermanent) continue;
           skill.activeRemaining -= dt;
           if (skill.activeRemaining <= 0) {
@@ -2485,6 +2568,7 @@ export class BattleEngine {
             false,
             enemyPen,
             enemy.def.id,
+            enemy,
           );
         }
         continue;
@@ -2627,6 +2711,7 @@ export class BattleEngine {
     viaProjectile: boolean,
     penetration?: PenetrationSpec,
     sourceEnemyDefId?: string,
+    attacker?: EnemyInstance,
   ): void {
     if (isOperatorUntargetable(target)) return;
     this.refreshOperatorStats(target);
@@ -2652,6 +2737,8 @@ export class BattleEngine {
       targetRes: target.computedStats.res.final,
       penetration,
       fragile,
+      artsFragile: getMaxArtsFragileFromBuffs(target.buffs),
+      damageTakenMultiplier: getDamageTakenMultiplier(target.buffs, damageType),
     });
     const dmgCtx = {
       side: 'operator' as const,
@@ -2664,6 +2751,7 @@ export class BattleEngine {
     if (dmgCtx.cancel || dmgCtx.amount <= 0) return;
 
     const damage = dmgCtx.amount;
+    const hadShield = target.shield > 0;
     const { shieldAbsorbed } = this.applyShieldAndHpDamage(target, damage);
     target.hitFlashTimer = 0.14;
 
@@ -2678,6 +2766,8 @@ export class BattleEngine {
     }
 
     this.grantSkillSp(target, 'hit');
+
+    if (target.hp > 0) this.applyHitRetaliation(target, attacker, hadShield);
 
     const puddingMech = this.getTalentMechanic(target, 'pudding-hit-shell');
     if (puddingMech) {
@@ -2719,6 +2809,34 @@ export class BattleEngine {
       sourceEnemyDefId,
       viaProjectile,
     });
+  }
+
+  private applyHitRetaliation(target: OperatorInstance, attacker: EnemyInstance | undefined, hadShield: boolean): void {
+    const retaliation = this.getTalentMechanic(target, 'retaliate-on-hit');
+    const stacking = this.getTalentMechanic(target, 'hit-defense-stack') ?? retaliation;
+    const stackBuff = stacking?.hitStackBuff;
+    if (stacking && stackBuff) {
+      const oldStacks = target.buffs.find((buff) => buff.id === stackBuff.id)?.stacks?.count ?? 0;
+      const max = Math.max(1, stacking.maxStacks ?? 5);
+      const count = Math.min(max, oldStacks + 1);
+      this.applyBuffToUnit(target, {
+        ...stackBuff,
+        stacks: { count, max },
+        duration: stacking.stackDuration ?? stackBuff.duration,
+        effects: {
+          ...stackBuff.effects,
+          defPct: (stackBuff.effects.defPct ?? 0) + (stacking.defPctPerStack ?? 0) * count,
+          resFlat: (stackBuff.effects.resFlat ?? 0) + (stacking.resFlatPerStack ?? 0) * count,
+        },
+      }, target.def, { x: target.gridX, y: target.gridY });
+      this.refreshOperatorStats(target);
+    }
+
+    if (!retaliation?.retaliationBuff || !attacker || attacker.hp <= 0) return;
+    if (retaliation.retaliationRequiresBlock && attacker.blockedByOperatorId !== target.instanceId) return;
+    if (retaliation.retaliationRequiresShieldOrSkill && !hadShield && !target.skills.some((skill) => skill.isActive)) return;
+    this.applyBuffToUnit(attacker, retaliation.retaliationBuff, attacker.def, attacker, target.instanceId, target.def.id, true);
+    this.refreshEnemyStats(attacker);
   }
 
   private isGroundMovementBlocked(gx: number, gy: number): boolean {
@@ -2820,7 +2938,7 @@ export class BattleEngine {
     onHitDisplacements: DisplacementSpec[];
   } {
     this.refreshOperatorStats(op);
-    let maxTargets = 1;
+    let activeMaxTargets: number | undefined;
     let splashRadius = op.def.splashRadius ?? 0;
     let damageType: DamageType = op.def.damageType;
     const onHitBuffs: BuffDef[] = [];
@@ -2836,7 +2954,7 @@ export class BattleEngine {
     if (nextAttack) activeEffects.push(nextAttack.effects);
     for (const fx of activeEffects) {
       if (fx.maxTargets) {
-        maxTargets = Math.max(maxTargets, fx.maxTargets);
+        activeMaxTargets = Math.max(activeMaxTargets ?? 1, fx.maxTargets);
       }
       if (fx.aoeSplashRadius) {
         splashRadius = Math.max(splashRadius, fx.aoeSplashRadius);
@@ -2856,7 +2974,7 @@ export class BattleEngine {
       atk: op.computedStats.atk.final * (nextAttack?.effects.atkMultiplier ?? 1),
       def: op.computedStats.def.final,
       attackInterval: op.computedStats.attackInterval,
-      maxTargets,
+      maxTargets: Math.max(1, Math.floor(nextAttack?.effects.maxTargets ?? activeMaxTargets ?? getOperatorBaseMaxTargets(op.def))),
       splashRadius,
       damageType,
       penetration: this.getOperatorPenetration(op, nextAttack),
@@ -2938,6 +3056,7 @@ export class BattleEngine {
       penetration: effectivePenetration,
       fragile,
       artsFragile,
+      damageTakenMultiplier: getDamageTakenMultiplier(enemy.buffs, damageType),
     });
     const takeCtx = {
       side: 'enemy' as const,
@@ -3587,6 +3706,7 @@ export class BattleEngine {
               resPenPct: p.resPenPct,
             },
             p.sourceEnemyDefId,
+            enemyMap.get(p.sourceInstanceId),
           );
         }
       } else if (p.kind === 'device_attack') {
@@ -3602,6 +3722,8 @@ export class BattleEngine {
             targetDef: targetEnemy.computedStats.def.final,
             targetRes: targetEnemy.computedStats.res.final,
             fragile,
+            artsFragile: getMaxArtsFragileFromBuffs(targetEnemy.buffs),
+            damageTakenMultiplier: getDamageTakenMultiplier(targetEnemy.buffs, dmgType),
           });
           const takeCtx = {
             side: 'enemy' as const,
@@ -3644,14 +3766,15 @@ export class BattleEngine {
   }
 
   private hasAutoSkillValidTarget(op: OperatorInstance, skill: SkillInstance): boolean {
-    if (!(skill.def.requiresTarget ?? Boolean(getSkillRange(skill.def, op.def.range)))) return true;
+    const aura = getSkillAuraRange(skill.def);
+    if (!(skill.def.requiresTarget ?? (!aura && Boolean(getSkillRange(skill.def, op.def.range))))) return true;
     if (!canUnitAttack(op.buffs) || isUnitStunned(op.buffs) || isUnitSleeping(op.buffs)) {
       return false;
     }
     const attackTiles = getOperatorAttackTiles(
       op.gridX,
       op.gridY,
-      getSkillRangeOverride(skill.def) ?? op.def.range,
+      aura ?? getSkillRangeOverride(skill.def) ?? op.def.range,
       op.direction,
       this.stage.cols,
       this.stage.rows,
@@ -3841,6 +3964,7 @@ export class BattleEngine {
     isCrit = false,
   ): void {
     if (ally.hp <= 0) return;
+    const canReceiveHeal = ally.hp < ally.maxHp;
     let finalHeal = Math.max(1, Math.round(rawHeal));
     let critFlag = isCrit;
 
@@ -3867,6 +3991,11 @@ export class BattleEngine {
     }
 
     ally.hp = Math.min(ally.maxHp, ally.hp + finalHeal);
+    const onHealBuff = sourceOp && canReceiveHeal ? this.getTalentMechanic(sourceOp, 'heal-apply-buff')?.onHealBuff : undefined;
+    if (sourceOp && onHealBuff) {
+      this.applyBuffToUnit(ally, onHealBuff, ally.def, { x: ally.gridX, y: ally.gridY }, sourceOp.instanceId, sourceOp.def.id);
+      this.refreshOperatorStats(ally);
+    }
     this.pendingEvents.push({
       type: 'hit',
       x: ally.gridX,
@@ -3944,6 +4073,7 @@ export class BattleEngine {
           sourceOperatorId: attr?.sourceOperatorId,
           sourceOperatorDefId: killerDefId,
           cause: attr?.cause ?? 'damage',
+          costGain: killerOp ? this.getTalentMechanic(killerOp, 'kill-cost')?.killCostGain : undefined,
         };
         this.hookBus.emit('onKill', killCtx);
         if (killCtx.costGain && killCtx.costGain > 0) {

@@ -181,6 +181,11 @@ function getBannerFeaturedSet(banner: GachaBannerDef): Set<string> {
   ]);
 }
 
+function getTopFeaturedRarity(pool: OperatorDef[], featured: ReadonlySet<string>): Rarity {
+  return pool.reduce<Rarity>((top, operator) =>
+    featured.has(operator.id) && getRarity(operator) > top ? getRarity(operator) : top, 2);
+}
+
 function resolveNearestTier(rolledRarity: Rarity, eligibleRarities: Rarity[]): Rarity {
   return eligibleRarities.reduce((best, tier) =>
     Math.abs(tier - rolledRarity) <= Math.abs(best - rolledRarity) ? tier : best,
@@ -207,6 +212,13 @@ export function grantOperatorCopy(save: GameSaveData, operator: OperatorDef, cop
   return { isNew, convertedPotential: potentialGains > 0, refundedTokens };
 }
 
+function getPullTierRates(pullsSinceThreeStar: number, pullsSinceTwoStar: number, guaranteeTwoOrHigher: boolean): Record<Rarity, number> {
+  const three = pullsSinceThreeStar >= 39 ? 1 : Math.min(1, BASE_TIER_WEIGHTS[3] + 0.06 * Math.max(0, pullsSinceThreeStar - 24));
+  const remaining = 1 - three;
+  const two = guaranteeTwoOrHigher || pullsSinceTwoStar >= 9 ? remaining : Math.min(BASE_TIER_WEIGHTS[2], remaining);
+  return { 3: three, 2: two, 1: remaining - two };
+}
+
 function rollRarity(
   pullsSinceThreeStar: number,
   pullsSinceTwoStar: number,
@@ -214,10 +226,10 @@ function rollRarity(
   rng: () => number,
 ): Rarity {
   if (pullsSinceThreeStar >= 39) return 3;
-  const threeStarRate = Math.min(1, BASE_TIER_WEIGHTS[3] + 0.06 * Math.max(0, pullsSinceThreeStar - 24));
+  const rates = getPullTierRates(pullsSinceThreeStar, pullsSinceTwoStar, guaranteeTwoOrHigher);
   const roll = rng();
-  if (roll < threeStarRate) return 3;
-  if (guaranteeTwoOrHigher || pullsSinceTwoStar >= 9 || roll < threeStarRate + BASE_TIER_WEIGHTS[2]) return 2;
+  if (roll < rates[3]) return 3;
+  if (roll < rates[3] + rates[2] || rates[1] === 0) return 2;
   return 1;
 }
 
@@ -244,6 +256,7 @@ export interface BannerOddsSummary {
   operatorOdds: BannerOperatorOdd[];
   threeStarRatePct: number;
   rateUpWithinTierPct: number;
+  featuredGuaranteeRarity?: Rarity;
 }
 
 const RARITY_TIER_LABELS: Record<Rarity, string> = {
@@ -253,8 +266,7 @@ const RARITY_TIER_LABELS: Record<Rarity, string> = {
 };
 
 /**
- * Computes transparent base single-pull probability distributions for all operators in a banner,
- * mirroring `rollGacha` tier fallback and 50% featured rate-up splits.
+ * Computes next-single-pull odds, including rarity and featured guarantees.
  */
 export function computeBannerOdds(
   banner: GachaBannerDef,
@@ -270,12 +282,8 @@ export function computeBannerOdds(
   const available = ([3, 2, 1] as const).filter((r) => (byRarity.get(r)?.length ?? 0) > 0);
 
   const threeMisses = state ? (state.pullsSinceThreeStar ?? state.pullsSinceSixStar ?? 0) : 0;
-  const currentThreeRate = threeMisses >= 39
-    ? 1
-    : Math.min(1, BASE_TIER_WEIGHTS[3] + 0.06 * Math.max(0, threeMisses - 24));
-  const twoBaseRate = Math.max(0, Math.min(BASE_TIER_WEIGHTS[2], 1 - currentThreeRate));
-  const oneBaseRate = Math.max(0, 1 - currentThreeRate - twoBaseRate);
-  const rollTierRates: Record<Rarity, number> = { 3: currentThreeRate, 2: twoBaseRate, 1: oneBaseRate };
+  const twoMisses = state ? (state.pullsSinceTwoStar ?? state.pullsSinceFiveStar ?? 0) : 0;
+  const rollTierRates = getPullTierRates(threeMisses, twoMisses, false);
 
   const effectiveTierProbs: Record<Rarity, number> = { 1: 0, 2: 0, 3: 0 };
   if (available.length > 0) {
@@ -286,6 +294,8 @@ export function computeBannerOdds(
   }
 
   const featuredSet = getBannerFeaturedSet(banner);
+  const topFeaturedRarity = getTopFeaturedRarity(pool, featuredSet);
+  let featuredGuaranteeRarity: Rarity | undefined;
   const operatorOdds: BannerOperatorOdd[] = [];
 
   for (const r of [3, 2, 1] as const) {
@@ -295,14 +305,17 @@ export function computeBannerOdds(
     const featuredOps = ops.filter((op) => featuredSet.has(op.id));
     const regularOps = ops.filter((op) => !featuredSet.has(op.id));
     const applyUpSplit = banner.poolType === 'rate_up' && featuredOps.length > 0 && regularOps.length > 0;
+    const guaranteed = applyUpSplit && r === topFeaturedRarity && state?.guaranteedFeaturedNext;
+    if (guaranteed) featuredGuaranteeRarity = r;
+    const featuredShare = guaranteed ? 1 : 0.5;
 
     for (const op of ops) {
       const isRateUp = featuredSet.has(op.id);
       let opProb: number;
       if (applyUpSplit) {
         opProb = isRateUp
-          ? (tierProb * 0.5) / featuredOps.length
-          : (tierProb * 0.5) / regularOps.length;
+          ? (tierProb * featuredShare) / featuredOps.length
+          : (tierProb * (1 - featuredShare)) / regularOps.length;
       } else {
         opProb = tierProb / ops.length;
       }
@@ -333,6 +346,7 @@ export function computeBannerOdds(
     operatorOdds,
     threeStarRatePct: Number((effectiveTierProbs[3] * 100).toFixed(2)),
     rateUpWithinTierPct: banner.poolType === 'rate_up' ? 50 : 0,
+    featuredGuaranteeRarity,
   };
 }
 
@@ -353,8 +367,7 @@ export function rollGacha({ banner, save, count, operatorCatalog = OPERATORS, rn
   const byRarity = RARITIES.map((rarity) => pool.filter((operator) => getRarity(operator) === rarity));
   const availableRarities = RARITIES.filter((rarity) => byRarity[rarity - 1].length);
   const featuredSet = getBannerFeaturedSet(banner);
-  const topRateUpOps = pool.filter(({ id }) => banner.rateUpOperatorIds.includes(id));
-  const topFeaturedRarity = topRateUpOps.reduce<Rarity>((top, op) => Math.max(top, getRarity(op)) as Rarity, 2);
+  const topFeaturedRarity = getTopFeaturedRarity(pool, featuredSet);
 
   const rawState = save.bannerStates[banner.id];
   const state: GachaBannerState = {

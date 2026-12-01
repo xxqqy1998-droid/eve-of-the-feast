@@ -9,6 +9,10 @@ const values: Record<string, (skill: SkillDef) => string | number | undefined> =
   duration: (skill) => (skill.isPermanent ? '永续' : skill.duration),
   dotMultiplier: (skill) => skill.effects.dotMultiplier ?? 1,
   costGain: (skill) => skill.effects.instantCostGain,
+  costPerSec: (skill) => skill.effects.costPerSec,
+  costOverDuration: (skill) => skill.effects.costPerSec !== undefined && !skill.isPermanent
+    ? Math.floor(skill.effects.costPerSec * skill.duration + 1e-8)
+    : undefined,
   atkBonus: (skill) => percent((skill.effects.atkMultiplier ?? 1) - 1),
   atkPercent: (skill) => percent(skill.effects.atkMultiplier ?? 1),
   defBonus: (skill) => percent((skill.effects.defMultiplier ?? 1) - 1),

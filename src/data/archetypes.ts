@@ -1,4 +1,4 @@
-import type { ArchetypeDef, BaseClassDef, BaseClassId, OffsetPos } from './types';
+import type { ArchetypeDef, BaseClassDef, BaseClassId, OffsetPos, OperatorDef } from './types';
 
 export const BASE_CLASSES: BaseClassDef[] = [
   { id: 'vanguard', name: '侍者', englishName: 'Server', description: '前厅跑堂，迎击第一波来客并通过点单与上菜回复部署费用。', defaultDeployType: 'ground', accentColor: '#F59E0B' },
@@ -39,6 +39,13 @@ export const ARCHETYPES: ArchetypeDef[] = [
     description: '为范围内卖相受损的友方补妆，逐个恢复生命。', traitDescription: '普通攻击治疗一名友方。',
     deployType: 'high', defaultBlockCount: 0, defaultRange: rangedRange,
     defaultDamageType: 'heal', defaultCanTargetAir: false, defaultAttackInterval: 2.6,
+  },
+  {
+    id: 'medic-aoe', baseClassId: 'medic', name: '熏香食疗师',
+    description: '同时治疗范围内血量比例最低的多名友方。', traitDescription: '普通攻击同时治疗至多三名友方。',
+    deployType: 'high', defaultBlockCount: 0, defaultMaxTargets: 3,
+    defaultRange: [-1, 0, 1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))),
+    defaultDamageType: 'heal', defaultCanTargetAir: false, defaultAttackInterval: 2.85,
   },
   {
     id: 'sniper-marksman', baseClassId: 'sniper', name: '连签猎手',
@@ -103,5 +110,9 @@ export const ARCHETYPE_MAP = new Map(ARCHETYPES.map((def) => [def.id, def]));
 
 export const getBaseClass = (id: BaseClassId): BaseClassDef | undefined => BASE_CLASS_MAP.get(id);
 export const getArchetype = (id: string): ArchetypeDef | undefined => ARCHETYPE_MAP.get(id);
+export function getOperatorBaseMaxTargets(operator: Pick<OperatorDef, 'archetypeId' | 'maxTargets'>): number {
+  const count = operator.maxTargets ?? getArchetype(operator.archetypeId ?? '')?.defaultMaxTargets ?? 1;
+  return Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
+}
 export const getArchetypesByBaseClass = (id: BaseClassId): ArchetypeDef[] =>
   ARCHETYPES.filter((def) => def.baseClassId === id);

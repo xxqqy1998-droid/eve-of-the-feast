@@ -24,6 +24,7 @@ export interface DamageCalculationInput {
   penetration?: PenetrationSpec;
   fragile?: number;
   artsFragile?: number;
+  damageTakenMultiplier?: number;
 }
 
 export interface ShieldAbsorbResult {
@@ -123,18 +124,37 @@ export function getMaxArtsFragileFromBuffs(buffs: Pick<BuffInstance, 'effects'>[
   return best;
 }
 
+export function getDamageTakenMultiplier(
+  buffs: readonly Pick<BuffInstance, 'effects'>[],
+  damageType: DamageType,
+  isDot = false,
+): number {
+  let dotFactor = 1;
+  let artsFactor = 1;
+  for (const { effects } of buffs) {
+    if (isDot && effects.dotDamageTakenMultiplier !== undefined && Number.isFinite(effects.dotDamageTakenMultiplier)) {
+      dotFactor = Math.min(dotFactor, clamp01(effects.dotDamageTakenMultiplier));
+    }
+    if (damageType === 'arts' && effects.artsDamageTakenMultiplier !== undefined && Number.isFinite(effects.artsDamageTakenMultiplier)) {
+      artsFactor = Math.min(artsFactor, clamp01(effects.artsDamageTakenMultiplier));
+    }
+  }
+  return dotFactor * artsFactor;
+}
+
 /**
  * Calculates final damage after armor/RES penetration, 5% floor, and fragile multiplier.
  * True damage ignores def, res, and 5% floor calculations, but is amplified by fragile.
  */
 export function calculateMitigatedDamage(input: DamageCalculationInput): number {
   const atk = Math.max(0, input.atk);
-  if (atk <= 0) return 0;
+  const takenMultiplier = input.damageTakenMultiplier ?? 1;
+  if (atk <= 0 || takenMultiplier <= 0) return 0;
 
   const fragileMul = 1 + Math.max(0, input.fragile ?? 0);
 
   if (input.damageType === 'true') {
-    return Math.max(1, Math.round(atk * fragileMul));
+    return Math.max(1, Math.round(atk * fragileMul * takenMultiplier));
   }
 
   if (input.damageType === 'physical') {
@@ -142,7 +162,7 @@ export function calculateMitigatedDamage(input: DamageCalculationInput): number 
     const penPct = clamp01(input.penetration?.defPenPct ?? 0);
     const effDef = Math.max(0, input.targetDef * (1 - penPct) - penFlat);
     const raw = Math.max(atk * 0.05, atk - effDef);
-    return Math.max(1, Math.round(raw * fragileMul));
+    return Math.max(1, Math.round(raw * fragileMul * takenMultiplier));
   }
 
   const penFlat = Math.max(0, input.penetration?.resPenFlat ?? 0);
@@ -151,7 +171,7 @@ export function calculateMitigatedDamage(input: DamageCalculationInput): number 
   const resFactor = Math.max(0.05, 1 - effRes / 100);
   const raw = Math.max(atk * 0.05, atk * resFactor);
   const artsFragileMul = 1 + Math.max(0, input.artsFragile ?? 0);
-  return Math.max(1, Math.round(raw * fragileMul * artsFragileMul));
+  return Math.max(1, Math.round(raw * fragileMul * artsFragileMul * takenMultiplier));
 }
 
 /**

@@ -63,6 +63,7 @@ describe('content registry', () => {
       ['vanguard-flagbearer', '摇铃侍者'],
       ['vanguard-charger', '催单侍者'],
       ['medic-single', '润色食疗师'],
+      ['medic-aoe', '熏香食疗师'],
       ['sniper-marksman', '连签猎手'],
       ['guard-lord', '片切手'],
       ['guard-duelist', '剔骨手'],
