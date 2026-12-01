@@ -1,0 +1,54 @@
+{
+  "id": "preset_crate",
+  "name": "预设路障箱",
+  "canvas": [
+    256,
+    256
+  ],
+  "floorAnchor": [
+    128,
+    183
+  ],
+  "facing": "up-left-near-top-down-three-quarter",
+  "parts": [
+    {
+      "id": "body",
+      "asset": "parts/body.png",
+      "center": [
+        128,
+        125
+      ],
+      "pivot": [
+        128.0,
+        163.36
+      ],
+      "pivotUV": [
+        0.5,
+        0.78
+      ],
+      "fittedSize": [
+        140,
+        137
+      ],
+      "drawOrder": 0,
+      "parent": null,
+      "planarScaleY": null
+    }
+  ],
+  "animations": [
+    {
+      "id": "idle",
+      "durationSec": 1,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 21,
+      "triggerFrame0Based": null,
+      "tracks": {},
+      "effects": []
+    }
+  ],
+  "emitter": null,
+  "shadow": "shadow.png",
+  "editorConvention": "Pixel offsets, clockwise degrees, normalized t.",
+  "previewNotes": "Owner, charge and cooldown HUD are rendered by game."
+}

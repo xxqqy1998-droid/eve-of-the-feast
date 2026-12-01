@@ -1,0 +1,206 @@
+{
+  "story": {
+    "ch1-1-1-b3": {
+      "zh": [
+        "battlefield/voices/can_biscuit/zh/story/ch1-1-1-b3.ogg",
+        "奉工业保鲜署紧急条例！所有暴露在常温空气中超过半小时的松软面点，均属于危险腐败物，请立刻乖乖滚进锡罐里排队抽真空！"
+      ],
+      "ja": [
+        "battlefield/voices/can_biscuit/ja/story/ch1-1-1-b3.ogg",
+        "工業鮮度保全局、緊急条例を通達する！　常温の空気に三十分以上さらされたふんわり菓子は、すべて危険腐敗物とみなす。今すぐおとなしくブリキ缶に入り、列を作って真空処理を受けるのだ！"
+      ]
+    },
+    "ch1-1-1-a1": {
+      "zh": [
+        "battlefield/voices/can_biscuit/zh/story/ch1-1-1-a1.ogg",
+        "呜哇——！我的防潮密封盖被黄油平底锅砸歪了！空气里的湿气灌进来了，我要受潮变软、失去酥脆卖相啦——全员撤退！回炉重造！"
+      ],
+      "ja": [
+        "battlefield/voices/can_biscuit/ja/story/ch1-1-1-a1.ogg",
+        "うわあーっ！　防湿用の密閉フタが、バターのフライパンでへこんじゃった！　湿気が入ってくる。しけてふにゃふにゃになって、サクサクの見栄えが台無しだーっ！　全員撤退！　焼き直しだ！"
+      ]
+    },
+    "ch1-1-5-b1": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/story/ch1-1-5-b1.ogg",
+        "哟吼——总算来了点会喘气的小甜点啦！那些只知道排着整齐方阵念保鲜条文的铁疙瘩无聊透顶，还是街角这家小店飘出来的焦香味比较提神嘛~"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/story/ch1-1-5-b1.ogg",
+        "よっほー！　やっと息をしてるちびスイーツが来た！　きっちり隊列を組んで鮮度保持の規則を唱えるだけのカンカンどもは退屈でさ。角の小さなお店から漂ってくる香ばしさのほうが、よっぽど目が覚めるね！"
+      ]
+    },
+    "ch1-1-5-b3": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/story/ch1-1-5-b3.ogg",
+        "嘻嘻，别用那么严肃的眼神盯着人家嘛小店长~让我听听看，你们这口旧平底锅能不能接住我亲手调配的“双倍呛辣烟花试吃装”！"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/story/ch1-1-5-b3.ogg",
+        "ふふっ、そんなに真面目な顔で見つめないでよ、店長さん。さあ、その古いフライパンで、あたし特製の激辛二倍、花火のお試しパックを受け止められるかな？"
+      ]
+    },
+    "ch1-1-5-a1": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/story/ch1-1-5-a1.ogg",
+        "哎呀呀，铁皮裙摆真被你们划破了一道口子，再闹下去女爵大人又要嫌我工作报告写得太花哨啦~"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/story/ch1-1-5-a1.ogg",
+        "あらら、ほんとにブリキのスカートを切られちゃった。これ以上ふざけたら、また女男爵さまに報告書が派手すぎるって怒られちゃうよ。"
+      ]
+    },
+    "ch1-1-5-a3": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/story/ch1-1-5-a3.ogg",
+        "靠怀里那本泛黄的旧笔记本把我的罐头盖敲歪了？有意思……记住我叫拉环，店长先生，下次碰面可就不会只给你发试吃装了哦~"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/story/ch1-1-5-a3.ogg",
+        "抱えてたあの黄ばんだ古ノートで、あたしの缶のフタをへこませたの？　面白いね。覚えておいて、あたしの名前はプルタブ。店長さん、次に会ったら、お試しパックだけじゃ済まさないよ！"
+      ]
+    },
+    "ch1-1-10-b1": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/story/ch1-1-10-b1.ogg",
+        "诸位一路辛劳，能让拉环狼狈抽身已属难得。只是……你们真的明白，自己拼命守着的那口常温烤炉意味着什么吗？"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/story/ch1-1-10-b1.ogg",
+        "皆さま、長い道のりをご苦労さまでした。プルタブをあそこまで追い詰めるとは、なかなかのものです。ですが、その常温のオーブンを必死に守ることが何を意味するのか、本当にご存じですか？"
+      ]
+    },
+    "ch1-1-10-b2": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/story/ch1-1-10-b2.ogg",
+        "在当年那场漫长的黑夜冷库事故里，我亲眼看着成百上千的蛋糕同胞在湿热里融化、发酸、塌陷，最后被当作发臭的厨余整车清扫出门。唯一没有腐坏的……只有被焊死在零度白锡皮里的我们。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/story/ch1-1-10-b2.ogg",
+        "あの長い夜、冷蔵庫で起きた事故のことです。蒸し暑さの中で、数え切れないケーキの同胞が溶け、酸っぱくなり、崩れていくのをこの目で見ました。最後は悪臭を放つ生ゴミとして、台車ごと外へ捨てられました。腐らずに済んだのは、零度の白ブリキに溶接で封じ込められた私たちだけです。"
+      ]
+    },
+    "ch1-1-10-a1": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/story/ch1-1-10-a1.ogg",
+        "……白锡外甲出现了结构失格。失礼了，今天的宴会封锁线就撤到这里吧。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/story/ch1-1-10-a1.ogg",
+        "白ブリキの外装に構造不良が出ました。失礼、今日の晩餐の封鎖はここまでにいたしましょう。"
+      ]
+    },
+    "ch1-1-10-a2": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/story/ch1-1-10-a2.ogg",
+        "当真正的大停电降临、炉火熄灭、鲜奶油塌陷的那一天到来时，你们靠这点转瞬即逝的余温还能保住谁？……不过你的旧名牌确实有些刺眼呢。下个路口再会了，“异常管理员”。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/story/ch1-1-10-a2.ogg",
+        "本当の大停電が来て、炉の火が消え、生クリームが崩れる日。そのわずかな余熱で、誰を守れるというのです？　もっとも、その古い名札は少々目障りですね。次の辻でまたお会いしましょう、異常管理者さん。"
+      ]
+    }
+  },
+  "battle": {
+    "enemy-can-biscuit:shield_break": {
+      "zh": [
+        "battlefield/voices/can_biscuit/zh/battle/shield_break.ogg",
+        "呜噫！"
+      ],
+      "ja": [
+        "battlefield/voices/can_biscuit/ja/battle/shield_break.ogg",
+        "うぇっ！"
+      ]
+    },
+    "enemy-can-biscuit:defeated": {
+      "zh": [
+        "battlefield/voices/can_biscuit/zh/battle/defeated.ogg",
+        "呜哇！"
+      ],
+      "ja": [
+        "battlefield/voices/can_biscuit/ja/battle/defeated.ogg",
+        "うわぁっ！"
+      ]
+    },
+    "enemy-boss-ringpull:attack": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/battle/attack.ogg",
+        "试吃装到啦！"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/battle/attack.ogg",
+        "お試しパック、お届け！"
+      ]
+    },
+    "enemy-boss-ringpull:dodge": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/battle/dodge.ogg",
+        "差一点哦。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/battle/dodge.ogg",
+        "おしいね。"
+      ]
+    },
+    "enemy-boss-ringpull:defeated": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/battle/defeated.ogg",
+        "啧，盖子给你们敲歪了。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/battle/defeated.ogg",
+        "ちっ、フタをへこまされちゃった。"
+      ]
+    },
+    "enemy-boss-canele:attack": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/battle/attack.ogg",
+        "封存。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/battle/attack.ogg",
+        "封印。"
+      ]
+    },
+    "enemy-boss-canele:shield_break": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/battle/shield_break.ogg",
+        "……密封有损。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/battle/shield_break.ogg",
+        "……密閉に損傷。"
+      ]
+    },
+    "enemy-boss-canele:defeated": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/battle/defeated.ogg",
+        "失礼了，今日到此为止。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/battle/defeated.ogg",
+        "失礼、本日はここまでです。"
+      ]
+    },
+    "enemy-boss-ringpull:intro": {
+      "zh": [
+        "battlefield/voices/boss_ringpull/zh/battle/intro.ogg",
+        "来尝点开胃的？"
+      ],
+      "ja": [
+        "battlefield/voices/boss_ringpull/ja/battle/intro.ogg",
+        "前菜、ひと口どう？"
+      ]
+    },
+    "enemy-boss-canele:intro": {
+      "zh": [
+        "battlefield/voices/boss_canele/zh/battle/intro.ogg",
+        "请止步，诸位。"
+      ],
+      "ja": [
+        "battlefield/voices/boss_canele/ja/battle/intro.ogg",
+        "皆さま、そこでお止まりください。"
+      ]
+    }
+  }
+}

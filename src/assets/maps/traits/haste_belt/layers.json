@@ -1,0 +1,37 @@
+{
+  "id": "haste_belt",
+  "label": "糖霜加速带",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "haste_belt.webp",
+  "alignment": "tile-center",
+  "animations": [
+    {
+      "id": "flow",
+      "format": "PNG RGBA",
+      "dimensions": [
+        256,
+        256
+      ],
+      "frames": [
+        "flow/00.png",
+        "flow/01.png",
+        "flow/02.png",
+        "flow/03.png",
+        "flow/04.png",
+        "flow/05.png"
+      ],
+      "frameMs": 115,
+      "loop": true
+    }
+  ]
+}

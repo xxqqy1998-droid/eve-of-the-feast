@@ -1,0 +1,617 @@
+{
+  "id": "enemy-meringue-phantom",
+  "name": "蛋白霜幻影",
+  "codename": "MERINGUE-PHANTOM",
+  "canvas": [
+    512,
+    512
+  ],
+  "footOrigin": [
+    256,
+    448
+  ],
+  "facing": "left-three-quarter",
+  "previewFPS": 20,
+  "defaultClip": "idle",
+  "variants": [],
+  "bones": [
+    {
+      "name": "root",
+      "label": "根节点",
+      "parent": null,
+      "restX": 0,
+      "restY": 0,
+      "restRotation": 0,
+      "zIndex": 0
+    },
+    {
+      "name": "body",
+      "label": "body",
+      "parent": "root",
+      "restX": -1.0,
+      "restY": -55.68,
+      "restRotation": 0,
+      "zIndex": 48,
+      "partId": "body",
+      "anchorX": 0.5,
+      "anchorY": 0.78,
+      "width": 167,
+      "height": 169
+    },
+    {
+      "name": "crest",
+      "label": "crest",
+      "parent": "body",
+      "restX": -2.0,
+      "restY": -108.97,
+      "restRotation": 0,
+      "zIndex": 65,
+      "partId": "crest",
+      "anchorX": 0.5,
+      "anchorY": 0.77,
+      "width": 135,
+      "height": 105
+    },
+    {
+      "name": "hemFront",
+      "label": "hemFront",
+      "parent": "body",
+      "restX": -46.88,
+      "restY": -25.83,
+      "restRotation": 0,
+      "zIndex": 62,
+      "partId": "hemFront",
+      "anchorX": 0.57,
+      "anchorY": 0.23,
+      "width": 116,
+      "height": 113
+    },
+    {
+      "name": "hemBack",
+      "label": "hemBack",
+      "parent": "body",
+      "restX": 40.5,
+      "restY": -21.67,
+      "restRotation": 0,
+      "zIndex": 33,
+      "partId": "hemBack",
+      "anchorX": 0.44,
+      "anchorY": 0.23,
+      "width": 125,
+      "height": 105
+    }
+  ],
+  "clips": {
+    "idle": {
+      "id": "idle",
+      "name": "待机",
+      "duration": 1.6,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.25,
+            "y": -1,
+            "scaleY": 1.02
+          },
+          {
+            "time": 0.5,
+            "y": 1,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.75,
+            "y": -1,
+            "scaleY": 1.02
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "scaleY": 1
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 3
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": -3
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "hemFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 7
+          },
+          {
+            "time": 0.5,
+            "rotation": -3
+          },
+          {
+            "time": 0.75,
+            "rotation": -7
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "hemBack": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -5
+          },
+          {
+            "time": 0.5,
+            "rotation": 6
+          },
+          {
+            "time": 0.75,
+            "rotation": 7
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "move": {
+      "id": "move",
+      "name": "原地滑行",
+      "duration": 0.73,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "x": 0
+          },
+          {
+            "time": 0.25,
+            "y": -5,
+            "x": -4
+          },
+          {
+            "time": 0.5,
+            "y": 0,
+            "x": 0
+          },
+          {
+            "time": 0.75,
+            "y": -5,
+            "x": 4
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "x": 0
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -5
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 5
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "hemFront": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 14,
+            "y": -5
+          },
+          {
+            "time": 0.5,
+            "rotation": -4,
+            "y": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": -9,
+            "y": -3
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ],
+        "hemBack": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -9
+          },
+          {
+            "time": 0.5,
+            "rotation": 3
+          },
+          {
+            "time": 0.75,
+            "rotation": 12
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "attack": {
+      "id": "attack",
+      "name": "攻击",
+      "duration": 0.85,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "x": 15,
+            "y": 1,
+            "rotation": -8
+          },
+          {
+            "time": 0.5,
+            "x": -20,
+            "y": -4,
+            "rotation": 11
+          },
+          {
+            "time": 0.72,
+            "x": -8,
+            "y": 1,
+            "rotation": 3
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "x": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -17,
+            "x": 5
+          },
+          {
+            "time": 0.5,
+            "rotation": 20,
+            "x": -12
+          },
+          {
+            "time": 0.72,
+            "rotation": 9,
+            "x": 1
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "x": 0
+          }
+        ],
+        "hemFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": 10
+          },
+          {
+            "time": 0.5,
+            "rotation": -14
+          },
+          {
+            "time": 0.72,
+            "rotation": -7
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      },
+      "projectile": {
+        "fx": "meringue_gust_projectile",
+        "bone": "body",
+        "uv": [
+          0.19,
+          0.38
+        ]
+      },
+      "hitPoint": 0.5
+    },
+    "hit": {
+      "id": "hit",
+      "name": "受击",
+      "duration": 0.37,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.3,
+            "x": 12,
+            "rotation": -10,
+            "scaleY": 0.96
+          },
+          {
+            "time": 0.5,
+            "x": 7,
+            "rotation": -4,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.72,
+            "x": 2,
+            "rotation": 3,
+            "scaleY": 1.012
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0,
+            "scaleY": 1
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -16
+          },
+          {
+            "time": 0.5,
+            "rotation": 7
+          },
+          {
+            "time": 0.72,
+            "rotation": 2
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "hemFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -14
+          },
+          {
+            "time": 0.5,
+            "rotation": 10
+          },
+          {
+            "time": 0.72,
+            "rotation": 4
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "defeat": {
+      "id": "defeat",
+      "name": "失格退场",
+      "duration": 0.9,
+      "loop": false,
+      "tracks": {
+        "root": [
+          {
+            "time": 0,
+            "alpha": 1
+          },
+          {
+            "time": 0.3,
+            "alpha": 1
+          },
+          {
+            "time": 0.5,
+            "alpha": 0.83
+          },
+          {
+            "time": 0.72,
+            "alpha": 0.44
+          },
+          {
+            "time": 1,
+            "alpha": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.3,
+            "rotation": -13,
+            "y": -2,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.5,
+            "rotation": -25,
+            "y": 5,
+            "scaleY": 0.86
+          },
+          {
+            "time": 0.72,
+            "rotation": -31,
+            "y": 13,
+            "scaleY": 0.73
+          },
+          {
+            "time": 1,
+            "rotation": -38,
+            "y": 15,
+            "scaleY": 0.59
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": 15,
+            "y": -2
+          },
+          {
+            "time": 0.5,
+            "rotation": 25,
+            "y": -13
+          },
+          {
+            "time": 0.72,
+            "rotation": 36,
+            "y": -10
+          },
+          {
+            "time": 1,
+            "rotation": 41,
+            "y": 9
+          }
+        ],
+        "hemFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": 25
+          },
+          {
+            "time": 0.5,
+            "rotation": 38
+          },
+          {
+            "time": 0.72,
+            "rotation": 50
+          },
+          {
+            "time": 1,
+            "rotation": 67
+          }
+        ],
+        "hemBack": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -25
+          },
+          {
+            "time": 0.5,
+            "rotation": -38
+          },
+          {
+            "time": 0.72,
+            "rotation": -50
+          },
+          {
+            "time": 1,
+            "rotation": -67
+          }
+        ]
+      }
+    }
+  },
+  "persistentStates": {},
+  "projectileMuzzle": [
+    0.19,
+    0.38
+  ],
+  "effects": [
+    "meringue_gust_projectile"
+  ],
+  "floatingCenter": null
+}

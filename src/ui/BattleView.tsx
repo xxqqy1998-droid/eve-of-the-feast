@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
+import { playBattlefieldAudio } from '../audio/battlefieldAudio';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
@@ -28,6 +29,7 @@ import { canDeployOnTile } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import type { BattleSnapshot, BattleSquadMember, DeployCardState } from '../core/types';
 import type { BattleHookListener } from '../core/HookBus';
+import { ENEMY_MAP } from '../data/enemies';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
   formatKeyCodeLabel,
@@ -530,6 +532,7 @@ export function BattleView({
           }
         }
 
+        playBattlefieldAudio(soundManager, events, snap.enemies);
         renderer.update(
           dt,
           snap,
@@ -538,7 +541,6 @@ export function BattleView({
           deployPreviewRef.current,
           {
             showEnemyRanges: showEnemyRangesRef.current,
-            onHitImpact: (damageType) => soundManager.playHit(damageType),
             cratePreview: cratePreviewRef.current,
             selectedCrateId: selectedCrateIdRef.current,
             selectedDeviceId: selectedDeviceIdRef.current,
@@ -579,6 +581,7 @@ export function BattleView({
     return () => {
       unsub();
       if (voiceTimeoutRef.current) window.clearTimeout(voiceTimeoutRef.current);
+      soundManager.stopActiveVoice();
     };
   }, []);
 
@@ -927,6 +930,9 @@ export function BattleView({
     setLeakFlash(false);
     const engine = engineRef.current;
     engine.reset();
+    rendererRef.current?.resetBattlefieldActors();
+    soundManager.stopActiveVoice();
+    setVoiceSubtitle(null);
     routePreviewRef.current = initialRoutes.length > 0 ? { routes: initialRoutes, elapsed: 0 } : null;
     setShowRoutePreview(initialRoutes.length > 0);
     setSelectedOpId(null);
@@ -972,7 +978,7 @@ export function BattleView({
       const victorySpeaker = squadIds
         .map((id) => resolveOperatorDef(id, operatorCatalog))
         .find((op) => Boolean(op?.voiceLines?.victory));
-      if (victorySpeaker?.voiceLines?.victory) {
+      if (victorySpeaker?.voiceLines?.victory && !soundManager.isEnemyVoicePlaying()) {
         soundManager.playVoice(
           victorySpeaker.id,
           'victory',
@@ -1884,7 +1890,8 @@ export function BattleView({
         {voiceSubtitle && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#E59856] bg-[#FFFDF9]/95 px-4 py-1.5 text-xs font-extrabold text-[#5C3D2E] shadow-lg backdrop-blur-xs">
             <span className="rounded-full bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
-              {resolveOperatorDef(voiceSubtitle.operatorId, operatorCatalog)?.name ?? voiceSubtitle.operatorId}
+              {(voiceSubtitle.slot === 'enemy' ? ENEMY_MAP[voiceSubtitle.operatorId]?.name
+                : resolveOperatorDef(voiceSubtitle.operatorId, operatorCatalog)?.name) ?? voiceSubtitle.operatorId}
             </span>
             <span>“{voiceSubtitle.text}”</span>
           </div>

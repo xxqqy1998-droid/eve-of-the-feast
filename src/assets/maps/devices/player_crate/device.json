@@ -1,0 +1,194 @@
+{
+  "id": "player_crate",
+  "name": "可放置路障箱",
+  "canvas": [
+    256,
+    256
+  ],
+  "floorAnchor": [
+    128,
+    183
+  ],
+  "facing": "up-left-near-top-down-three-quarter",
+  "parts": [
+    {
+      "id": "body",
+      "asset": "parts/body.png",
+      "center": [
+        128,
+        125
+      ],
+      "pivot": [
+        128.0,
+        163.36
+      ],
+      "pivotUV": [
+        0.5,
+        0.78
+      ],
+      "fittedSize": [
+        128,
+        137
+      ],
+      "drawOrder": 0,
+      "parent": null,
+      "planarScaleY": null
+    }
+  ],
+  "animations": [
+    {
+      "id": "idle",
+      "durationSec": 1,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 21,
+      "triggerFrame0Based": null,
+      "tracks": {},
+      "effects": []
+    },
+    {
+      "id": "place",
+      "durationSec": 0.45,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 10,
+      "triggerFrame0Based": 4,
+      "tracks": {
+        "body": [
+          {
+            "t": 0,
+            "scale": 0.78,
+            "y": -24,
+            "alpha": 0.25
+          },
+          {
+            "t": 0.25,
+            "scale": 0.95,
+            "y": -12,
+            "alpha": 0.75
+          },
+          {
+            "t": 0.5,
+            "scale": 1.09,
+            "y": 2,
+            "alpha": 1
+          },
+          {
+            "t": 0.75,
+            "scale": 0.97,
+            "y": -3,
+            "alpha": 1
+          },
+          {
+            "t": 1,
+            "scale": 1,
+            "y": 0,
+            "alpha": 1
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/placement_sugar.png",
+          "origin": [
+            127,
+            170
+          ],
+          "duration": 0.27,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recall",
+      "durationSec": 0.39,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 9,
+      "triggerFrame0Based": 2,
+      "tracks": {
+        "body": [
+          {
+            "t": 0,
+            "scale": 1,
+            "y": 0,
+            "alpha": 1
+          },
+          {
+            "t": 0.25,
+            "scale": 1.03,
+            "y": -3,
+            "alpha": 1
+          },
+          {
+            "t": 0.5,
+            "scale": 0.84,
+            "y": -17,
+            "alpha": 0.8
+          },
+          {
+            "t": 0.75,
+            "scale": 0.7,
+            "y": -26,
+            "alpha": 0.33
+          },
+          {
+            "t": 1,
+            "scale": 0.65,
+            "y": -34,
+            "alpha": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/placement_sugar.png",
+          "origin": [
+            127,
+            170
+          ],
+          "duration": 0.27,
+          "startFrame": 2,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "emitter": null,
+  "shadow": "shadow.png",
+  "editorConvention": "Pixel offsets, clockwise degrees, normalized t.",
+  "previewNotes": "Owner, charge and cooldown HUD are rendered by game."
+}

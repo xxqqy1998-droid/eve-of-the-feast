@@ -264,6 +264,15 @@ export type BattleEvent =
   | {
       type: 'enemy_attack_release';
       enemyInstanceId: string;
+      enemyDefId: string;
+    }
+  | {
+      type: 'enemy_cue';
+      cue: 'spawn' | 'windup' | 'shield_break' | 'reveal' | 'push';
+      enemyInstanceId: string;
+      enemyDefId: string;
+      x: number;
+      y: number;
     }
   | {
       type: 'dodge';
@@ -296,11 +305,13 @@ export type BattleEvent =
     }
   | {
       type: 'crate_place';
+      crateId: string;
       x: number;
       y: number;
     }
   | {
       type: 'crate_remove';
+      crateId: string;
       x: number;
       y: number;
     }
@@ -308,6 +319,7 @@ export type BattleEvent =
       type: 'device_trigger';
       deviceId: string;
       deviceType: BattlefieldDeviceType;
+      action?: 'fire' | 'periodic';
       x: number;
       y: number;
       label: string;
@@ -330,6 +342,7 @@ export type BattleEvent =
   | {
       type: 'enemy_die';
       enemyId?: string;
+      enemyDefId?: string;
       x: number;
       y: number;
       color: string;

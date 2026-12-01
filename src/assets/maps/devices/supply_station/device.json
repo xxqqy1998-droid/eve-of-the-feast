@@ -1,0 +1,344 @@
+{
+  "id": "supply_station",
+  "name": "甜点补给台",
+  "canvas": [
+    256,
+    256
+  ],
+  "floorAnchor": [
+    128,
+    183
+  ],
+  "facing": "up-left-near-top-down-three-quarter",
+  "parts": [
+    {
+      "id": "body",
+      "asset": "parts/body.png",
+      "center": [
+        129,
+        144
+      ],
+      "pivot": [
+        130.32,
+        167.04
+      ],
+      "pivotUV": [
+        0.51,
+        0.74
+      ],
+      "fittedSize": [
+        132,
+        96
+      ],
+      "drawOrder": 0,
+      "parent": null,
+      "planarScaleY": null
+    },
+    {
+      "id": "lid",
+      "asset": "parts/lid.png",
+      "center": [
+        129,
+        111
+      ],
+      "pivot": [
+        130.35,
+        95.6
+      ],
+      "pivotUV": [
+        0.51,
+        0.3
+      ],
+      "fittedSize": [
+        135,
+        77
+      ],
+      "drawOrder": 1,
+      "parent": null,
+      "planarScaleY": null
+    },
+    {
+      "id": "badge",
+      "asset": "parts/badge.png",
+      "center": [
+        130,
+        104
+      ],
+      "pivot": [
+        130.0,
+        104.0
+      ],
+      "pivotUV": [
+        0.5,
+        0.5
+      ],
+      "fittedSize": [
+        40,
+        39
+      ],
+      "drawOrder": 2,
+      "parent": "lid",
+      "planarScaleY": null
+    }
+  ],
+  "animations": [
+    {
+      "id": "idle",
+      "durationSec": 1.5,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 31,
+      "triggerFrame0Based": null,
+      "tracks": {},
+      "effects": []
+    },
+    {
+      "id": "periodic",
+      "durationSec": 0.75,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 16,
+      "triggerFrame0Based": 6,
+      "tracks": {
+        "lid": [
+          {
+            "t": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": -4,
+            "y": -8
+          },
+          {
+            "t": 0.5,
+            "rotation": -5,
+            "y": -12
+          },
+          {
+            "t": 0.75,
+            "rotation": -2,
+            "y": -5
+          },
+          {
+            "t": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ],
+        "badge": [
+          {
+            "t": 0,
+            "scale": 1,
+            "y": 0
+          },
+          {
+            "t": 0.25,
+            "scale": 1.05,
+            "y": -8
+          },
+          {
+            "t": 0.5,
+            "scale": 1.15,
+            "y": -12
+          },
+          {
+            "t": 0.75,
+            "scale": 1.07,
+            "y": -5
+          },
+          {
+            "t": 1,
+            "scale": 1,
+            "y": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/healing_motes.png",
+          "origin": [
+            128,
+            100
+          ],
+          "duration": 0.49,
+          "startFrame": 6,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "manual",
+      "durationSec": 0.96,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 20,
+      "triggerFrame0Based": 8,
+      "tracks": {
+        "lid": [
+          {
+            "t": 0,
+            "rotation": 0,
+            "scaleY": 1,
+            "y": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": -7,
+            "scaleY": 0.77,
+            "y": -12
+          },
+          {
+            "t": 0.5,
+            "rotation": -13,
+            "scaleY": 0.61,
+            "y": -23
+          },
+          {
+            "t": 0.75,
+            "rotation": -6,
+            "scaleY": 0.83,
+            "y": -8
+          },
+          {
+            "t": 1,
+            "rotation": 0,
+            "scaleY": 1,
+            "y": 0
+          }
+        ],
+        "badge": [
+          {
+            "t": 0,
+            "scale": 1,
+            "y": 0
+          },
+          {
+            "t": 0.25,
+            "scale": 1.15,
+            "y": -12
+          },
+          {
+            "t": 0.5,
+            "scale": 1.24,
+            "y": -23
+          },
+          {
+            "t": 0.75,
+            "scale": 1.11,
+            "y": -8
+          },
+          {
+            "t": 1,
+            "scale": 1,
+            "y": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/healing_motes.png",
+          "origin": [
+            128,
+            100
+          ],
+          "duration": 0.49,
+          "startFrame": 8,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cooldown",
+      "durationSec": 1.3,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 27,
+      "triggerFrame0Based": null,
+      "tracks": {
+        "badge": [
+          {
+            "t": 0,
+            "alpha": 0.36
+          },
+          {
+            "t": 0.25,
+            "alpha": 0.36
+          },
+          {
+            "t": 0.5,
+            "alpha": 0.36
+          },
+          {
+            "t": 0.75,
+            "alpha": 0.36
+          },
+          {
+            "t": 1,
+            "alpha": 0.36
+          }
+        ],
+        "lid": [
+          {
+            "t": 0,
+            "alpha": 0.88
+          },
+          {
+            "t": 0.25,
+            "alpha": 0.88
+          },
+          {
+            "t": 0.5,
+            "alpha": 0.88
+          },
+          {
+            "t": 0.75,
+            "alpha": 0.88
+          },
+          {
+            "t": 1,
+            "alpha": 0.88
+          }
+        ]
+      },
+      "effects": []
+    }
+  ],
+  "emitter": null,
+  "shadow": "shadow.png",
+  "editorConvention": "Pixel offsets, clockwise degrees, normalized t.",
+  "previewNotes": "Owner, charge and cooldown HUD are rendered by game."
+}

@@ -1,5 +1,5 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { ENEMY_EFFECT_TIMELINES, type EnemyBattleRig, type EnemyEffectId } from '../assets/enemyBattleAssets';
+import { ENEMY_EFFECT_TIMELINES, getEnemyEffects, type EnemyBattleRig, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import type { EnemyInstance } from '../core/types';
 import { DessertRigPlayer } from './rig/DessertRigPlayer';
 
@@ -34,7 +34,8 @@ export class EnemyEffectView extends Sprite {
 export class EnemyRigView extends Container {
   readonly rig: DessertRigPlayer;
   private readonly def;
-  private previous: { x: number; y: number; shield: number; hitFlash: number } | undefined;
+  private previous: { x: number; y: number; shield: number; hitFlash: number; displaced: boolean; revealed: boolean } | undefined;
+  private readonly effectIds;
   private wasWindingUp = false;
   private broken = false;
   private brokenPoseApplied = false;
@@ -43,13 +44,14 @@ export class EnemyRigView extends Container {
   private shieldBreakView?: EnemyEffectView;
   private defeatRemaining = 0;
 
-  get rigId(): string {
-    return this.def.id;
+  get hasAuthoredHover(): boolean {
+    return Boolean(this.def.floatingCenter);
   }
 
   constructor({ def, bundle }: EnemyBattleRig) {
     super();
     this.def = def;
+    this.effectIds = getEnemyEffects(def.id);
     this.rig = new DessertRigPlayer(def, bundle.parts);
     this.rig.setExpressionHeadTextures(bundle.expressionHeads);
     this.rig.setScale(def.id === 'enemy-can-biscuit' ? 0.148 : 0.171);
@@ -57,15 +59,19 @@ export class EnemyRigView extends Container {
     this.addChild(this.rig.view);
   }
 
-  advance(enemy: EnemyInstance, dt: number, released: boolean, dodged: boolean, effects: Partial<Record<EnemyEffectId, Texture>>): void {
+  advance(enemy: EnemyInstance, dt: number, released: boolean, dodged: boolean,
+    effects: Partial<Record<EnemyEffectId, Texture>>, brokeOnThisFrame: boolean): void {
     const previous = this.previous;
-    const shieldBroke = previous !== undefined && previous.shield > 0 && enemy.shield <= 0;
+    const shieldBroke = brokeOnThisFrame || (previous !== undefined && previous.shield > 0 && enemy.shield <= 0);
     const attack = enemy.attackState === 'windup';
     const moved = previous !== undefined && (enemy.x !== previous.x || enemy.y !== previous.y) &&
       enemy.displacementRemaining <= 0 && !enemy.blockedByOperatorId;
     const hit = enemy.hitFlashTimer > (previous?.hitFlash ?? 0);
+    const displaced = enemy.displacementRemaining > 0;
+    const pushed = displaced && !previous?.displaced;
+    const revealed = enemy.def.isStealth && enemy.isRevealed && !previous?.revealed;
     const current = this.rig.getCurrentClipId();
-    this.previous = { x: enemy.x, y: enemy.y, shield: enemy.shield, hitFlash: enemy.hitFlashTimer };
+    this.previous = { x: enemy.x, y: enemy.y, shield: enemy.shield, hitFlash: enemy.hitFlashTimer, displaced, revealed: enemy.isRevealed };
     // The delivered textures face left; the shared player flips art authored facing right.
     this.rig.setFacing(enemy.facingLeft ? 'right' : 'left');
 
@@ -80,6 +86,10 @@ export class EnemyRigView extends Container {
       this.rig.play('attack', { forceRestart: true, blendDuration: 0, windupDuration: enemy.windupDuration });
     } else if (!attack && !released && dodged && this.def.clips.dodge) {
       this.rig.play('dodge', { forceRestart: true, blendDuration: 0.04 });
+    } else if (!attack && !released && pushed && this.def.clips.push) {
+      this.rig.play('push', { forceRestart: true, blendDuration: 0.04 });
+    } else if (!attack && !released && revealed && this.def.clips.reveal) {
+      this.rig.play('reveal', { forceRestart: true, blendDuration: 0.04 });
     } else if (!attack && !released && hit && (current === 'idle' || current === 'move')) {
       this.rig.play('hit', { forceRestart: true, blendDuration: 0.04 });
     } else if (!attack && !released && (current === 'idle' || current === 'move' || this.wasWindingUp)) {
@@ -97,9 +107,13 @@ export class EnemyRigView extends Container {
     this.rig.update(attack && !this.wasWindingUp ? 0 : dt, attack);
     this.wasWindingUp = attack;
 
-    if (this.def.id === 'enemy-boss-canele') {
-      if (enemy.shield > 0 && !this.shieldView && effects.canele_shield) {
-        this.shieldView = new EnemyEffectView(effects.canele_shield, 'canele_shield', 75);
+    const shield = this.effectIds?.shield;
+    const shatter = this.effectIds?.shatter;
+    const shieldTexture = shield && effects[shield];
+    const shatterTexture = shatter && effects[shatter];
+    if (shield && shieldTexture) {
+      if (enemy.shield > 0 && !this.shieldView) {
+        this.shieldView = new EnemyEffectView(shieldTexture, shield, 75);
         this.shieldView.y = -17;
         this.addChild(this.shieldView);
       } else if (enemy.shield <= 0 && this.shieldView) {
@@ -107,16 +121,16 @@ export class EnemyRigView extends Container {
         this.shieldView = undefined;
       }
       this.shieldView?.advance(dt);
-      if (shieldBroke && effects.canele_shield_break) {
-        this.shieldBreakView?.destroy();
-        this.shieldBreakView = new EnemyEffectView(effects.canele_shield_break, 'canele_shield_break', 76);
-        this.shieldBreakView.y = -17;
-        this.addChild(this.shieldBreakView);
-      }
-      if (this.shieldBreakView && !this.shieldBreakView.advance(dt)) {
-        this.shieldBreakView.destroy();
-        this.shieldBreakView = undefined;
-      }
+    }
+    if (shieldBroke && shatter && shatterTexture) {
+      this.shieldBreakView?.destroy();
+      this.shieldBreakView = new EnemyEffectView(shatterTexture, shatter, 76);
+      this.shieldBreakView.y = -17;
+      this.addChild(this.shieldBreakView);
+    }
+    if (this.shieldBreakView && !this.shieldBreakView.advance(dt)) {
+      this.shieldBreakView.destroy();
+      this.shieldBreakView = undefined;
     }
   }
 

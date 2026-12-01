@@ -1,0 +1,554 @@
+{
+  "id": "enemy-marshmallow-puff",
+  "name": "轻飘棉花糖兵",
+  "codename": "MARSHMALLOW-PUFF",
+  "canvas": [
+    512,
+    512
+  ],
+  "footOrigin": [
+    256,
+    448
+  ],
+  "facing": "left-three-quarter",
+  "previewFPS": 20,
+  "defaultClip": "idle",
+  "variants": [],
+  "bones": [
+    {
+      "name": "root",
+      "label": "根节点",
+      "parent": null,
+      "restX": 0,
+      "restY": 0,
+      "restRotation": 0,
+      "zIndex": 0
+    },
+    {
+      "name": "body",
+      "label": "body",
+      "parent": "root",
+      "restX": -1.0,
+      "restY": -54.24,
+      "restRotation": 0,
+      "zIndex": 48,
+      "partId": "body",
+      "anchorX": 0.5,
+      "anchorY": 0.78,
+      "width": 198,
+      "height": 167
+    },
+    {
+      "name": "crest",
+      "label": "crest",
+      "parent": "body",
+      "restX": 9.0,
+      "restY": -94.7,
+      "restRotation": 0,
+      "zIndex": 65,
+      "partId": "crest",
+      "anchorX": 0.5,
+      "anchorY": 0.77,
+      "width": 89,
+      "height": 78
+    },
+    {
+      "name": "footFront",
+      "label": "footFront",
+      "parent": "root",
+      "restX": -49.69,
+      "restY": -35.7,
+      "restRotation": 0,
+      "zIndex": 36,
+      "partId": "footFront",
+      "anchorX": 0.59,
+      "anchorY": 0.15,
+      "width": 59,
+      "height": 42
+    },
+    {
+      "name": "footBack",
+      "label": "footBack",
+      "parent": "root",
+      "restX": 54.0,
+      "restY": -35.86,
+      "restRotation": 0,
+      "zIndex": 25,
+      "partId": "footBack",
+      "anchorX": 0.5,
+      "anchorY": 0.17,
+      "width": 56,
+      "height": 42
+    }
+  ],
+  "clips": {
+    "idle": {
+      "id": "idle",
+      "name": "待机",
+      "duration": 1.6,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.25,
+            "y": -1,
+            "scaleY": 1.02
+          },
+          {
+            "time": 0.5,
+            "y": 1,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.75,
+            "y": -1,
+            "scaleY": 1.02
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "scaleY": 1
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 3
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": -3
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "move": {
+      "id": "move",
+      "name": "原地迈步",
+      "duration": 0.73,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "scaleX": 1,
+            "scaleY": 1
+          },
+          {
+            "time": 0.25,
+            "y": -33,
+            "scaleX": 0.92,
+            "scaleY": 1.08
+          },
+          {
+            "time": 0.5,
+            "y": -3,
+            "scaleX": 1.08,
+            "scaleY": 0.91
+          },
+          {
+            "time": 0.75,
+            "y": -33,
+            "scaleX": 0.92,
+            "scaleY": 1.08
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "scaleX": 1,
+            "scaleY": 1
+          }
+        ],
+        "footFront": [
+          {
+            "time": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "y": -27,
+            "rotation": 10
+          },
+          {
+            "time": 0.5,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "y": -27,
+            "rotation": -10
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "footBack": [
+          {
+            "time": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "y": -27,
+            "rotation": 10
+          },
+          {
+            "time": 0.5,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "y": -27,
+            "rotation": -10
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -7,
+            "y": -4
+          },
+          {
+            "time": 0.5,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 6,
+            "y": -4
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ]
+      }
+    },
+    "attack": {
+      "id": "attack",
+      "name": "攻击",
+      "duration": 0.61,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "scaleY": 1,
+            "scaleX": 1
+          },
+          {
+            "time": 0.3,
+            "x": 4,
+            "y": 0,
+            "scaleY": 0.83,
+            "scaleX": 1.12
+          },
+          {
+            "time": 0.5,
+            "x": -15,
+            "y": -21,
+            "scaleY": 1.11,
+            "scaleX": 0.91
+          },
+          {
+            "time": 0.72,
+            "x": -6,
+            "y": -2,
+            "scaleY": 0.85,
+            "scaleX": 1.09
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "scaleY": 1,
+            "scaleX": 1
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "x": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -10,
+            "x": 5
+          },
+          {
+            "time": 0.5,
+            "rotation": 19,
+            "x": -12
+          },
+          {
+            "time": 0.72,
+            "rotation": -3,
+            "x": 1
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "x": 0
+          }
+        ]
+      },
+      "hitPoint": 0.5
+    },
+    "hit": {
+      "id": "hit",
+      "name": "受击",
+      "duration": 0.37,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.3,
+            "x": 12,
+            "rotation": -10,
+            "scaleY": 0.96
+          },
+          {
+            "time": 0.5,
+            "x": 7,
+            "rotation": -4,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.72,
+            "x": 2,
+            "rotation": 3,
+            "scaleY": 1.012
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0,
+            "scaleY": 1
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -16
+          },
+          {
+            "time": 0.5,
+            "rotation": 7
+          },
+          {
+            "time": 0.72,
+            "rotation": 2
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "push": {
+      "id": "push",
+      "name": "被推翻滚",
+      "duration": 0.61,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "x": 19,
+            "y": -23,
+            "rotation": 27
+          },
+          {
+            "time": 0.5,
+            "x": 30,
+            "y": -34,
+            "rotation": 64
+          },
+          {
+            "time": 0.72,
+            "x": 18,
+            "y": -5,
+            "rotation": 23
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "footBack": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -34
+          },
+          {
+            "time": 0.5,
+            "rotation": 40
+          },
+          {
+            "time": 0.72,
+            "rotation": 6
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "defeat": {
+      "id": "defeat",
+      "name": "失格退场",
+      "duration": 0.9,
+      "loop": false,
+      "tracks": {
+        "root": [
+          {
+            "time": 0,
+            "alpha": 1
+          },
+          {
+            "time": 0.3,
+            "alpha": 1
+          },
+          {
+            "time": 0.5,
+            "alpha": 0.83
+          },
+          {
+            "time": 0.72,
+            "alpha": 0.44
+          },
+          {
+            "time": 1,
+            "alpha": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.3,
+            "rotation": -13,
+            "y": -2,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.5,
+            "rotation": -25,
+            "y": 5,
+            "scaleY": 0.86
+          },
+          {
+            "time": 0.72,
+            "rotation": -31,
+            "y": 13,
+            "scaleY": 0.73
+          },
+          {
+            "time": 1,
+            "rotation": -38,
+            "y": 15,
+            "scaleY": 0.59
+          }
+        ],
+        "crest": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": 15,
+            "y": -2
+          },
+          {
+            "time": 0.5,
+            "rotation": 25,
+            "y": -13
+          },
+          {
+            "time": 0.72,
+            "rotation": 36,
+            "y": -10
+          },
+          {
+            "time": 1,
+            "rotation": 41,
+            "y": 9
+          }
+        ]
+      }
+    }
+  },
+  "persistentStates": {},
+  "projectileMuzzle": null,
+  "effects": [],
+  "floatingCenter": null
+}

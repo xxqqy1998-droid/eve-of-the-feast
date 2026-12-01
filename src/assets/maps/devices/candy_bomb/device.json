@@ -1,0 +1,291 @@
+{
+  "id": "candy_bomb",
+  "name": "糖霜爆破炸弹",
+  "canvas": [
+    256,
+    256
+  ],
+  "floorAnchor": [
+    128,
+    183
+  ],
+  "facing": "up-left-near-top-down-three-quarter",
+  "parts": [
+    {
+      "id": "stand",
+      "asset": "parts/stand.png",
+      "center": [
+        129,
+        169
+      ],
+      "pivot": [
+        129.0,
+        180.66
+      ],
+      "pivotUV": [
+        0.5,
+        0.72
+      ],
+      "fittedSize": [
+        81,
+        53
+      ],
+      "drawOrder": 0,
+      "parent": null,
+      "planarScaleY": null
+    },
+    {
+      "id": "body",
+      "asset": "parts/body.png",
+      "center": [
+        124,
+        118
+      ],
+      "pivot": [
+        125.18,
+        152.02
+      ],
+      "pivotUV": [
+        0.51,
+        0.77
+      ],
+      "fittedSize": [
+        118,
+        126
+      ],
+      "drawOrder": 1,
+      "parent": null,
+      "planarScaleY": null
+    },
+    {
+      "id": "fuse",
+      "asset": "parts/fuse.png",
+      "center": [
+        149,
+        61
+      ],
+      "pivot": [
+        143.28,
+        70.03
+      ],
+      "pivotUV": [
+        0.37,
+        0.71
+      ],
+      "fittedSize": [
+        44,
+        43
+      ],
+      "drawOrder": 2,
+      "parent": null,
+      "planarScaleY": null
+    }
+  ],
+  "animations": [
+    {
+      "id": "armed",
+      "durationSec": 0.96,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 20,
+      "triggerFrame0Based": 6,
+      "tracks": {
+        "fuse": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": 3
+          },
+          {
+            "t": 0.5,
+            "rotation": -2
+          },
+          {
+            "t": 0.75,
+            "rotation": -4
+          },
+          {
+            "t": 1,
+            "rotation": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/armed_point.png",
+          "origin": [
+            151,
+            57
+          ],
+          "duration": 0.26,
+          "startFrame": 6,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trigger",
+      "durationSec": 0.45,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 10,
+      "triggerFrame0Based": 3,
+      "tracks": {
+        "body": [
+          {
+            "t": 0,
+            "scale": 1,
+            "alpha": 1
+          },
+          {
+            "t": 0.25,
+            "scale": 0.96,
+            "alpha": 1
+          },
+          {
+            "t": 0.5,
+            "scale": 1.09,
+            "alpha": 0
+          },
+          {
+            "t": 0.75,
+            "scale": 0.8,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "scale": 0.7,
+            "alpha": 0
+          }
+        ],
+        "fuse": [
+          {
+            "t": 0,
+            "rotation": 0,
+            "alpha": 1
+          },
+          {
+            "t": 0.25,
+            "rotation": 21,
+            "alpha": 1
+          },
+          {
+            "t": 0.5,
+            "rotation": -24,
+            "alpha": 0
+          },
+          {
+            "t": 0.75,
+            "rotation": -44,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "rotation": 0,
+            "alpha": 0
+          }
+        ],
+        "stand": [
+          {
+            "t": 0,
+            "alpha": 1
+          },
+          {
+            "t": 0.25,
+            "alpha": 1
+          },
+          {
+            "t": 0.5,
+            "alpha": 0
+          },
+          {
+            "t": 0.75,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/trigger_spark.png",
+          "origin": [
+            145,
+            64
+          ],
+          "duration": 0.12,
+          "startFrame": 3,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        },
+        {
+          "asset": "effects/candy_explosion.png",
+          "origin": [
+            128,
+            132
+          ],
+          "duration": 0.45,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ],
+      "hideModelAtFrame0Based": 4
+    }
+  ],
+  "emitter": null,
+  "shadow": "shadow.png",
+  "editorConvention": "Pixel offsets, clockwise degrees, normalized t.",
+  "previewNotes": "Owner, charge and cooldown HUD are rendered by game."
+}

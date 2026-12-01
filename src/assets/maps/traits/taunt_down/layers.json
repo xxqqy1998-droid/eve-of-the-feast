@@ -1,0 +1,18 @@
+{
+  "id": "taunt_down",
+  "label": "隐匿香草格",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "taunt_down.webp",
+  "alignment": "tile-center",
+  "animations": []
+}

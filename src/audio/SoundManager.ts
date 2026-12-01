@@ -22,7 +22,7 @@ export type SfxKey =
 
 export interface VoiceTriggerEvent {
   operatorId: string;
-  slot: VoiceLineSlot;
+  slot: VoiceLineSlot | 'enemy';
   text: string;
   hasAudio: boolean;
   timestamp: number;
@@ -119,6 +119,9 @@ export class SoundManager {
   private activeBgmAudio: HTMLAudioElement | null = null;
   private activeBgmUrl: string | null = null;
   private activeVoAudio: HTMLAudioElement | null = null;
+  private activeEnemyVoice: HTMLAudioElement | null = null;
+  private lastBattlefieldSfx = new Map<string, number>();
+  private lastEnemyBark = -Infinity;
   private bgmSchedulerTimer: number | null = null;
   private bgmStepIndex = 0;
   private gestureHookAttached = false;
@@ -265,13 +268,37 @@ export class SoundManager {
       listener(event);
     }
 
-    if (this.muted || !resolvedUrl || typeof Audio === 'undefined') {
-      return event;
-    }
+    this.startVoiceClip(resolvedUrl);
+    return event;
+  }
 
+  public playTheaterVoice(line: VoiceLineDef): () => void {
+    const audio = this.startVoiceClip(line.audioUrls?.[this.voiceLanguage] ?? line.audioUrl);
+    return () => { if (audio && audio === this.activeVoAudio) this.stopActiveVoice(); };
+  }
+
+  public playEnemyVoice(enemyId: string, line: VoiceLineDef, priority: boolean): void {
+    const now = Date.now();
+    if (!priority && (this.activeVoAudio || now - this.lastEnemyBark < 4200)) return;
+    const url = line.audioUrls?.[this.voiceLanguage] ?? line.audioUrl;
+    if (!url) return;
+    this.lastEnemyBark = now;
+    this.activeEnemyVoice = this.startVoiceClip(url) ?? null;
+    if (line.text && !line.text.startsWith('（')) {
+      const event: VoiceTriggerEvent = { operatorId: enemyId, slot: 'enemy', text: line.text, hasAudio: true, timestamp: now };
+      for (const listener of this.voiceListeners) listener(event);
+    }
+  }
+
+  public isEnemyVoicePlaying(): boolean {
+    return this.activeEnemyVoice !== null && this.activeEnemyVoice === this.activeVoAudio;
+  }
+
+  private startVoiceClip(url: string | undefined): HTMLAudioElement | undefined {
+    if (this.muted || !url || typeof Audio === 'undefined') return;
     this.stopActiveVoice();
     try {
-      const audio = new Audio(resolvedUrl);
+      const audio = new Audio(url);
       audio.volume = this.volumes.master * this.volumes.vo;
       this.activeVoAudio = audio;
       this.syncGainValues();
@@ -280,19 +307,20 @@ export class SoundManager {
         () => {
           if (this.activeVoAudio === audio) {
             this.activeVoAudio = null;
+            if (this.activeEnemyVoice === audio) this.activeEnemyVoice = null;
             this.syncGainValues();
           }
         },
         { once: true },
       );
       void audio.play().catch(() => {
-        // Ignore browser autoplay rejection before user gesture
+        if (this.activeVoAudio === audio) this.stopActiveVoice();
       });
+      return audio;
     } catch {
       // Ignore audio element decode errors in restricted environments
     }
 
-    return event;
   }
 
   public stopActiveVoice(): void {
@@ -304,6 +332,7 @@ export class SoundManager {
         // Ignore
       }
       this.activeVoAudio = null;
+      this.activeEnemyVoice = null;
       this.syncGainValues();
     }
   }
@@ -517,7 +546,18 @@ export class SoundManager {
     if (this.muted) return true;
     const url = this.sfxUrlOverrides.get(key);
     if (!url) return false;
+    return this.playSfxUrl(url);
+  }
 
+  public playBattlefieldSfx(url: string, group: string): boolean {
+    if (this.muted) return true;
+    const now = Date.now();
+    if (now - (this.lastBattlefieldSfx.get(group) ?? -Infinity) < 120) return true;
+    this.lastBattlefieldSfx.set(group, now);
+    return this.playSfxUrl(url, true);
+  }
+
+  private playSfxUrl(url: string, playOnColdCache = false): boolean {
     const ctx = this.getActiveContext();
     if (ctx && this.sfxGain) {
       const cached = this.sfxBufferCache.get(url);
@@ -530,7 +570,7 @@ export class SoundManager {
       }
       // Decode lazily in background while letting procedural fallback play on the very first trigger
       void this.decodeSfxUrl(url);
-      return false;
+      if (!playOnColdCache) return false;
     }
 
     if (typeof Audio === 'undefined') return false;

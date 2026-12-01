@@ -935,7 +935,7 @@ export class BattleEngine {
     this.crates.push(crate);
     this.rebuildDynamicRoutes();
     this.rerouteGroundEnemies();
-    this.pendingEvents.push({ type: 'crate_place', x: gridX, y: gridY });
+    this.pendingEvents.push({ type: 'crate_place', crateId: crate.id, x: gridX, y: gridY });
     return crate;
   }
 
@@ -950,7 +950,7 @@ export class BattleEngine {
     this.cost = Math.min(this.stage.maxCost, this.cost + Math.floor(this.crateCost * 0.5));
     this.rebuildDynamicRoutes();
     this.rerouteGroundEnemies();
-    this.pendingEvents.push({ type: 'crate_remove', x: crate.gridX, y: crate.gridY });
+    this.pendingEvents.push({ type: 'crate_remove', crateId: crate.id, x: crate.gridX, y: crate.gridY });
     return true;
   }
 
@@ -1681,6 +1681,10 @@ export class BattleEngine {
 
             if (target) {
               const raw = dev.def.power ?? 360;
+              this.pendingEvents.push({
+                type: 'device_trigger', action: 'fire', deviceId: dev.id, deviceType: 'gramophone',
+                x: dev.gridX, y: dev.gridY, label: '留声机音波',
+              });
               this.spawnProjectile({
                 kind: 'device_attack',
                 sourceInstanceId: dev.id,
@@ -1704,18 +1708,27 @@ export class BattleEngine {
         if (dev.tickTimer <= 0) {
           dev.tickTimer = 1.0;
           const radius = dev.def.radius ?? 1.6;
+          let supplied = false;
           for (const op of this.operators) {
             if (op.hp <= 0) continue;
             if (distanceBetween(dev.gridX, dev.gridY, op.gridX, op.gridY) <= radius) {
               if (op.hp < op.maxHp) {
                 op.hp = Math.min(op.maxHp, op.hp + 40);
+                supplied = true;
               }
               for (const sk of op.skills) {
                 if (this.canRechargeSkill(op, sk) && sk.sp < sk.def.maxSp) {
                   sk.sp = Math.min(sk.def.maxSp, sk.sp + 0.5);
+                  supplied = true;
                 }
               }
             }
+          }
+          if (supplied) {
+            this.pendingEvents.push({
+              type: 'device_trigger', action: 'periodic', deviceId: dev.id, deviceType: 'supply_station',
+              x: dev.gridX, y: dev.gridY, label: '周期补给',
+            });
           }
         }
       }
@@ -1786,6 +1799,13 @@ export class BattleEngine {
     };
 
     this.enemies.push(enemy);
+    this.emitEnemyCue(enemy, 'spawn');
+  }
+
+  private emitEnemyCue(enemy: EnemyInstance, cue: Extract<BattleEvent, { type: 'enemy_cue' }>['cue']): void {
+    this.pendingEvents.push({
+      type: 'enemy_cue', cue, enemyInstanceId: enemy.instanceId, enemyDefId: enemy.def.id, x: enemy.x, y: enemy.y,
+    });
   }
 
   private syncUnitShieldAndStatus(unit: {
@@ -1818,19 +1838,10 @@ export class BattleEngine {
   }
 
   private applyShieldAndHpDamage(
-    unit: {
-      hp: number;
-      baseShield: number;
-      shield: number;
-      maxShield: number;
-      buffs: BuffInstance[];
-      isStunned: boolean;
-      isBound: boolean;
-      isSleeping: boolean;
-      isLevitated: boolean;
-    },
+    unit: OperatorInstance | EnemyInstance,
     damage: number,
   ): { shieldAbsorbed: number; hpDamage: number } {
+    const previousShield = unit.shield;
     const shieldedBuffIndices: number[] = [];
     const buffShields: number[] = [];
     for (let i = 0; i < unit.buffs.length; i++) {
@@ -1853,6 +1864,9 @@ export class BattleEngine {
       unit.hp = Math.max(0, unit.hp - res.hpDamage);
     }
     this.syncUnitShieldAndStatus(unit);
+    if (previousShield > 0 && unit.shield <= 0 && 'waypoints' in unit) {
+      this.emitEnemyCue(unit, 'shield_break');
+    }
     return {
       shieldAbsorbed: res.shieldAbsorbed,
       hpDamage: res.hpDamage,
@@ -1926,7 +1940,7 @@ export class BattleEngine {
   }
 
   private applySingleDotTick(
-    unit: Parameters<BattleEngine['syncUnitShieldAndStatus']>[0] & { hp: number; maxHp: number },
+    unit: OperatorInstance | EnemyInstance,
     buff: BuffInstance,
     unitRes: number,
     pos: { x: number; y: number },
@@ -1960,18 +1974,7 @@ export class BattleEngine {
   }
 
   private tickBuffList(
-    unit: {
-      hp: number;
-      maxHp: number;
-      baseShield: number;
-      shield: number;
-      maxShield: number;
-      buffs: BuffInstance[];
-      isStunned: boolean;
-      isBound: boolean;
-      isSleeping: boolean;
-      isLevitated: boolean;
-    },
+    unit: OperatorInstance | EnemyInstance,
     pos: { x: number; y: number },
     dt: number,
     unitRes = 0,
@@ -2309,8 +2312,10 @@ export class BattleEngine {
         tiles: getOperatorAttackTiles(op.gridX, op.gridY, op.def.range, op.direction, this.stage.cols, this.stage.rows),
       }));
     for (const enemy of this.enemies) {
+      const previouslyRevealed = enemy.isRevealed;
       enemy.isRevealed = !enemy.def.isStealth || this.revealedEnemyIds.has(enemy.instanceId);
       if (!enemy.def.isStealth || !enemy.isRevealed || enemy.hp <= 0) continue;
+      if (!previouslyRevealed) this.emitEnemyCue(enemy, 'reveal');
       for (const zone of mintZones) {
         if (!isPointInTileSet(enemy.x, enemy.y, zone.tiles)) continue;
         const sources = this.mintRevealSources.get(enemy.instanceId) ?? new Set<string>();
@@ -2470,7 +2475,7 @@ export class BattleEngine {
           0.02,
           enemy.computedStats.attackInterval - windupDur + overshoot,
         );
-        this.pendingEvents.push({ type: 'enemy_attack_release', enemyInstanceId: enemy.instanceId });
+        this.pendingEvents.push({ type: 'enemy_attack_release', enemyInstanceId: enemy.instanceId, enemyDefId: enemy.def.id });
 
         const enemyPen = this.getEnemyPenetration(enemy);
         if (isRanged) {
@@ -2504,6 +2509,7 @@ export class BattleEngine {
             target,
             false,
             enemyPen,
+            enemy.def.id,
           );
         }
         continue;
@@ -2529,6 +2535,7 @@ export class BattleEngine {
             enemy.windupIsRanged = isRangedShot;
             enemy.isAttackingRanged = isRangedShot;
             enemy.attackAnimTimer = Math.max(0.18, windup);
+            this.emitEnemyCue(enemy, 'windup');
           }
           continue;
         }
@@ -2555,6 +2562,7 @@ export class BattleEngine {
           enemy.isAttackingRanged = true;
           enemy.facingLeft = target.gridX < enemy.x;
           enemy.attackAnimTimer = Math.max(0.18, windup);
+          this.emitEnemyCue(enemy, 'windup');
           continue;
         }
       }
@@ -2803,6 +2811,7 @@ export class BattleEngine {
     enemy.displacementVy = uy * impulse.speed;
     enemy.displacementDistanceRemaining = cappedDist;
     enemy.displacementRemaining = duration;
+    this.emitEnemyCue(enemy, 'push');
     this.clearEnemyWindup(enemy);
 
     if (enemy.blockedByOperatorId) {
@@ -3974,6 +3983,7 @@ export class BattleEngine {
         this.pendingEvents.push({
           type: 'enemy_die',
           enemyId: enemy.instanceId,
+          enemyDefId: enemy.def.id,
           x: enemy.x,
           y: enemy.y,
           color: enemy.def.visual.primaryColor,

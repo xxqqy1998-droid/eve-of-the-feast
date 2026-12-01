@@ -1,0 +1,18 @@
+{
+  "id": "atk_icing",
+  "label": "加攻糖霜格",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "atk_icing.webp",
+  "alignment": "tile-center",
+  "animations": []
+}

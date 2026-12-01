@@ -2,7 +2,8 @@ import { Application, Container, Graphics, Sprite, Text, Texture } from 'pixi.js
 import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycleManager';
 import { loadBattleStatusAssets, type BattleStatusEffects } from '../assets/battleStatusAssets';
 import { preloadBattleRigs } from '../assets/characterAssets';
-import { loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
+import { loadBattlefieldArt, type BattlefieldArt, type BattlefieldPropKind } from '../assets/battlefieldArt';
+import { getEnemyEffects, loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { findTerrainTraitAt, isEnemyTouchingBurningTerrain, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
@@ -18,9 +19,10 @@ import type {
 } from '../core/types';
 import { resolveOperatorDef } from '../data/modRuntime';
 import { getDisplacementForceLabel } from '../data/displacementRules';
-import type { DamageType, Direction, GridPos, StageDef } from '../data/types';
+import type { Direction, GridPos, StageDef } from '../data/types';
 import type { RoutePreviewFrame } from './BattleRoutePreview';
 import { BattleStatusEffectView } from './BattleStatusEffects';
+import { BattlefieldPropView } from './BattlefieldPropView';
 import { BattleStatusHud } from './BattleStatusHud';
 import { EnemyEffectView, EnemyRigView } from './EnemyRigView';
 import { collectBattleStatuses, getBattleStatusTint, getFullBattleStack } from './battleStatuses';
@@ -106,12 +108,13 @@ export class DessertBoardRenderer {
   private defeatedEnemyViews = new Set<string>();
   private enemyAssets: EnemyBattleAssets = { rigs: {}, effects: {} };
   private enemyEffects = new Set<EnemyEffectView>();
-  private crateViews = new Map<string, Graphics>();
+  private battlefieldArt: BattlefieldArt = { props: {}, traits: {} };
+  private traitAnimations: { sprite: Sprite; frames: Texture[]; frameMs: number }[] = [];
+  private crateViews = new Map<string, Container>();
   private deviceViews = new Map<string, Container>();
   private impactFlashTimers = new Map<string, number>();
   private projectileViews = new Map<string, Container>();
   private projectileMuzzleOffsets = new Map<string, { x: number; y: number }>();
-  private onHitImpactCallback: ((damageType: DamageType) => void) | null = null;
   private popups: FloatingPopup[] = [];
   private particles: CandyParticle[] = [];
 
@@ -152,7 +155,7 @@ export class DessertBoardRenderer {
   public async mount(containerEl: HTMLElement): Promise<void> {
     const { width, height } = this.getLogicalSize();
     const initialResolution = this.computeTargetResolution(containerEl.clientWidth);
-    const [, rigBundles, tileTextures, statusAssets, enemyAssets] = await Promise.all([
+    const [, rigBundles, tileTextures, statusAssets, enemyAssets, battlefieldArt] = await Promise.all([
       this.app.init({
         width,
         height,
@@ -169,6 +172,7 @@ export class DessertBoardRenderer {
       loadMapTileTextures(this.assetScope),
       loadBattleStatusAssets(this.assetScope),
       loadEnemyBattleAssets(this.assetScope, this.stageDef),
+      loadBattlefieldArt(this.assetScope, this.stageDef),
     ]);
 
     if (this.destroyed) {
@@ -179,6 +183,7 @@ export class DessertBoardRenderer {
 
     this.rigBundles = rigBundles;
     this.enemyAssets = enemyAssets;
+    this.battlefieldArt = battlefieldArt;
     this.statusHud.setIcons(statusAssets.icons);
     this.statusEffects = statusAssets.effects;
 
@@ -254,16 +259,24 @@ export class DessertBoardRenderer {
     this.defeatedEnemyViews.clear();
     this.enemyEffects.clear();
     this.enemyAssets = { rigs: {}, effects: {} };
-    for (const cgfx of this.crateViews.values()) {
-      cgfx.destroy();
-    }
+    this.battlefieldArt = { props: {}, traits: {} };
+    this.traitAnimations = [];
     this.crateViews.clear();
-    for (const dview of this.deviceViews.values()) {
-      dview.destroy({ children: true });
-    }
     this.deviceViews.clear();
     this.popups = [];
     this.particles = [];
+  }
+
+  public resetBattlefieldActors(): void {
+    for (const views of [this.enemyViews, this.crateViews, this.deviceViews, this.projectileViews]) {
+      for (const view of views.values()) view.destroy({ children: true });
+      views.clear();
+    }
+    for (const effect of this.enemyEffects) effect.destroy();
+    this.enemyEffects.clear();
+    this.enemyRigs.clear();
+    this.defeatedEnemyViews.clear();
+    this.projectileMuzzleOffsets.clear();
   }
 
   public screenToGrid(clientX: number, clientY: number): GridPos | null {
@@ -384,9 +397,25 @@ export class DessertBoardRenderer {
         const px = BOARD_PAD_X + tt.x * TILE_SIZE + 5;
         const py = BOARD_PAD_Y + tt.y * TILE_SIZE + (tileType === 'high' ? -3 : 2);
         const w = TILE_SIZE - 10;
+        const art = this.battlefieldArt.traits[tt.trait];
+        if (art) {
+          const addLayer = (texture: Texture) => {
+            const sprite = new Sprite(texture);
+            sprite.position.set(px, py);
+            sprite.width = w;
+            sprite.height = w - 4;
+            this.mapLayer.addChild(sprite);
+            return sprite;
+          };
+          addLayer(art.texture);
+          for (const animation of art.animations) {
+            const sprite = addLayer(animation.textures[0]);
+            this.traitAnimations.push({ sprite, frames: animation.textures, frameMs: animation.frameMs });
+          }
+        }
         traitGfx
           .roundRect(px, py, w, w - 4, 12)
-          .fill({ color: meta.fillColor, alpha: 0.42 })
+          .fill({ color: meta.fillColor, alpha: art ? 0 : 0.42 })
           .stroke({ width: 2.2, color: meta.strokeColor, alpha: 0.85 });
       }
       this.mapLayer.addChildAt(traitGfx, this.mapLayer.children.length);
@@ -422,7 +451,6 @@ export class DessertBoardRenderer {
     deployPreview: DeployPreviewState | null,
     options?: {
       showEnemyRanges?: boolean;
-      onHitImpact?: (damageType: DamageType) => void;
       cratePreview?: CratePreviewState | null;
       selectedCrateId?: string | null;
       selectedDeviceId?: string | null;
@@ -432,14 +460,15 @@ export class DessertBoardRenderer {
     },
   ): void {
     if (!this.initialized || this.destroyed) return;
-    if (options?.onHitImpact) {
-      this.onHitImpactCallback = options.onHitImpact;
-    }
     const simDt = snapshot.isPaused
       ? 0
       : dt * (snapshot.isPreviewSlowMo ? 0.2 : snapshot.timeScale);
     this.pulseTime += dt;
     this.statusEffectTime = snapshot.elapsedTime;
+    for (const { sprite, frames, frameMs } of this.traitAnimations) {
+      const texture = frames[Math.floor(snapshot.elapsedTime * 1000 / frameMs) % frames.length];
+      if (texture !== sprite.texture) sprite.texture = texture;
+    }
 
     const authoredDt = snapshot.isPaused
       ? 0
@@ -479,8 +508,8 @@ export class DessertBoardRenderer {
       options?.selectedTerrainTile ?? null,
       options?.previewSkillId,
     );
-    this.syncCrates(snapshot.crates);
-    this.syncDevices(snapshot.devices);
+    this.syncCrates(snapshot.crates, events, authoredDt);
+    this.syncDevices(snapshot.devices, snapshot.operators, events, authoredDt);
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies, events, authoredDt);
@@ -1285,55 +1314,66 @@ export class DessertBoardRenderer {
     }
   }
 
-  private syncCrates(crates: CrateInstance[]): void {
-    const aliveIds = new Set(crates.map((c) => c.id));
-    for (const [id, gfx] of this.crateViews.entries()) {
-      if (!aliveIds.has(id)) {
-        this.entityLayer.removeChild(gfx);
-        gfx.destroy();
-        this.crateViews.delete(id);
-      }
-    }
+  private createPropArt(kind: BattlefieldPropKind): BattlefieldPropView | undefined {
+    const art = this.battlefieldArt.props[kind];
+    if (!art) return;
+    const view = new BattlefieldPropView(art);
+    view.label = 'propArt';
+    return view;
+  }
 
+  private syncCrates(crates: CrateInstance[], events: BattleEvent[], dt: number): void {
+    const aliveIds = new Set(crates.map((c) => c.id));
     for (const crate of crates) {
-      let gfx = this.crateViews.get(crate.id);
-      if (!gfx) {
-        gfx = new Graphics();
+      let view = this.crateViews.get(crate.id);
+      if (!view) {
         const isPreset = crate.source === 'preset';
+        view = this.createPropArt(isPreset ? 'preset_crate' : 'player_crate') ?? new Graphics();
         // Cute wafer-cookie sugar crate barricade
-        gfx.roundRect(-24, -22, 48, 46, 10)
-          .fill({ color: isPreset ? 0x78350f : 0xb45309 })
-          .stroke({ width: 2.5, color: 0x451a03 });
-        gfx.roundRect(-20, -24, 40, 38, 8)
-          .fill({ color: isPreset ? 0xd97706 : 0xfde68a })
-          .stroke({ width: 2, color: 0x78350f });
-        // Diagonal wafer crossbeam
-        gfx.moveTo(-16, -20).lineTo(16, 10).moveTo(16, -20).lineTo(-16, 10).stroke({
-          width: 3,
-          color: isPreset ? 0x92400e : 0xd97706,
-          alpha: 0.75,
-        });
-        this.entityLayer.addChild(gfx);
-        this.crateViews.set(crate.id, gfx);
+        if (view instanceof Graphics) {
+          view.roundRect(-24, -22, 48, 46, 10)
+            .fill({ color: isPreset ? 0x78350f : 0xb45309 })
+            .stroke({ width: 2.5, color: 0x451a03 });
+          view.roundRect(-20, -24, 40, 38, 8)
+            .fill({ color: isPreset ? 0xd97706 : 0xfde68a })
+            .stroke({ width: 2, color: 0x78350f });
+          // Diagonal wafer crossbeam
+          view.moveTo(-16, -20).lineTo(16, 10).moveTo(16, -20).lineTo(-16, 10).stroke({
+            width: 3, color: isPreset ? 0x92400e : 0xd97706, alpha: 0.75,
+          });
+        } else if (view instanceof BattlefieldPropView) {
+          view.setBaseClip('idle');
+        }
+        this.entityLayer.addChild(view);
+        this.crateViews.set(crate.id, view);
       }
       const pos = this.tileToPixel(crate.gridX, crate.gridY);
-      gfx.position.set(pos.x, pos.y);
+      view.position.set(pos.x, pos.y);
+    }
+    for (const event of events) {
+      if (event.type !== 'crate_place' && event.type !== 'crate_remove') continue;
+      const view = this.crateViews.get(event.crateId);
+      if (view instanceof BattlefieldPropView) {
+        const recalling = event.type === 'crate_remove';
+        view.play(recalling ? 'recall' : 'place', recalling);
+      }
+    }
+    for (const [id, view] of this.crateViews) {
+      const alive = aliveIds.has(id);
+      if (view instanceof BattlefieldPropView && (alive || view.removing) && view.advance(dt)) continue;
+      if (alive) continue;
+      view.destroy({ children: true });
+      this.crateViews.delete(id);
     }
   }
 
-  private syncDevices(devices: BattlefieldDeviceInstance[]): void {
+  private syncDevices(devices: BattlefieldDeviceInstance[], operators: OperatorInstance[], events: BattleEvent[], dt: number): void {
     const aliveIds = new Set(devices.filter((d) => !d.consumed).map((d) => d.id));
-    for (const [id, view] of this.deviceViews.entries()) {
-      if (!aliveIds.has(id)) {
-        this.entityLayer.removeChild(view);
-        view.destroy({ children: true });
-        this.deviceViews.delete(id);
-      }
-    }
+    const triggers = events.filter((event) => event.type === 'device_trigger');
 
     for (const dev of devices) {
-      if (dev.consumed) continue;
       let view = this.deviceViews.get(dev.id);
+      if (dev.consumed && !view && !triggers.some((event) => event.deviceId === dev.id)) continue;
       if (!view) {
         view = new Container();
         const body = new Graphics();
@@ -1365,7 +1405,13 @@ export class DessertBoardRenderer {
           body.roundRect(-9, -2, 18, 6, 2).fill({ color: 0x059669 });
         }
 
-        view.addChild(body, hud);
+        const art = this.createPropArt(dev.def.type);
+        if (art) {
+          body.destroy();
+          view.addChild(art, hud);
+        } else {
+          view.addChild(body, hud);
+        }
         this.entityLayer.addChild(view);
         this.deviceViews.set(dev.id, view);
       }
@@ -1376,16 +1422,42 @@ export class DessertBoardRenderer {
 
       const hud = view.getChildByLabel('hud') as Graphics;
       hud.clear();
+      if (dev.consumed) continue;
+      const art = view.getChildByLabel('propArt') as BattlefieldPropView | null;
       if (dev.def.type === 'gramophone') {
+        const charging = dev.owner === 'neutral' && operators.some((op) =>
+          op.hp > 0 && Math.abs(op.gridX - dev.gridX) + Math.abs(op.gridY - dev.gridY) <= 1,
+        );
+        art?.setBaseClip(dev.owner === 'friendly' ? 'owned' : charging ? 'charging' : 'neutral');
         const ratio = Math.max(0, Math.min(1, dev.charge / 100));
         hud.roundRect(-17, -33, 34, 5, 2.5).fill({ color: 0x1e293b, alpha: 0.85 });
         hud.roundRect(-16, -32.2, 32 * ratio, 3.4, 2).fill({
           color: dev.owner === 'friendly' ? 0x38bdf8 : 0xfacc15,
         });
-      } else if (dev.def.type === 'supply_station' && dev.cooldownRemaining > 0) {
-        const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? 10)));
-        hud.roundRect(-16, -26, 32 * cdRatio, 3, 1.5).fill({ color: 0x94a3b8 });
+      } else if (dev.def.type === 'supply_station') {
+        art?.setBaseClip(dev.cooldownRemaining > 0 ? 'cooldown' : 'idle');
+        if (dev.cooldownRemaining > 0) {
+          const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? 10)));
+          hud.roundRect(-16, -28, 32 * cdRatio, 3, 1.5).fill({ color: 0x94a3b8 });
+        }
+      } else if (dev.def.type === 'candy_bomb') {
+        art?.setBaseClip('armed');
       }
+    }
+    for (const event of triggers) {
+      const art = this.deviceViews.get(event.deviceId)?.getChildByLabel('propArt') as BattlefieldPropView | undefined;
+      if (!art) continue;
+      if (event.deviceType === 'candy_bomb') art.play('trigger', true, true);
+      if (event.deviceType === 'gramophone') art.play(event.action === 'fire' ? 'fire' : 'capture', false, true);
+      if (event.deviceType === 'supply_station') art.play(event.action === 'periodic' ? 'periodic' : 'manual', false, true);
+    }
+    for (const [id, view] of this.deviceViews) {
+      const art = view.getChildByLabel('propArt') as BattlefieldPropView | null;
+      const alive = aliveIds.has(id);
+      if (art && (alive || art.removing) && art.advance(dt)) continue;
+      if (alive) continue;
+      view.destroy({ children: true });
+      this.deviceViews.delete(id);
     }
   }
 
@@ -1395,11 +1467,13 @@ export class DessertBoardRenderer {
     const dodges = new Set<string>();
     const defeats = new Set<string>();
     const falls = new Set<string>();
+    const shieldBreaks = new Set<string>();
     for (const event of events) {
       if (event.type === 'enemy_attack_release') releases.add(event.enemyInstanceId);
       if (event.type === 'dodge' && event.targetId) dodges.add(event.targetId);
       if (event.type === 'enemy_die' && event.enemyId) defeats.add(event.enemyId);
       if (event.type === 'pit_kill' && event.enemyId) falls.add(event.enemyId);
+      if (event.type === 'enemy_cue' && event.cue === 'shield_break') shieldBreaks.add(event.enemyInstanceId);
     }
 
     for (const [id, view] of this.enemyViews.entries()) {
@@ -1412,9 +1486,6 @@ export class DessertBoardRenderer {
             if (layer) layer.visible = false;
           }
           rig.beginDefeat();
-          if (rig.rigId === 'enemy-boss-ringpull') {
-            this.addEnemyEffect('ringpull_smoke', view.x, view.y + 9, 82);
-          }
         }
         if (rig && this.defeatedEnemyViews.has(id) && rig.advanceDefeat(dt)) continue;
         this.enemyViews.delete(id);
@@ -1435,7 +1506,17 @@ export class DessertBoardRenderer {
       this.updateEnemyView(view, enemy);
       this.enemyRigs.get(enemy.instanceId)?.advance(
         enemy, dt, releases.has(enemy.instanceId), dodges.has(enemy.instanceId), this.enemyAssets.effects,
+        shieldBreaks.has(enemy.instanceId),
       );
+    }
+    for (const event of events) {
+      if (event.type === 'enemy_cue' && event.cue === 'shield_break' && !aliveIds.has(event.enemyInstanceId)) {
+        const effect = getEnemyEffects(event.enemyDefId)?.shatter;
+        if (effect) {
+          const tile = this.tileToPixel(event.x, event.y);
+          this.addEnemyEffect(effect, tile.x, tile.y, 76);
+        }
+      }
     }
   }
 
@@ -1448,6 +1529,14 @@ export class DessertBoardRenderer {
       const rigView = new EnemyRigView(authored);
       const hud = new Graphics();
       hud.label = 'hud';
+      const shadowPart = authored.bundle.parts.shadow;
+      if (shadowPart) {
+        const shadow = new Sprite(shadowPart.texture);
+        shadow.anchor.set(0.5, 448 / 512);
+        shadow.position.y = 17;
+        shadow.scale.set(0.171);
+        root.addChild(shadow);
+      }
       body.addChild(rigView);
       root.addChild(body, new BattleStatusEffectView(this.statusEffects), hud);
       this.enemyRigs.set(enemy.instanceId, rigView);
@@ -1603,15 +1692,16 @@ export class DessertBoardRenderer {
     });
 
     const airborneLift = enemy.isLevitated ? -22 : 0;
+    const rig = this.enemyRigs.get(enemy.instanceId);
     const hoverY = enemy.def.isFlying
-      ? -18 + Math.sin(this.pulseTime * 5 + enemy.x) * 4
+      ? (rig?.hasAuthoredHover ? 0 : -18) + Math.sin(this.pulseTime * 5 + enemy.x) * 4
       : airborneLift !== 0
         ? airborneLift + Math.sin(this.pulseTime * 7 + enemy.x) * 3
         : 0;
     body.y = hoverY;
 
     const dirSign = enemy.facingLeft ? -1 : 1;
-    const authored = this.enemyRigs.has(enemy.instanceId);
+    const authored = Boolean(rig);
     let scaleX = dirSign;
     let scaleY = 1;
     if (enemy.attackAnimTimer > 0) {
@@ -1818,8 +1908,7 @@ export class DessertBoardRenderer {
       const rigId = sourceOpId ? resolveOperatorDef(sourceOpId)?.visual.rigId : undefined;
       const projStyle = rigId ? getRigDef(rigId).projectileStyle : undefined;
       if (!view) {
-        const enemyFx = p.sourceEnemyDefId === 'enemy-boss-ringpull' ? 'ringpull_bomb'
-          : p.sourceEnemyDefId === 'enemy-boss-canele' ? 'canele_frost_projectile' : undefined;
+        const enemyFx = p.sourceEnemyDefId ? getEnemyEffects(p.sourceEnemyDefId)?.projectile : undefined;
         const texture = enemyFx && this.enemyAssets.effects[enemyFx];
         if (enemyFx && texture) {
           const sprite = new EnemyEffectView(texture, enemyFx, enemyFx === 'ringpull_bomb' ? 25 : 37);
@@ -1850,7 +1939,8 @@ export class DessertBoardRenderer {
         this.fxLayer.addChild(view);
         this.projectileViews.set(p.id, view);
         const muzzle = (this.operatorRigs.get(p.sourceInstanceId) ??
-          this.enemyRigs.get(p.sourceInstanceId)?.rig)?.getProjectileMuzzle();
+          this.enemyRigs.get(p.sourceInstanceId)?.rig)?.getProjectileMuzzle()
+          ?? (this.deviceViews.get(p.sourceInstanceId)?.getChildByLabel('propArt') as BattlefieldPropView | undefined)?.getEmitter();
         if (muzzle) {
           const point = this.fxLayer.toLocal(muzzle);
           const start = this.tileToPixel(p.startX, p.startY);
@@ -1941,7 +2031,8 @@ export class DessertBoardRenderer {
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -34, life: 0.95, maxLife: 0.95 });
       } else if (ev.type === 'device_trigger') {
-        this.spawnDeathBurst(ev.x, ev.y, '#F43F5E');
+        if (ev.action === 'periodic' || ev.action === 'fire') continue;
+        if (!this.battlefieldArt.props[ev.deviceType]) this.spawnDeathBurst(ev.x, ev.y, '#F43F5E');
         const pos = this.tileToPixel(ev.x, ev.y);
         const txt = new Text({
           text: ev.label,
@@ -2024,7 +2115,13 @@ export class DessertBoardRenderer {
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -22, life: 1.0, maxLife: 1.0 });
       } else if (ev.type === 'enemy_die') {
-        this.spawnDeathBurst(ev.x, ev.y, ev.color);
+        const effect = ev.enemyDefId && getEnemyEffects(ev.enemyDefId)?.defeat;
+        if (effect && this.enemyAssets.effects[effect]) {
+          const pos = this.tileToPixel(ev.x, ev.y);
+          this.addEnemyEffect(effect, pos.x, pos.y + 9, 82);
+        } else {
+          this.spawnDeathBurst(ev.x, ev.y, ev.color);
+        }
       }
     }
   }
@@ -2033,12 +2130,10 @@ export class DessertBoardRenderer {
     if (ev.targetId) {
       this.impactFlashTimers.set(ev.targetId, 0.14);
     }
-    this.onHitImpactCallback?.(ev.damageType);
 
     const pos = this.tileToPixel(ev.x, ev.y);
-    if (ev.sourceEnemyDefId === 'enemy-boss-ringpull') {
-      this.addEnemyEffect('ringpull_bomb_hit', pos.x, pos.y - 7, 52);
-    }
+    const effect = ev.sourceEnemyDefId && getEnemyEffects(ev.sourceEnemyDefId)?.impact;
+    if (effect) this.addEnemyEffect(effect, pos.x, pos.y - 7, 52);
     const isHeal = ev.damageType === 'heal';
     const isArts = ev.damageType === 'arts';
     const isTrue = ev.damageType === 'true';

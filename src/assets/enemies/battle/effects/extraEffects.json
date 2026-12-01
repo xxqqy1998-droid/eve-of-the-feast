@@ -1,0 +1,379 @@
+[
+  {
+    "id": "caster_chocolate",
+    "enemyId": "enemy-caster",
+    "asset": "caster_chocolate.png",
+    "trigger": "release",
+    "durationSec": 0.38,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "hotpot_oil_projectile",
+    "enemyId": "enemy-can-hotpot",
+    "asset": "hotpot_oil_projectile.png",
+    "trigger": "release",
+    "durationSec": 0.42,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "hotpot_oil_hit",
+    "enemyId": "enemy-can-hotpot",
+    "asset": "hotpot_oil_hit.png",
+    "trigger": "impact",
+    "durationSec": 0.46,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "herring_corrosion_hit",
+    "enemyId": "enemy-can-surstromming",
+    "asset": "herring_corrosion_hit.png",
+    "trigger": "on-corrosion",
+    "durationSec": 0.4,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "gingerbread_crumbs",
+    "enemyId": "enemy-gingerbread",
+    "asset": "gingerbread_crumbs.png",
+    "trigger": "defeat",
+    "durationSec": 0.45,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "drone_sugar_pellet",
+    "enemyId": "enemy-drone",
+    "asset": "drone_sugar_pellet.png",
+    "trigger": "release",
+    "durationSec": 0.3,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "blackforest_cocoa_projectile",
+    "enemyId": "enemy-boss",
+    "asset": "blackforest_cocoa_projectile.png",
+    "trigger": "release",
+    "durationSec": 0.54,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "meringue_gust_projectile",
+    "enemyId": "enemy-meringue-phantom",
+    "asset": "meringue_gust_projectile.png",
+    "trigger": "release",
+    "durationSec": 0.39,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "frost_crystal_projectile",
+    "enemyId": "enemy-frost-royal",
+    "asset": "frost_crystal_projectile.png",
+    "trigger": "release",
+    "durationSec": 0.39,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "mille_plate_shield",
+    "enemyId": "enemy-colossus-mille",
+    "asset": "mille_plate_shield.png",
+    "trigger": "while-shielded",
+    "durationSec": 0.3,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": true,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0.7
+      }
+    ]
+  },
+  {
+    "id": "mille_plate_shatter",
+    "enemyId": "enemy-colossus-mille",
+    "asset": "mille_plate_shatter.png",
+    "trigger": "shield-zero",
+    "durationSec": 0.47,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "frost_royal_shield",
+    "enemyId": "enemy-frost-royal",
+    "asset": "frost_royal_shield.png",
+    "trigger": "while-shielded",
+    "durationSec": 0.26,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": true,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0.7
+      }
+    ]
+  },
+  {
+    "id": "frost_royal_shatter",
+    "enemyId": "enemy-frost-royal",
+    "asset": "frost_royal_shatter.png",
+    "trigger": "shield-zero",
+    "durationSec": 0.4,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.78,
+        "alpha": 0.9
+      },
+      {
+        "time": 0.28,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.07,
+        "alpha": 0
+      }
+    ]
+  }
+]

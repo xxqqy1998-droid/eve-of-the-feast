@@ -1,0 +1,569 @@
+{
+  "id": "enemy-can-hotpot",
+  "name": "自热辣油炮罐",
+  "codename": "CAN-HOTPOT",
+  "canvas": [
+    512,
+    512
+  ],
+  "footOrigin": [
+    256,
+    448
+  ],
+  "facing": "left-three-quarter",
+  "previewFPS": 20,
+  "defaultClip": "idle",
+  "variants": [],
+  "bones": [
+    {
+      "name": "root",
+      "label": "根节点",
+      "parent": null,
+      "restX": 0,
+      "restY": 0,
+      "restRotation": 0,
+      "zIndex": 0
+    },
+    {
+      "name": "body",
+      "label": "body",
+      "parent": "root",
+      "restX": 7.0,
+      "restY": -52.28,
+      "restRotation": 0,
+      "zIndex": 48,
+      "partId": "body",
+      "anchorX": 0.5,
+      "anchorY": 0.78,
+      "width": 186,
+      "height": 174
+    },
+    {
+      "name": "lid",
+      "label": "lid",
+      "parent": "body",
+      "restX": 49.21,
+      "restY": -106.52,
+      "restRotation": 0,
+      "zIndex": 68,
+      "partId": "lid",
+      "anchorX": 0.79,
+      "anchorY": 0.68,
+      "width": 149,
+      "height": 90
+    },
+    {
+      "name": "weapon",
+      "label": "weapon",
+      "parent": "body",
+      "restX": -78.8,
+      "restY": -81.2,
+      "restRotation": 0,
+      "zIndex": 72,
+      "partId": "weapon",
+      "anchorX": 0.73,
+      "anchorY": 0.42,
+      "width": 140,
+      "height": 106
+    },
+    {
+      "name": "footFront",
+      "label": "footFront",
+      "parent": "root",
+      "restX": -41.23,
+      "restY": -41.65,
+      "restRotation": 0,
+      "zIndex": 36,
+      "partId": "footFront",
+      "anchorX": 0.59,
+      "anchorY": 0.15,
+      "width": 53,
+      "height": 49
+    },
+    {
+      "name": "footBack",
+      "label": "footBack",
+      "parent": "root",
+      "restX": 55.0,
+      "restY": -41.67,
+      "restRotation": 0,
+      "zIndex": 25,
+      "partId": "footBack",
+      "anchorX": 0.5,
+      "anchorY": 0.17,
+      "width": 51,
+      "height": 49
+    }
+  ],
+  "clips": {
+    "idle": {
+      "id": "idle",
+      "name": "待机",
+      "duration": 1.6,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.25,
+            "y": -1,
+            "scaleY": 1.02
+          },
+          {
+            "time": 0.5,
+            "y": 1,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.75,
+            "y": -1,
+            "scaleY": 1.02
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "scaleY": 1
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 3
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": -3
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "move": {
+      "id": "move",
+      "name": "原地迈步",
+      "duration": 0.73,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "y": -9,
+            "rotation": 4
+          },
+          {
+            "time": 0.5,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "y": -9,
+            "rotation": -4
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "footFront": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": -20,
+            "y": -11,
+            "rotation": 9
+          },
+          {
+            "time": 0.5,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "x": 20,
+            "y": 0,
+            "rotation": -9
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "footBack": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": 20,
+            "y": 0,
+            "rotation": -9
+          },
+          {
+            "time": 0.5,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "x": -20,
+            "y": -11,
+            "rotation": 9
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -7,
+            "y": -4
+          },
+          {
+            "time": 0.5,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 6,
+            "y": -4
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ]
+      }
+    },
+    "attack": {
+      "id": "attack",
+      "name": "攻击",
+      "duration": 1.04,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "x": 15,
+            "y": 1,
+            "rotation": -8
+          },
+          {
+            "time": 0.5,
+            "x": -20,
+            "y": -4,
+            "rotation": 11
+          },
+          {
+            "time": 0.72,
+            "x": -8,
+            "y": 1,
+            "rotation": 3
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "weapon": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "x": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -12,
+            "x": 5
+          },
+          {
+            "time": 0.5,
+            "rotation": 4,
+            "x": 13
+          },
+          {
+            "time": 0.72,
+            "rotation": 9,
+            "x": 1
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "x": 0
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "y": -16,
+            "rotation": -8
+          },
+          {
+            "time": 0.5,
+            "y": -5,
+            "rotation": 9
+          },
+          {
+            "time": 0.72,
+            "y": -8,
+            "rotation": -4
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "rotation": 0
+          }
+        ]
+      },
+      "projectile": {
+        "fx": "hotpot_oil_projectile",
+        "bone": "weapon",
+        "uv": [
+          0.1,
+          0.51
+        ]
+      },
+      "hitPoint": 0.5
+    },
+    "hit": {
+      "id": "hit",
+      "name": "受击",
+      "duration": 0.37,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.3,
+            "x": 12,
+            "rotation": -10,
+            "scaleY": 0.96
+          },
+          {
+            "time": 0.5,
+            "x": 7,
+            "rotation": -4,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.72,
+            "x": 2,
+            "rotation": 3,
+            "scaleY": 1.012
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0,
+            "scaleY": 1
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": -16
+          },
+          {
+            "time": 0.5,
+            "rotation": 7
+          },
+          {
+            "time": 0.72,
+            "rotation": 2
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "defeat": {
+      "id": "defeat",
+      "name": "失格退场",
+      "duration": 0.9,
+      "loop": false,
+      "tracks": {
+        "root": [
+          {
+            "time": 0,
+            "alpha": 1
+          },
+          {
+            "time": 0.3,
+            "alpha": 1
+          },
+          {
+            "time": 0.5,
+            "alpha": 0.83
+          },
+          {
+            "time": 0.72,
+            "alpha": 0.44
+          },
+          {
+            "time": 1,
+            "alpha": 0
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.3,
+            "rotation": -13,
+            "y": -2,
+            "scaleY": 0.99
+          },
+          {
+            "time": 0.5,
+            "rotation": -25,
+            "y": 5,
+            "scaleY": 0.86
+          },
+          {
+            "time": 0.72,
+            "rotation": -31,
+            "y": 13,
+            "scaleY": 0.73
+          },
+          {
+            "time": 1,
+            "rotation": -38,
+            "y": 15,
+            "scaleY": 0.59
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": 15,
+            "y": -2
+          },
+          {
+            "time": 0.5,
+            "rotation": 25,
+            "y": -13
+          },
+          {
+            "time": 0.72,
+            "rotation": 36,
+            "y": -10
+          },
+          {
+            "time": 1,
+            "rotation": 41,
+            "y": 9
+          }
+        ],
+        "weapon": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.3,
+            "rotation": 25
+          },
+          {
+            "time": 0.5,
+            "rotation": 38
+          },
+          {
+            "time": 0.72,
+            "rotation": 50
+          },
+          {
+            "time": 1,
+            "rotation": 67
+          }
+        ]
+      }
+    }
+  },
+  "persistentStates": {},
+  "projectileMuzzle": [
+    0.1,
+    0.51
+  ],
+  "effects": [
+    "hotpot_oil_projectile",
+    "hotpot_oil_hit"
+  ],
+  "floatingCenter": null
+}

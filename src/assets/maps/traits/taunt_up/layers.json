@@ -1,0 +1,18 @@
+{
+  "id": "taunt_up",
+  "label": "聚光糖台",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "taunt_up.webp",
+  "alignment": "tile-center",
+  "animations": []
+}

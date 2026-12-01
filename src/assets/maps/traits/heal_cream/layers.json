@@ -1,0 +1,18 @@
+{
+  "id": "heal_cream",
+  "label": "回复奶油格",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "heal_cream.webp",
+  "alignment": "tile-center",
+  "animations": []
+}

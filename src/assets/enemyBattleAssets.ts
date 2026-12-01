@@ -4,9 +4,11 @@ import { loadCharacterRigBundle, type LoadedRigBundle, type RigAssetImporter } f
 import type { BoneName, ExpressionMood, Keyframe, RigCharacterDef } from '../render/rig/types';
 import type { AssetScope } from './AssetLifecycleManager';
 import effectDefinitions from './enemies/battle/effects/effects.json';
+import extraEffectDefinitions from './enemies/battle/effects/extraEffects.json';
 
 export interface EnemyRigDef extends RigCharacterDef {
   persistentStates?: Record<string, Partial<Record<BoneName, Omit<Keyframe, 'time'>>>>;
+  floatingCenter?: readonly [number, number] | null;
 }
 
 export interface EnemyBattleRig {
@@ -20,13 +22,30 @@ export interface EnemyBattleAssets {
 }
 
 const ENEMY_EFFECTS = {
-  'enemy-boss-ringpull': ['ringpull_bomb', 'ringpull_bomb_hit', 'ringpull_smoke'],
-  'enemy-boss-canele': ['canele_frost_projectile', 'canele_shield', 'canele_shield_break'],
+  'enemy-boss-ringpull': { projectile: 'ringpull_bomb', impact: 'ringpull_bomb_hit', defeat: 'ringpull_smoke' },
+  'enemy-boss-canele': { projectile: 'canele_frost_projectile', shield: 'canele_shield', shatter: 'canele_shield_break' },
+  'enemy-caster': { projectile: 'caster_chocolate' },
+  'enemy-can-hotpot': { projectile: 'hotpot_oil_projectile', impact: 'hotpot_oil_hit' },
+  'enemy-can-surstromming': { impact: 'herring_corrosion_hit' },
+  'enemy-gingerbread': { defeat: 'gingerbread_crumbs' },
+  'enemy-drone': { projectile: 'drone_sugar_pellet' },
+  'enemy-boss': { projectile: 'blackforest_cocoa_projectile' },
+  'enemy-meringue-phantom': { projectile: 'meringue_gust_projectile' },
+  'enemy-frost-royal': { projectile: 'frost_crystal_projectile', shield: 'frost_royal_shield', shatter: 'frost_royal_shatter' },
+  'enemy-colossus-mille': { shield: 'mille_plate_shield', shatter: 'mille_plate_shatter' },
 } as const;
-export type EnemyEffectId = (typeof ENEMY_EFFECTS)[keyof typeof ENEMY_EFFECTS][number];
+type EnemyEffectBindings = typeof ENEMY_EFFECTS;
+type EnemyEffectUse = 'projectile' | 'impact' | 'shield' | 'shatter' | 'defeat';
+export type EnemyEffectId = {
+  [Id in keyof EnemyEffectBindings]: EnemyEffectBindings[Id][keyof EnemyEffectBindings[Id]]
+}[keyof EnemyEffectBindings];
+
+export function getEnemyEffects(id: string): Partial<Record<EnemyEffectUse, EnemyEffectId>> | undefined {
+  return Object.hasOwn(ENEMY_EFFECTS, id) ? ENEMY_EFFECTS[id as keyof EnemyEffectBindings] : undefined;
+}
 
 export const ENEMY_EFFECT_TIMELINES = Object.fromEntries(
-  effectDefinitions.map((effect) => [effect.id, effect]),
+  [...effectDefinitions, ...extraEffectDefinitions].map((effect) => [effect.id, effect]),
 ) as Record<EnemyEffectId, (typeof effectDefinitions)[number]>;
 
 const configs = import.meta.glob<EnemyRigDef>('./enemies/battle/*/rig.json', { import: 'default' });
@@ -53,6 +72,8 @@ async function loadEnemyRig(scope: AssetScope, id: string): Promise<EnemyBattleR
         const importer = images[`${prefix}head_${mood}.png`];
         if (importer) expressions[mood] = importer;
       }
+      const shadow = images[`${prefix}shadow.png`];
+      if (shadow) parts.shadow = shadow;
       return { def, bundle: await loadCharacterRigBundle(id, parts, expressions) };
     }, { dispose: ({ bundle }) => bundle.dispose() });
   } catch {
@@ -70,11 +91,11 @@ export async function loadEnemyBattleAssets(scope: AssetScope, stage: StageDef):
 
   const [rigs, effects] = await Promise.all([
     Promise.all([...ids].map(async (id) => [id, await loadEnemyRig(scope, id)] as const)),
-    Promise.all(Object.entries(ENEMY_EFFECTS).filter(([id]) => ids.has(id)).map(async ([id, effectIds]) => {
+    Promise.all(Object.entries(ENEMY_EFFECTS).filter(([id]) => ids.has(id)).map(async ([id, bindings]) => {
       try {
         const bundle = await scope.acquire(`enemy-fx:${id}`, () => loadCharacterRigBundle(
           id,
-          Object.fromEntries(effectIds.map((key) => [key, images[`./enemies/battle/effects/${key}.png`]])),
+          Object.fromEntries(Object.values(bindings).map((key) => [key, images[`./enemies/battle/effects/${key}.png`]])),
           {},
         ), { dispose: (loaded) => loaded.dispose() });
         return Object.entries(bundle.parts).map(([key, part]) => [key, part.texture] as const);

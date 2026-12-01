@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, ChevronRight, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { acquireTheaterBackdrop } from '../assets/uiAssets';
+import { getTheaterLineVoice } from '../audio/battlefieldAudio';
+import { soundManager } from '../audio/SoundManager';
 import { ENEMY_MAP } from '../data/enemies';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type {
@@ -90,6 +92,12 @@ function TheaterDialogPlayerContent({
   const centerLine = currentSide === 'center' ? line : null;
   const isRevealed = revealedCount >= line.text.length;
   const isLastLine = lineIndex >= lines.length - 1;
+
+  useEffect(() => {
+    if (showSummary) return;
+    const voice = getTheaterLineVoice(line);
+    if (voice) return soundManager.playTheaterVoice(voice);
+  }, [line, showSummary]);
 
   useEffect(() => {
     if (showSummary) return;

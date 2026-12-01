@@ -1,0 +1,55 @@
+{
+  "id": "burn_caramel",
+  "label": "灼烧焦糖格",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "burn_caramel.webp",
+  "alignment": "tile-center",
+  "animations": [
+    {
+      "id": "sparks",
+      "format": "PNG RGBA",
+      "dimensions": [
+        256,
+        256
+      ],
+      "frames": [
+        "sparks/00.png",
+        "sparks/01.png",
+        "sparks/02.png",
+        "sparks/03.png",
+        "sparks/04.png",
+        "sparks/05.png"
+      ],
+      "frameMs": 104,
+      "loop": true
+    },
+    {
+      "id": "heat_wisp",
+      "format": "PNG RGBA",
+      "dimensions": [
+        256,
+        256
+      ],
+      "frames": [
+        "heat_wisp/00.png",
+        "heat_wisp/01.png",
+        "heat_wisp/02.png",
+        "heat_wisp/03.png",
+        "heat_wisp/04.png",
+        "heat_wisp/05.png"
+      ],
+      "frameMs": 115,
+      "loop": true
+    }
+  ]
+}

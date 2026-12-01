@@ -1,0 +1,400 @@
+{
+  "id": "gramophone",
+  "name": "运河旧留声机",
+  "canvas": [
+    256,
+    256
+  ],
+  "floorAnchor": [
+    128,
+    183
+  ],
+  "facing": "up-left-near-top-down-three-quarter",
+  "parts": [
+    {
+      "id": "base",
+      "asset": "parts/base.png",
+      "center": [
+        129,
+        153
+      ],
+      "pivot": [
+        129.0,
+        174.56
+      ],
+      "pivotUV": [
+        0.5,
+        0.72
+      ],
+      "fittedSize": [
+        117,
+        98
+      ],
+      "drawOrder": 0,
+      "parent": null,
+      "planarScaleY": null
+    },
+    {
+      "id": "disc",
+      "asset": "parts/disc.png",
+      "center": [
+        123,
+        120
+      ],
+      "pivot": [
+        123.0,
+        120.0
+      ],
+      "pivotUV": [
+        0.5,
+        0.5
+      ],
+      "fittedSize": [
+        103,
+        56
+      ],
+      "drawOrder": 1,
+      "parent": null,
+      "planarScaleY": 0.52
+    },
+    {
+      "id": "horn",
+      "asset": "parts/horn.png",
+      "center": [
+        114,
+        86
+      ],
+      "pivot": [
+        143.58,
+        120.97999999999999
+      ],
+      "pivotUV": [
+        0.79,
+        0.83
+      ],
+      "fittedSize": [
+        102,
+        106
+      ],
+      "drawOrder": 3,
+      "parent": null,
+      "planarScaleY": null
+    },
+    {
+      "id": "crank",
+      "asset": "parts/crank.png",
+      "center": [
+        189,
+        148
+      ],
+      "pivot": [
+        176.68,
+        148.87
+      ],
+      "pivotUV": [
+        0.28,
+        0.53
+      ],
+      "fittedSize": [
+        56,
+        29
+      ],
+      "drawOrder": 2,
+      "parent": null,
+      "planarScaleY": null
+    }
+  ],
+  "animations": [
+    {
+      "id": "neutral",
+      "durationSec": 1.4,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 29,
+      "triggerFrame0Based": null,
+      "tracks": {},
+      "effects": []
+    },
+    {
+      "id": "charging",
+      "durationSec": 0.96,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 20,
+      "triggerFrame0Based": null,
+      "tracks": {
+        "crank": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": 21
+          },
+          {
+            "t": 0.5,
+            "rotation": -6
+          },
+          {
+            "t": 0.75,
+            "rotation": -16
+          },
+          {
+            "t": 1,
+            "rotation": 0
+          }
+        ],
+        "disc": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": 90
+          },
+          {
+            "t": 0.5,
+            "rotation": 180
+          },
+          {
+            "t": 0.75,
+            "rotation": 270
+          },
+          {
+            "t": 1,
+            "rotation": 360
+          }
+        ]
+      },
+      "effects": []
+    },
+    {
+      "id": "capture",
+      "durationSec": 0.56,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 12,
+      "triggerFrame0Based": 4,
+      "tracks": {
+        "crank": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": -26
+          },
+          {
+            "t": 0.5,
+            "rotation": 12
+          },
+          {
+            "t": 0.75,
+            "rotation": 5
+          },
+          {
+            "t": 1,
+            "rotation": 0
+          }
+        ],
+        "horn": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": -7
+          },
+          {
+            "t": 0.5,
+            "rotation": 1
+          },
+          {
+            "t": 0.75,
+            "rotation": 0
+          },
+          {
+            "t": 1,
+            "rotation": 0
+          }
+        ],
+        "disc": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": 90
+          },
+          {
+            "t": 0.5,
+            "rotation": 180
+          },
+          {
+            "t": 0.75,
+            "rotation": 270
+          },
+          {
+            "t": 1,
+            "rotation": 360
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/capture_glint.png",
+          "origin": [
+            130,
+            100
+          ],
+          "duration": 0.44,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "owned",
+      "durationSec": 1.5,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 31,
+      "triggerFrame0Based": null,
+      "tracks": {
+        "disc": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": 90
+          },
+          {
+            "t": 0.5,
+            "rotation": 180
+          },
+          {
+            "t": 0.75,
+            "rotation": 270
+          },
+          {
+            "t": 1,
+            "rotation": 360
+          }
+        ]
+      },
+      "effects": []
+    },
+    {
+      "id": "fire",
+      "durationSec": 0.48,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 11,
+      "triggerFrame0Based": 4,
+      "tracks": {
+        "horn": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": -7
+          },
+          {
+            "t": 0.5,
+            "rotation": 9
+          },
+          {
+            "t": 0.75,
+            "rotation": 3
+          },
+          {
+            "t": 1,
+            "rotation": 0
+          }
+        ],
+        "disc": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.25,
+            "rotation": 90
+          },
+          {
+            "t": 0.5,
+            "rotation": 180
+          },
+          {
+            "t": 0.75,
+            "rotation": 270
+          },
+          {
+            "t": 1,
+            "rotation": 360
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/sound_wave.png",
+          "origin": [
+            99,
+            80
+          ],
+          "duration": 0.38,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "scale": 0.5,
+              "alpha": 0.8
+            },
+            {
+              "t": 0.3,
+              "scale": 1,
+              "alpha": 1
+            },
+            {
+              "t": 1,
+              "scale": 1.24,
+              "alpha": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "emitter": [
+    99,
+    80
+  ],
+  "shadow": "shadow.png",
+  "editorConvention": "Pixel offsets, clockwise degrees, normalized t.",
+  "previewNotes": "Owner, charge and cooldown HUD are rendered by game."
+}

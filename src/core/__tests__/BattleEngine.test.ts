@@ -2166,6 +2166,9 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(engine.deployOperator('op-macaron', 1, 0, 'UP')).not.toBeNull();
     advanceEngine(engine, 4.1);
     expect(engine.getSnapshot().devices[0].owner).toBe('friendly');
+    const captureEvents = engine.consumeEvents();
+    expect(captureEvents).toContainEqual(expect.objectContaining({ type: 'device_trigger', deviceType: 'gramophone' }));
+    expect(captureEvents).not.toContainEqual(expect.objectContaining({ type: 'device_trigger', action: 'fire' }));
 
     let sawInFlightProjectile = false;
     let enemyHpWhileInFlight = -1;
@@ -2178,6 +2181,7 @@ describe('BattleEngine core rules & regression simulations', () => {
       const proj = snap.projectiles.find((p) => p.kind === 'device_attack');
       const target = snap.enemies[0];
       if (proj && target && !sawInFlightProjectile) {
+        expect(events).toContainEqual(expect.objectContaining({ type: 'device_trigger', action: 'fire', deviceId: proj.sourceInstanceId }));
         sawInFlightProjectile = true;
         enemyHpWhileInFlight = target.hp;
       }

@@ -1,0 +1,18 @@
+{
+  "id": "aa_rune",
+  "label": "防空符文格",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "layers": [
+    "texture.png"
+  ],
+  "gameTexture": "aa_rune.webp",
+  "alignment": "tile-center",
+  "animations": []
+}
