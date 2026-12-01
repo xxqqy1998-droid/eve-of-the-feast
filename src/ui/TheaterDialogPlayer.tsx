@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, ChevronRight, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
 import { assetLifecycleManager } from '../assets/AssetLifecycleManager';
 import { acquireTheaterBackdrop } from '../assets/uiAssets';
+import { soundManager } from '../audio/SoundManager';
 import { ENEMY_MAP } from '../data/enemies';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type {
@@ -132,6 +133,15 @@ function TheaterDialogPlayerContent({
       handleFinish();
     }
   }, [handleFinish, onContinueNext]);
+
+  useEffect(() => {
+    if (!script.bgmTrack) return;
+    const prev = soundManager.getAudioState();
+    soundManager.setBgmScene('theater', script.bgmTrack);
+    return () => {
+      soundManager.setBgmScene(prev.currentBgmScene, prev.currentBgmTrackKey);
+    };
+  }, [script.bgmTrack]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {

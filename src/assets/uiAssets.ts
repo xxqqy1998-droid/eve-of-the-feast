@@ -192,6 +192,9 @@ const THEATER_BACKDROP_LOADERS: Record<string, WallpaperLoader> = {
   'frost-border-gate-dawn': makeLazyImageLoader(() => import('./ui/backdrops/bg_frost_border_gate_dawn.webp')),
   'salt-canal-lock': makeLazyImageLoader(() => import('./ui/backdrops/bg_salt_canal_lock.webp')),
   'spice-market-border': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_market_border.webp')),
+  'cg_ch1_ringpull_fireworks': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch1_ringpull_fireworks.webp')),
+  'cg_ch1_cayenne_tasting': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch1_cayenne_tasting.webp')),
+  'cg_ch1_canele_border': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch1_canele_border.webp')),
 };
 
 export async function acquireTheaterBackdrop(scope: AssetScope, backdropId: string): Promise<string | null> {

@@ -884,6 +884,8 @@ export interface TheaterScriptDef {
   timing?: 'before' | 'after' | 'interlude';
   summary: string;
   backdrop?: string;
+  /** Optional named BGM track key played while this theater script is active */
+  bgmTrack?: string;
   lines: TheaterLineDef[];
 }
 

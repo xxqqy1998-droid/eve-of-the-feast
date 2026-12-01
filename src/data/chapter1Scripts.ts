@@ -710,7 +710,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     timing: 'before',
     summary:
       '货运中转站被重型货柜截断，站台涂满嚣张的橙红抓痕。一个单脚踩在弹药箱上的红发少女吹着口哨，点名要跟店长玩一场“烟花试吃”。',
-    backdrop: 'freight-yard-dusk',
+    backdrop: 'cg_ch1_ringpull_fireworks',
     lines: [
       {
         id: 'ch1-1-5-b1',
@@ -1016,7 +1016,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     timing: 'after',
     summary:
       '回到温暖后厨，绯椒用指尖挑起店长围裙角沾到的一滴焦糖红油糊酱尝了一口，当场决定住进后厨做“私人试菜官”，惹得账台旁的汐盐冷脸敲算盘。',
-    backdrop: 'bakery-kitchen-warm',
+    backdrop: 'cg_ch1_cayenne_tasting',
     lines: [
       {
         id: 'ch1-1-7-a1',
@@ -1131,6 +1131,7 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     summary:
       '击退夜袭后，薄荷在铁皮内层发现冰冷的古早编号，汐盐从指挥箱抽出《区域封装计划表》，而店长口袋里的祖传旧工牌竟对着古码微弱发亮。',
     backdrop: 'border-outpost-night',
+    bgmTrack: 'bgm_theater_tension',
     lines: [
       {
         id: 'ch1-1-8-a1',
@@ -1263,7 +1264,8 @@ export const CHAPTER1_SCRIPTS: TheaterScriptDef[] = [
     timing: 'before',
     summary:
       '糖霜界碑总封锁线。白锡女爵·卡娜蕾伫立雪雾之中，礼貌而冷峻地讲述黑夜冷库事故的过往，向这支不肯妥协的甜品小队发出最后通牒。',
-    backdrop: 'frost-border-gate',
+    backdrop: 'cg_ch1_canele_border',
+    bgmTrack: 'bgm_theater_tension',
     lines: [
       {
         id: 'ch1-1-10-b1',

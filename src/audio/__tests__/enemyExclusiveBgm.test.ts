@@ -3,6 +3,7 @@ import { CHAPTER1_ENEMY_MAP } from '../../data/chapter1Enemies';
 import { CHAPTER1_STAGE_MAP } from '../../data/chapter1Stages';
 import { ENEMY_MAP } from '../../data/enemies';
 import { SoundManager } from '../SoundManager';
+import { registerDefaultBgmPack } from '../defaultBgmPack';
 import { resolveStageBgm } from '../stageBgm';
 
 describe('Enemy exclusive BGM switching', () => {
@@ -38,5 +39,14 @@ describe('Enemy exclusive BGM switching', () => {
     manager.setBgmScene('home');
     expect(manager.getAudioState().currentBgmScene).toBe('home');
     expect(manager.getAudioState().currentBgmTrackKey).toBeNull();
+  });
+
+  it('registers all chapter 1 climax BGM tracks in defaultBgmPack', () => {
+    const manager = new SoundManager();
+    registerDefaultBgmPack(manager);
+
+    expect(manager.resolveBgmUrl('boss', 'bgm_boss_ringpull')).toBeTruthy();
+    expect(manager.resolveBgmUrl('boss', 'bgm_boss_canele')).toBeTruthy();
+    expect(manager.resolveBgmUrl('theater', 'bgm_theater_tension')).toBeTruthy();
   });
 });
