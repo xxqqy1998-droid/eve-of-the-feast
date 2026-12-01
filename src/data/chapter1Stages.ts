@@ -463,6 +463,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.15-25',
+    beforeScriptId: 'ch1-1-4-before',
     afterScriptId: 'ch1-1-4-after',
     firstClearRewards: {
       tokens: 200,
@@ -613,6 +614,8 @@ export const CHAPTER1_STAGES: StageDef[] = [
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.25-40',
+    beforeScriptId: 'ch1-1-6-before',
+    afterScriptId: 'ch1-1-6-after',
     firstClearRewards: {
       tokens: 215,
       materials: { 'exp-sweet-deluxe': 2, 'skill-book-advanced': 2, 'trust-gift': 1 },
@@ -770,6 +773,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.35-50',
+    beforeScriptId: 'ch1-1-8-before',
     afterScriptId: 'ch1-1-8-after',
     firstClearRewards: {
       tokens: 240,
@@ -866,6 +870,8 @@ export const CHAPTER1_STAGES: StageDef[] = [
     chapter: 1,
     stageKind: 'main',
     recommendedLevel: 'Lv.40-55',
+    beforeScriptId: 'ch1-1-9-before',
+    afterScriptId: 'ch1-1-9-after',
     firstClearRewards: {
       tokens: 270,
       materials: { 'module-block': 1, 'skill-book-advanced': 2, 'exp-sweet-deluxe': 3 },

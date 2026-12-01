@@ -275,7 +275,7 @@ describe('Stage 24 theater replay archive — view rendering', () => {
     expect(html).toContain('剧情回放图鉴');
     expect(html).toContain('尚未解锁');
     expect(html).toContain('1-1 通关后收录');
-    expect(html).toContain('清晨门前的无菌查封令');
+    expect(html).toContain('清晨门前的铁皮敲门声');
   });
 
   it('renders replay affordances for unlocked entries', () => {
