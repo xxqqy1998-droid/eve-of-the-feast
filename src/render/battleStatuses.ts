@@ -1,6 +1,7 @@
 import type { BuffInstance, SkillInstance } from '../core/types';
 
 export const BATTLE_STATUS_STYLES = {
+  freeze: { label: '冻结', color: 0x246594, tint: 0xb2deff },
   stun: { label: '眩晕', color: 0x914700 },
   bind: { label: '束缚', color: 0x166c59 },
   sleep: { label: '沉睡', color: 0x5055a7 },
@@ -59,6 +60,7 @@ export function collectBattleStatuses(
     const fx = buff.effects;
     const source = { buffId: buff.id, label: buff.label, remaining: buff.remaining, color: buff.color, stacks: buff.stacks };
     const kinds: BattleStatusKind[] = [];
+    if (fx.freeze) kinds.push('freeze');
     if (fx.stun) kinds.push('stun');
     if (fx.bind) kinds.push('bind');
     if (fx.sleep) kinds.push('sleep');
@@ -67,7 +69,7 @@ export function collectBattleStatuses(
       kinds.push(buff.dotVisual === 'burn' ? 'burn' : buff.dotVisual === 'poison' ? 'poison' : 'dot');
     }
     if ((fx.moveSpeedMultiplier ?? 1) < 1) kinds.push('slow');
-    if ((fx.fragile ?? 0) > 0 || (fx.artsFragile ?? 0) > 0) kinds.push('fragile');
+    if ((fx.fragile ?? 0) > 0 || (fx.physicalFragile ?? 0) > 0 || (fx.artsFragile ?? 0) > 0) kinds.push('fragile');
     if ((fx.hotPerSec ?? 0) > 0) kinds.push('heal');
     if (fx.camouflage || fx.invulnerable || fx.untargetable) kinds.push('conceal');
     if (fx.reveal) kinds.push('reveal');
@@ -106,6 +108,7 @@ export function collectBattleStatuses(
 }
 
 export function getBattleStatusTint(statuses: readonly BattleStatus[]): number {
+  if (statuses.some(({ kind }) => kind === 'freeze')) return BATTLE_STATUS_STYLES.freeze.tint;
   // When both are active, keep the burn tint. Both icons stay in the row.
   if (statuses.some(({ kind }) => kind === 'burn')) return BATTLE_STATUS_STYLES.burn.tint;
   if (statuses.some(({ kind }) => kind === 'poison')) return BATTLE_STATUS_STYLES.poison.tint;

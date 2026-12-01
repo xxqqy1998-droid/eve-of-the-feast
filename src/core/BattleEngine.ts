@@ -46,6 +46,7 @@ import {
   calculateMitigatedDamage,
   canUnitAttack,
   canUnitBlock,
+  canUnitCastSkill,
   canUnitMove,
   combineDodgeChances,
   filterBuffForImmunities,
@@ -53,6 +54,7 @@ import {
   getEnemyBlockConsume,
   getMaxArtsFragileFromBuffs,
   getMaxFragileFromBuffs,
+  getMaxPhysicalFragileFromBuffs,
   isEnemyBlockable,
   isUnitBound,
   isUnitLevitated,
@@ -1174,7 +1176,7 @@ export class BattleEngine {
   public activateSkill(instanceId: string, skillIndex = 0): boolean {
     if (this.phase !== 'playing') return false;
     const op = this.operators.find((o) => o.instanceId === instanceId);
-    if (!op) return false;
+    if (!op || !canUnitCastSkill(op.buffs)) return false;
 
     const skill = op.skills[skillIndex];
     if (!skill || skill.def.enhanceNextAttack) return false;
@@ -2445,6 +2447,8 @@ export class BattleEngine {
                   damageType: 'physical',
                   targetDef: enemy.computedStats.def.final,
                   targetRes: enemy.computedStats.res.final,
+                  fragile: Math.max(getMaxFragileFromBuffs(enemy.buffs), this.getMintAuraFragileForEnemy(enemy)),
+                  physicalFragile: getMaxPhysicalFragileFromBuffs(enemy.buffs),
                 });
                 const prevHp = enemy.hp;
                 const { shieldAbsorbed } = this.applyShieldAndHpDamage(enemy, colDmg);
@@ -2737,6 +2741,7 @@ export class BattleEngine {
       targetRes: target.computedStats.res.final,
       penetration,
       fragile,
+      physicalFragile: getMaxPhysicalFragileFromBuffs(target.buffs),
       artsFragile: getMaxArtsFragileFromBuffs(target.buffs),
       damageTakenMultiplier: getDamageTakenMultiplier(target.buffs, damageType),
     });
@@ -3055,6 +3060,7 @@ export class BattleEngine {
       targetRes: enemy.computedStats.res.final,
       penetration: effectivePenetration,
       fragile,
+      physicalFragile: getMaxPhysicalFragileFromBuffs(enemy.buffs),
       artsFragile,
       damageTakenMultiplier: getDamageTakenMultiplier(enemy.buffs, damageType),
     });
@@ -3722,6 +3728,7 @@ export class BattleEngine {
             targetDef: targetEnemy.computedStats.def.final,
             targetRes: targetEnemy.computedStats.res.final,
             fragile,
+            physicalFragile: getMaxPhysicalFragileFromBuffs(targetEnemy.buffs),
             artsFragile: getMaxArtsFragileFromBuffs(targetEnemy.buffs),
             damageTakenMultiplier: getDamageTakenMultiplier(targetEnemy.buffs, dmgType),
           });
@@ -3768,9 +3775,6 @@ export class BattleEngine {
   private hasAutoSkillValidTarget(op: OperatorInstance, skill: SkillInstance): boolean {
     const aura = getSkillAuraRange(skill.def);
     if (!(skill.def.requiresTarget ?? (!aura && Boolean(getSkillRange(skill.def, op.def.range))))) return true;
-    if (!canUnitAttack(op.buffs) || isUnitStunned(op.buffs) || isUnitSleeping(op.buffs)) {
-      return false;
-    }
     const attackTiles = getOperatorAttackTiles(
       op.gridX,
       op.gridY,
@@ -3818,6 +3822,7 @@ export class BattleEngine {
   private tryTriggerReadyAutoSkill(op: OperatorInstance, skillIndex: number): void {
     const skill = op.skills[skillIndex];
     if (!skill || skill.def.triggerType !== 'auto' || skill.def.enhanceNextAttack || skill.isActive) return;
+    if (!canUnitCastSkill(op.buffs)) return;
     if (this.hasActiveNonAutoSkill(op)) return;
     if (skill.chainCooldownRemaining && skill.chainCooldownRemaining > 0) return;
     if (skill.charges <= 0 && skill.sp < skill.def.maxSp) return;

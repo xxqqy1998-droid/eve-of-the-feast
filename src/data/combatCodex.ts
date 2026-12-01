@@ -77,13 +77,20 @@ export const percentText = (ratio: number) => `${numberText(ratio * 100)}%`;
 
 export function describeBuffEffects(effects: BuffEffect): string[] {
   const lines: string[] = [];
-  if (effects.stun) lines.push('眩晕，期间无法攻击或阻挡');
+  if (effects.stun) lines.push('眩晕，期间无法攻击或发动技能，并解除阻挡');
+  if (effects.freeze) {
+    lines.push('冻结，期间无法移动、攻击或发动技能，仍可阻挡');
+    if (effects.freeze.physicalFragile) {
+      lines.push(`冻结期间受到物理伤害 +${percentText(effects.freeze.physicalFragile)}`);
+    }
+  }
   if (effects.bind) lines.push('束缚');
   if (effects.sleep) lines.push('沉睡');
   if (effects.levitate) lines.push('浮空');
   if (effects.aspdBonus) lines.push(`攻速 ${signed(effects.aspdBonus)}`);
   if (effects.moveSpeedMultiplier !== undefined) lines.push(`移速 ×${numberText(effects.moveSpeedMultiplier)}`);
   if (effects.fragile) lines.push(`受到伤害 +${percentText(effects.fragile)}`);
+  if (effects.physicalFragile) lines.push(`受到物理伤害 +${percentText(effects.physicalFragile)}`);
   if (effects.artsFragile) lines.push(`受到法术伤害 +${percentText(effects.artsFragile)}`);
   if (effects.dotPerSec) lines.push(`每秒 ${numberText(effects.dotPerSec)} 点${DAMAGE_LABELS[effects.dotDamageType ?? 'arts']}持续伤害`);
   if (effects.hotPerSec) lines.push(`每秒恢复 ${numberText(effects.hotPerSec)} 生命`);
@@ -92,6 +99,6 @@ export function describeBuffEffects(effects: BuffEffect): string[] {
 }
 
 export function getCombatImmunities(unit: EnemyDef | OperatorDef): string[] {
-  return [unit.immuneStun && '眩晕', unit.immuneBind && '束缚', unit.immuneSleep && '沉睡',
+  return [unit.immuneStun && '眩晕', unit.immuneFreeze && '冻结', unit.immuneBind && '束缚', unit.immuneSleep && '沉睡',
     unit.immuneSlow && '减速', unit.immuneLevitate && '浮空'].filter((name): name is string => Boolean(name));
 }
