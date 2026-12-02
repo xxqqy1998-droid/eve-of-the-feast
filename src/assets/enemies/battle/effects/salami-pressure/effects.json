@@ -1,0 +1,56 @@
+{
+  "center": [
+    256,
+    256
+  ],
+  "referenceRadiusPixels": 222,
+  "runtimeRadiusTiles": 3.4,
+  "domainDurationSec": 8,
+  "overheatDurationSec": 9,
+  "coordinates": "Set world diameter = 6.8 tile units, sample this asset's reference diameter 444 px.",
+  "frameOrigin": "center: ring; shoulder local uv in actions.json",
+  "clips": [
+    {
+      "id": "open",
+      "frames": 8,
+      "frameMs": 45,
+      "loop": false,
+      "event": "domain added"
+    },
+    {
+      "id": "domain",
+      "frames": 8,
+      "frameMs": 90,
+      "loop": true,
+      "event": "domain present"
+    },
+    {
+      "id": "fade",
+      "frames": 8,
+      "frameMs": 65,
+      "loop": false,
+      "event": "natural expiration"
+    },
+    {
+      "id": "rupture",
+      "frames": 8,
+      "frameMs": 53,
+      "loop": false,
+      "event": "valve strip only"
+    },
+    {
+      "id": "shoulder_red",
+      "frames": 8,
+      "frameMs": 88,
+      "loop": true,
+      "event": "domain present"
+    },
+    {
+      "id": "shoulder_overheat",
+      "frames": 8,
+      "frameMs": 88,
+      "loop": true,
+      "event": "overheat present"
+    }
+  ]
+}

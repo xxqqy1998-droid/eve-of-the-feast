@@ -1,0 +1,33 @@
+{
+  "id": "boiling_oil",
+  "label": "沸油热浪",
+  "canvas": [
+    512,
+    512
+  ],
+  "origin": [
+    256,
+    256
+  ],
+  "gameTexture": "boiling_oil.webp",
+  "alignment": "tile-center",
+  "animations": [
+    {
+      "id": "bubbles",
+      "dimensions": [
+        256,
+        256
+      ],
+      "frames": [
+        "bubbles/00.png",
+        "bubbles/01.png",
+        "bubbles/02.png",
+        "bubbles/03.png",
+        "bubbles/04.png",
+        "bubbles/05.png"
+      ],
+      "frameMs": 112,
+      "loop": true
+    }
+  ]
+}

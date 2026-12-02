@@ -1,0 +1,666 @@
+{
+  "id": "enemy-heat-shield",
+  "name": "热封隔热盾兵",
+  "codename": "HEAT-SHIELD",
+  "canvas": [
+    512,
+    512
+  ],
+  "footOrigin": [
+    256,
+    448
+  ],
+  "facing": "left-three-quarter",
+  "previewFPS": 20,
+  "defaultClip": "idle",
+  "variants": [],
+  "bones": [
+    {
+      "name": "root",
+      "label": "根节点",
+      "parent": null,
+      "restX": 0,
+      "restY": 0,
+      "restRotation": 0,
+      "zIndex": 0
+    },
+    {
+      "name": "body",
+      "label": "body",
+      "parent": "root",
+      "restX": 25.0,
+      "restY": -82.58,
+      "restRotation": 0,
+      "zIndex": 40,
+      "partId": "body",
+      "anchorX": 0.5,
+      "anchorY": 0.76,
+      "width": 145,
+      "height": 167
+    },
+    {
+      "name": "shield",
+      "label": "shield",
+      "parent": "armFront",
+      "restX": -41.26,
+      "restY": 18.8,
+      "restRotation": 0,
+      "zIndex": 82,
+      "partId": "shield",
+      "anchorX": 0.63,
+      "anchorY": 0.45,
+      "width": 170,
+      "height": 189
+    },
+    {
+      "name": "cookie",
+      "label": "broken",
+      "parent": "armFront",
+      "restX": -41.26,
+      "restY": 19.05,
+      "restRotation": 0,
+      "zIndex": 83,
+      "partId": "broken",
+      "anchorX": 0.63,
+      "anchorY": 0.45,
+      "width": 170,
+      "height": 184,
+      "restAlpha": 0
+    },
+    {
+      "name": "lid",
+      "label": "lid",
+      "parent": "body",
+      "restX": 13.0,
+      "restY": -113.78,
+      "restRotation": 0,
+      "zIndex": 65,
+      "partId": "lid",
+      "anchorX": 0.62,
+      "anchorY": 0.64,
+      "width": 100,
+      "height": 76
+    },
+    {
+      "name": "footFront",
+      "label": "footFront",
+      "parent": "root",
+      "restX": -37.36,
+      "restY": -52.36,
+      "restRotation": 0,
+      "zIndex": 34,
+      "partId": "footFront",
+      "anchorX": 0.54,
+      "anchorY": 0.23,
+      "width": 66,
+      "height": 68
+    },
+    {
+      "name": "footBack",
+      "label": "footBack",
+      "parent": "root",
+      "restX": 60.61,
+      "restY": -50.75,
+      "restRotation": 0,
+      "zIndex": 20,
+      "partId": "footBack",
+      "anchorX": 0.51,
+      "anchorY": 0.25,
+      "width": 61,
+      "height": 65
+    },
+    {
+      "name": "armFront",
+      "label": "armFront",
+      "parent": "body",
+      "restX": -18.64,
+      "restY": -59.67,
+      "restRotation": 0,
+      "zIndex": 61,
+      "partId": "armFront",
+      "anchorX": 0.77,
+      "anchorY": 0.25,
+      "width": 68,
+      "height": 61
+    },
+    {
+      "name": "armBack",
+      "label": "armBack",
+      "parent": "body",
+      "restX": 68.17,
+      "restY": -53.34,
+      "restRotation": 0,
+      "zIndex": 33,
+      "partId": "armBack",
+      "anchorX": 0.43,
+      "anchorY": 0.22,
+      "width": 69,
+      "height": 64
+    }
+  ],
+  "clips": {
+    "idle": {
+      "id": "idle",
+      "name": "待机",
+      "duration": 1.55,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.25,
+            "y": -3,
+            "scaleY": 1.018
+          },
+          {
+            "time": 0.5,
+            "y": 0,
+            "scaleY": 1
+          },
+          {
+            "time": 0.75,
+            "y": 2,
+            "scaleY": 0.99
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "scaleY": 1
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -2,
+            "y": -2
+          },
+          {
+            "time": 0.5,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 2,
+            "y": 1
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ]
+      }
+    },
+    "move": {
+      "id": "move",
+      "name": "原地行走",
+      "duration": 0.7,
+      "loop": true,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "y": -8,
+            "rotation": -3
+          },
+          {
+            "time": 0.5,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "y": -8,
+            "rotation": 3
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "armFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": 7
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": -7
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "armBack": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -8
+          },
+          {
+            "time": 0.5,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "rotation": 8
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "footFront": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": -16,
+            "y": -16,
+            "rotation": 8
+          },
+          {
+            "time": 0.5,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "x": 16,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "footBack": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": 16,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.5,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.75,
+            "x": -16,
+            "y": -16,
+            "rotation": 8
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          }
+        ],
+        "lid": [
+          {
+            "time": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "y": 3,
+            "rotation": 7
+          },
+          {
+            "time": 0.5,
+            "y": -6,
+            "rotation": -6
+          },
+          {
+            "time": 0.75,
+            "y": 2,
+            "rotation": 5
+          },
+          {
+            "time": 1,
+            "y": 0,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "attack": {
+      "id": "attack",
+      "name": "攻击",
+      "duration": 0.72,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": 12,
+            "rotation": -6
+          },
+          {
+            "time": 0.5,
+            "x": -20,
+            "rotation": 12
+          },
+          {
+            "time": 0.75,
+            "x": -8,
+            "rotation": 1
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0
+          }
+        ],
+        "armFront": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -12
+          },
+          {
+            "time": 0.5,
+            "rotation": 28
+          },
+          {
+            "time": 0.75,
+            "rotation": 12
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ],
+        "shield": [
+          {
+            "time": 0,
+            "rotation": 0,
+            "y": 0
+          },
+          {
+            "time": 0.25,
+            "rotation": -15,
+            "y": -15
+          },
+          {
+            "time": 0.5,
+            "rotation": 17,
+            "y": -3
+          },
+          {
+            "time": 0.75,
+            "rotation": 8,
+            "y": 0
+          },
+          {
+            "time": 1,
+            "rotation": 0,
+            "y": 0
+          }
+        ]
+      },
+      "hitPoint": 0.5
+    },
+    "hit": {
+      "id": "hit",
+      "name": "受击",
+      "duration": 0.37,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": 11,
+            "rotation": -9
+          },
+          {
+            "time": 0.5,
+            "x": 8,
+            "rotation": 4
+          },
+          {
+            "time": 0.75,
+            "x": 2,
+            "rotation": 1
+          },
+          {
+            "time": 1,
+            "x": 0,
+            "rotation": 0
+          }
+        ]
+      }
+    },
+    "defeat": {
+      "id": "defeat",
+      "name": "失格退场",
+      "duration": 0.7,
+      "loop": false,
+      "tracks": {
+        "body": [
+          {
+            "time": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.25,
+            "x": 7,
+            "y": 0,
+            "rotation": -9
+          },
+          {
+            "time": 0.5,
+            "x": 15,
+            "y": -12,
+            "rotation": -23
+          },
+          {
+            "time": 0.75,
+            "x": 20,
+            "y": -25,
+            "rotation": -40
+          },
+          {
+            "time": 1,
+            "x": 24,
+            "y": -34,
+            "rotation": -50
+          }
+        ],
+        "root": [
+          {
+            "time": 0,
+            "alpha": 1
+          },
+          {
+            "time": 0.25,
+            "alpha": 1
+          },
+          {
+            "time": 0.5,
+            "alpha": 0.9
+          },
+          {
+            "time": 0.75,
+            "alpha": 0.55
+          },
+          {
+            "time": 1,
+            "alpha": 0
+          }
+        ]
+      }
+    },
+    "shield_break": {
+      "id": "shield_break",
+      "name": "门板破裂",
+      "duration": 0.65,
+      "loop": false,
+      "tracks": {
+        "shield": [
+          {
+            "time": 0,
+            "alpha": 1,
+            "rotation": 0
+          },
+          {
+            "time": 0.18,
+            "alpha": 1,
+            "rotation": 8
+          },
+          {
+            "time": 0.36,
+            "alpha": 0,
+            "rotation": 21
+          },
+          {
+            "time": 0.64,
+            "alpha": 0,
+            "rotation": 21
+          },
+          {
+            "time": 1,
+            "alpha": 0,
+            "rotation": 21
+          }
+        ],
+        "cookie": [
+          {
+            "time": 0,
+            "alpha": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.18,
+            "alpha": 0,
+            "x": 0,
+            "y": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.36,
+            "alpha": 1,
+            "x": -11,
+            "y": -5,
+            "rotation": -23
+          },
+          {
+            "time": 0.64,
+            "alpha": 1,
+            "x": -14,
+            "y": -2,
+            "rotation": -15
+          },
+          {
+            "time": 1,
+            "alpha": 1,
+            "x": -14,
+            "y": -2,
+            "rotation": -15
+          }
+        ],
+        "body": [
+          {
+            "time": 0,
+            "rotation": 0
+          },
+          {
+            "time": 0.18,
+            "rotation": -5
+          },
+          {
+            "time": 0.36,
+            "rotation": 13
+          },
+          {
+            "time": 0.64,
+            "rotation": -5
+          },
+          {
+            "time": 1,
+            "rotation": 0
+          }
+        ]
+      },
+      "hitPoint": 0.36
+    }
+  },
+  "persistentStates": {
+    "shieldBroken": {
+      "shield": {
+        "alpha": 0
+      },
+      "cookie": {
+        "alpha": 1,
+        "x": -14,
+        "y": -2,
+        "rotation": -15
+      }
+    }
+  },
+  "projectileMuzzle": null
+}

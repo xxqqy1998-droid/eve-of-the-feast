@@ -1,0 +1,495 @@
+{
+  "id": "geothermal_valve",
+  "name": "地热泄压阀",
+  "canvas": [
+    256,
+    256
+  ],
+  "floorAnchor": [
+    128,
+    183
+  ],
+  "emitter": [
+    101,
+    96
+  ],
+  "parts": [
+    {
+      "id": "body",
+      "asset": "parts/body.png",
+      "center": [
+        128,
+        140
+      ],
+      "pivot": [
+        128.0,
+        167.72
+      ],
+      "pivotUV": [
+        0.5,
+        0.78
+      ],
+      "fittedSize": [
+        93,
+        99
+      ],
+      "drawOrder": 0,
+      "planarScaleY": null
+    },
+    {
+      "id": "wheel",
+      "asset": "parts/wheel.png",
+      "center": [
+        138,
+        103
+      ],
+      "pivot": [
+        138.0,
+        103.0
+      ],
+      "pivotUV": [
+        0.5,
+        0.5
+      ],
+      "fittedSize": [
+        85,
+        72
+      ],
+      "drawOrder": 1,
+      "planarScaleY": 0.62
+    },
+    {
+      "id": "gauge",
+      "asset": "parts/gauge.png",
+      "center": [
+        161,
+        119
+      ],
+      "pivot": [
+        161.0,
+        119.0
+      ],
+      "pivotUV": [
+        0.5,
+        0.5
+      ],
+      "fittedSize": [
+        36,
+        40
+      ],
+      "drawOrder": 2,
+      "planarScaleY": null
+    },
+    {
+      "id": "needle",
+      "asset": "parts/needle.png",
+      "center": [
+        161,
+        119
+      ],
+      "pivot": [
+        161,
+        119
+      ],
+      "pivotUV": [
+        0.74,
+        0.64
+      ],
+      "fittedSize": [
+        21,
+        19
+      ],
+      "drawOrder": 3,
+      "planarScaleY": null
+    },
+    {
+      "id": "wheelDim",
+      "asset": "parts/wheelDim.png",
+      "center": [
+        138,
+        103
+      ],
+      "pivot": [
+        138.0,
+        103.0
+      ],
+      "pivotUV": [
+        0.5,
+        0.5
+      ],
+      "fittedSize": [
+        85,
+        72
+      ],
+      "drawOrder": 4,
+      "planarScaleY": null
+    },
+    {
+      "id": "gaugeDim",
+      "asset": "parts/gaugeDim.png",
+      "center": [
+        161,
+        119
+      ],
+      "pivot": [
+        161.0,
+        119.0
+      ],
+      "pivotUV": [
+        0.5,
+        0.5
+      ],
+      "fittedSize": [
+        36,
+        40
+      ],
+      "drawOrder": 5,
+      "planarScaleY": null
+    }
+  ],
+  "shadow": "shadow.png",
+  "animations": [
+    {
+      "id": "idle",
+      "durationSec": 1.35,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 28,
+      "triggerFrame0Based": null,
+      "tracks": {
+        "needle": [
+          {
+            "t": 0,
+            "rotation": -5
+          },
+          {
+            "t": 0.5,
+            "rotation": 6
+          },
+          {
+            "t": 1,
+            "rotation": -5
+          }
+        ],
+        "wheelDim": [
+          {
+            "t": 0,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ],
+        "gaugeDim": [
+          {
+            "t": 0,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ]
+      },
+      "effects": []
+    },
+    {
+      "id": "cooldown",
+      "durationSec": 1.35,
+      "loop": true,
+      "fps": 20,
+      "frameCount": 28,
+      "triggerFrame0Based": null,
+      "tracks": {
+        "wheel": [
+          {
+            "t": 0,
+            "alpha": 0,
+            "rotation": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0,
+            "rotation": 0
+          }
+        ],
+        "gauge": [
+          {
+            "t": 0,
+            "alpha": 0,
+            "rotation": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0,
+            "rotation": 0
+          }
+        ],
+        "needle": [
+          {
+            "t": 0,
+            "alpha": 0.66,
+            "rotation": -54
+          },
+          {
+            "t": 1,
+            "alpha": 0.66,
+            "rotation": -54
+          }
+        ]
+      },
+      "effects": []
+    },
+    {
+      "id": "vent",
+      "durationSec": 0.86,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 18,
+      "triggerFrame0Based": 4,
+      "tracks": {
+        "wheel": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.2,
+            "rotation": -44
+          },
+          {
+            "t": 0.45,
+            "rotation": -143
+          },
+          {
+            "t": 0.72,
+            "rotation": -260
+          },
+          {
+            "t": 1,
+            "rotation": -360
+          }
+        ],
+        "needle": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.2,
+            "rotation": 40
+          },
+          {
+            "t": 0.43,
+            "rotation": 18
+          },
+          {
+            "t": 0.7,
+            "rotation": -34
+          },
+          {
+            "t": 1,
+            "rotation": -55
+          }
+        ],
+        "wheelDim": [
+          {
+            "t": 0,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ],
+        "gaugeDim": [
+          {
+            "t": 0,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/white_steam.png",
+          "origin": [
+            62,
+            65
+          ],
+          "duration": 0.62,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "alpha": 0.45,
+              "scale": 0.651
+            },
+            {
+              "t": 0.22,
+              "alpha": 1,
+              "scale": 1.05
+            },
+            {
+              "t": 0.65,
+              "alpha": 0.6,
+              "scale": 1.2285
+            },
+            {
+              "t": 1,
+              "alpha": 0,
+              "scale": 1.5015
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rupture",
+      "durationSec": 0.88,
+      "loop": false,
+      "fps": 20,
+      "frameCount": 19,
+      "triggerFrame0Based": 4,
+      "tracks": {
+        "wheel": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.2,
+            "rotation": -44
+          },
+          {
+            "t": 0.45,
+            "rotation": -143
+          },
+          {
+            "t": 0.72,
+            "rotation": -260
+          },
+          {
+            "t": 1,
+            "rotation": -360
+          }
+        ],
+        "needle": [
+          {
+            "t": 0,
+            "rotation": 0
+          },
+          {
+            "t": 0.2,
+            "rotation": 40
+          },
+          {
+            "t": 0.43,
+            "rotation": 18
+          },
+          {
+            "t": 0.7,
+            "rotation": -34
+          },
+          {
+            "t": 1,
+            "rotation": -55
+          }
+        ],
+        "wheelDim": [
+          {
+            "t": 0,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ],
+        "gaugeDim": [
+          {
+            "t": 0,
+            "alpha": 0
+          },
+          {
+            "t": 1,
+            "alpha": 0
+          }
+        ]
+      },
+      "effects": [
+        {
+          "asset": "effects/white_steam.png",
+          "origin": [
+            62,
+            65
+          ],
+          "duration": 0.62,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "alpha": 0.45,
+              "scale": 0.651
+            },
+            {
+              "t": 0.22,
+              "alpha": 1,
+              "scale": 1.05
+            },
+            {
+              "t": 0.65,
+              "alpha": 0.6,
+              "scale": 1.2285
+            },
+            {
+              "t": 1,
+              "alpha": 0,
+              "scale": 1.5015
+            }
+          ]
+        },
+        {
+          "asset": "effects/rupture_flash.png",
+          "origin": [
+            128,
+            176
+          ],
+          "duration": 0.38,
+          "startFrame": 4,
+          "keys": [
+            {
+              "t": 0,
+              "alpha": 0.45,
+              "scale": 0.5828
+            },
+            {
+              "t": 0.22,
+              "alpha": 1,
+              "scale": 0.94
+            },
+            {
+              "t": 0.65,
+              "alpha": 0.6,
+              "scale": 1.0997999999999999
+            },
+            {
+              "t": 1,
+              "alpha": 0,
+              "scale": 1.3441999999999998
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sharedUnitEffect": {
+    "asset": "effects/burn_clear.png",
+    "anchor": "unit center",
+    "durationSec": 0.28
+  }
+}
