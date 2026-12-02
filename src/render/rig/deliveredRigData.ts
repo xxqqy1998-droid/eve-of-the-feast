@@ -101,7 +101,7 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.38, 0.24], offHandGrip: [0.46, 0.22],
     frontArm: [[0.65, 0.17], [0.26, 0.83]], backArm: [[0.35, 0.17], [0.74, 0.83]],
     frontArmPos: [-0.5, -26.5], backArmPos: [14, -26.5], headPos: [3.5, -31.5],
-    hatX: 1, hatY: -40, hatAnchor: [0.50, 0.54],
+    hatX: -1, hatY: -40, hatAnchor: [0.50, 0.54],
   },
   'cassia': {
     sizes: { head: [55, 65], hairBack: [60, 75], hat: [54, 49], torso: [48, 54], armFront: [23, 34],
@@ -117,7 +117,7 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.68, 0.28], offHandGrip: [0.68, 0.28],
     frontArm: [[0.75, 0.17], [0.23, 0.83]], backArm: [[0.25, 0.17], [0.75, 0.83]],
     frontArmPos: [-9, -23.5], backArmPos: [3.5, -24], headPos: [-1.5, -31],
-    hatX: -1, hatY: -41, hatAnchor: [0.50, 0.50], hatRestRot: -4,
+    hatX: 1, hatY: -41, hatAnchor: [0.50, 0.50], hatRestRot: 4,
   },
   'misha': {
     sizes: { head: [64, 64], hairBack: [68, 68], hat: [18, 20], torso: [48, 54], armFront: [21, 34],
@@ -125,7 +125,7 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.68, 0.76], offHandGrip: [0.50, 0.50],
     frontArm: [[0.77, 0.17], [0.32, 0.83]], backArm: [[0.24, 0.17], [0.69, 0.83]],
     frontArmPos: [-11.5, -27.5], backArmPos: [7.5, -27.5], headPos: [-0.5, -32], shieldPos: [-15, -18],
-    hatX: 15, hatY: -36, hatAnchor: [0.50, 0.50], hatRestRot: 14,
+    hatX: -15, hatY: -36, hatAnchor: [0.50, 0.50], hatRestRot: -14,
   },
 };
 
