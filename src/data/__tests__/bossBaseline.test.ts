@@ -279,11 +279,10 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(0);
     expect(m.life).toBe('8/8');
-    // 卡娜蕾 152.3s 倒下，铁厨那一刻 408/2210，全程最低 113。
-    // 冻结接入前后完全一致：这段里霜环窗口内只有它自己的法术伤害（428×4），
-    // 物理易伤一次都没被结算，所以难度没有实质变化 —— 这不是「冻结没接上」。
+    // 霜环从 0.6 秒延长到 1.5 秒，同一布阵下卡娜蕾从 152.3s 改为 152.6s 倒下。
+    // 铁厨最低仍为 113/2210，结束时仍为 408/2210。
     expect(m.bossDown['enemy-boss-canele']).toBeTypeOf('number');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(152.3, 1);
+    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(152.6, 1);
     expect(m.frontlineMinHp).toBe(113);
   });
 
@@ -309,8 +308,8 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     expect(m.leaks).toBe(1);
     expect(m.life).toBe('5/8');
     expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(126, 1);
-    // 前排最低血量 177 → 173：冻结窗口内吃到的那一下物理伤害被 +25% 放大了。
-    expect(m.frontlineMinHp).toBe(173);
+    // 1.5 秒冻结下通关时间和漏怪数相同，存活期间的最低血量从 173 降为 161。
+    expect(m.frontlineMinHp).toBe(161);
   });
 
   // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。

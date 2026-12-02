@@ -168,7 +168,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         id: 'skill-ringpull-bombardment',
         name: '爆弹雨',
         description:
-          '锁定防线最前端的干员，在 1.9 格范围内连砸 4 颗调味爆弹，每颗都是范围物理伤害并附带 0.45 秒眩晕。前摇 0.9 秒会画出落点预警圈——圈亮起来的时候，后排就该散开了。',
+          '锁定防线最前端的干员，在 1.9 格范围内连砸 4 颗调味爆弹。爆弹造成范围物理伤害，使被命中的干员眩晕 1 秒并解除阻挡。前摇 0.9 秒会画出落点预警圈——圈亮起来的时候，后排就该散开了。',
         kind: 'barrage',
         cooldown: 15,
         firstCastDelay: 6,
@@ -183,7 +183,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
           onHitBuff: {
             id: 'buff-ringpull-barrage-stun',
             label: '爆弹震荡',
-            duration: 0.45,
+            duration: 1,
             color: '#FDBA74',
             effects: { stun: true },
           },
@@ -252,7 +252,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
     initialShield: 2200,
     weight: 4,
     immuneStun: true,
-    /** 被霜环震开的阻挡位要能迅速重新贴上，避免「一冻就永久失去阻挡」 */
+    /** 阻挡被其他效果中断后，可在接战距离内重新建立。 */
     blockRecoverRadius: 0.75,
     onHitBuff: {
       id: 'buff-canele-frostbite',
@@ -294,7 +294,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         id: 'skill-canele-sterile-ring',
         name: '无菌霜环',
         description:
-          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，被命中的干员冻结 0.6 秒。冻结期间干员无法攻击、无法开新技能，但仍站在原地保持阻挡，并且承受的物理伤害提高 25%。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
+          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，被命中的干员冻结 1.5 秒。冻结期间干员无法攻击、无法开新技能，但仍站在原地保持阻挡，并且承受的物理伤害提高 25%。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
         kind: 'barrage',
         cooldown: 20,
         firstCastDelay: 5,
@@ -310,7 +310,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
           onHitBuff: {
             id: 'buff-canele-sterile-chill',
             label: '霜封冻结',
-            duration: 0.6,
+            duration: 1.5,
             color: '#BFDBFE',
             // 第一轮只做「直接冻结」：寒冷叠层（减攻速 → 满层转冻结）等试玩结果再定。
             // physicalFragile 写在 freeze 内部，因此它随冻结一起失效、也一起被 immuneFreeze 免疫。

@@ -510,22 +510,49 @@ describe('冻结 — 敌方施法走公共控制判定', () => {
 });
 
 describe('卡娜蕾「无菌霜环」— 冻结接入', () => {
-  it('霜环命中挂冻结而非眩晕，并附带 25% 物理易伤', () => {
+  it('霜环命中冻结 1.5 秒，并附带 25% 物理易伤', () => {
     const ring = ENEMY_MAP['enemy-boss-canele'].activeSkills
       ?.find((skill) => skill.id === 'skill-canele-sterile-ring');
     expect(ring).toBeDefined();
     const buff = ring?.barrage?.onHitBuff;
-    // 首轮只换 effects：ID、标签、时长和预警配置都保持原样，避免美术与音频返工
+    // 继续使用原 Buff ID，保持既有的显示与资源绑定。
     expect(buff?.id).toBe('buff-canele-sterile-chill');
-    expect(buff?.duration).toBe(0.6);
+    expect(buff?.duration).toBe(1.5);
     expect(buff?.effects.stun).toBeUndefined();
     expect(buff?.effects.freeze).toEqual({ physicalFragile: 0.25 });
   });
 
-  it('拉环「爆弹雨」等其它技能仍然用眩晕，没有被顺手改成冻结', () => {
+  it('拉环「爆弹雨」命中附加 1 秒眩晕', () => {
     const barrage = ENEMY_MAP['enemy-boss-ringpull'].activeSkills
       ?.find((skill) => skill.id === 'skill-ringpull-bombardment');
+    expect(barrage?.barrage?.onHitBuff?.duration).toBe(1);
     expect(barrage?.barrage?.onHitBuff?.effects.stun).toBe(true);
     expect(barrage?.barrage?.onHitBuff?.effects.freeze).toBeUndefined();
+  });
+
+  it('拉环爆弹命中后解除阻挡，让敌人趁眩晕窗口向前走', () => {
+    const barrage = ENEMY_MAP['enemy-boss-ringpull'].activeSkills!
+      .find((skill) => skill.id === 'skill-ringpull-bombardment')!;
+    registerEnemy(makeEnemy({ activeSkills: [barrage], blockRecoverRadius: 0.9 }));
+    const stage = makeStage({
+      spawns: [{ id: 'w1', enemyId: TEST_ENEMY_ID, routeId: 'r-main', startTime: 0, count: 1, interval: 1 }],
+    });
+    const engine = buildEngine(stage, ['op-basic-defender']);
+    const defender = engine.deployOperator('op-basic-defender', 2, 1, 'LEFT')!;
+    const events: BattleEvent[] = [];
+    runFor(engine, 6, events);
+    expect(engine.getSnapshot().enemies[0].blockedByOperatorId).toBe(defender.instanceId);
+    for (let i = 0; i < 30 && skillEvents(events, 'cast').length === 0; i++) runFor(engine, 0.05, events);
+    expect(skillEvents(events, 'cast')).toHaveLength(1);
+    const xAtHit = engine.getSnapshot().enemies[0].x;
+
+    runFor(engine, 0.75, events);
+    const duringStun = engine.getSnapshot();
+    expect(duringStun.operators[0].isStunned).toBe(true);
+    expect(duringStun.enemies[0].blockedByOperatorId).toBeNull();
+    expect(duringStun.enemies[0].x).toBeGreaterThan(xAtHit);
+
+    runFor(engine, 0.3, events);
+    expect(engine.getSnapshot().operators[0].isStunned).toBe(false);
   });
 });
