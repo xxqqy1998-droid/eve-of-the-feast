@@ -12,9 +12,14 @@ interface RigFit {
   offHandGrip: Point;
   frontArm?: readonly [shoulder: Point, hand: Point];
   backArm?: readonly [shoulder: Point, hand: Point];
+  frontArmPos?: Point;
+  backArmPos?: Point;
+  headPos?: Point;
+  shieldPos?: Point;
   hatX?: number;
   hatY?: number;
   hatAnchor?: Point;
+  hatRestRot?: number;
 }
 
 // Display sizes preserve the proportions of each trimmed source piece. Grip coordinates are normalized.
@@ -83,34 +88,44 @@ const RIG_FITS: Record<string, RigFit> = {
     hatX: -2, hatY: -54, hatAnchor: [0.50, 0.14],
   },
   'anise': {
-    sizes: { head: [61, 65], hairBack: [38, 80], hat: [58, 64], torso: [46, 60], armFront: [22, 36],
-      armBack: [18, 36], legFront: [14, 42], legBack: [13, 42], weapon: [25, 54], shield: [38, 44] },
-    weaponGrip: [0.35, 0.56], offHandGrip: [0.48, 0.48],
-    hatX: 0, hatY: -50, hatAnchor: [0.50, 0.72],
+    sizes: { head: [61, 65], hairBack: [38, 80], hat: [41, 35], torso: [46, 60], armFront: [16, 20],
+      armBack: [18, 36], legFront: [14, 42], legBack: [13, 42], weapon: [25, 54], shield: [44, 50] },
+    weaponGrip: [0.40, 0.60], offHandGrip: [0.52, 0.50],
+    frontArm: [[0.55, 0.14], [0.42, 0.72]], backArm: [[0.31, 0.17], [0.81, 0.83]],
+    frontArmPos: [-5.5, -34.5], backArmPos: [9.5, -28], headPos: [0.5, -32.5],
+    hatX: 1.5, hatY: -39, hatAnchor: [0.50, 0.72],
   },
   'ginger': {
-    sizes: { head: [60, 65], hairBack: [62, 80], hat: [60, 56], torso: [54, 54], armFront: [21, 36],
-      armBack: [19, 36], legFront: [22, 42], legBack: [13, 42], weapon: [20, 54], shield: [32, 44] },
-    weaponGrip: [0.36, 0.24], offHandGrip: [0.45, 0.28],
-    hatX: 0, hatY: -46, hatAnchor: [0.50, 0.65],
+    sizes: { head: [60, 65], hairBack: [62, 80], hat: [58, 40], torso: [54, 54], armFront: [21, 36],
+      armBack: [19, 36], legFront: [22, 42], legBack: [13, 42], weapon: [18, 48], shield: [26, 36] },
+    weaponGrip: [0.38, 0.24], offHandGrip: [0.46, 0.22],
+    frontArm: [[0.65, 0.17], [0.26, 0.83]], backArm: [[0.35, 0.17], [0.74, 0.83]],
+    frontArmPos: [-0.5, -26.5], backArmPos: [14, -26.5], headPos: [3.5, -31.5],
+    hatX: -1, hatY: -40, hatAnchor: [0.50, 0.54],
   },
   'cassia': {
-    sizes: { head: [55, 65], hairBack: [60, 75], hat: [68, 62], torso: [48, 54], armFront: [23, 34],
+    sizes: { head: [55, 65], hairBack: [60, 75], hat: [54, 49], torso: [48, 54], armFront: [23, 34],
       armBack: [20, 34], legFront: [14, 40], legBack: [16, 40], weapon: [24, 44], shield: [24, 46] },
-    weaponGrip: [0.68, 0.78], offHandGrip: [0.35, 0.76],
-    hatX: 0, hatY: -44, hatAnchor: [0.50, 0.65],
+    weaponGrip: [0.64, 0.66], offHandGrip: [0.34, 0.70],
+    frontArm: [[0.74, 0.17], [0.28, 0.83]], backArm: [[0.28, 0.17], [0.78, 0.83]],
+    frontArmPos: [-8.5, -29.5], backArmPos: [6, -29.5], headPos: [-2.8, -28.5],
+    hatX: 0, hatY: -34, hatAnchor: [0.50, 0.42],
   },
   'cumin': {
-    sizes: { head: [64, 63], hairBack: [64, 68], hat: [58, 37], torso: [42, 56], armFront: [18, 35],
+    sizes: { head: [64, 63], hairBack: [64, 68], hat: [50, 32], torso: [42, 56], armFront: [18, 35],
       armBack: [17, 35], legFront: [17, 42], legBack: [14, 42], weapon: [25, 46], shield: [29, 46] },
-    weaponGrip: [0.70, 0.30], offHandGrip: [0.66, 0.30],
-    hatX: -2, hatY: -46, hatAnchor: [0.50, 0.68],
+    weaponGrip: [0.68, 0.28], offHandGrip: [0.68, 0.28],
+    frontArm: [[0.75, 0.17], [0.23, 0.83]], backArm: [[0.25, 0.17], [0.75, 0.83]],
+    frontArmPos: [-9, -23.5], backArmPos: [3.5, -24], headPos: [-1.5, -31],
+    hatX: 1, hatY: -41, hatAnchor: [0.50, 0.50], hatRestRot: 4,
   },
   'misha': {
-    sizes: { head: [64, 64], hairBack: [68, 68], hat: [34, 38], torso: [48, 54], armFront: [21, 34],
-      armBack: [24, 34], legFront: [22, 38], legBack: [18, 38], weapon: [27, 46], shield: [44, 42] },
-    weaponGrip: [0.66, 0.80], offHandGrip: [0.50, 0.50],
-    hatX: -6, hatY: -42, hatAnchor: [0.50, 0.65],
+    sizes: { head: [64, 64], hairBack: [68, 68], hat: [18, 20], torso: [48, 54], armFront: [21, 34],
+      armBack: [24, 34], legFront: [22, 38], legBack: [18, 38], weapon: [27, 46], shield: [42, 40] },
+    weaponGrip: [0.68, 0.76], offHandGrip: [0.50, 0.50],
+    frontArm: [[0.77, 0.17], [0.32, 0.83]], backArm: [[0.24, 0.17], [0.69, 0.83]],
+    frontArmPos: [-11.5, -27.5], backArmPos: [7.5, -27.5], headPos: [-0.5, -32], shieldPos: [-15, -18],
+    hatX: -15, hatY: -36, hatAnchor: [0.50, 0.50], hatRestRot: -14,
   },
 };
 
@@ -131,6 +146,8 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
 
   const [frontShoulder, frontHand] = fit.frontArm ?? [[0.29, 0.18], [0.73, 0.83]];
   const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
+  const frontArmPos: Point = fit.frontArmPos ?? [-14, -22];
+  const backArmPos: Point = fit.backArmPos ?? [14, -22];
   const armBones: BoneNodeDef[] = id === 'cayenne' ? [
     {
       ...makeBone('pocketArm', 'torso', [10, -23], 55),
@@ -152,15 +169,24 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
       restRotation: 63,
       restScaleY: -1,
     },
+  ] : id === 'anise' ? [
+    part('armBack', 'torso', backArmPos, 30, backShoulder),
+    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
+    part('armFront', 'torso', frontArmPos, 76, frontShoulder),
+    {
+      ...makeBone('forearmFront', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75),
+      partId: 'forearmFront', width: 17, height: 23, anchorX: 0.64, anchorY: 0.18,
+    },
+    part('weapon', 'forearmFront', [-6.3, 12.6], 74, fit.weaponGrip),
   ] : id === 'misha' ? [
-    part('armBack', 'torso', [14, -22], 30, backShoulder),
-    part('shield', 'torso', [-11, -14], 15, [0.50, 0.50]),
-    part('armFront', 'torso', [-14, -22], 73, frontShoulder),
+    part('armBack', 'torso', backArmPos, 30, backShoulder),
+    part('shield', 'torso', fit.shieldPos ?? [-11, -14], 15, [0.50, 0.50]),
+    part('armFront', 'torso', frontArmPos, 73, frontShoulder),
     part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
   ] : [
-    part('armBack', 'torso', [14, -22], 30, backShoulder),
+    part('armBack', 'torso', backArmPos, 30, backShoulder),
     part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
-    part('armFront', 'torso', [-14, -22], 73, frontShoulder),
+    part('armFront', 'torso', frontArmPos, 73, frontShoulder),
     part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
   ];
 
@@ -171,8 +197,11 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     part('legFront', 'pelvis', [-7, 1], 40, [0.49, 0.16]),
     part('torso', 'pelvis', [0, 0], 50, [0.50, 0.73]),
     part('hairBack', 'head', [-1, -44], 10, [0.52, 0.24]),
-    part('head', 'torso', [0, -31], 60, [0.51, 0.87]),
-    part('hat', 'head', [fit.hatX ?? -13, fit.hatY ?? -45], 68, fit.hatAnchor ?? [0.50, 0.72]),
+    part('head', 'torso', fit.headPos ?? [0, -31], 60, [0.51, 0.87]),
+    {
+      ...part('hat', 'head', [fit.hatX ?? -13, fit.hatY ?? -45], 68, fit.hatAnchor ?? [0.50, 0.72]),
+      restRotation: fit.hatRestRot ?? 0,
+    },
     ...armBones,
   ];
 

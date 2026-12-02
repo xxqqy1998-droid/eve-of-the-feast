@@ -232,8 +232,15 @@ describe('rigAnimationMath', () => {
       expect(attackTracks.weapon?.length).toBeGreaterThan(0);
       expect(skillTracks.pelvis?.length).toBeGreaterThan(0);
 
-      expect(def.bones).toHaveLength(12);
-      expect(def.bones.filter((bone) => bone.partId)).toHaveLength(10);
+      const expectedBones = rigId === 'anise' ? 13 : 12;
+      const expectedParts = rigId === 'anise' ? 11 : 10;
+      expect(def.bones).toHaveLength(expectedBones);
+      expect(def.bones.filter((bone) => bone.partId)).toHaveLength(expectedParts);
+      if (rigId === 'anise') {
+        expect(def.bones).toContainEqual(expect.objectContaining({ name: 'forearmFront', parent: 'armFront', partId: 'forearmFront' }));
+        expect(def.bones).toContainEqual(expect.objectContaining({ name: 'weapon', parent: 'forearmFront' }));
+        expect(attackTracks.forearmFront?.length).toBeGreaterThan(0);
+      }
       if (original.includes(rigId)) {
         expect(def.skillFx?.style).toBeTruthy();
         expect(def.projectileStyle).toBeTruthy();
