@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CHAPTER1_SCRIPTS } from '../../data/chapter1Scripts';
 import { CHAPTER1_STAGE_MAP } from '../../data/chapter1Stages';
+import { CHAPTER2_SCRIPTS } from '../../data/chapter2Scripts';
+import { CHAPTER2_STAGE_MAP } from '../../data/chapter2Stages';
 import { ENEMY_MAP } from '../../data/enemies';
 import { SoundManager } from '../SoundManager';
 import { registerDefaultBgmPack } from '../defaultBgmPack';
@@ -48,13 +50,27 @@ describe('Enemy exclusive BGM switching', () => {
     expect(manager.getAudioState().currentBgmTrackKey).toBeNull();
   });
 
-  it('registers all chapter 1 climax BGM tracks in defaultBgmPack', () => {
+  it('registers all chapter 1 & 2 climax/theater BGM tracks in defaultBgmPack and resolves 2-10 Salami theme', () => {
     const manager = new SoundManager();
     registerDefaultBgmPack(manager);
 
     expect(manager.resolveBgmUrl('boss', 'bgm_boss_ringpull')).toBeTruthy();
     expect(manager.resolveBgmUrl('boss', 'bgm_boss_canele')).toBeTruthy();
+    expect(manager.resolveBgmUrl('boss', 'bgm_boss_salami')).toBeTruthy();
+    expect(manager.resolveBgmUrl('theater', 'bgm_ch2_spice_fest')).toBeTruthy();
     expect(manager.resolveBgmUrl('theater', 'bgm_theater_tension')).toBeTruthy();
+
+    expect(resolveStageBgm(CHAPTER2_STAGE_MAP['stage-2-5'], ENEMY_MAP)).toEqual({
+      scene: 'boss',
+      trackKey: 'bgm_boss_ringpull',
+    });
+    expect(resolveStageBgm(CHAPTER2_STAGE_MAP['stage-2-10'], ENEMY_MAP)).toEqual({
+      scene: 'boss',
+      trackKey: 'bgm_boss_salami',
+    });
+
+    const script210Before = CHAPTER2_SCRIPTS.find((s) => s.id === 'ch2-2-10-before')!;
+    expect(resolveEffectiveLineBgmTrack(script210Before, script210Before.lines, 0)).toBe('bgm_boss_salami');
   });
 
   it('stops boss BGM when transitioning base scene to stages and supports theater BGM overrides', () => {

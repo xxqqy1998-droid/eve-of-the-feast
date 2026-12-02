@@ -203,6 +203,16 @@ const THEATER_BACKDROP_LOADERS: Record<string, WallpaperLoader> = {
   'cg_ch1_ringpull_fireworks': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch1_ringpull_fireworks.webp')),
   'cg_ch1_cayenne_tasting': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch1_cayenne_tasting.webp')),
   'cg_ch1_canele_border': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch1_canele_border.webp')),
+  'spice-foothill-station': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_foothill_station.webp')),
+  'spice-charcoal-alley': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_charcoal_alley.webp')),
+  'spice-viaduct-rail': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_viaduct_rail.webp')),
+  'spice-herb-greenhouse': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_herb_greenhouse.webp')),
+  'spice-sub-furnace': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_sub_furnace.webp')),
+  'spice-main-furnace': makeLazyImageLoader(() => import('./ui/backdrops/bg_spice_main_furnace.webp')),
+  'cg_ch2_anise_midnight': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch2_anise_midnight.webp')),
+  'cg_ch2_ginger_cooldown': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch2_ginger_cooldown.webp')),
+  'cg_ch2_ancient_resonance': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch2_ancient_resonance.webp')),
+  'cg_ch2_salami_autoclave': makeLazyImageLoader(() => import('./ui/backdrops/cg_ch2_salami_autoclave.webp')),
 };
 
 export async function acquireTheaterBackdrop(scope: AssetScope, backdropId: string): Promise<string | null> {

@@ -8,6 +8,7 @@ import { resolveEffectiveLineBgmTrack } from '../audio/stageBgm';
 import { ENEMY_MAP } from '../data/enemies';
 import { resolveOperatorDef } from '../data/modRuntime';
 import type {
+  CharacterVisualDef,
   TheaterLineDef,
   TheaterScriptDef,
   TheaterSpeakerExpression,
@@ -472,6 +473,14 @@ function TheaterEventCg({ url }: { url: string }) {
   );
 }
 
+const NPC_FALLBACK_VISUAL: CharacterVisualDef = {
+  primaryColor: '#DC2626',
+  secondaryColor: '#9A3412',
+  outlineColor: '#450A0A',
+  cheekColor: '#FDBA74',
+  motif: 'custom',
+};
+
 /**
  * Renders a zoomed upper-body / facial-focus half-body character portrait with optional
  * expression portrait overrides and facial mood badge.
@@ -488,6 +497,7 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
   const resolvedDirectUrl = line.portraitUrl ?? expressionPortraitUrl ?? visual?.portraitUrl;
   const isExpressionPortrait = !line.portraitId && !line.portraitUrl &&
     Boolean(resolvedDirectUrl ? expressionPortraitUrl : expressionPortraitId);
+  const canRenderPortrait = Boolean(visual || resolvedPortraitId || resolvedDirectUrl);
 
   return (
     <div
@@ -507,11 +517,11 @@ function SpeakerStage({ line, active }: { line: TheaterLineDef; active: boolean 
           line.shake && active ? 'theater-line-shake' : ''
         }`}
       >
-        {visual ? (
+        {canRenderPortrait ? (
           <OperatorPortrait
             portraitId={resolvedPortraitId}
             directUrl={resolvedDirectUrl}
-            visual={visual}
+            visual={visual ?? NPC_FALLBACK_VISUAL}
             name={line.speakerName}
             className={isExpressionPortrait
               ? 'h-full w-full select-none object-contain object-bottom'

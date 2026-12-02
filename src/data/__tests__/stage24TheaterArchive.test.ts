@@ -212,12 +212,15 @@ describe('Stage 24 theater replay archive — entries, filters and summary', () 
   });
 
   it('filters by chapter, timing, keyword and unlock state', () => {
-    const mainEntries = entries.filter((entry) => !entry.isSideStory);
-    expect(filterTheaterArchiveEntries(entries, { chapter: 1 })).toHaveLength(mainEntries.length);
+    const ch1Entries = entries.filter((entry) => !entry.isSideStory && entry.script.chapter === 1);
+    const ch2Entries = entries.filter((entry) => !entry.isSideStory && entry.script.chapter === 2);
+    expect(filterTheaterArchiveEntries(entries, { chapter: 1 })).toHaveLength(ch1Entries.length);
+    expect(filterTheaterArchiveEntries(entries, { chapter: 2 })).toHaveLength(ch2Entries.length);
+    expect(ch2Entries.length).toBe(20);
     expect(filterTheaterArchiveEntries(entries, { chapter: 'side-story' })).toHaveLength(
-      entries.length - mainEntries.length,
+      entries.length - ch1Entries.length - ch2Entries.length,
     );
-    expect(filterTheaterArchiveEntries(entries, { chapter: 2 })).toHaveLength(0);
+    expect(filterTheaterArchiveEntries(entries, { chapter: 3 })).toHaveLength(0);
 
     const beforeOnly = filterTheaterArchiveEntries(entries, { timing: 'before' });
     expect(beforeOnly.length).toBeGreaterThan(0);
@@ -237,20 +240,27 @@ describe('Stage 24 theater replay archive — entries, filters and summary', () 
 
   it('groups and summarizes archive progress per chapter', () => {
     const groups = groupTheaterArchiveEntries(entries);
-    expect(groups).toHaveLength(2);
+    expect(groups).toHaveLength(3);
     expect(groups[0].isSideStory).toBe(false);
     expect(groups[0].chapter).toBe(1);
-    expect(groups[1].isSideStory).toBe(true);
+    expect(groups[1].isSideStory).toBe(false);
+    expect(groups[1].chapter).toBe(2);
+    expect(groups[2].isSideStory).toBe(true);
 
     const summary = summarizeTheaterArchive(entries);
     expect(summary.total).toBe(THEATER_SCRIPTS.length);
-    expect(summary.unlocked).toBe(groups[0].unlocked + groups[1].unlocked);
+    expect(summary.unlocked).toBe(groups[0].unlocked + groups[1].unlocked + groups[2].unlocked);
     expect(summary.unlocked).toBeLessThan(summary.total);
     expect(summary.completionPct).toBe(Math.round((summary.unlocked / summary.total) * 100));
     expect(summary.chapters[0]).toEqual({
       chapter: 1,
       total: groups[0].total,
       unlocked: groups[0].unlocked,
+    });
+    expect(summary.chapters[1]).toEqual({
+      chapter: 2,
+      total: groups[1].total,
+      unlocked: groups[1].unlocked,
     });
   });
 

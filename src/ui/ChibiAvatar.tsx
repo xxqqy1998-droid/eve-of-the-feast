@@ -16,8 +16,12 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
     visual.motif === 'can_sardine' ||
     visual.motif === 'can_hotpot' ||
     visual.motif === 'can_surstromming' ||
+    visual.motif === 'can_heat_shield' ||
+    visual.motif === 'can_chili_rusher' ||
+    visual.motif === 'can_steam_sentry' ||
     visual.motif === 'boss_ringpull' ||
-    visual.motif === 'boss_canele';
+    visual.motif === 'boss_canele' ||
+    visual.motif === 'boss_salami';
 
   return (
     <svg
@@ -386,6 +390,46 @@ export function ChibiAvatar({ visual, size = 56 }: ChibiAvatarProps) {
           <circle cx="-8" cy="-1" r="3" fill="#38BDF8" />
           <circle cx="8" cy="-1" r="3" fill="#38BDF8" />
           <line x1="-6" y1="8" x2="6" y2="8" stroke={visual.outlineColor} strokeWidth="2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {visual.motif === 'can_heat_shield' && (
+        <g>
+          <rect x="-19" y="-15" width="38" height="34" rx="7" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="3" />
+          <rect x="-15" y="-11" width="30" height="26" rx="4" fill="none" stroke={visual.secondaryColor} strokeWidth="2.4" />
+          <rect x="-9" y="-3" width="18" height="4" rx="2" fill="#EF4444" />
+        </g>
+      )}
+
+      {visual.motif === 'can_chili_rusher' && (
+        <g>
+          <rect x="-17" y="-12" width="34" height="28" rx="11" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="2.8" />
+          <path d="M -8 -12 Q 0 -24 9 -14" fill="none" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
+          <line x1="-10" y1="-4" x2="-3" y2="-1" stroke="#FEF08A" strokeWidth="2.4" />
+          <line x1="10" y1="-4" x2="3" y2="-1" stroke="#FEF08A" strokeWidth="2.4" />
+          <rect x="-8" y="5" width="16" height="4" rx="2" fill={visual.secondaryColor} />
+        </g>
+      )}
+
+      {visual.motif === 'can_steam_sentry' && (
+        <g>
+          <rect x="-15" y="-15" width="30" height="32" rx="9" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="2.8" />
+          <rect x="11" y="-9" width="11" height="5" rx="2" fill={visual.secondaryColor} stroke={visual.outlineColor} strokeWidth="2" />
+          <circle cx="-5" cy="-2" r="2.6" fill="#0EA5E9" />
+          <circle cx="5" cy="-2" r="2.6" fill="#0EA5E9" />
+          <path d="M -7 -19 Q -3 -26 2 -19 Q 6 -26 10 -19" fill="none" stroke="#E0F2FE" strokeWidth="2.6" strokeLinecap="round" />
+        </g>
+      )}
+
+      {visual.motif === 'boss_salami' && (
+        <g>
+          <rect x="-22" y="-17" width="44" height="40" rx="12" fill={visual.primaryColor} stroke={visual.outlineColor} strokeWidth="3.2" />
+          <rect x="-17" y="-28" width="7" height="12" rx="2" fill="#94A3B8" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <rect x="10" y="-28" width="7" height="12" rx="2" fill="#94A3B8" stroke={visual.outlineColor} strokeWidth="2.2" />
+          <circle cx="0" cy="6" r="8" fill="#FEE2E2" stroke={visual.secondaryColor} strokeWidth="2.4" />
+          <line x1="0" y1="6" x2="5" y2="2" stroke="#DC2626" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="-8" cy="-5" r="2.8" fill="#EF4444" />
+          <circle cx="8" cy="-5" r="2.8" fill="#EF4444" />
         </g>
       )}
 

@@ -365,7 +365,7 @@ export function TheaterArchiveView({
               />
               <div className="text-sm font-black text-[#4A3728]">剧场档案还是空的</div>
               <p className="max-w-sm text-xs font-medium text-[#8C6D56]">
-                推进第一章主线、在战前或战后观看剧情，或通关任意关卡后回来查看。
+                推进主线、在战前或战后观看剧情，或通关关卡后回来查看。
               </p>
             </div>
           )}
