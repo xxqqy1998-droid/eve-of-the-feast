@@ -3,7 +3,7 @@ import { assetLifecycleManager, type AssetScope } from '../assets/AssetLifecycle
 import { loadBattleStatusAssets, type BattleStatusEffects } from '../assets/battleStatusAssets';
 import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadBattlefieldArt, type BattlefieldArt, type BattlefieldPropKind } from '../assets/battlefieldArt';
-import { getEnemyEffects, loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
+import { getEnemyEffects, loadEnemyBattleAssets, SALAMI_ID, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { canUnitCastSkill, getEnemyBlockConsume } from '../core/CombatMechanics';
 import { findTerrainTraitAt, resolveEnemyScaldingTrait, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
@@ -25,6 +25,7 @@ import { BattleStatusEffectView } from './BattleStatusEffects';
 import { BattlefieldPropView } from './BattlefieldPropView';
 import { BattleStatusHud } from './BattleStatusHud';
 import { EnemyEffectView, EnemyRigView } from './EnemyRigView';
+import { SalamiPressureView } from './SalamiPressureView';
 import { collectBattleStatuses, getBattleStatusTint, getFullBattleStack } from './battleStatuses';
 import type { LoadedRigBundle } from './rig/rigCutoutLoader';
 import { getRigDef } from './rig/rigRegistry';
@@ -90,6 +91,7 @@ export class DessertBoardRenderer {
   private rootContainer = new Container();
   private mapLayer = new Container();
   private routeLayer = new Container();
+  private groundEffectsLayer = new Container();
   private highlightLayer = new Container();
   private entityLayer = new Container();
   private fxLayer = new Container();
@@ -122,6 +124,8 @@ export class DessertBoardRenderer {
   private defeatedEnemyViews = new Set<string>();
   private enemyAssets: EnemyBattleAssets = { rigs: {}, effects: {} };
   private enemyEffects = new Set<EnemyEffectView>();
+  private pressureViews = new Map<string, SalamiPressureView>();
+  private burnClearEffects = new Map<Sprite, { time: number; duration: number }>();
   private battlefieldArt: BattlefieldArt = { props: {}, traits: {} };
   private traitAnimations: { sprite: Sprite; frames: Texture[]; frameMs: number }[] = [];
   private crateViews = new Map<string, Container>();
@@ -222,6 +226,7 @@ export class DessertBoardRenderer {
     this.rootContainer.addChild(
       this.mapLayer,
       this.routeLayer,
+      this.groundEffectsLayer,
       this.highlightLayer,
       this.entityLayer,
       this.fxLayer,
@@ -273,6 +278,8 @@ export class DessertBoardRenderer {
     this.enemyRigs.clear();
     this.defeatedEnemyViews.clear();
     this.enemyEffects.clear();
+    this.pressureViews.clear();
+    this.burnClearEffects.clear();
     this.enemyAssets = { rigs: {}, effects: {} };
     this.battlefieldArt = { props: {}, traits: {} };
     this.traitAnimations = [];
@@ -289,6 +296,10 @@ export class DessertBoardRenderer {
     }
     for (const effect of this.enemyEffects) effect.destroy();
     this.enemyEffects.clear();
+    for (const pressure of this.pressureViews.values()) pressure.destroy();
+    this.pressureViews.clear();
+    for (const sprite of this.burnClearEffects.keys()) sprite.destroy();
+    this.burnClearEffects.clear();
     this.enemyRigs.clear();
     this.defeatedEnemyViews.clear();
     this.projectileMuzzleOffsets.clear();
@@ -533,6 +544,17 @@ export class DessertBoardRenderer {
         effect.destroy();
         this.enemyEffects.delete(effect);
       }
+    }
+    for (const [sprite, effect] of this.burnClearEffects) {
+      effect.time += authoredDt;
+      const progress = effect.time / effect.duration;
+      if (progress >= 1) {
+        sprite.destroy();
+        this.burnClearEffects.delete(sprite);
+        continue;
+      }
+      sprite.scale.set((0.7 + progress * 0.45) * 52 / sprite.texture.width);
+      sprite.alpha = 1 - progress;
     }
     const { width, height } = this.getLogicalSize();
     this.statusHud.finishFrame(width, height);
@@ -1470,6 +1492,7 @@ export class DessertBoardRenderer {
       }
     }
     for (const event of triggers) {
+      if (event.burnClearedAt?.length) this.showBurnClearEffects(event.burnClearedAt);
       const art = this.deviceViews.get(event.deviceId)?.getChildByLabel('propArt') as BattlefieldPropView | undefined;
       if (!art) continue;
       if (event.deviceType === 'candy_bomb') art.play('trigger', true, true);
@@ -1487,8 +1510,28 @@ export class DessertBoardRenderer {
     }
   }
 
+  private showBurnClearEffects(targets: readonly GridPos[]): void {
+    const art = this.battlefieldArt.props.geothermal_valve;
+    const effect = art?.def.sharedUnitEffect;
+    const texture = effect && art?.textures[effect.asset];
+    if (!effect || !texture) return;
+    for (const target of targets) {
+      const sprite = new Sprite(texture);
+      const pos = this.tileToPixel(target.x, target.y);
+      sprite.anchor.set(0.5);
+      sprite.position.set(pos.x, pos.y - 7);
+      this.fxLayer.addChild(sprite);
+      this.burnClearEffects.set(sprite, { time: 0, duration: effect.durationSec });
+    }
+  }
+
   private syncEnemies(enemies: EnemyInstance[], events: BattleEvent[], dt: number): void {
     const aliveIds = new Set(enemies.map((e) => e.instanceId));
+    for (const [id, pressure] of this.pressureViews) {
+      if (aliveIds.has(id)) continue;
+      pressure.destroy();
+      this.pressureViews.delete(id);
+    }
     const releases = new Set<string>();
     const dodges = new Set<string>();
     const defeats = new Set<string>();
@@ -1530,10 +1573,24 @@ export class DessertBoardRenderer {
         this.entityLayer.addChild(view);
       }
       this.updateEnemyView(view, enemy);
-      this.enemyRigs.get(enemy.instanceId)?.advance(
+      const rig = this.enemyRigs.get(enemy.instanceId);
+      const drip = rig?.advance(
         enemy, dt, releases.has(enemy.instanceId), dodges.has(enemy.instanceId), this.enemyAssets.effects,
         shieldBreaks.has(enemy.instanceId),
       );
+      if (drip) {
+        const pos = this.tileToPixel(enemy.x, enemy.y);
+        this.addEnemyEffect('hotpot_oil_hit', pos.x + (enemy.facingLeft ? 9 : -9), pos.y + 14, 17, this.groundEffectsLayer);
+      }
+      const pressureArt = this.enemyAssets.salamiPressure;
+      if (pressureArt && enemy.def.id === SALAMI_ID) {
+        let pressure = this.pressureViews.get(enemy.instanceId);
+        if (!pressure) {
+          pressure = new SalamiPressureView(pressureArt, this.groundEffectsLayer, this.fxLayer);
+          this.pressureViews.set(enemy.instanceId, pressure);
+        }
+        pressure.advance(enemy, view.x, view.y, TILE_SIZE, dt, rig?.rig);
+      }
     }
     for (const event of events) {
       if (event.type === 'enemy_cue' && event.cue === 'shield_break' && !aliveIds.has(event.enemyInstanceId)) {
@@ -1761,7 +1818,9 @@ export class DessertBoardRenderer {
     if (auraRing) {
       const aura = enemy.def.aura;
       const pressure = enemy.def.phaseMechanic;
-      const pressureActive = pressure && enemy.buffs.some(({ id }) => id === pressure.selfBuff.id);
+      const hasAuthoredPressure = enemy.def.id === SALAMI_ID && Boolean(this.enemyAssets.salamiPressure);
+      const pressureActive = !hasAuthoredPressure && pressure &&
+        enemy.buffs.some(({ id, remaining }) => id === pressure.selfBuff.id && remaining > 0);
       const visibleAura = pressureActive
         ? { color: pressure.selfBuff.color, radius: pressure.auraRadius }
         : enemy.auraActive ? aura : undefined;
@@ -2360,12 +2419,12 @@ export class DessertBoardRenderer {
     });
   }
 
-  private addEnemyEffect(id: EnemyEffectId, x: number, y: number, width: number): void {
+  private addEnemyEffect(id: EnemyEffectId, x: number, y: number, width: number, layer = this.fxLayer): void {
     const texture = this.enemyAssets.effects[id];
     if (!texture) return;
     const effect = new EnemyEffectView(texture, id, width);
     effect.position.set(x, y);
-    this.fxLayer.addChild(effect);
+    layer.addChild(effect);
     this.enemyEffects.add(effect);
   }
 

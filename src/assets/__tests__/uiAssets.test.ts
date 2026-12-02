@@ -6,6 +6,7 @@ import {
   isHomeWallpaperId,
   normalizeHomeWallpaperId,
 } from '../../data/wallpapers';
+import { MERLOT_SIDE_STORY_SCRIPTS } from '../../data/merlotSideStory';
 import { loadSaveData, writeSaveData } from '../../data/saveStore';
 import { AssetLifecycleManager } from '../AssetLifecycleManager';
 import {
@@ -14,6 +15,7 @@ import {
   UI_MATERIAL_ICONS,
   UI_ROLE_ICONS,
   acquireHomeWallpaper,
+  acquireTheaterBackdrop,
   getMaterialIconUrl,
   getRoleBadgeIcon,
   hasWallpaperLoader,
@@ -59,6 +61,21 @@ describe('UI assets & home wallpapers', () => {
     expect(UI_ICONS.guideBook).toMatch(/\/icon_guide_book\.webp$/);
     expect(Object.keys(UI_MATERIAL_ICONS)).toHaveLength(12);
     expect(getMaterialIconUrl('elite-badge-2')).toMatch(/\/elite-badge-2\.webp$/);
+  });
+
+  it('loads the new Merlot backgrounds without replacing the final bakery interior', async () => {
+    const manager = new AssetLifecycleManager();
+    const scope = manager.createScope('merlot-theater-test');
+    try {
+      const urls = await Promise.all(MERLOT_SIDE_STORY_SCRIPTS.map(({ backdrop }) =>
+        acquireTheaterBackdrop(scope, backdrop!)));
+      expect(urls.map((url) => url?.split('/').at(-1))).toEqual([
+        'bg_merlot_cellar.webp', 'bg_merlot_cellar.webp', 'bg_merlot_cellar.webp',
+        'bg_merlot_wetland_escape.webp', 'bg_bakery_courtyard_morning.webp', 'bg_bakery_counter_night.webp',
+      ]);
+    } finally {
+      scope.dispose();
+    }
   });
 
   it('lazy-loads wallpapers on demand via AssetScope LRU cache without loading unused presets', async () => {

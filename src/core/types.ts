@@ -377,6 +377,7 @@ export type BattleEvent =
       deviceId: string;
       deviceType: BattlefieldDeviceType;
       action?: 'fire' | 'periodic' | 'vent' | 'rupture';
+      burnClearedAt?: GridPos[];
       x: number;
       y: number;
       label: string;

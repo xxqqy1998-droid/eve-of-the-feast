@@ -2,6 +2,7 @@ import { Container, Sprite, type Texture } from 'pixi.js';
 import { ENEMY_EFFECT_TIMELINES, getEnemyEffects, type EnemyBattleRig, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import type { EnemyInstance } from '../core/types';
 import { DessertRigPlayer } from './rig/DessertRigPlayer';
+import { getPressureState } from './SalamiPressureView';
 
 export class EnemyEffectView extends Sprite {
   private elapsed = 0;
@@ -43,6 +44,7 @@ export class EnemyRigView extends Container {
   private shieldView?: EnemyEffectView;
   private shieldBreakView?: EnemyEffectView;
   private defeatRemaining = 0;
+  private oilDripCooldown = 0;
 
   get hasAuthoredHover(): boolean {
     return Boolean(this.def.floatingCenter);
@@ -60,7 +62,7 @@ export class EnemyRigView extends Container {
   }
 
   advance(enemy: EnemyInstance, dt: number, released: boolean, dodged: boolean,
-    effects: Partial<Record<EnemyEffectId, Texture>>, brokeOnThisFrame: boolean): void {
+    effects: Partial<Record<EnemyEffectId, Texture>>, brokeOnThisFrame: boolean): boolean {
     const previous = this.previous;
     const shieldBroke = brokeOnThisFrame || (previous !== undefined && previous.shield > 0 && enemy.shield <= 0);
     const attack = enemy.attackState === 'windup';
@@ -102,6 +104,13 @@ export class EnemyRigView extends Container {
       this.rig.setPoseOffsets(openPose);
       this.brokenPoseApplied = true;
     }
+    const poses = this.def.persistentStates;
+    if (poses?.pressureDomain || poses?.overheated) {
+      const pressure = getPressureState(enemy);
+      const phasePose = pressure === 'domain' ? poses.pressureDomain
+        : pressure === 'overheat' ? poses.overheated : undefined;
+      this.rig.setPoseOffsets({ ...(this.brokenPoseApplied ? openPose : undefined), ...phasePose });
+    }
     this.rig.setExpression(activeClip === 'attack' ? 'focus' : activeClip === 'hit' || activeClip === 'shield_break'
       ? 'hurt' : 'normal');
     this.rig.update(attack && !this.wasWindingUp ? 0 : dt, attack);
@@ -132,6 +141,11 @@ export class EnemyRigView extends Container {
       this.shieldBreakView.destroy();
       this.shieldBreakView = undefined;
     }
+    if (this.def.id !== 'enemy-chili-rusher') return false;
+    this.oilDripCooldown = Math.max(0, this.oilDripCooldown - dt);
+    if (!moved || dt <= 0 || this.oilDripCooldown > 0) return false;
+    this.oilDripCooldown = 0.32;
+    return true;
   }
 
   beginDefeat(): void {

@@ -377,12 +377,16 @@ export class DessertRigPlayer {
 
   getProjectileMuzzle(): { x: number; y: number } | undefined {
     const muzzle = this.def.projectileMuzzle;
-    const weapon = this.boneMap.get('weapon');
-    const matrix = this.worldMatrices.get('weapon');
-    if (!muzzle || !weapon?.width || !weapon.height || !matrix) return;
+    return muzzle && this.getBonePoint('weapon', muzzle);
+  }
+
+  getBonePoint(name: BoneName, uv: readonly [number, number]): { x: number; y: number } | undefined {
+    const bone = this.boneMap.get(name);
+    const matrix = this.worldMatrices.get(name);
+    if (!bone?.width || !bone.height || !matrix) return;
     return this.facingRoot.toGlobal(matrix.apply({
-      x: (muzzle[0] - (weapon.anchorX ?? 0.5)) * weapon.width,
-      y: (muzzle[1] - (weapon.anchorY ?? 0.5)) * weapon.height,
+      x: (uv[0] - (bone.anchorX ?? 0.5)) * bone.width,
+      y: (uv[1] - (bone.anchorY ?? 0.5)) * bone.height,
     }));
   }
 

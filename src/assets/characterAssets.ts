@@ -63,6 +63,13 @@ const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
   'enemy-boss-canele': makeLazyPortraitLoader(
     () => import('./enemies/boss_canele_portrait.webp'),
   ),
+  'enemy-boss-salami': makeLazyPortraitLoader(
+    () => import('./enemies/boss_salami_portrait.webp'),
+  ),
+  'boss_salami:expr_normal': makeLazyPortraitLoader(() => import('./enemies/boss_salami_expr_normal.webp')),
+  'boss_salami:expr_focus': makeLazyPortraitLoader(() => import('./enemies/boss_salami_expr_focus.webp')),
+  'boss_salami:expr_hurt': makeLazyPortraitLoader(() => import('./enemies/boss_salami_expr_hurt.webp')),
+  'boss_salami:expr_surprised': makeLazyPortraitLoader(() => import('./enemies/boss_salami_expr_surprised.webp')),
   'enemy-can-hotpot': makeLazyPortraitLoader(
     () => import('./enemies/codex/enemy-can-hotpot.webp?no-inline'),
   ),

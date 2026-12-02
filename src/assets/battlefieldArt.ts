@@ -45,6 +45,7 @@ interface PropDefinition {
     planarScaleY: number | null;
   }[];
   animations: PropClip[];
+  sharedUnitEffect?: { asset: string; durationSec: number };
   emitter?: [number, number];
   shadow: string;
 }
@@ -93,6 +94,7 @@ async function loadProp(scope: AssetScope, kind: BattlefieldPropKind): Promise<P
     const textures = await loadTextures(scope, prefix, [
       def.shadow, ...def.parts.map((part) => part.asset),
       ...def.animations.flatMap((clip) => clip.effects.map((effect) => effect.asset)),
+      ...(def.sharedUnitEffect ? [def.sharedUnitEffect.asset] : []),
     ]);
     return { def, textures };
   } catch {

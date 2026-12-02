@@ -189,6 +189,13 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
       outlineColor: '#0F172A',
       cheekColor: '#FECACA',
       motif: 'boss_salami',
+      portraitId: 'enemy-boss-salami',
+      expressionPortraitIds: {
+        normal: 'boss_salami:expr_normal',
+        focus: 'boss_salami:expr_focus',
+        hurt: 'boss_salami:expr_hurt',
+        surprised: 'boss_salami:expr_surprised',
+      },
     },
   },
 ];

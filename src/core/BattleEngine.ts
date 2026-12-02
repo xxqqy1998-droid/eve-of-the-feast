@@ -1584,6 +1584,7 @@ export class BattleEngine {
       const radius = dev.def.radius ?? 3.2;
       const dmg = dev.def.power ?? 500;
       let ventedDomain = false;
+      const burnClearedAt: GridPos[] = [];
 
       for (const enemy of this.enemies) {
         if (enemy.hp <= 0 || isUnitSleeping(enemy.buffs)) continue;
@@ -1617,6 +1618,9 @@ export class BattleEngine {
         if (enemy.hp <= 0) continue;
 
         // 白汽压平热浪：剥掉身上的灼烧，再判断是否为高压领域。
+        if (enemy.buffs.some((buff) => buff.dotVisual === 'burn' && buff.remaining > 0)) {
+          burnClearedAt.push({ x: enemy.x, y: enemy.y });
+        }
         enemy.buffs = enemy.buffs.filter((b) => b.dotVisual !== 'burn');
         const mechanic = enemy.def.phaseMechanic;
         if (mechanic?.type === 'pressure_domain') {
@@ -1636,6 +1640,7 @@ export class BattleEngine {
         deviceId: dev.id,
         deviceType: 'geothermal_valve',
         action: ventedDomain ? 'rupture' : 'vent',
+        burnClearedAt,
         x: dev.gridX,
         y: dev.gridY,
         label: ventedDomain ? '泄压破防!' : '冷汽泄压',

@@ -5,6 +5,7 @@ import type { BoneName, ExpressionMood, Keyframe, RigCharacterDef } from '../ren
 import type { AssetScope } from './AssetLifecycleManager';
 import effectDefinitions from './enemies/battle/effects/effects.json';
 import extraEffectDefinitions from './enemies/battle/effects/extraEffects.json';
+import pressureDefinition from './enemies/battle/effects/salami-pressure/effects.json';
 
 export interface EnemyRigDef extends RigCharacterDef {
   persistentStates?: Record<string, Partial<Record<BoneName, Omit<Keyframe, 'time'>>>>;
@@ -19,6 +20,20 @@ export interface EnemyBattleRig {
 export interface EnemyBattleAssets {
   rigs: Partial<Record<string, EnemyBattleRig>>;
   effects: Partial<Record<EnemyEffectId, Texture>>;
+  salamiPressure?: SalamiPressureArt;
+}
+
+export const SALAMI_ID = 'enemy-boss-salami';
+type PressureClipId = 'open' | 'domain' | 'fade' | 'rupture' | 'shoulder_red' | 'shoulder_overheat';
+export interface PressureClipArt {
+  frames: Texture[];
+  frameMs: number;
+  loop: boolean;
+}
+export interface SalamiPressureArt {
+  center: [number, number];
+  referenceRadius: number;
+  clips: Record<PressureClipId, PressureClipArt>;
 }
 
 const ENEMY_EFFECTS = {
@@ -33,6 +48,10 @@ const ENEMY_EFFECTS = {
   'enemy-meringue-phantom': { projectile: 'meringue_gust_projectile' },
   'enemy-frost-royal': { projectile: 'frost_crystal_projectile', shield: 'frost_royal_shield', shatter: 'frost_royal_shatter' },
   'enemy-colossus-mille': { shield: 'mille_plate_shield', shatter: 'mille_plate_shatter' },
+  'enemy-heat-shield': { shatter: 'heat_shield_crack' },
+  'enemy-chili-rusher': { impact: 'hotpot_oil_hit' },
+  'enemy-steam-sentry': { projectile: 'steam_sentry_projectile', impact: 'steam_sentry_impact' },
+  [SALAMI_ID]: { projectile: 'salami_steam_projectile', impact: 'salami_steam_impact', shield: 'salami_start_shield', shatter: 'salami_start_shatter' },
 } as const;
 type EnemyEffectBindings = typeof ENEMY_EFFECTS;
 type EnemyEffectUse = 'projectile' | 'impact' | 'shield' | 'shatter' | 'defeat';
@@ -50,7 +69,33 @@ export const ENEMY_EFFECT_TIMELINES = Object.fromEntries(
 
 const configs = import.meta.glob<EnemyRigDef>('./enemies/battle/*/rig.json', { import: 'default' });
 const images = import.meta.glob<{ default: string }>('./enemies/battle/*/*.png', { query: '?no-inline' });
+const pressureImages = import.meta.glob<{ default: string }>('./enemies/battle/effects/salami-pressure/*/*.png', { query: '?no-inline' });
 const moods = ['happy', 'focus', 'hurt', 'blink'] as const;
+
+async function loadSalamiPressure(scope: AssetScope): Promise<SalamiPressureArt | undefined> {
+  const prefix = './enemies/battle/effects/salami-pressure/';
+  try {
+    const makePaths = (id: string, count: number) => Array.from({ length: count }, (_, frame) =>
+      `${prefix}${id}/${String(frame).padStart(2, '0')}.png`);
+    const entries = pressureDefinition.clips.map((clip) => ({ ...clip, paths: makePaths(clip.id, clip.frames) }));
+    const bundle = await scope.acquire('enemy-fx:salami-pressure', () => loadCharacterRigBundle(
+      SALAMI_ID,
+      Object.fromEntries(entries.flatMap(({ paths }) => paths.map((path) => [path, pressureImages[path]]))),
+      {},
+    ), { dispose: (loaded) => loaded.dispose() });
+    const [x, y] = pressureDefinition.center;
+    return {
+      center: [x, y],
+      referenceRadius: pressureDefinition.referenceRadiusPixels,
+      clips: Object.fromEntries(entries.map(({ id, frameMs, loop, paths }) => [id, {
+        frameMs, loop, frames: paths.map((path) => bundle.parts[path].texture),
+      }])) as SalamiPressureArt['clips'],
+    };
+  } catch {
+    // Keep the procedural area ring when the authored frames are unavailable.
+    return undefined;
+  }
+}
 
 async function loadEnemyRig(scope: AssetScope, id: string): Promise<EnemyBattleRig | undefined> {
   const prefix = `./enemies/battle/${id}/`;
@@ -89,7 +134,7 @@ export async function loadEnemyBattleAssets(scope: AssetScope, stage: StageDef):
     if (template.bossEnemyId) ids.add(template.bossEnemyId);
   }
 
-  const [rigs, effects] = await Promise.all([
+  const [rigs, effects, salamiPressure] = await Promise.all([
     Promise.all([...ids].map(async (id) => [id, await loadEnemyRig(scope, id)] as const)),
     Promise.all(Object.entries(ENEMY_EFFECTS).filter(([id]) => ids.has(id)).map(async ([id, bindings]) => {
       try {
@@ -103,6 +148,7 @@ export async function loadEnemyBattleAssets(scope: AssetScope, stage: StageDef):
         return [];
       }
     })),
+    ids.has(SALAMI_ID) ? loadSalamiPressure(scope) : undefined,
   ]);
-  return { rigs: Object.fromEntries(rigs), effects: Object.fromEntries(effects.flat()) };
+  return { rigs: Object.fromEntries(rigs), effects: Object.fromEntries(effects.flat()), salamiPressure };
 }

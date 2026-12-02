@@ -520,6 +520,22 @@ describe('Chapter 2 — salami pressure domain', () => {
     expect(boss?.buffs.some(({ id }) => id === OVERHEAT_ID), '泄压阀没能把领域换成过热虚弱').toBe(true);
     expect(boss?.buffs.some(({ id }) => id === DOMAIN_ID), '领域没有被拔掉').toBe(false);
   });
+
+  it('emits cleansing steam only for enemies whose burn the valve removed', () => {
+    const engine = runUntilBossEntersArena(CHAPTER2_STAGE_MAP['stage-2-10'], 61);
+    const boss = engine['enemies'].find(({ def }) => def.id === 'enemy-boss-salami')!;
+    boss.buffs.push({
+      id: 'test-visual-burn', label: '灼烧', duration: 3, remaining: 3, tickTimer: 0,
+      color: '#FF0000', dotVisual: 'burn', effects: { dotPerSec: 1 },
+    });
+    expect(engine.triggerDevice('dev-ch2-finale-valve-w')).toBe(true);
+    expect(boss.buffs.some(({ id }) => id === 'test-visual-burn')).toBe(false);
+    expect(engine.consumeEvents()).toContainEqual(expect.objectContaining({
+      type: 'device_trigger',
+      action: 'rupture',
+      burnClearedAt: [{ x: boss.x, y: boss.y }],
+    }));
+  });
 });
 
 it('lets DoT protection and shields reduce the real oil damage on a high tile in 2-4', () => {

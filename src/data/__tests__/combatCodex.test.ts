@@ -29,7 +29,9 @@ describe('combat codex', () => {
   it('provides a standalone image for every built-in enemy', () => {
     for (const entry of COMBAT_CODEX) {
       if (entry.kind === 'enemy') {
-        expect(getEnemyCodexImage(entry.unit.id)?.split('?')[0]).toMatch(/\.webp$/);
+        expect(getEnemyCodexImage(entry.unit.id)?.split('?')[0]).toMatch(
+          new RegExp(`/${entry.unit.id}\\.webp$`),
+        );
       }
     }
   });

@@ -375,5 +375,208 @@
         "alpha": 0
       }
     ]
+  },
+  {
+    "id": "heat_shield_crack",
+    "enemyId": "enemy-heat-shield",
+    "asset": "heat_shield_crack.png",
+    "trigger": "shield_break",
+    "durationSec": 0.36,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "steam_sentry_projectile",
+    "enemyId": "enemy-steam-sentry",
+    "asset": "steam_sentry_projectile.png",
+    "trigger": "release",
+    "durationSec": 0.43,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "steam_sentry_impact",
+    "enemyId": "enemy-steam-sentry",
+    "asset": "steam_sentry_impact.png",
+    "trigger": "impact",
+    "durationSec": 0.43,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "salami_steam_projectile",
+    "enemyId": "enemy-boss-salami",
+    "asset": "salami_steam_projectile.png",
+    "trigger": "release",
+    "durationSec": 0.42,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 1
+      }
+    ]
+  },
+  {
+    "id": "salami_steam_impact",
+    "enemyId": "enemy-boss-salami",
+    "asset": "salami_steam_impact.png",
+    "trigger": "impact",
+    "durationSec": 0.4,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 0
+      }
+    ]
+  },
+  {
+    "id": "salami_start_shield",
+    "enemyId": "enemy-boss-salami",
+    "asset": "salami_start_shield.png",
+    "trigger": "spawn",
+    "durationSec": 0.24,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": true,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 0.85
+      }
+    ]
+  },
+  {
+    "id": "salami_start_shatter",
+    "enemyId": "enemy-boss-salami",
+    "asset": "salami_start_shatter.png",
+    "trigger": "shield_break",
+    "durationSec": 0.38,
+    "uv": [
+      0.5,
+      0.5
+    ],
+    "holdWhileShielded": false,
+    "keys": [
+      {
+        "time": 0,
+        "scale": 0.72,
+        "alpha": 0.7
+      },
+      {
+        "time": 0.25,
+        "scale": 1,
+        "alpha": 1
+      },
+      {
+        "time": 1,
+        "scale": 1.06,
+        "alpha": 0
+      }
+    ]
   }
 ]
