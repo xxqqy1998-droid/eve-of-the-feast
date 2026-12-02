@@ -696,7 +696,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       {
         level: 1,
         title: '精简巡检袋',
-        description: '卸下冗余巡检厚册后上场更快，出餐筹码消耗下降且体质稳固。',
+        description: '基础部署费用 -2，最大生命 +120。',
         stats: { costFlat: -2, maxHpFlat: 120 },
       },
       {
@@ -708,7 +708,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       {
         level: 3,
         title: '烈火反扑',
-        description: '强化赤铜反震的防御收益，并缩短主力锅阵技力的启动等待。',
+        description: '强化「赤铜反震」，提高二、三技能的初始技力，并延长三技能的持续时间。',
         stats: { atkFlat: 35 },
         talentBoost: {
           talentId: 'tal-anise-ember-rebound',
@@ -744,19 +744,19 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       {
         level: 1,
         title: '冰晶温养',
-        description: '降低炉内燥火干扰，提升基础调治攻击力与自身法术抗性。',
+        description: '治疗力 +28，法术抗性 +5。',
         stats: { atkFlat: 28, resFlat: 5 },
       },
       {
         level: 2,
         title: '蜜露浓缩',
-        description: '每一口桂蜜凉汤都更加沁甜入脉，大幅提升基础调治上限。',
+        description: '治疗力 +36，最大生命 +110。',
         stats: { atkFlat: 36, maxHpFlat: 110 },
       },
       {
         level: 3,
         title: '彻骨清凉',
-        description: '深化清凉甘露的抗烫与抗法压制，同时增加终极结界的照料人数。',
+        description: '强化「甘露」的持续伤害与法术伤害减免，二、三技能的治疗目标上限各 +1。',
         stats: { atkFlat: 22 },
         talentBoost: {
           talentId: 'tal-ginger-cool-nectar',
@@ -774,7 +774,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
               },
             },
           },
-          description: '天赋「清凉甘露」治疗 +5%，「甘露」持续 6 秒且使灼烧持续伤害降低 40%、法术伤害降低 26%',
+          description: '天赋「清凉甘露」额外提供 5% 治疗力。「甘露」持续 6 秒，法术抗性 +12，受到的持续伤害降低 40%、法术伤害降低 26%。',
         },
         skillTweaks: [
           { skillId: 'sk-ginger-herbal-mist', maxTargetsDelta: 1 },
@@ -795,24 +795,24 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       {
         level: 1,
         title: '轻装药笼',
-        description: '精简药罐重量后更易登场照看前线，降低 2 点初始筹码需求。',
+        description: '基础部署费用 -2，攻速 +5。',
         stats: { costFlat: -2, aspdFlat: 5 },
       },
       {
         level: 2,
         title: '桂香顺风',
-        description: '冷香乘风流转得更快，基础调治与出手节奏同步加快。',
+        description: '治疗力 +26，攻速 +7。',
         stats: { atkFlat: 26, aspdFlat: 7 },
       },
       {
         level: 3,
         title: '沁香不绝',
-        description: '彻底释放蜜珀蕴香的温柔韵律，令所有食疗手段蓄能起手更加干脆。',
+        description: '攻速 +6。一技能所需技力 -1，二、三技能的初始技力分别 +6、+8。',
         stats: { aspdFlat: 6 },
         talentBoost: {
           talentId: 'tal-ginger-honey-aroma',
           effects: { atkPct: 0.06, aspdBonus: 8 },
-          description: '天赋「蜜珀蕴香」额外提高治疗力 6%、出手速度 +8',
+          description: '天赋「蜜珀蕴香」额外提供 6% 治疗力与 8 点攻速。',
         },
         skillTweaks: [
           { skillId: 'sk-ginger-iced-dew', maxSpDelta: -1 },
@@ -834,24 +834,24 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       {
         level: 1,
         title: '轻便小推车',
-        description: '顺滑轮轴让出摊更快，进一步降低筹码消耗并提升自身体质。',
+        description: '基础部署费用 -1，最大生命 +100。',
         stats: { costFlat: -1, maxHpFlat: 100 },
       },
       {
         level: 2,
         title: '响铃招财',
-        description: '吆喝起来更有精气神，出手速度与防御表现同步小幅改善。',
+        description: '攻速 +8，防御力 +25。',
         stats: { aspdFlat: 8, defFlat: 25 },
       },
       {
         level: 3,
         title: '开张大吉',
-        description: '进一步压缩重返时间，并让两种摇铃揽客技在开启瞬间立即带来额外筹码。',
+        description: '进一步缩短再部署时间，一、二技能开启时立即额外回复 2 点部署费用。',
         stats: { atkFlat: 25 },
         talentBoost: {
           talentId: 'tal-cassia-bells',
           effects: { redeployTimePct: -0.08, costFlat: -1 },
-          description: '天赋「夜市熟客」初始筹码额外 -1，休整重返耗时再缩短 8%',
+          description: '天赋「夜市熟客」额外降低 1 点基础部署费用与 8% 再部署时间。',
         },
         skillTweaks: [
           { skillId: 'sk-cassia-order-bell', instantCostGainDelta: 2 },
@@ -872,13 +872,13 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       {
         level: 1,
         title: '轻量化绑带',
-        description: '减负调料罐缚绳，降低 1 点出战消耗并加快串叉出击节奏。',
+        description: '基础部署费用 -1，攻速 +8。',
         stats: { costFlat: -1, aspdFlat: 8 },
       },
       {
         level: 2,
         title: '干练收摊',
-        description: '磨练收工技巧，撤退返还比例提高 25% 且物理攻击力上升。',
+        description: '攻击力 +38，撤退费用返还比例提高 25 个百分点。',
         stats: { atkFlat: 38, retreatRefundRateFlat: 0.25 },
       },
       {

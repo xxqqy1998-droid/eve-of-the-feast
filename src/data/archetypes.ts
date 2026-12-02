@@ -14,6 +14,8 @@ export const BASE_CLASSES: BaseClassDef[] = [
 const meleeRange: OffsetPos[] = [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }];
 const rangedRange: OffsetPos[] = [0, 1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy })));
 
+export const STANDARD_REDEPLOY_TIME = 35;
+
 export const ARCHETYPES: ArchetypeDef[] = [
   {
     id: 'vanguard-pioneer', baseClassId: 'vanguard', name: '传菜侍者',
@@ -102,6 +104,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     description: '像赶一份急单一样快速奔赴战场，应对突发威胁。', traitDescription: '再部署时间短。',
     deployType: 'ground', defaultBlockCount: 1, defaultRange: [{ dx: 0, dy: 0 }],
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 0.95,
+    defaultRedeployTime: 9,
   },
 ];
 
@@ -110,6 +113,9 @@ export const ARCHETYPE_MAP = new Map(ARCHETYPES.map((def) => [def.id, def]));
 
 export const getBaseClass = (id: BaseClassId): BaseClassDef | undefined => BASE_CLASS_MAP.get(id);
 export const getArchetype = (id: string): ArchetypeDef | undefined => ARCHETYPE_MAP.get(id);
+export function getArchetypeRedeployTime(archetypeId?: string): number {
+  return getArchetype(archetypeId ?? '')?.defaultRedeployTime ?? STANDARD_REDEPLOY_TIME;
+}
 export function getOperatorBaseMaxTargets(operator: Pick<OperatorDef, 'archetypeId' | 'maxTargets'>): number {
   const count = operator.maxTargets ?? getArchetype(operator.archetypeId ?? '')?.defaultMaxTargets ?? 1;
   return Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;

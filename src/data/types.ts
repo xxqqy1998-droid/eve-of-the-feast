@@ -49,6 +49,7 @@ export interface ArchetypeDef {
   defaultTargetPriority?: OperatorTargetPriority;
   defaultTauntLevel?: number;
   defaultAttackInterval: number;
+  defaultRedeployTime?: number;
 }
 
 export type MaterialRank = 1 | 2 | 3 | 4;

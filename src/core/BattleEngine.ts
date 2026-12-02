@@ -702,6 +702,7 @@ export class BattleEngine {
           ? availableSkills
           : availableSkills.slice(0, Math.max(0, slotLimit)),
         isDeployed: false,
+        deploymentCount: 0,
         redeployRemaining: 0,
         countsTowardDeployLimit: member.countsTowardDeployLimit ?? true,
         effectiveCost: staticStats.cost.final,
@@ -1012,6 +1013,7 @@ export class BattleEngine {
     const card = this.cards.find((c) => c.operatorId === operatorId)!;
     this.cost -= card.effectiveCost;
     card.isDeployed = true;
+    card.deploymentCount += 1;
     card.redeployRemaining = 0;
 
     const skills: SkillInstance[] = card.equippedSkills.map((skillDef) => {
@@ -1169,16 +1171,22 @@ export class BattleEngine {
     this.cost = Math.min(this.stage.maxCost, this.cost + refund);
 
     if (card) {
-      card.isDeployed = false;
       const finalRedeploy = Number((op.computedStats.redeployTime.final * redeployFactor).toFixed(2));
-      card.redeployRemaining = finalRedeploy;
-      card.effectiveRedeployTime = finalRedeploy;
+      this.prepareOperatorRedeploy(card, finalRedeploy);
     }
 
     this.syncSkillAuras();
     this.updateStealthAndCamouflageState();
     this.hookBus.emit('onRetreat', { operator: op, refundCost: refund });
     return true;
+  }
+
+  private prepareOperatorRedeploy(card: DeployCardState, seconds: number): void {
+    card.isDeployed = false;
+    card.redeployRemaining = seconds;
+    card.effectiveRedeployTime = seconds;
+    const multiplier = 1 + Math.min(card.deploymentCount, 2) * 0.5;
+    card.effectiveCost = Math.floor(card.staticStats.cost.final * multiplier);
   }
 
   public activateSkill(instanceId: string, skillIndex = 0): boolean {
@@ -4477,9 +4485,7 @@ export class BattleEngine {
       }
       const card = this.cards.find((c) => c.operatorId === dead.def.id);
       if (card) {
-        card.isDeployed = false;
-        card.redeployRemaining = dead.computedStats.redeployTime.final;
-        card.effectiveRedeployTime = dead.computedStats.redeployTime.final;
+        this.prepareOperatorRedeploy(card, dead.computedStats.redeployTime.final);
       }
       this.talentRuntimeMap.delete(dead.instanceId);
     }

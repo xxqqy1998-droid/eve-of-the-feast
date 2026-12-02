@@ -359,10 +359,46 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(Math.floor(engine.getSnapshot().cost)).toBe(16); // 11 + floor(10*0.5)
     expect(engine.canDeployAt('op-croissant', 2, 1)).toBe(false);
 
-    // Advance past redeploy time (18s)
-    advanceEngine(engine, 18.1);
+    // Advance past the standard redeployment time.
+    advanceEngine(engine, 35.1);
     expect(engine.getSnapshot().cost).toBe(30); // capped at maxCost
     expect(engine.canDeployAt('op-croissant', 2, 1)).toBe(true);
+  });
+
+  it('raises the price after retreat or defeat, caps it at double, and resets it with the battle', () => {
+    const operatorId = 'op-basic-sniper';
+    const stage = createCustomStage({
+      initialCost: 99,
+      costRegenPerSec: 0,
+      spawns: [{ id: 'late', enemyId: 'enemy-gingerbread', routeId: 'r-main', startTime: 300, count: 1, interval: 0 }],
+    });
+    const engine = new BattleEngine(stage, [operatorId]);
+    expect(engine.deployOperator(operatorId, 1, 1, 'RIGHT')).toBeNull();
+    expect(engine.getSnapshot().cards[0]).toMatchObject({ deploymentCount: 0, effectiveCost: 9 });
+
+    const first = engine.deployOperator(operatorId, 1, 0, 'RIGHT')!;
+    expect(engine.getSnapshot().cost).toBe(90);
+    expect(engine.retreatOperator(first.instanceId)).toBe(true);
+    expect(engine.getSnapshot().cards[0]).toMatchObject({ deploymentCount: 1, effectiveCost: 13 });
+    expect(engine.getSnapshot().cost).toBe(94);
+    expect(engine.deployOperator(operatorId, 1, 0, 'RIGHT')).toBeNull();
+    advanceEngine(engine, 35.1);
+
+    const second = engine.deployOperator(operatorId, 1, 0, 'RIGHT')!;
+    expect(engine.getSnapshot().cost).toBe(81);
+    second.hp = 0;
+    engine.step(0.05);
+    expect(engine.getSnapshot().cards[0]).toMatchObject({ deploymentCount: 2, effectiveCost: 18 });
+    expect(engine.getSnapshot().cost).toBe(81);
+    advanceEngine(engine, 35.1);
+
+    const third = engine.deployOperator(operatorId, 1, 0, 'RIGHT')!;
+    expect(engine.getSnapshot().cost).toBe(63);
+    expect(engine.retreatOperator(third.instanceId)).toBe(true);
+    expect(engine.getSnapshot().cost).toBe(72);
+    expect(engine.getSnapshot().cards[0]).toMatchObject({ deploymentCount: 3, effectiveCost: 18 });
+    engine.reset();
+    expect(engine.getSnapshot().cards[0]).toMatchObject({ deploymentCount: 0, effectiveCost: 9 });
   });
 
   it('blocks ground enemies up to blockCount while letting flying drones pass overhead', () => {
@@ -1226,7 +1262,7 @@ describe('BattleEngine core rules & regression simulations', () => {
             stat: 'redeployTime',
             sourceKind: 'stage',
             sourceLabel: '极寒延迟',
-            additivePct: 0.5, // Combined with -0.10 = +40% -> 18 * 1.4 = 25.2s
+            additivePct: 0.5, // Combined with -0.10 = +40% -> 35 * 1.4 = 49s
           },
         ],
       },
@@ -1237,7 +1273,7 @@ describe('BattleEngine core rules & regression simulations', () => {
     const croissantCard = initSnap.cards.find((c) => c.operatorId === 'op-croissant')!;
     expect(croissantCard.effectiveCost).toBe(8);
     expect(croissantCard.costDetail.tone).toBe('buff');
-    expect(croissantCard.effectiveRedeployTime).toBe(25.2);
+    expect(croissantCard.effectiveRedeployTime).toBe(49);
     expect(croissantCard.redeployDetail.tone).toBe('debuff');
 
     // Deploy op-croissant (consumes 1 deploymentLimit slot, costs 8 DP)
@@ -1256,13 +1292,14 @@ describe('BattleEngine core rules & regression simulations', () => {
     expect(macaron).not.toBeNull();
     expect(engine.getSnapshot().deploymentCount).toBe(1);
 
-    // Retreat op-croissant -> refunds floor(8 * 0.75) = 6 DP and applies 25.2s redeploy cooldown
+    // Retreat op-croissant -> refunds floor(8 * 0.75) = 6 DP and applies 49s redeploy cooldown
     expect(engine.retreatOperator(deployed.instanceId)).toBe(true);
     const afterRetreat = engine.getSnapshot();
     expect(afterRetreat.cost).toBe(32 - 12 + 6); // 40 - 8 - 12(macaron) + 6
     expect(afterRetreat.deploymentCount).toBe(0);
     const updatedCard = afterRetreat.cards.find((c) => c.operatorId === 'op-croissant')!;
-    expect(updatedCard.redeployRemaining).toBeCloseTo(25.2, 2);
+    expect(updatedCard.redeployRemaining).toBeCloseTo(49, 2);
+    expect(updatedCard.effectiveCost).toBe(12);
   });
 
   it('enforces 3-phase attack windup/cooldown scaled by ASPD and cancels windup when target dies or retreats', () => {

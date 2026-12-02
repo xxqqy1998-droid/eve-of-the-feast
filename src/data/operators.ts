@@ -107,6 +107,7 @@ import { CHAPTER1_OPERATORS } from './chapter1Operators';
 import { CHAPTER2_OPERATORS } from './chapter2Operators';
 import { MERLOT_OPERATOR } from './merlotOperator';
 import { getUpdatedSkill2Voice } from './starterOperatorProfiles';
+import { STANDARD_REDEPLOY_TIME } from './archetypes';
 import type { OffsetPos, OperatorDef, VoiceLineSlot } from './types';
 
 export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
@@ -153,7 +154,7 @@ export const OPERATORS: OperatorDef[] = [
     ],
     deployType: 'ground',
     cost: 10,
-    redeployTime: 18,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 2,
     maxHp: 1580,
     atk: 390,
@@ -332,7 +333,7 @@ export const OPERATORS: OperatorDef[] = [
     ],
     deployType: 'high',
     cost: 16,
-    redeployTime: 20,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 0,
     maxHp: 1150,
     atk: 370,
@@ -501,7 +502,7 @@ export const OPERATORS: OperatorDef[] = [
     ],
     deployType: 'high',
     cost: 12,
-    redeployTime: 20,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 0,
     maxHp: 1080,
     atk: 430,
@@ -675,7 +676,7 @@ export const OPERATORS: OperatorDef[] = [
     ],
     deployType: 'ground',
     cost: 18,
-    redeployTime: 24,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 3,
     maxHp: 2950,
     atk: 340,
@@ -840,7 +841,7 @@ export const OPERATORS: OperatorDef[] = [
     ],
     deployType: 'high',
     cost: 22,
-    redeployTime: 22,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 0,
     maxHp: 1240,
     atk: 540,
@@ -1007,7 +1008,7 @@ export const OPERATORS: OperatorDef[] = [
     ],
     deployType: 'high',
     cost: 14,
-    redeployTime: 20,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 0,
     maxHp: 1120,
     atk: 360,

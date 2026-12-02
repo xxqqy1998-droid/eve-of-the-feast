@@ -10,6 +10,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import { getEnemyPortraitImage } from '../assets/enemyCodexArt';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from '../data/chapter1Stages';
@@ -33,7 +34,7 @@ import {
 } from '../data/stages';
 import { SIDE_STORIES, findSideStoryForStage, resolveSideStoryStageUnlock } from '../data/sideStories';
 import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
-import type { AnnihilationResourceFocus, OperatorDef, StageDef, TileType } from '../data/types';
+import type { AnnihilationResourceFocus, EnemyDef, OperatorDef, StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 import { OperatorAvatar } from './OperatorAvatar';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
@@ -72,6 +73,13 @@ const TILE_MINI_CLASS: Record<TileType, string> = {
   pit: 'bg-[#3B2116] border border-[#F59E0B]',
   no_deploy_ground: 'bg-[#D6C5B3] border border-dashed border-[#8C6D56]',
 };
+
+function StageEnemyAvatar({ enemy }: { enemy: EnemyDef }) {
+  const image = getEnemyPortraitImage(enemy.id);
+  return image
+    ? <img src={image} alt="" className="h-[42px] w-[42px] shrink-0 rounded-xl bg-[#F4E5CE] object-contain" />
+    : <ChibiAvatar visual={enemy.visual} size={42} />;
+}
 
 function StageMiniMap({ stage }: { stage: StageDef }) {
   return (
@@ -810,7 +818,7 @@ export function StageSelectView({
                     key={enemy.id}
                     className="flex items-start gap-2.5 rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] p-3"
                   >
-                    <ChibiAvatar visual={enemy.visual} size={42} />
+                    <StageEnemyAvatar enemy={enemy} />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-xs font-black text-[#4A3728]">

@@ -338,6 +338,7 @@ describe('save storage fixture', () => {
     expect(stagesHtml).toContain('个人试炼');
     expect(stagesHtml).toContain('1-1');
     expect(stagesHtml).toContain('2-1');
+    expect(stagesHtml).toContain('enemy-gingerbread.webp');
 
     const rosterHtml = renderToStaticMarkup(
       createElement(OperatorRosterView, {

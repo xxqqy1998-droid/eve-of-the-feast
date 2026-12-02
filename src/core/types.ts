@@ -254,8 +254,11 @@ export interface DeployCardState {
   staticStats: OperatorComputedStats;
   equippedSkills: readonly SkillDef[];
   isDeployed: boolean;
+  /** Number of successful deployments of this card in the current battle. */
+  deploymentCount: number;
   redeployRemaining: number;
   countsTowardDeployLimit: boolean;
+  /** Price to deploy the card, or the price already paid while it is on the field. */
   effectiveCost: number;
   effectiveRedeployTime: number;
   costDetail: ComputedStatDetail;

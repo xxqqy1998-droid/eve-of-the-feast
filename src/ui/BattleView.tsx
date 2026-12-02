@@ -2251,7 +2251,9 @@ export function BattleView({
                     {/* Top-Right Prominent DP Cost Badge */}
                     <div
                       className={`pointer-events-none absolute top-1 right-1 z-10 rounded-lg border px-1.5 py-0.2 text-[11px] font-black shadow-xs ${
-                        card.costDetail.tone === 'buff'
+                        card.effectiveCost > card.staticStats.cost.final
+                          ? 'border-white/90 bg-[#F43F5E] text-white'
+                          : card.costDetail.tone === 'buff'
                           ? 'border-white/90 bg-[#10B981] text-white'
                           : card.costDetail.tone === 'debuff'
                             ? 'border-white/90 bg-[#F43F5E] text-white'

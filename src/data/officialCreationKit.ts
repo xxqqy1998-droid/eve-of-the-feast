@@ -1,6 +1,6 @@
 import { CROISSANT_RIG_DEF } from '../render/rig/croissantRigData';
 import type { BoneName, BoneNodeDef, RigModParameters } from '../render/rig/types';
-import { ARCHETYPE_MAP, BASE_CLASS_MAP, getArchetypesByBaseClass } from './archetypes';
+import { ARCHETYPE_MAP, BASE_CLASS_MAP, getArchetypeRedeployTime, getArchetypesByBaseClass } from './archetypes';
 import { normalizeDisplacementForce } from './displacementRules';
 import type {
   MotionTemplateDef,
@@ -365,7 +365,7 @@ export function createModOperatorScaffold(partial: ModOperatorScaffoldInput): Op
     eliteMax: rarity === 1 ? 1 : 2,
     deployType,
     cost: DEFAULT_COSTS[partial.role],
-    redeployTime: 20,
+    redeployTime: getArchetypeRedeployTime(archetype?.id),
     blockCount: archetype?.defaultBlockCount ?? 1,
     maxHp: stats.maxHp,
     atk: stats.atk,

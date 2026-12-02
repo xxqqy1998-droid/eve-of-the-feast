@@ -15,7 +15,7 @@ import gingerSkill3Url from '../assets/characters/ginger/skill_s3.webp';
 import mishaAvatarUrl from '../assets/characters/misha/avatar.webp';
 import mishaSkill1Url from '../assets/characters/misha/skill_s1.webp';
 import { getCh2VoiceAudioUrls } from '../assets/ch2VoiceAssets';
-import { getArchetype } from './archetypes';
+import { getArchetype, getArchetypeRedeployTime, STANDARD_REDEPLOY_TIME } from './archetypes';
 import type { OffsetPos, OperatorDef, VoiceLineDef, VoiceLineSlot } from './types';
 
 function withCh2VoiceAudio(
@@ -68,7 +68,7 @@ export const ANISE_OPERATOR: OperatorDef = {
       id: 'tal-anise-pot-wall',
       name: '铸锅厚壁',
       description:
-        '精0初始解锁：物理防御 +6%，法术抗性 +5；每次遭受敌人有效击打后，叠加 1 层「蓄热守御」（至多 5 层，每层物理防御 +5%、法术抗性 +3，持续 6 秒，再次受击时刷新余温）。',
+        '初始解锁。防御力 +6%、法术抗性 +5。受到敌人攻击时获得 1 层「蓄热守御」，每层防御力 +5%、法术抗性 +3，最多 5 层。持续 6 秒，再次受击时刷新持续时间。',
       unlockElite: 0,
       effects: { defPct: 0.06, resFlat: 5 },
       mechanic: {
@@ -90,7 +90,7 @@ export const ANISE_OPERATOR: OperatorDef = {
       id: 'tal-anise-ember-rebound',
       name: '赤铜反震',
       description:
-        '精2解锁：物理防御 +4%；每次承受敌方有效打击时，都会顺势向袭击者溅出 4 秒「滚汤灼烫」（每秒造成 55 点穿透护甲的高温灼伤）。',
+        '精英二解锁。防御力 +4%。受到敌人攻击时，对攻击者施加 4 秒「滚汤灼烫」，每秒造成 55 点真实伤害。',
       unlockElite: 2,
       effects: { defPct: 0.04 },
       mechanic: {
@@ -108,7 +108,7 @@ export const ANISE_OPERATOR: OperatorDef = {
   ],
   deployType: 'ground',
   cost: 18,
-  redeployTime: 22,
+  redeployTime: STANDARD_REDEPLOY_TIME,
   blockCount: 3,
   maxHp: 2150,
   atk: 420,
@@ -125,7 +125,7 @@ export const ANISE_OPERATOR: OperatorDef = {
       id: 'sk-anise-lid-parry',
       name: '八角护盖',
       description:
-        '可储能 {{charges}} 次；下次出手敲响铜盖重砸，造成 {{atkPercent}}% 攻击力的物理打击，同时在身前撑起 {{instantShield}} 点炽铜护盾。',
+        '可充能 {{charges}} 次。下一次普攻造成相当于攻击力 {{atkPercent}}% 的物理伤害，并获得 {{instantShield}} 点护盾。',
       accentColor: '#F59E0B',
       iconUrl: aniseSkill1Url,
       spType: 'auto',
@@ -145,7 +145,7 @@ export const ANISE_OPERATOR: OperatorDef = {
       id: 'sk-anise-copper-bastion',
       name: '铜锅守阵',
       description:
-        '开启瞬间以{{activationForce}}推开近身敌手；{{duration}} 秒内物理防御 +{{defBonus}}%，并生成 {{shield}} 点炽铜护盾且每秒稳步回温 50 点体力，周围热浪使敌方出手速度降低 25、行进速度降低 30%。',
+        '开启时以{{activationForce}}推开周围敌人，获得 {{shield}} 点护盾。持续 {{duration}} 秒，期间防御力 +{{defBonus}}%，每秒回复 50 点生命，周围敌人攻速 -25、移速降低 30%。',
       accentColor: '#EA580C',
       iconUrl: aniseSkill2Url,
       spType: 'auto',
@@ -177,7 +177,7 @@ export const ANISE_OPERATOR: OperatorDef = {
       id: 'sk-anise-boiling-pot',
       name: '炙铜沸锅',
       description:
-        '敲响厚盖立起全锅守阵：{{duration}} 秒内可同时多拦下 1 名敌手，攻击力 +{{atkBonus}}%、防御力 +{{defBonus}}%，凝聚 {{shield}} 点高热护盾并围绕自身八格展开滚沸锅气（每秒造成 120 点热汤灼伤，使其移速降低 35%、出手速度降低 30）。',
+        '开启时获得 {{shield}} 点护盾。持续 {{duration}} 秒，期间阻挡数 +1、攻击力 +{{atkBonus}}%、防御力 +{{defBonus}}%，每秒回复 85 点生命。领域内的敌人每秒受到 120 点法术灼烧伤害，攻速 -30、移速降低 35%。',
       accentColor: '#DC2626',
       iconUrl: aniseSkill3Url,
       spType: 'auto',
@@ -291,7 +291,7 @@ export const GINGER_OPERATOR: OperatorDef = {
       id: 'tal-ginger-cool-nectar',
       name: '清凉甘露',
       description:
-        '精0初始解锁：料理调护力 +5%；每次为同伴调治并切实恢复体力后，为其披覆 5 秒「甘露」——法术抗性 +8，受到灼烧/酸蚀等持续伤害降低 30%，法术冲击承受降低 18%。',
+        '初始解锁。治疗力 +5%。为友方实际回复生命后，使其获得 5 秒「甘露」：法术抗性 +8，受到的持续伤害降低 30%、法术伤害降低 18%。',
       unlockElite: 0,
       effects: { atkPct: 0.05 },
       mechanic: {
@@ -312,14 +312,14 @@ export const GINGER_OPERATOR: OperatorDef = {
     {
       id: 'tal-ginger-honey-aroma',
       name: '蜜珀蕴香',
-      description: '精2解锁：炉温调度越稳越从容，治疗力 +6%、出手速度 +6。',
+      description: '精英二解锁。治疗力 +6%、攻速 +6。',
       unlockElite: 2,
       effects: { atkPct: 0.06, aspdBonus: 6 },
     },
   ],
   deployType: 'high',
   cost: 17,
-  redeployTime: 22,
+  redeployTime: STANDARD_REDEPLOY_TIME,
   blockCount: 0,
   maxHp: 1420,
   atk: 315,
@@ -336,7 +336,7 @@ export const GINGER_OPERATOR: OperatorDef = {
       id: 'sk-ginger-iced-dew',
       name: '冰镇桂蜜',
       description:
-        '下次挥瓶倒出冰镇桂蜜露，以 {{atkPercent}}% 的调治效力同时照顾至多 {{targets}} 名受损最重的同伴。',
+        '下一次治疗以 {{atkPercent}}% 的治疗力，同时治疗至多 {{targets}} 名生命比例最低的友方。',
       accentColor: '#FBBF24',
       iconUrl: gingerSkill1Url,
       spType: 'auto',
@@ -355,7 +355,7 @@ export const GINGER_OPERATOR: OperatorDef = {
       id: 'sk-ginger-herbal-mist',
       name: '姜花薄雾',
       description:
-        '{{duration}} 秒内摇响铜香炉散出清凉雾气，出手速度 +{{aspdBonus}}、调治效力 +{{atkBonus}}%，每次同时抚慰至多 {{targets}} 名同伴。',
+        '持续 {{duration}} 秒，期间攻速 +{{aspdBonus}}、治疗力 +{{atkBonus}}%，每次最多治疗 {{targets}} 名友方。',
       accentColor: '#10B981',
       iconUrl: gingerSkill2Url,
       spType: 'auto',
@@ -374,7 +374,7 @@ export const GINGER_OPERATOR: OperatorDef = {
       id: 'sk-ginger-amber-sanctuary',
       name: '蜜珀清凉结界',
       description:
-        '{{duration}} 秒内展开冰髓桂蜜大结界，触达前方更远前线：调治效力 +{{atkBonus}}%、出手速度 +{{aspdBonus}}，可同时照顾 {{targets}} 名同伴；结界笼罩的所有友方每秒缓慢恢复 65 点体力、法术抗性 +15，且所受灼烧持续伤害降低 35%、法术冲击承受降低 32%。',
+        '持续 {{duration}} 秒，期间扩大治疗范围，治疗力 +{{atkBonus}}%、攻速 +{{aspdBonus}}，每次最多治疗 {{targets}} 名友方。结界内的友方每秒回复 65 点生命，法术抗性 +15，受到的持续伤害降低 35%、法术伤害降低 32%。',
       accentColor: '#059669',
       iconUrl: gingerSkill3Url,
       spType: 'auto',
@@ -483,14 +483,14 @@ export const CASSIA_OPERATOR: OperatorDef = {
     {
       id: 'tal-cassia-bells',
       name: '夜市熟客',
-      description: '精1解锁：摊车轻巧好挪位，初始携带消耗减少 1 份备料，休整重返准备缩短 8%。',
+      description: '精英一解锁。基础部署费用 -1，再部署时间缩短 8%。',
       unlockElite: 1,
       effects: { costFlat: -1, redeployTimePct: -0.08 },
     },
   ],
   deployType: 'ground',
   cost: 8,
-  redeployTime: 26,
+  redeployTime: STANDARD_REDEPLOY_TIME,
   blockCount: 1,
   maxHp: 1120,
   atk: 310,
@@ -509,7 +509,7 @@ export const CASSIA_OPERATOR: OperatorDef = {
       id: 'sk-cassia-order-bell',
       name: '催单摇铃',
       description:
-        '停下迎敌改为专心摇铃揽客：{{duration}} 秒内不再拦截敌人，按每秒 {{costPerSec}} 点的节奏累计为后厨催回 {{costOverDuration}} 点出餐筹码。',
+        '持续 {{duration}} 秒，期间停止阻挡，每秒回复 {{costPerSec}} 点部署费用，完整持续共回复 {{costOverDuration}} 点。',
       accentColor: '#F59E0B',
       iconUrl: cassiaSkill1Url,
       spType: 'auto',
@@ -527,7 +527,7 @@ export const CASSIA_OPERATOR: OperatorDef = {
       id: 'sk-cassia-night-rally',
       name: '夜市欢铃',
       description:
-        '敲响夜市招牌铜铃：{{duration}} 秒内不再拦截敌人，按每秒 {{costPerSec}} 点的节奏累计带回 {{costOverDuration}} 点出餐筹码，同时鼓舞周围八格内同伴（出手速度 +18、每秒温和回复 45 点体力）。',
+        '持续 {{duration}} 秒，期间停止阻挡，每秒回复 {{costPerSec}} 点部署费用，完整持续共回复 {{costOverDuration}} 点。周围八格的队友攻速 +18，每秒回复 45 点生命。',
       accentColor: '#D97706',
       iconUrl: cassiaSkill2Url,
       spType: 'auto',
@@ -623,14 +623,14 @@ export const CUMIN_OPERATOR: OperatorDef = {
     {
       id: 'tal-cumin-express',
       name: '三分钟必达',
-      description: '精1解锁：极擅暗巷穿梭抄近路，休整重返耗时缩短 12%，出手速度 +12、攻击力 +6%。',
+      description: '精英一解锁。再部署时间缩短 12%，攻速 +12、攻击力 +6%。',
       unlockElite: 1,
       effects: { redeployTimePct: -0.12, aspdBonus: 12, atkPct: 0.06 },
     },
   ],
   deployType: 'ground',
   cost: 7,
-  redeployTime: 18,
+  redeployTime: getArchetypeRedeployTime('specialist-executor'),
   blockCount: 1,
   maxHp: 1320,
   atk: 465,
@@ -650,7 +650,7 @@ export const CUMIN_OPERATOR: OperatorDef = {
       id: 'sk-cumin-skewer-flurry',
       name: '炙串乱舞',
       description:
-        '空降遇敌即瞬发：{{duration}} 秒内攻击力 +{{atkBonus}}%、出手速度 +{{aspdBonus}}，并以刁钻跑酷步法获得 55% 物理闪避。',
+        '部署后遇到有效目标时自动发动。持续 {{duration}} 秒，期间攻击力 +{{atkBonus}}%、攻速 +{{aspdBonus}}，获得 55% 物理闪避。',
       accentColor: '#EA580C',
       iconUrl: cuminSkill1Url,
       spType: 'auto',
@@ -670,7 +670,7 @@ export const CUMIN_OPERATOR: OperatorDef = {
       id: 'sk-cumin-alley-ambush',
       name: '辣雾截击',
       description:
-        '撒出辣椒孜然双粉包突袭：开场瞬间以{{activationForce}}击退范围内对手；随后 {{duration}} 秒内攻击力 +{{atkBonus}}%，双叉命中将敌人困在辛辣烟雾中（束缚 2.5 秒且每秒承受 65 点呛辣法伤）。',
+        '发动时以{{activationForce}}推开范围内的敌人。持续 {{duration}} 秒，期间攻击力 +{{atkBonus}}%。发动和普攻命中时施加 2.5 秒束缚与持续法术伤害，每秒 65 点。',
       accentColor: '#DC2626',
       iconUrl: cuminSkill2Url,
       spType: 'auto',
@@ -769,7 +769,7 @@ export const MISHA_OPERATOR: OperatorDef = {
       id: 'tal-misha-crispy-charge',
       name: '脆响余温',
       description:
-        '精1解锁：亲自掀翻一名对手时为后厨额外带回 1 点备料筹码；主动离场收工时可将本次上阵筹码全额带回。',
+        '精英一解锁。在场击倒敌人时回复 1 点部署费用。主动撤退时全额返还本次实际支付的部署费用。',
       unlockElite: 1,
       effects: { retreatRefundRateFlat: 0.5 },
       mechanic: { kind: 'kill-cost', killCostGain: 1 },
@@ -777,7 +777,7 @@ export const MISHA_OPERATOR: OperatorDef = {
   ],
   deployType: 'ground',
   cost: 6,
-  redeployTime: 28,
+  redeployTime: STANDARD_REDEPLOY_TIME,
   blockCount: 1,
   maxHp: 1180,
   atk: 430,
@@ -796,7 +796,7 @@ export const MISHA_OPERATOR: OperatorDef = {
       id: 'sk-misha-bellows-slam',
       name: '鼓风急火',
       description:
-        '可储能 {{charges}} 次；拉转小风箱蓄旺炭火，下一次重铲劈下造成 {{atkPercent}}% 攻击力的脆响物理打击。',
+        '可充能 {{charges}} 次。下一次普攻造成相当于攻击力 {{atkPercent}}% 的物理伤害。',
       accentColor: '#F59E0B',
       iconUrl: mishaSkill1Url,
       spType: 'auto',

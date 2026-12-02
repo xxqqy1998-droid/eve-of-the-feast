@@ -188,7 +188,7 @@ describe('Merlot combat mechanics', () => {
 
     // Retreat and redeploy: S2 resets to inactive and 0 SP
     engine.retreatOperator(op.instanceId);
-    advance(engine, 25);
+    advance(engine, op.computedStats.redeployTime.final + 0.1);
     const redeployed = engine.deployOperator('op-merlot', 2, 1, 'RIGHT')!;
     expect(redeployed).not.toBeNull();
     expect(redeployed.skills[1].isActive).toBe(false);
@@ -233,7 +233,7 @@ describe('Merlot combat mechanics', () => {
     const preservedAcidPerSec = acidBuff!.effects.dotPerSec!;
     expect(preservedAcidPerSec).toBe(baseAcidPerSec);
 
-    advance(engine, 25);
+    advance(engine, op.computedStats.redeployTime.final + 0.1);
     const op2 = engine.deployOperator('op-merlot', 2, 1, 'RIGHT')!;
     advance(engine, 60);
     expect(engine.activateSkill(op2.instanceId, 1)).toBe(true);

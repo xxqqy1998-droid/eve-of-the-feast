@@ -20,6 +20,7 @@ import merlotVoZhSkill1Url from '../assets/audio/vo/merlot/zh/skill1.wav';
 import merlotVoZhSkill2Url from '../assets/audio/vo/merlot/zh/skill2.wav';
 import merlotVoZhSkill3Url from '../assets/audio/vo/merlot/zh/skill3.wav';
 import merlotVoZhVictoryUrl from '../assets/audio/vo/merlot/zh/victory.wav';
+import { STANDARD_REDEPLOY_TIME } from './archetypes';
 import type { OffsetPos, OperatorDef } from './types';
 
 const MERLOT_NORMAL_RANGE: OffsetPos[] = [
@@ -118,7 +119,7 @@ export const MERLOT_OPERATOR: OperatorDef = {
   ],
   deployType: 'high',
   cost: 24,
-  redeployTime: 22,
+  redeployTime: STANDARD_REDEPLOY_TIME,
   blockCount: 0,
   maxHp: 1380,
   atk: 610,

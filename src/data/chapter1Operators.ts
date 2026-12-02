@@ -6,6 +6,7 @@ import seraAvatarUrl from '../assets/characters/sera/avatar.webp';
 import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
 import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
 import seraSkill3Url from '../assets/characters/sera/skill_s3.webp';
+import { STANDARD_REDEPLOY_TIME } from './archetypes';
 import { getEliteVoiceLines } from './starterOperatorProfiles';
 import type { OffsetPos, OperatorDef } from './types';
 
@@ -70,7 +71,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     ],
     deployType: 'all',
     cost: 17,
-    redeployTime: 16,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 2,
     maxHp: 2180,
     atk: 595,
@@ -247,7 +248,7 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     ],
     deployType: 'ground',
     cost: 19,
-    redeployTime: 16,
+    redeployTime: STANDARD_REDEPLOY_TIME,
     blockCount: 2,
     maxHp: 2350,
     atk: 640,

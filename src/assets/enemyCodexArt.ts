@@ -21,9 +21,13 @@ const PLACEHOLDER_BY_FAMILY: Record<string, string> = {
 };
 
 /** Standalone images keyed by enemy ID so the codex can render without loading battle rigs. */
+export function getEnemyPortraitImage(enemyId: string): string | undefined {
+  return enemyImages[`./enemies/codex/${enemyId}.webp`];
+}
+
 export function getEnemyCodexImage(enemyId: string): string | undefined {
-  const direct = enemyImages[`./enemies/codex/${enemyId}.webp`];
+  const direct = getEnemyPortraitImage(enemyId);
   if (direct) return direct;
   const placeholderId = PLACEHOLDER_BY_FAMILY[enemyId];
-  return placeholderId ? enemyImages[`./enemies/codex/${placeholderId}.webp`] : undefined;
+  return placeholderId ? getEnemyPortraitImage(placeholderId) : undefined;
 }

@@ -158,7 +158,7 @@ describe('Chapter 2 Five Operators Data, Battle & Rig Integration', () => {
     engine.healAndChargeAllOperators();
     const expectedShield = anise.skills[0].def.effects.instantShield!;
     expect(expectedShield).toBe(560);
-    expect(formatSkillDescription(anise.skills[0].def)).toContain('560 点炽铜护盾');
+    expect(formatSkillDescription(anise.skills[0].def)).toContain('560 点护盾');
     advance(engine, 3);
     expect(anise.shield).toBe(0);
     allowAttack = true;
@@ -255,7 +255,7 @@ describe('Chapter 2 Five Operators Data, Battle & Rig Integration', () => {
       [cumin],
     );
     const deployed = engine.deployOperator('op-cumin', 1, 1, 'RIGHT')!;
-    expect(deployed.computedStats.redeployTime.final).toBeLessThan(15);
+    expect(deployed.computedStats.redeployTime.final).toBe(7);
     expect(deployed.computedStats.retreatRefundRate.final).toBe(0.75);
     advance(engine, 1.8);
     const enemy = engine.getSnapshot().enemies[0];

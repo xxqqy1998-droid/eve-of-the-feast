@@ -1,4 +1,4 @@
-import { getArchetype, getBaseClass } from './archetypes';
+import { getArchetype, getArchetypeRedeployTime, getBaseClass } from './archetypes';
 import { getStarterVoiceLines, STARTER_OPERATOR_PROFILES } from './starterOperatorProfiles';
 import type {
   OperatorDef,
@@ -8,7 +8,7 @@ import type {
   TalentDef,
 } from './types';
 
-type BasicKit = Pick<OperatorDef, 'cost' | 'maxHp' | 'atk' | 'def' | 'res' | 'redeployTime'> & {
+type BasicKit = Pick<OperatorDef, 'cost' | 'maxHp' | 'atk' | 'def' | 'res'> & {
   growth: OperatorGrowthSpec;
   skill: Omit<SkillDef, 'id' | 'accentColor' | 'spType' | 'triggerType'>;
   talent: Pick<TalentDef, 'description' | 'effects'>;
@@ -55,6 +55,7 @@ function basicOperator(role: OperatorRole, archetypeId: string, kit: BasicKit): 
     tauntLevel: archetype.defaultTauntLevel,
     range: archetype.defaultRange,
     cost,
+    redeployTime: getArchetypeRedeployTime(archetypeId),
     ...stats,
     ...attackDetails,
     skills: [{
@@ -81,7 +82,7 @@ function basicOperator(role: OperatorRole, archetypeId: string, kit: BasicKit): 
 
 export const BASIC_OPERATORS: OperatorDef[] = [
   basicOperator('vanguard', 'vanguard-pioneer', {
-    cost: 8, maxHp: 1180, atk: 300, def: 200, res: 0, redeployTime: 20,
+    cost: 8, maxHp: 1180, atk: 300, def: 200, res: 0,
     growth: { hpPerLevel: 4, atkPerLevel: 1.05, defPerLevel: 0.65 },
     attackDetails: { attackWindup: 0.25 },
     skill: {
@@ -91,7 +92,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '生命上限 +6%。', effects: { maxHpPct: 0.06 } },
   }),
   basicOperator('guard', 'guard-duelist', {
-    cost: 13, maxHp: 1780, atk: 470, def: 260, res: 0, redeployTime: 20,
+    cost: 13, maxHp: 1780, atk: 470, def: 260, res: 0,
     growth: { hpPerLevel: 7, atkPerLevel: 1.6, defPerLevel: 1.1 },
     attackDetails: { attackWindup: 0.3 },
     skill: {
@@ -101,7 +102,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '攻击力 +6%。', effects: { atkPct: 0.06 } },
   }),
   basicOperator('defender', 'defender-protector', {
-    cost: 15, maxHp: 2210, atk: 255, def: 435, res: 5, redeployTime: 24,
+    cost: 15, maxHp: 2210, atk: 255, def: 435, res: 5,
     growth: { hpPerLevel: 7.5, atkPerLevel: 0.8, defPerLevel: 1.45 },
     attackDetails: { attackWindup: 0.26 },
     skill: {
@@ -111,7 +112,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '防御力 +7%。', effects: { defPct: 0.07 } },
   }),
   basicOperator('sniper', 'sniper-marksman', {
-    cost: 9, maxHp: 865, atk: 344, def: 96, res: 0, redeployTime: 20,
+    cost: 9, maxHp: 865, atk: 344, def: 96, res: 0,
     growth: { hpPerLevel: 2.5, atkPerLevel: 1.1, defPerLevel: 0.3 },
     attackDetails: { attackWindup: 0.18, projectileSpeed: 9 },
     skill: {
@@ -121,7 +122,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '攻击力 +6%。', effects: { atkPct: 0.06 } },
   }),
   basicOperator('caster', 'caster-splash', {
-    cost: 15, maxHp: 970, atk: 420, def: 90, res: 10, redeployTime: 22,
+    cost: 15, maxHp: 970, atk: 420, def: 90, res: 10,
     growth: { hpPerLevel: 3, atkPerLevel: 1.45, defPerLevel: 0.25 },
     attackDetails: { attackWindup: 0.22, projectileSpeed: 6.5, splashRadius: 0.7 },
     skill: {
@@ -131,7 +132,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '攻击力 +6%。', effects: { atkPct: 0.06 } },
   }),
   basicOperator('medic', 'medic-single', {
-    cost: 12, maxHp: 920, atk: 295, def: 92, res: 0, redeployTime: 20,
+    cost: 12, maxHp: 920, atk: 295, def: 92, res: 0,
     growth: { hpPerLevel: 2.8, atkPerLevel: 1.1, defPerLevel: 0.25 },
     attackDetails: { attackWindup: 0.22, projectileSpeed: 8 },
     skill: {
@@ -141,7 +142,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '攻击力 +5%，提高治疗量。', effects: { atkPct: 0.05 } },
   }),
   basicOperator('supporter', 'supporter-decelerator', {
-    cost: 10, maxHp: 875, atk: 280, def: 82, res: 15, redeployTime: 20,
+    cost: 10, maxHp: 875, atk: 280, def: 82, res: 15,
     growth: { hpPerLevel: 2.8, atkPerLevel: 0.9, defPerLevel: 0.25 },
     attackDetails: {
       attackWindup: 0.2,
@@ -164,7 +165,7 @@ export const BASIC_OPERATORS: OperatorDef[] = [
     talent: { description: '攻击力 +5%。', effects: { atkPct: 0.05 } },
   }),
   basicOperator('specialist', 'specialist-pusher', {
-    cost: 12, maxHp: 1635, atk: 445, def: 230, res: 0, redeployTime: 20,
+    cost: 12, maxHp: 1635, atk: 445, def: 230, res: 0,
     growth: { hpPerLevel: 6, atkPerLevel: 1.3, defPerLevel: 0.85 },
     attackDetails: { attackWindup: 0.24 },
     skill: {
