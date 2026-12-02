@@ -16,10 +16,10 @@ const aniseIdle: AnimationClipDef = {
   id: 'idle', name: '持盾肃立', loop: true, duration: 2.3,
   tracks: {
     pelvis: shift([0, 0, 2], [0.5, 0, 0.5], [1, 0, 2]),
-    torso: rotation([0, 3], [0.5, 1], [1, 3]),
-    head: rotation([0, -2], [0.5, 0], [1, -2]),
-    legFront: rotation([0, 9]),
-    legBack: rotation([0, -10]),
+    torso: rotation([0, 2], [0.5, 0], [1, 2]),
+    head: rotation([0, -1], [0.5, 1], [1, -1]),
+    legFront: rotation([0, 4]),
+    legBack: rotation([0, -4]),
     armFront: rotation([0, -14], [0.5, -10], [1, -14]),
     armBack: rotation([0, -26], [0.5, -28], [1, -26]),
     weapon: rotation([0, 12], [0.5, 10], [1, 12]),
@@ -107,8 +107,8 @@ const gingerIdle: AnimationClipDef = {
   id: 'idle', name: '慵懒晃炉', loop: true, duration: 2.6,
   tracks: {
     pelvis: shift([0, 0, 1], [0.5, 1, 2.5], [1, 0, 1]),
-    torso: rotation([0, -4], [0.5, -1], [1, -4]),
-    head: rotation([0, 6], [0.5, 9], [1, 6]),
+    torso: rotation([0, -2], [0.5, 0], [1, -2]),
+    head: rotation([0, 2], [0.5, 4], [1, 2]),
     legFront: rotation([0, 5]),
     legBack: rotation([0, -7]),
     armFront: rotation([0, -16], [0.5, -10], [1, -16]),
@@ -187,10 +187,10 @@ const cassiaIdle: AnimationClipDef = {
   id: 'idle', name: '踮脚招客', loop: true, duration: 1.85,
   tracks: {
     pelvis: shift([0, 0, 2], [0.25, 0, -1], [0.5, 0, 2], [0.75, 0, -1], [1, 0, 2]),
-    torso: rotation([0, 4], [0.5, -2], [1, 4]),
-    head: rotation([0, -4], [0.5, 5], [1, -4]),
-    legFront: rotation([0, 10], [0.5, 4], [1, 10]),
-    legBack: rotation([0, -10], [0.5, -4], [1, -10]),
+    torso: rotation([0, 2], [0.5, -1], [1, 2]),
+    head: rotation([0, -1], [0.5, 2], [1, -1]),
+    legFront: rotation([0, 5], [0.5, 2], [1, 5]),
+    legBack: rotation([0, -5], [0.5, -2], [1, -5]),
     armFront: rotation([0, -28], [0.5, -36], [1, -28]),
     armBack: rotation([0, -10], [0.5, -2], [1, -10]),
     weapon: rotation([0, 26], [0.5, 8], [1, 26]),
@@ -250,10 +250,10 @@ const cuminIdle: AnimationClipDef = {
   id: 'idle', name: '低伏蓄势', loop: true, duration: 1.75,
   tracks: {
     pelvis: shift([0, 2, 4], [0.45, 3, 2], [1, 2, 4]),
-    torso: rotation([0, 12], [0.45, 8], [1, 12]),
-    head: rotation([0, -10], [0.45, -7], [1, -10]),
-    legFront: rotation([0, 20]),
-    legBack: rotation([0, -22]),
+    torso: rotation([0, 6], [0.45, 4], [1, 6]),
+    head: rotation([0, -4], [0.45, -2], [1, -4]),
+    legFront: rotation([0, 12]),
+    legBack: rotation([0, -12]),
     armFront: rotation([0, -10], [0.45, -2], [1, -10]),
     armBack: rotation([0, -28], [0.45, -36], [1, -28]),
     weapon: rotation([0, 38], [0.45, 32], [1, 38]),
@@ -312,15 +312,30 @@ const mishaIdle: AnimationClipDef = {
   id: 'idle', name: '风箱鼓劲', loop: true, duration: 1.9,
   tracks: {
     pelvis: shift([0, 0, 2], [0.35, 0, 0], [0.7, 0, 2.5], [1, 0, 2]),
-    torso: rotation([0, 5], [0.5, 0], [1, 5]),
-    head: rotation([0, -4], [0.5, 2], [1, -4]),
-    legFront: rotation([0, 12]),
-    legBack: rotation([0, -12]),
+    torso: rotation([0, 2], [0.5, 0], [1, 2]),
+    head: rotation([0, -1], [0.5, 1], [1, -1]),
+    legFront: rotation([0, 6]),
+    legBack: rotation([0, -6]),
     armFront: rotation([0, -26], [0.5, -18], [1, -26]),
     armBack: rotation([0, -8], [0.5, -20], [1, -8]),
     weapon: rotation([0, -108], [0.5, -114], [1, -108]),
     shield: rotation([0, 0], [0.5, -4], [1, 0]),
     hairBack: rotation([0, -2], [0.5, 4], [1, -2]),
+  },
+};
+
+const mishaMove: AnimationClipDef = {
+  id: 'move', name: '小跑赶火', loop: true, duration: 0.72,
+  tracks: {
+    pelvis: shift([0, 0, 2], [0.25, 0, -2], [0.5, 0, 2], [0.75, 0, -2], [1, 0, 2]),
+    torso: rotation([0, 6], [0.5, 2], [1, 6]),
+    head: rotation([0, -4], [0.5, 0], [1, -4]),
+    legFront: rotation([0, 22], [0.5, -18], [1, 22]),
+    legBack: rotation([0, -20], [0.5, 20], [1, -20]),
+    armFront: rotation([0, -34], [0.5, -14], [1, -34]),
+    armBack: rotation([0, -22], [0.5, 4], [1, -22]),
+    weapon: rotation([0, -104], [0.5, -94], [1, -104]),
+    hairBack: rotation([0, -4], [0.5, 6], [1, -4]),
   },
 };
 
@@ -436,6 +451,7 @@ export const CH2_COMBAT_MOTIONS: Record<string, CombatMotion> = {
   misha: {
     clips: {
       idle: mishaIdle,
+      move: mishaMove,
       attack: mishaAttack,
       [mishaSkill1.id]: mishaSkill1,
     },
