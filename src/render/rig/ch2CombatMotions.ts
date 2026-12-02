@@ -37,8 +37,8 @@ const aniseAttack: AnimationClipDef = {
     pelvis: shift([0, 0, 2], [0.24, -4, 3], [0.44, 8, 4], [0.65, 5, 3], [1, 0, 2]),
     torso: rotation([0, 3], [0.24, -14], [0.44, 18], [0.65, 10], [1, 3]),
     head: rotation([0, -2], [0.24, 10], [0.44, -12], [1, -2]),
-    armFront: rotation([0, -14], [0.24, -108], [0.44, -52], [0.65, -36], [1, -14]),
-    weapon: rotation([0, 12], [0.24, -22], [0.44, 72], [0.65, 58], [1, 12]),
+    armFront: rotation([0, -14], [0.24, -108], [0.44, -84], [0.68, -46], [1, -14]),
+    weapon: rotation([0, 12], [0.24, -22], [0.44, 148], [0.68, 72], [1, 12]),
     armBack: rotation([0, -26], [0.24, -42], [0.44, -16], [1, -26]),
     shield: rotation([0, 18], [0.24, 34], [0.44, 12], [1, 18]),
   },
@@ -111,10 +111,10 @@ const gingerIdle: AnimationClipDef = {
     head: rotation([0, 6], [0.5, 9], [1, 6]),
     legFront: rotation([0, 5]),
     legBack: rotation([0, -7]),
-    armFront: rotation([0, -18], [0.5, -10], [1, -18]),
-    armBack: rotation([0, 14], [0.5, 19], [1, 14]),
-    weapon: rotation([0, 16], [0.5, 22], [1, 16]),
-    shield: rotation([0, -12], [0.5, -7], [1, -12]),
+    armFront: rotation([0, -16], [0.5, -10], [1, -16]),
+    armBack: rotation([0, -20], [0.5, -14], [1, -20]),
+    weapon: rotation([0, 18], [0.5, 22], [1, 18]),
+    shield: rotation([0, 18], [0.5, 22], [1, 18]),
     hairBack: rotation([0, -3], [0.55, 5], [1, -3]),
     hat: rotation([0, -1], [0.55, 3], [1, -1]),
   },
@@ -127,9 +127,9 @@ const gingerAttack: AnimationClipDef = {
     pelvis: shift([0, 0, 1], [0.24, -2, 2], [0.45, 5, 0], [1, 0, 1]),
     torso: rotation([0, -4], [0.24, -10], [0.45, 11], [1, -4]),
     head: rotation([0, 6], [0.24, 2], [0.45, 10], [1, 6]),
-    armFront: rotation([0, -18], [0.24, -84], [0.45, -24], [0.74, -14], [1, -18]),
-    weapon: rotation([0, 16], [0.24, -26], [0.45, 54], [0.74, 34], [1, 16]),
-    armBack: rotation([0, 14], [0.45, 26], [1, 14]),
+    armFront: rotation([0, -16], [0.24, -92], [0.45, -72], [0.74, -34], [1, -16]),
+    weapon: rotation([0, 18], [0.24, -18], [0.45, 58], [0.74, 34], [1, 18]),
+    armBack: rotation([0, -20], [0.45, -10], [1, -20]),
   },
 };
 
@@ -141,10 +141,10 @@ const gingerSkill1: AnimationClipDef = {
     // 副手高抬冰镇琥珀葫芦壶向前倾倒清甜桂蜜甘露，主手香炉同步划弧引流
     pelvis: shift([0, 0, 1], [0.22, -3, 1], [0.44, 4, -1], [1, 0, 1]),
     torso: rotation([0, -4], [0.22, 10], [0.44, -8], [1, -4]),
-    armBack: rotation([0, 14], [0.22, -74], [0.44, -56], [0.74, -24], [1, 14]),
-    shield: rotation([0, -12], [0.22, -48], [0.44, -82], [0.74, -36], [1, -12]),
-    armFront: rotation([0, -18], [0.22, -64], [0.44, -18], [1, -18]),
-    weapon: rotation([0, 16], [0.44, 48], [1, 16]),
+    armBack: rotation([0, -20], [0.22, -74], [0.44, -56], [0.74, -32], [1, -20]),
+    shield: rotation([0, 18], [0.22, -24], [0.44, -56], [0.74, -12], [1, 18]),
+    armFront: rotation([0, -16], [0.22, -64], [0.44, -18], [1, -16]),
+    weapon: rotation([0, 18], [0.44, 48], [1, 18]),
   },
 };
 
@@ -156,8 +156,8 @@ const gingerSkill2: AnimationClipDef = {
     // 提着铜蜂巢香炉划出优美倒八字大摆弧，弥散凉意薄雾
     pelvis: shift([0, 0, 1], [0.25, -4, 3], [0.46, 7, 1], [0.74, 3, 2], [1, 0, 1]),
     torso: rotation([0, -4], [0.25, -14], [0.46, 16], [1, -4]),
-    armFront: rotation([0, -18], [0.25, -116], [0.46, -28], [0.74, 14], [1, -18]),
-    weapon: rotation([0, 16], [0.25, 42], [0.46, -46], [0.74, 32], [1, 16]),
+    armFront: rotation([0, -16], [0.25, -116], [0.46, -42], [0.74, -10], [1, -16]),
+    weapon: rotation([0, 18], [0.25, 42], [0.46, 86], [0.74, 32], [1, 18]),
     hairBack: rotation([0, -3], [0.28, 18], [0.54, -22], [1, -3]),
   },
 };
@@ -173,10 +173,10 @@ const gingerSkill3: AnimationClipDef = {
     head: rotation([0, 6], [0.28, -12], [0.5, 4], [1, 6]),
     legFront: rotation([0, 5], [0.28, -12], [0.5, 14], [1, 5]),
     legBack: rotation([0, -7], [0.28, 14], [0.5, -16], [1, -7]),
-    armFront: rotation([0, -18], [0.28, -138], [0.5, -92], [1, -18]),
-    weapon: rotation([0, 16], [0.28, -22], [0.5, 36], [1, 16]),
-    armBack: rotation([0, 14], [0.28, -124], [0.5, -82], [1, 14]),
-    shield: rotation([0, -12], [0.28, 22], [0.5, -52], [1, -12]),
+    armFront: rotation([0, -16], [0.28, -148], [0.5, -162], [1, -16]),
+    weapon: rotation([0, 18], [0.28, 128], [0.5, 148], [1, 18]),
+    armBack: rotation([0, -20], [0.28, -138], [0.5, -142], [1, -20]),
+    shield: rotation([0, 18], [0.28, 42], [0.5, 28], [1, 18]),
     hairBack: rotation([0, -3], [0.3, 24], [0.58, -28], [1, -3]),
   },
 };
@@ -191,10 +191,10 @@ const cassiaIdle: AnimationClipDef = {
     head: rotation([0, -4], [0.5, 5], [1, -4]),
     legFront: rotation([0, 10], [0.5, 4], [1, 10]),
     legBack: rotation([0, -10], [0.5, -4], [1, -10]),
-    armFront: rotation([0, -24], [0.5, -36], [1, -24]),
-    armBack: rotation([0, 12], [0.5, 22], [1, 12]),
-    weapon: rotation([0, 14], [0.5, -8], [1, 14]),
-    shield: rotation([0, 8], [0.5, 16], [1, 8]),
+    armFront: rotation([0, -28], [0.5, -36], [1, -28]),
+    armBack: rotation([0, -10], [0.5, -2], [1, -10]),
+    weapon: rotation([0, 26], [0.5, 8], [1, 26]),
+    shield: rotation([0, 14], [0.5, 20], [1, 14]),
     hairBack: rotation([0, 0], [0.5, -6], [1, 0]),
     hat: rotation([0, 0], [0.5, 4], [1, 0]),
   },
@@ -208,9 +208,9 @@ const cassiaAttack: AnimationClipDef = {
     // 挥动副手肉桂木烘铲/正手轻叩铃柄敲击面前敌人
     pelvis: shift([0, 0, 2], [0.22, -4, 3], [0.42, 8, 2], [1, 0, 2]),
     torso: rotation([0, 4], [0.22, -12], [0.42, 18], [1, 4]),
-    armBack: rotation([0, 12], [0.22, -68], [0.42, -10], [1, 12]),
-    shield: rotation([0, 8], [0.22, -26], [0.42, 58], [1, 8]),
-    armFront: rotation([0, -24], [0.42, 14], [1, -24]),
+    armBack: rotation([0, -10], [0.22, -68], [0.42, -32], [1, -10]),
+    shield: rotation([0, 14], [0.22, -16], [0.42, 48], [1, 14]),
+    armFront: rotation([0, -28], [0.42, 6], [1, -28]),
   },
 };
 
@@ -222,8 +222,8 @@ const cassiaSkill1: AnimationClipDef = {
     // 高举右手黄铜摇铃在头顶快速左右摇晃催客产费
     pelvis: shift([0, 0, 2], [0.2, 0, -4], [0.4, 0, 1], [0.6, 0, -3], [1, 0, 2]),
     head: rotation([0, -4], [0.25, -14], [0.55, 12], [1, -4]),
-    armFront: rotation([0, -24], [0.18, -138], [0.36, -122], [0.54, -142], [0.72, -120], [1, -24]),
-    weapon: rotation([0, 14], [0.18, -42], [0.36, 38], [0.54, -44], [0.72, 34], [1, 14]),
+    armFront: rotation([0, -28], [0.18, -142], [0.36, -124], [0.54, -146], [0.72, -122], [1, -28]),
+    weapon: rotation([0, 26], [0.18, 118], [0.36, 162], [0.54, 112], [0.72, 158], [1, 26]),
     hat: rotation([0, 0], [0.25, -8], [0.55, 8], [1, 0]),
   },
 };
@@ -237,10 +237,10 @@ const cassiaSkill2: AnimationClipDef = {
     pelvis: shift([0, 0, 2], [0.24, 0, -10], [0.44, 0, -12], [0.7, 0, 3], [1, 0, 2]),
     legFront: rotation([0, 10], [0.24, -24], [0.44, 24], [1, 10]),
     legBack: rotation([0, -10], [0.24, 24], [0.44, -24], [1, -10]),
-    armFront: rotation([0, -24], [0.24, -142], [0.48, -118], [0.68, -138], [1, -24]),
-    weapon: rotation([0, 14], [0.24, -36], [0.48, 34], [0.68, -32], [1, 14]),
-    armBack: rotation([0, 12], [0.24, -132], [0.48, -104], [0.68, -128], [1, 12]),
-    shield: rotation([0, 8], [0.24, -28], [0.48, 28], [1, 8]),
+    armFront: rotation([0, -28], [0.24, -146], [0.48, -126], [0.68, -142], [1, -28]),
+    weapon: rotation([0, 26], [0.24, 128], [0.48, 164], [0.68, 124], [1, 26]),
+    armBack: rotation([0, -10], [0.24, -134], [0.48, -112], [0.68, -130], [1, -10]),
+    shield: rotation([0, 14], [0.24, 108], [0.48, 138], [0.68, 104], [1, 14]),
   },
 };
 
@@ -254,10 +254,10 @@ const cuminIdle: AnimationClipDef = {
     head: rotation([0, -10], [0.45, -7], [1, -10]),
     legFront: rotation([0, 20]),
     legBack: rotation([0, -22]),
-    armFront: rotation([0, 8], [0.45, 16], [1, 8]),
-    armBack: rotation([0, -34], [0.45, -42], [1, -34]),
-    weapon: rotation([0, 28], [0.45, 22], [1, 28]),
-    shield: rotation([0, -18], [0.45, -24], [1, -18]),
+    armFront: rotation([0, -10], [0.45, -2], [1, -10]),
+    armBack: rotation([0, -28], [0.45, -36], [1, -28]),
+    weapon: rotation([0, 38], [0.45, 32], [1, 38]),
+    shield: rotation([0, -10], [0.45, -16], [1, -10]),
     hairBack: rotation([0, -3], [0.45, 4], [1, -3]),
   },
 };
@@ -269,8 +269,8 @@ const cuminAttack: AnimationClipDef = {
     ...cuminIdle.tracks,
     pelvis: shift([0, 2, 4], [0.18, -3, 5], [0.4, 11, 4], [1, 2, 4]),
     torso: rotation([0, 12], [0.18, -6], [0.4, 24], [1, 12]),
-    armFront: rotation([0, 8], [0.18, -68], [0.4, 12], [1, 8]),
-    weapon: rotation([0, 28], [0.18, -18], [0.4, 78], [1, 28]),
+    armFront: rotation([0, -10], [0.18, 22], [0.4, -98], [1, -10]),
+    weapon: rotation([0, 38], [0.18, 52], [0.4, -32], [1, 38]),
   },
 };
 
@@ -282,10 +282,10 @@ const cuminSkill1: AnimationClipDef = {
     // 左右双手碳钢串叉高频交叉连刺，伴随低身敏捷闪避步
     pelvis: shift([0, 2, 4], [0.16, 8, 6], [0.36, 14, 2], [0.68, 6, 4], [1, 2, 4]),
     torso: rotation([0, 12], [0.16, 26], [0.36, -12], [0.68, 18], [1, 12]),
-    armFront: rotation([0, 8], [0.16, -98], [0.36, 28], [0.68, -42], [1, 8]),
-    weapon: rotation([0, 28], [0.16, -42], [0.36, 86], [1, 28]),
-    armBack: rotation([0, -34], [0.16, 22], [0.36, -104], [0.68, 12], [1, -34]),
-    shield: rotation([0, -18], [0.36, 72], [0.68, -36], [1, -18]),
+    armFront: rotation([0, -10], [0.16, -96], [0.36, -92], [0.68, -68], [1, -10]),
+    weapon: rotation([0, 38], [0.16, -24], [0.36, -18], [1, 38]),
+    armBack: rotation([0, -28], [0.16, 18], [0.36, -86], [0.68, -12], [1, -28]),
+    shield: rotation([0, -10], [0.36, -64], [0.68, -28], [1, -10]),
   },
 };
 
@@ -299,10 +299,10 @@ const cuminSkill2: AnimationClipDef = {
     torso: rotation([0, 12], [0.2, -24], [0.42, 32], [1, 12]),
     legFront: rotation([0, 20], [0.2, -32], [0.42, 34], [1, 20]),
     legBack: rotation([0, -22], [0.2, 30], [0.42, -36], [1, -22]),
-    armFront: rotation([0, 8], [0.2, -134], [0.42, 38], [1, 8]),
-    weapon: rotation([0, 28], [0.2, -46], [0.42, 88], [1, 28]),
-    armBack: rotation([0, -34], [0.2, -126], [0.42, 24], [1, -34]),
-    shield: rotation([0, -18], [0.2, -36], [0.42, 74], [1, -18]),
+    armFront: rotation([0, -10], [0.2, -134], [0.42, -96], [1, -10]),
+    weapon: rotation([0, 38], [0.2, -34], [0.42, -26], [1, 38]),
+    armBack: rotation([0, -28], [0.2, -126], [0.42, -84], [1, -28]),
+    shield: rotation([0, -10], [0.2, -36], [0.42, -52], [1, -10]),
   },
 };
 
@@ -316,9 +316,9 @@ const mishaIdle: AnimationClipDef = {
     head: rotation([0, -4], [0.5, 2], [1, -4]),
     legFront: rotation([0, 12]),
     legBack: rotation([0, -12]),
-    armFront: rotation([0, -22], [0.5, -14], [1, -22]),
+    armFront: rotation([0, -26], [0.5, -18], [1, -26]),
     armBack: rotation([0, -8], [0.5, -20], [1, -8]),
-    weapon: rotation([0, 24], [0.5, 16], [1, 24]),
+    weapon: rotation([0, -108], [0.5, -114], [1, -108]),
     shield: rotation([0, 0], [0.5, -4], [1, 0]),
     hairBack: rotation([0, -2], [0.5, 4], [1, -2]),
   },
@@ -331,8 +331,8 @@ const mishaAttack: AnimationClipDef = {
     ...mishaIdle.tracks,
     pelvis: shift([0, 0, 2], [0.22, -4, 3], [0.44, 8, 4], [1, 0, 2]),
     torso: rotation([0, 5], [0.22, -16], [0.44, 20], [1, 5]),
-    armFront: rotation([0, -22], [0.22, -112], [0.44, -22], [1, -22]),
-    weapon: rotation([0, 24], [0.22, -28], [0.44, 72], [1, 24]),
+    armFront: rotation([0, -26], [0.22, -112], [0.44, -84], [1, -26]),
+    weapon: rotation([0, -108], [0.22, -48], [0.44, -44], [1, -108]),
   },
 };
 
@@ -348,8 +348,8 @@ const mishaSkill1: AnimationClipDef = {
     legFront: rotation([0, 12], [0.22, -18], [0.45, 24], [1, 12]),
     legBack: rotation([0, -12], [0.22, 16], [0.45, -24], [1, -12]),
     armBack: rotation([0, -8], [0.18, -56], [0.36, 18], [0.56, -42], [1, -8]),
-    armFront: rotation([0, -22], [0.24, -144], [0.45, -8], [1, -22]),
-    weapon: rotation([0, 24], [0.24, -36], [0.45, 88], [1, 24]),
+    armFront: rotation([0, -26], [0.24, -144], [0.45, -52], [1, -26]),
+    weapon: rotation([0, -108], [0.24, -42], [0.45, -72], [1, -108]),
   },
 };
 
