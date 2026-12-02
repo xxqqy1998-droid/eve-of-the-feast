@@ -454,8 +454,8 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
   const selectedProfession = professions.find(({ id }) => id === selectedId) ?? professions[0];
 
   return (
-    <div className="min-h-dvh bg-[#F5EDDC] text-[#422B20]">
-      <header className="border-b border-[#E3D6BF] bg-[#FCF7EA]">
+    <div className="flex h-full flex-col bg-[#F5EDDC] text-[#422B20]">
+      <header className="shrink-0 border-b border-[#E3D6BF] bg-[#FCF7EA]">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
           <button type="button" onClick={onBack} className={`${action} inline-flex items-center gap-2`}><ArrowLeft size={16} /> 返回大厅</button>
           <BookOpen className="hidden text-[#9C5E33] sm:block" aria-hidden="true" />
@@ -463,43 +463,45 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
           <span className="ml-auto text-sm font-semibold text-[#6B5140]">游戏内置资料</span>
         </div>
       </header>
-      <main className="mx-auto grid max-w-7xl items-start gap-4 px-4 py-5 md:grid-cols-[16rem_minmax(0,1fr)] sm:px-6">
-        <aside className={`${card} md:sticky md:top-4`} aria-label="检索">
-          <div className="mb-3 flex gap-1.5">
-            {(['enemy', 'operator', 'profession'] as const).map((tab) => (
-              <button type="button" key={tab} className={`${action} inline-flex flex-1 items-center justify-center gap-1 aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={kind === tab} onClick={() => { setKind(tab); setQuery(''); setSelectedId(''); }}>
-                {tab === 'enemy' && <Swords size={15} aria-hidden="true" />}
-                {tab === 'operator' && <Shield size={15} aria-hidden="true" />}
-                {tab === 'profession' && <Layers size={15} aria-hidden="true" />}
-                {{ enemy: '敌人', operator: '干员', profession: '职业' }[tab]}
-              </button>
-            ))}
-          </div>
-          <label className="relative block">
-            <Search size={16} className="pointer-events-none absolute left-2.5 top-2.5 text-[#6B5140]" aria-hidden="true" />
-            <input type="search" aria-label={kind === 'profession' ? '搜索职业或分支' : '搜索单位'} placeholder={{ enemy: '名称 / 关卡，如 1-10', operator: '名称 / 职业 / 技能', profession: '职业 / 分支，如游厨' }[kind]} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
-          </label>
-          <div className="mt-3 max-h-52 space-y-1 overflow-auto md:max-h-[64vh]" aria-label="搜索结果">
-            {entries.map(({ unit, kind: unitKind }) => {
-              const avatarUrl = unitKind === 'enemy' ? getEnemyCodexImage(unit.id) : undefined;
-              const visual = avatarUrl ? { ...unit.visual, avatarUrl } : unit.visual;
-              return (
-                <button type="button" key={unit.id} aria-pressed={unit.id === selected?.unit.id} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(unit.id)}>
-                  <OperatorAvatar visual={visual} size={unitKind === 'enemy' ? 32 : 26} loading={unitKind === 'enemy' ? 'lazy' : undefined} /> {unit.name}
+      <main className="dessert-scroll min-h-0 flex-1 overflow-y-auto" aria-label="作战图鉴内容" tabIndex={0}>
+        <div className="mx-auto grid max-w-7xl items-start gap-4 px-4 py-5 md:grid-cols-[16rem_minmax(0,1fr)] sm:px-6">
+          <aside className={`${card} md:sticky md:top-4`} aria-label="检索">
+            <div className="mb-3 flex gap-1.5">
+              {(['enemy', 'operator', 'profession'] as const).map((tab) => (
+                <button type="button" key={tab} className={`${action} inline-flex flex-1 items-center justify-center gap-1 aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={kind === tab} onClick={() => { setKind(tab); setQuery(''); setSelectedId(''); }}>
+                  {tab === 'enemy' && <Swords size={15} aria-hidden="true" />}
+                  {tab === 'operator' && <Shield size={15} aria-hidden="true" />}
+                  {tab === 'profession' && <Layers size={15} aria-hidden="true" />}
+                  {{ enemy: '敌人', operator: '干员', profession: '职业' }[tab]}
                 </button>
-              );
-            })}
-            {professions.map((base) => (
-              <button type="button" key={base.id} aria-pressed={base.id === selectedProfession?.id} className="block w-full rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(base.id)}>
-                {base.name}
-              </button>
-            ))}
-            {!entries.length && !professions.length && <p className="p-2 text-sm text-[#6B5140]">{kind === 'profession' ? '没有找到对应职业。' : '没有找到对应单位。'}</p>}
-          </div>
-        </aside>
-        {selected?.kind === 'enemy' && <EnemyDetails key={selected.unit.id} entry={selected} />}
-        {selected?.kind === 'operator' && <OperatorDetails key={selected.unit.id} operator={selected.unit} />}
-        {selectedProfession && <ProfessionDetails key={selectedProfession.id} base={selectedProfession} branches={getArchetypesByBaseClass(selectedProfession.id)} />}
+              ))}
+            </div>
+            <label className="relative block">
+              <Search size={16} className="pointer-events-none absolute left-2.5 top-2.5 text-[#6B5140]" aria-hidden="true" />
+              <input type="search" aria-label={kind === 'profession' ? '搜索职业或分支' : '搜索单位'} placeholder={{ enemy: '名称 / 关卡，如 1-10', operator: '名称 / 职业 / 技能', profession: '职业 / 分支，如游厨' }[kind]} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
+            <div className="mt-3 max-h-52 space-y-1 overflow-auto md:max-h-[64vh]" aria-label="搜索结果">
+              {entries.map(({ unit, kind: unitKind }) => {
+                const avatarUrl = unitKind === 'enemy' ? getEnemyCodexImage(unit.id) : undefined;
+                const visual = avatarUrl ? { ...unit.visual, avatarUrl } : unit.visual;
+                return (
+                  <button type="button" key={unit.id} aria-pressed={unit.id === selected?.unit.id} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(unit.id)}>
+                    <OperatorAvatar visual={visual} size={unitKind === 'enemy' ? 32 : 26} loading={unitKind === 'enemy' ? 'lazy' : undefined} /> {unit.name}
+                  </button>
+                );
+              })}
+              {professions.map((base) => (
+                <button type="button" key={base.id} aria-pressed={base.id === selectedProfession?.id} className="block w-full rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(base.id)}>
+                  {base.name}
+                </button>
+              ))}
+              {!entries.length && !professions.length && <p className="p-2 text-sm text-[#6B5140]">{kind === 'profession' ? '没有找到对应职业。' : '没有找到对应单位。'}</p>}
+            </div>
+          </aside>
+          {selected?.kind === 'enemy' && <EnemyDetails key={selected.unit.id} entry={selected} />}
+          {selected?.kind === 'operator' && <OperatorDetails key={selected.unit.id} operator={selected.unit} />}
+          {selectedProfession && <ProfessionDetails key={selectedProfession.id} base={selectedProfession} branches={getArchetypesByBaseClass(selectedProfession.id)} />}
+        </div>
       </main>
     </div>
   );
