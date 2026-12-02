@@ -18,6 +18,10 @@ const CAYENNE_PARTS = [
   'head', 'hairBack', 'hat', 'torso', 'sabreSleeve', 'sabreForearm', 'pocketSleeve',
   'legFront', 'legBack', 'weapon',
 ];
+const ANISE_PARTS = [
+  'head', 'hairBack', 'hat', 'torso', 'armFront', 'forearmFront', 'armBack',
+  'legFront', 'legBack', 'weapon', 'shield',
+];
 const CAYENNE_PART_LABELS = {
   sabreSleeve: '持刀侧上臂',
   sabreForearm: '持刀侧前臂与握手',
@@ -36,7 +40,14 @@ const MERLOT_PART_LABELS = {
   shield: '金色高脚圣杯',
 };
 const CH2_PART_LABELS: Record<string, Record<string, string>> = {
-  anise: { hat: '暗红龙角发饰', torso: '黑网纱铜甲裙', weapon: '铸铜汤勺长戟', shield: '八角铜火锅盖盾' },
+  anise: {
+    hat: '暗红龙角发饰',
+    torso: '黑网纱铜甲裙',
+    armFront: '铜花肩甲上臂',
+    forearmFront: '铜甲前臂护手',
+    weapon: '铸铜汤勺长戟',
+    shield: '八角铜火锅盖盾',
+  },
   ginger: { hat: '琥珀姜糖发簪', torso: '薄荷花瓣短裙', weapon: '铜蜂巢熏香杖', shield: '冰镇桂蜜葫芦壶' },
   cassia: { hat: '肉桂双卷发髻', torso: '夜市围裙短裙', weapon: '黄铜手摇铜铃', shield: '漩涡纹木烘铲' },
   cumin: { hat: '红片护目镜', torso: '轻装裹胸热裤', weapon: '碳钢主手串叉', shield: '副手串叉与辣罐' },
@@ -51,7 +62,7 @@ export function loadDeliveredRigBundle(rigId: string) {
     return importer;
   };
   const isCayenne = rigId === 'cayenne';
-  const parts = isCayenne ? CAYENNE_PARTS : PARTS;
+  const parts = isCayenne ? CAYENNE_PARTS : rigId === 'anise' ? ANISE_PARTS : PARTS;
   const partLabels = isCayenne
     ? CAYENNE_PART_LABELS
     : rigId === 'merlot'

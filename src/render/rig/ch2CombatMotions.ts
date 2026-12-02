@@ -20,12 +20,30 @@ const aniseIdle: AnimationClipDef = {
     head: rotation([0, -1], [0.5, 1], [1, -1]),
     legFront: rotation([0, 4]),
     legBack: rotation([0, -4]),
-    armFront: rotation([0, -14], [0.5, -10], [1, -14]),
-    armBack: rotation([0, -26], [0.5, -28], [1, -26]),
-    weapon: rotation([0, 12], [0.5, 10], [1, 12]),
-    shield: rotation([0, 18], [0.5, 21], [1, 18]),
+    armFront: rotation([0, 38], [0.5, 42], [1, 38]),
+    forearmFront: rotation([0, -96], [0.5, -98], [1, -96]),
+    armBack: rotation([0, -46], [0.5, -50], [1, -46]),
+    weapon: rotation([0, 118], [0.5, 115], [1, 118]),
+    shield: rotation([0, 38], [0.5, 42], [1, 38]),
     hairBack: rotation([0, -2], [0.55, 3], [1, -2]),
     hat: rotation([0, 0], [0.5, 1], [1, 0]),
+  },
+};
+
+const aniseMove: AnimationClipDef = {
+  id: 'move', name: '持盾步进', loop: true, duration: 0.78,
+  tracks: {
+    pelvis: shift([0, 0, 2], [0.25, 0, -2], [0.5, 0, 2], [0.75, 0, -2], [1, 0, 2]),
+    torso: rotation([0, 4], [0.5, 1], [1, 4]),
+    head: rotation([0, -2], [0.5, 0], [1, -2]),
+    legFront: rotation([0, 20], [0.5, -18], [1, 20]),
+    legBack: rotation([0, -18], [0.5, 18], [1, -18]),
+    armFront: rotation([0, 28], [0.5, 40], [1, 28]),
+    forearmFront: rotation([0, -88], [0.5, -94], [1, -88]),
+    armBack: rotation([0, -44], [0.5, -52], [1, -44]),
+    weapon: rotation([0, 114], [0.5, 108], [1, 114]),
+    shield: rotation([0, 36], [0.5, 44], [1, 36]),
+    hairBack: rotation([0, -4], [0.5, 5], [1, -4]),
   },
 };
 
@@ -35,12 +53,13 @@ const aniseAttack: AnimationClipDef = {
   tracks: {
     ...aniseIdle.tracks,
     pelvis: shift([0, 0, 2], [0.24, -4, 3], [0.44, 8, 4], [0.65, 5, 3], [1, 0, 2]),
-    torso: rotation([0, 3], [0.24, -14], [0.44, 18], [0.65, 10], [1, 3]),
-    head: rotation([0, -2], [0.24, 10], [0.44, -12], [1, -2]),
-    armFront: rotation([0, -14], [0.24, -108], [0.44, -84], [0.68, -46], [1, -14]),
-    weapon: rotation([0, 12], [0.24, -22], [0.44, 148], [0.68, 72], [1, 12]),
-    armBack: rotation([0, -26], [0.24, -42], [0.44, -16], [1, -26]),
-    shield: rotation([0, 18], [0.24, 34], [0.44, 12], [1, 18]),
+    torso: rotation([0, 2], [0.24, -14], [0.44, 18], [0.65, 10], [1, 2]),
+    head: rotation([0, -1], [0.24, 10], [0.44, -12], [1, -1]),
+    armFront: rotation([0, 38], [0.24, -108], [0.44, -86], [0.68, -28], [1, 38]),
+    forearmFront: rotation([0, -96], [0.24, -18], [0.44, 12], [0.68, -56], [1, -96]),
+    weapon: rotation([0, 118], [0.24, -14], [0.44, 146], [0.68, 128], [1, 118]),
+    armBack: rotation([0, -46], [0.24, -62], [0.44, -36], [1, -46]),
+    shield: rotation([0, 38], [0.24, 54], [0.44, 28], [1, 38]),
   },
 };
 
@@ -51,18 +70,19 @@ const aniseSkill1: AnimationClipDef = {
     ...aniseIdle.tracks,
     // 身体右倾沉肩，将八角铸铜火锅盖重盾猛烈前顶弹开敌势
     pelvis: shift([0, 0, 2], [0.16, -5, 4], [0.34, 10, 2], [0.64, 4, 2], [1, 0, 2]),
-    torso: rotation([0, 3], [0.16, -12], [0.34, 16], [1, 3]),
-    head: rotation([0, -2], [0.34, -14], [1, -2]),
+    torso: rotation([0, 2], [0.16, -12], [0.34, 16], [1, 2]),
+    head: rotation([0, -1], [0.34, -14], [1, -1]),
     armBack: [
-      { time: 0, rotation: -26 },
-      { time: 0.16, rotation: -52, x: -3, y: 2 },
-      { time: 0.34, rotation: -78, x: 10, y: -6 },
-      { time: 0.64, rotation: -50, x: 4, y: -2 },
-      { time: 1, rotation: -26 },
+      { time: 0, rotation: -46 },
+      { time: 0.16, rotation: -64, x: -3, y: 2 },
+      { time: 0.34, rotation: -84, x: 10, y: -6 },
+      { time: 0.64, rotation: -60, x: 4, y: -2 },
+      { time: 1, rotation: -46 },
     ],
-    shield: rotation([0, 18], [0.16, 42], [0.34, 72], [0.64, 44], [1, 18]),
-    armFront: rotation([0, -14], [0.34, 18], [1, -14]),
-    weapon: rotation([0, 12], [0.34, 44], [1, 12]),
+    shield: rotation([0, 38], [0.16, 56], [0.34, 78], [0.64, 52], [1, 38]),
+    armFront: rotation([0, 38], [0.34, 44], [1, 38]),
+    forearmFront: rotation([0, -96], [0.34, -104], [1, -96]),
+    weapon: rotation([0, 118], [0.34, 128], [1, 118]),
   },
 };
 
@@ -73,13 +93,14 @@ const aniseSkill2: AnimationClipDef = {
     ...aniseIdle.tracks,
     // 双足扎稳降低重心，高举锅盖稳固防御同时横扫汤勺驱退近身敌军
     pelvis: shift([0, 0, 2], [0.22, -2, 6], [0.42, 6, 7], [0.72, 2, 5], [1, 0, 2]),
-    torso: rotation([0, 3], [0.22, -8], [0.42, 12], [1, 3]),
-    legFront: rotation([0, 9], [0.22, 22], [0.72, 18], [1, 9]),
-    legBack: rotation([0, -10], [0.22, -24], [0.72, -20], [1, -10]),
-    armBack: rotation([0, -26], [0.24, -68], [0.68, -62], [1, -26]),
-    shield: rotation([0, 18], [0.24, 58], [0.68, 52], [1, 18]),
-    armFront: rotation([0, -14], [0.2, -96], [0.42, -32], [0.72, -18], [1, -14]),
-    weapon: rotation([0, 12], [0.2, -34], [0.42, 66], [0.72, 42], [1, 12]),
+    torso: rotation([0, 2], [0.22, -8], [0.42, 12], [1, 2]),
+    legFront: rotation([0, 4], [0.22, 20], [0.72, 16], [1, 4]),
+    legBack: rotation([0, -4], [0.22, -22], [0.72, -18], [1, -4]),
+    armBack: rotation([0, -46], [0.24, -74], [0.68, -68], [1, -46]),
+    shield: rotation([0, 38], [0.24, 66], [0.68, 60], [1, 38]),
+    armFront: rotation([0, 38], [0.2, -78], [0.42, -24], [0.72, 4], [1, 38]),
+    forearmFront: rotation([0, -96], [0.2, -18], [0.42, -12], [0.72, -48], [1, -96]),
+    weapon: rotation([0, 118], [0.2, -18], [0.42, 74], [0.72, 92], [1, 118]),
   },
 };
 
@@ -90,14 +111,15 @@ const aniseSkill3: AnimationClipDef = {
     ...aniseIdle.tracks,
     // 跃起高举锅盖与铜勺后重重震地扣合，激起四周滚烫沸锅域
     pelvis: shift([0, 0, 2], [0.24, -3, -9], [0.36, 2, -10], [0.48, 6, 8], [0.76, 3, 4], [1, 0, 2]),
-    torso: rotation([0, 3], [0.26, -20], [0.48, 24], [0.76, 8], [1, 3]),
-    head: rotation([0, -2], [0.26, 12], [0.48, -16], [1, -2]),
-    legFront: rotation([0, 9], [0.26, -18], [0.48, 26], [1, 9]),
-    legBack: rotation([0, -10], [0.26, 18], [0.48, -26], [1, -10]),
-    armFront: rotation([0, -14], [0.26, -138], [0.48, -42], [0.76, -24], [1, -14]),
-    weapon: rotation([0, 12], [0.26, -34], [0.48, 86], [1, 12]),
-    armBack: rotation([0, -26], [0.26, -118], [0.48, -48], [0.76, -38], [1, -26]),
-    shield: rotation([0, 18], [0.26, 66], [0.48, 12], [1, 18]),
+    torso: rotation([0, 2], [0.26, -20], [0.48, 24], [0.76, 8], [1, 2]),
+    head: rotation([0, -1], [0.26, 12], [0.48, -16], [1, -1]),
+    legFront: rotation([0, 4], [0.26, -18], [0.48, 26], [1, 4]),
+    legBack: rotation([0, -4], [0.26, 18], [0.48, -26], [1, -4]),
+    armFront: rotation([0, 38], [0.26, -124], [0.48, -68], [0.76, 6], [1, 38]),
+    forearmFront: rotation([0, -96], [0.26, -14], [0.48, 8], [0.76, -54], [1, -96]),
+    weapon: rotation([0, 118], [0.26, -24], [0.48, 132], [1, 118]),
+    armBack: rotation([0, -46], [0.26, -118], [0.48, -56], [0.76, -50], [1, -46]),
+    shield: rotation([0, 38], [0.26, 66], [0.48, 42], [1, 38]),
   },
 };
 
@@ -372,6 +394,7 @@ export const CH2_COMBAT_MOTIONS: Record<string, CombatMotion> = {
   anise: {
     clips: {
       idle: aniseIdle,
+      move: aniseMove,
       attack: aniseAttack,
       [aniseSkill1.id]: aniseSkill1,
       [aniseSkill2.id]: aniseSkill2,

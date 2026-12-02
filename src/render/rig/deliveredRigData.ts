@@ -88,12 +88,12 @@ const RIG_FITS: Record<string, RigFit> = {
     hatX: -2, hatY: -54, hatAnchor: [0.50, 0.14],
   },
   'anise': {
-    sizes: { head: [61, 65], hairBack: [38, 80], hat: [41, 35], torso: [46, 60], armFront: [22, 36],
+    sizes: { head: [61, 65], hairBack: [38, 80], hat: [41, 35], torso: [46, 60], armFront: [16, 20],
       armBack: [18, 36], legFront: [14, 42], legBack: [13, 42], weapon: [25, 54], shield: [38, 44] },
     weaponGrip: [0.40, 0.60], offHandGrip: [0.48, 0.50],
-    frontArm: [[0.69, 0.17], [0.21, 0.83]], backArm: [[0.31, 0.17], [0.81, 0.83]],
-    frontArmPos: [-5.5, -26], backArmPos: [9.5, -26], headPos: [1, -32.5],
-    hatX: -1, hatY: -39, hatAnchor: [0.50, 0.72],
+    frontArm: [[0.57, 0.30], [0.34, 0.78]], backArm: [[0.31, 0.17], [0.81, 0.83]],
+    frontArmPos: [-5.5, -26], backArmPos: [9.5, -26], headPos: [0.5, -32.5],
+    hatX: 1.5, hatY: -39, hatAnchor: [0.50, 0.72],
   },
   'ginger': {
     sizes: { head: [60, 65], hairBack: [62, 80], hat: [58, 40], torso: [54, 54], armFront: [21, 36],
@@ -169,6 +169,15 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
       restRotation: 63,
       restScaleY: -1,
     },
+  ] : id === 'anise' ? [
+    part('armBack', 'torso', backArmPos, 30, backShoulder),
+    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
+    part('armFront', 'torso', frontArmPos, 73, frontShoulder),
+    {
+      ...makeBone('forearmFront', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75),
+      partId: 'forearmFront', width: 17, height: 23, anchorX: 0.67, anchorY: 0.11,
+    },
+    part('weapon', 'forearmFront', [-6.8, 14.3], 74, fit.weaponGrip),
   ] : id === 'misha' ? [
     part('armBack', 'torso', backArmPos, 30, backShoulder),
     part('shield', 'torso', fit.shieldPos ?? [-11, -14], 15, [0.50, 0.50]),
