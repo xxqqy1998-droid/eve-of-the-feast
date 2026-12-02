@@ -25,7 +25,7 @@ import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
 import { getSkillRange } from '../core/gridUtils';
 import { computeOperatorStats, type StatModifier, type StatTone } from '../core/StatPipeline';
-import { getArchetype } from '../data/archetypes';
+import { BASE_CLASSES, getArchetype } from '../data/archetypes';
 import {
   ROLE_FULL_LABELS,
   ROLE_SHORT_LABELS,
@@ -115,6 +115,17 @@ const POTENTIAL_PERKS = [
 
 type PortraitSelection = PortraitStageKey | `skin:${string}`;
 type ActiveModal = 'level' | 'trust' | 'module' | 'warehouse' | 'gm' | null;
+type OperatorSort = 'default' | 'rarity' | 'growth' | 'cost' | 'class' | 'name';
+const SORT_OPTIONS: Record<OperatorSort, string> = {
+  default: '默认 · 已招募优先',
+  rarity: '稀有度 · 高到低',
+  growth: '精英阶段与等级 · 高到低',
+  cost: '基础部署费用 · 低到高',
+  class: '按职业分组',
+  name: '名称 · 拼音顺序',
+};
+const CLASS_ORDER = new Map(BASE_CLASSES.map((base, index) => [base.id, index]));
+const OPERATOR_NAMES = new Intl.Collator('zh-Hans-CN-u-co-pinyin');
 
 function resolvePreviewTone(
   restVal: number,
@@ -144,7 +155,8 @@ export function OperatorRosterView({
 
   const [growthFeedback, setGrowthFeedback] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<'all' | OperatorRole>('all');
-  const [selectedId, setSelectedId] = useState<string>(catalog[0].id);
+  const [sort, setSort] = useState<OperatorSort>('default');
+  const [selectedId, setSelectedId] = useState('');
   const [portraitMode, setPortraitMode] = useState<PortraitSelection>('e1');
   const [activeVoSlot, setActiveVoSlot] = useState<VoiceLineSlot | null>(null);
   const [previewSkillIndex, setPreviewSkillIndex] = useState<number | null>(null);
@@ -167,10 +179,29 @@ export function OperatorRosterView({
     [catalog],
   );
 
-  const filteredOperators = useMemo(
-    () => (roleFilter === 'all' ? catalog : catalog.filter((o) => o.role === roleFilter)),
-    [catalog, roleFilter],
-  );
+  const { ownedOperators, operatorGrowth } = saveData;
+  const filteredOperators = useMemo(() => {
+    const matching = roleFilter === 'all' ? catalog : catalog.filter((op) => op.role === roleFilter);
+    return matching.toSorted((a, b) => {
+      const rarity = getOperatorRarity(b) - getOperatorRarity(a);
+      const aGrowth = operatorGrowth[a.id];
+      const bGrowth = operatorGrowth[b.id];
+      const growth = (bGrowth?.elite ?? 0) - (aGrowth?.elite ?? 0)
+        || (bGrowth?.level ?? 1) - (aGrowth?.level ?? 1);
+      const owned = Number(Boolean(ownedOperators[b.id])) - Number(Boolean(ownedOperators[a.id]));
+      const classOrder = (CLASS_ORDER.get(a.role) ?? CLASS_ORDER.size) - (CLASS_ORDER.get(b.role) ?? CLASS_ORDER.size);
+      const name = OPERATOR_NAMES.compare(a.name, b.name);
+      const primary = {
+        default: owned,
+        rarity,
+        growth,
+        cost: a.cost - b.cost,
+        class: classOrder,
+        name,
+      }[sort];
+      return primary || owned || rarity || growth || classOrder || name || a.id.localeCompare(b.id);
+    });
+  }, [catalog, roleFilter, sort, ownedOperators, operatorGrowth]);
 
   const selected =
     filteredOperators.find((op) => op.id === selectedId) ?? filteredOperators[0] ?? catalog[0];
@@ -483,6 +514,19 @@ export function OperatorRosterView({
       <main className="mx-auto flex w-full max-w-[94rem] flex-1 gap-3.5 overflow-hidden px-4 py-3.5">
         {/* Left Operator Cards List (with Abstract Class Badge + Trickcal Q-Avatar) */}
         <section className="dessert-scroll-subtle flex w-62 shrink-0 flex-col gap-2 overflow-y-auto pr-1">
+          <label className="sticky top-0 z-10 flex shrink-0 items-center gap-2 rounded-2xl border border-[#E2C7A8] bg-[#FFFDF9] px-2.5 py-1.5 text-[11px] font-black text-[#5C3D2E]">
+            <span className="shrink-0">排序</span>
+            <select
+              value={sort}
+              onChange={(event) => {
+                setSelectedId(selected.id);
+                setSort(event.target.value as OperatorSort);
+              }}
+              className="min-w-0 flex-1 cursor-pointer rounded-lg bg-[#FFF3E4] px-1.5 py-1.5"
+            >
+              {Object.entries(SORT_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           {filteredOperators.map((op) => {
             const active = op.id === selected.id;
             const opOwned = Boolean(saveData.ownedOperators[op.id]);

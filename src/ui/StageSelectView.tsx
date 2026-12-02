@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -13,6 +13,7 @@ import {
 import { getEnemyPortraitImage } from '../assets/enemyCodexArt';
 import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
+import { CAMPAIGN_CHAPTERS } from '../data/campaignChapters';
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from '../data/chapter1Stages';
 import { normalizeEnemyWeight } from '../data/displacementRules';
 import { ENEMY_MAP } from '../data/enemies';
@@ -37,15 +38,10 @@ import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
 import type { AnnihilationResourceFocus, EnemyDef, OperatorDef, StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
 import { OperatorAvatar } from './OperatorAvatar';
+import { StageAlbumCard } from './StageAlbumCard';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
 
 type StageCategoryTab = 'main' | 'side-story' | 'endless' | 'trial' | 'sandbox' | 'custom';
-
-/** 主线页签里的章节分节标题：第一章沿用原章节名，第二章用总纲标题。 */
-const MAIN_CHAPTER_LABELS: Record<number, string> = {
-  1: '第一章 · 焦糖王国',
-  2: '第二章 · 赤焰炽邦的甜辣账单',
-};
 
 interface StageSelectViewProps {
   saveData: GameSaveData;
@@ -55,6 +51,7 @@ interface StageSelectViewProps {
   onStartBattle: (stage: StageDef, squadIds: string[]) => void;
   onOpenWorkbench?: () => void;
   initialCategory?: StageCategoryTab;
+  initialStageId?: string;
 }
 
 const RESOURCE_FOCUS_LABELS: Record<AnnihilationResourceFocus, string> = {
@@ -123,6 +120,7 @@ export function StageSelectView({
   onStartBattle,
   onOpenWorkbench,
   initialCategory = 'main',
+  initialStageId,
 }: StageSelectViewProps) {
   const catalog = operatorCatalog && operatorCatalog.length > 0 ? operatorCatalog : OPERATORS;
   const customStagePool = useMemo(() => {
@@ -135,20 +133,24 @@ export function StageSelectView({
   }, [modStages, saveData.customStages]);
 
   const [category, setCategory] = useState<StageCategoryTab>(initialCategory);
+  const [chapterNumber, setChapterNumber] = useState(() =>
+    CAMPAIGN_CHAPTERS.find((chapter) => chapter.stages.some((stage) => stage.id === initialStageId))?.number,
+  );
   const [selectedSideStoryId, setSelectedSideStoryId] = useState<string | null>(null);
-  const [selectedStageId, setSelectedStageId] = useState<string>(CHAPTER1_STAGES[0]?.id ?? STAGES[0].id);
+  const [selectedStageId, setSelectedStageId] = useState<string>(initialStageId ?? CHAPTER1_STAGES[0]?.id ?? STAGES[0].id);
   const [isChallengeMode, setIsChallengeMode] = useState(false);
   const [activeScriptId, setActiveScriptId] = useState<string | null>(null);
   const [squadIds, setSquadIds] = useState<string[]>(() =>
     saveData.lastSquadIds.length > 0 ? saveData.lastSquadIds : catalog.map((o) => o.id),
   );
 
+  const activeChapter = category === 'main' ? CAMPAIGN_CHAPTERS.find((chapter) => chapter.number === chapterNumber) : undefined;
   const activeSideStory =
     category === 'side-story' && selectedSideStoryId
       ? SIDE_STORIES.find((story) => story.id === selectedSideStoryId)
       : undefined;
   const stageGroups: Record<StageCategoryTab, StageDef[]> = {
-    main: MAIN_STAGES,
+    main: activeChapter?.stages ?? MAIN_STAGES,
     'side-story': activeSideStory ? activeSideStory.stages : SIDE_STORY_STAGES,
     endless: ENDLESS_STAGES,
     trial: CHAPTER1_TRIAL_STAGES,
@@ -252,9 +254,11 @@ export function StageSelectView({
             <button
               key={tab.id}
               type="button"
+              aria-pressed={category === tab.id}
               onClick={() => {
                 soundManager.playUiClick();
                 setCategory(tab.id);
+                setChapterNumber(undefined);
                 setSelectedSideStoryId(null);
                 setIsChallengeMode(false);
                 const firstStage = stageGroups[tab.id][0];
@@ -277,7 +281,35 @@ export function StageSelectView({
       </header>
 
       {/* Content */}
-      {category === 'side-story' && !activeSideStory ? (
+      {category === 'main' && !activeChapter ? (
+        <main className="dessert-scroll mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 overflow-y-auto p-6">
+          <h2 className="text-xl font-black text-[#4A3728]">主线章节</h2>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {CAMPAIGN_CHAPTERS.map((chapter) => {
+              const cleared = chapter.stages.filter((stage) => (saveData.stageProgress[stage.id]?.clears ?? 0) > 0).length;
+              const next = chapter.stages.find((stage) => (saveData.stageProgress[stage.id]?.clears ?? 0) === 0) ?? chapter.stages[0];
+              return (
+                <StageAlbumCard
+                  key={chapter.number}
+                  theme="main"
+                  title={chapter.title}
+                  subtitle={chapter.subtitle}
+                  description={chapter.description}
+                  coverUrl={chapter.coverUrl}
+                  progressLabel={`通关 ${cleared} / ${chapter.stages.length} 关`}
+                  actionLabel="进入章节"
+                  onOpen={() => {
+                    soundManager.playUiClick();
+                    setChapterNumber(chapter.number);
+                    setIsChallengeMode(false);
+                    setSelectedStageId(next.id);
+                  }}
+                />
+              );
+            })}
+          </div>
+        </main>
+      ) : category === 'side-story' && !activeSideStory ? (
         <main className="dessert-scroll mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 overflow-y-auto p-6">
           <div className="flex items-center justify-between">
             <div>
@@ -307,62 +339,26 @@ export function StageSelectView({
                   )
                 : { unlocked: true };
               return (
-                <button
+                <StageAlbumCard
                   key={story.id}
-                  type="button"
-                  onClick={() => {
+                  theme="story"
+                  title={story.title}
+                  subtitle={story.subtitle}
+                  description={story.description}
+                  coverUrl={story.coverUrl}
+                  progressLabel={albumUnlocked.unlocked ? `关卡进度：${clearedCount} / ${story.stages.length} 关` : (albumUnlocked.hint ?? '尚未解锁')}
+                  actionLabel={albumUnlocked.unlocked ? '进入故事集' : '查看详情'}
+                  portrait={featuredOp && (
+                    <div className="shrink-0 rounded-2xl border-2 border-[#E9D5FF] bg-[#FFFDF9] p-0.5 shadow-md">
+                      <OperatorAvatar visual={featuredOp.visual} name={featuredOp.name} size={52} />
+                    </div>
+                  )}
+                  onOpen={() => {
                     soundManager.playUiClick();
                     setSelectedSideStoryId(story.id);
                     if (story.stages[0]) setSelectedStageId(story.stages[0].id);
                   }}
-                  className="dessert-btn-jelly group relative flex cursor-pointer flex-col overflow-hidden rounded-3xl border-3 border-[#D8B4FE] bg-[#FFFDF9] text-left shadow-md transition hover:border-[#9333EA] hover:shadow-xl"
-                >
-                  <div className="relative h-56 w-full overflow-hidden bg-[#2E1065]">
-                    {story.coverUrl && (
-                      <img
-                        src={story.coverUrl}
-                        alt={story.title}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        draggable={false}
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#1E0B36]/90 via-[#1E0B36]/30 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5">
-                      <div className="min-w-0">
-                        <span className="inline-block rounded-full border border-[#E9D5FF]/60 bg-[#4C1D95]/85 px-2.5 py-0.5 text-[10px] font-black text-[#F3E8FF]">
-                          {story.subtitle}
-                        </span>
-                        <h3 className="mt-1.5 text-2xl font-black text-white drop-shadow">
-                          {story.title}
-                        </h3>
-                      </div>
-                      {featuredOp && (
-                        <div className="shrink-0 rounded-2xl border-2 border-[#E9D5FF] bg-[#FFFDF9] p-0.5 shadow-md">
-                          <OperatorAvatar
-                            visual={featuredOp.visual}
-                            name={featuredOp.name}
-                            size={52}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between gap-3 p-5">
-                    <p className="text-xs leading-relaxed font-medium text-[#5C3D2E]">
-                      {story.description}
-                    </p>
-                    <div className="flex items-center justify-between gap-2 border-t border-[#F3E8FF] pt-3">
-                      <span className="tabular-nums text-xs font-black text-[#7E22CE]">
-                        {albumUnlocked.unlocked
-                          ? `关卡进度：${clearedCount} / ${story.stages.length} 关`
-                          : (albumUnlocked.hint ?? '尚未解锁')}
-                      </span>
-                      <span className="shrink-0 rounded-xl bg-gradient-to-r from-[#9333EA] to-[#C026D3] px-3.5 py-1 text-xs font-black text-white shadow-xs">
-                        {albumUnlocked.unlocked ? '进入故事集 →' : '查看详情 →'}
-                      </span>
-                    </div>
-                  </div>
-                </button>
+                />
               );
             })}
           </div>
@@ -371,6 +367,22 @@ export function StageSelectView({
       <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
         {/* Left Stage Cards */}
         <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1.5">
+          {activeChapter && (
+            <div className="flex shrink-0 flex-col gap-2 rounded-2xl border-2 border-[#E6C196] bg-[#FFF5E6] p-3">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setChapterNumber(undefined);
+                }}
+                className="flex w-fit cursor-pointer items-center gap-1 rounded-xl border border-[#E6C196] bg-white px-2.5 py-1 text-[11px] font-black text-[#92400E] hover:bg-[#FDF0D6]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                返回章节列表
+              </button>
+              <div className="text-sm font-black text-[#743B1F]">{activeChapter.subtitle} · {activeChapter.title}</div>
+            </div>
+          )}
           {activeSideStory && (
             <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#D8B4FE] bg-[#F5F3FF] p-3">
               <button
@@ -408,13 +420,8 @@ export function StageSelectView({
               )}
             </div>
           ) : (
-            visibleStages.map((stage, stageIndex) => {
+            visibleStages.map((stage) => {
             const active = stage.id === selectedStage.id;
-            const previousStage = stageIndex > 0 ? visibleStages[stageIndex - 1] : undefined;
-            const chapterBreak: number | null =
-              category === 'main' && previousStage !== undefined && previousStage.chapter !== stage.chapter
-                ? (stage.chapter ?? null)
-                : null;
             const stProg = saveData.stageProgress[stage.id];
             const earnedStars = stProg?.stars ?? 0;
             const annihilationRecord = saveData.annihilationRecords[stage.id];
@@ -426,17 +433,8 @@ export function StageSelectView({
                 : { unlocked: true };
 
             return (
-              <Fragment key={stage.id}>
-              {chapterBreak !== null && (
-                <div className="mt-1 flex items-center gap-2 px-1 pt-1">
-                  <span className="h-px flex-1 bg-[#E6CDB2]" />
-                  <span className="rounded-full border border-[#E59856] bg-[#FAD6A5] px-2.5 py-0.5 text-[10px] font-black text-[#5C3D2E]">
-                    {MAIN_CHAPTER_LABELS[chapterBreak] ?? `第 ${chapterBreak} 章`}
-                  </span>
-                  <span className="h-px flex-1 bg-[#E6CDB2]" />
-                </div>
-              )}
               <button
+                key={stage.id}
                 type="button"
                 onClick={() => {
                   soundManager.playUiClick();
@@ -550,7 +548,6 @@ export function StageSelectView({
                   </div>
                 )}
               </button>
-              </Fragment>
             );
           })
           )}

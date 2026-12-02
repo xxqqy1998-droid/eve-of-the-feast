@@ -63,6 +63,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [saveData, setSaveData] = useState<GameSaveData>(() => loadSaveData());
   const [activeStage, setActiveStage] = useState<StageDef>(SANDBOX_STAGE);
+  const [resumeStageId, setResumeStageId] = useState<string>();
   const [activeSquadIds, setActiveSquadIds] = useState<string[]>(() => loadSaveData().lastSquadIds);
   const [activeSquadMembers, setActiveSquadMembers] = useState<BattleSquadMember[]>([]);
   const [battleRewards, setBattleRewards] = useState<StageVictoryRewardSummary | null>(null);
@@ -258,6 +259,7 @@ export function App() {
       setActivePostScriptId(null);
       setBattleReturnScreen(returnTo);
       setActiveStage(stage);
+      if (returnTo === 'stages') setResumeStageId(stage.id);
       setActiveSquadIds(squadIds);
       setActiveSquadMembers(members);
       setScreen('battle');
@@ -602,6 +604,7 @@ export function App() {
       <>
         <StageSelectView
           saveData={saveData}
+          initialStageId={resumeStageId}
           operatorCatalog={effectiveOperators}
           modStages={effectiveModStages}
           onBack={() => setScreen('home')}
@@ -675,7 +678,10 @@ export function App() {
       saveData={saveData}
       operatorCatalog={effectiveOperators}
       onUpdateSave={handleUpdateSave}
-      onGoStages={() => setScreen('stages')}
+      onGoStages={() => {
+        setResumeStageId(undefined);
+        setScreen('stages');
+      }}
       onGoOperators={() => setScreen('operators')}
       onGoRigLab={() => setScreen('riglab')}
       onGoShop={() => setScreen('shop')}

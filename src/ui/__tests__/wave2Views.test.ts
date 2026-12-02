@@ -331,14 +331,23 @@ describe('save storage fixture', () => {
         onStartBattle: noop,
       }),
     );
-    // 主线页签现在装两章 20 关，页签文案不再写死「第一章主线」，
-    // 章与章之间用分节条隔开。
+    const firstChapterHtml = renderToStaticMarkup(createElement(StageSelectView, {
+      saveData, onBack: noop, onStartBattle: noop, initialStageId: 'stage-1-1',
+    }));
+    const secondChapterHtml = renderToStaticMarkup(createElement(StageSelectView, {
+      saveData, onBack: noop, onStartBattle: noop, initialStageId: 'stage-2-1',
+    }));
     expect(stagesHtml).toContain('主线 (20)');
-    expect(stagesHtml).toContain('第二章 · 赤焰炽邦的甜辣账单');
+    expect(stagesHtml).toContain('赤焰炽邦的甜辣账单');
+    expect(stagesHtml).toContain('chapter-01-caramel.webp');
+    expect(stagesHtml).toContain('chapter-02-scorchspire.webp');
     expect(stagesHtml).toContain('个人试炼');
-    expect(stagesHtml).toContain('1-1');
-    expect(stagesHtml).toContain('2-1');
-    expect(stagesHtml).toContain('enemy-gingerbread.webp');
+    expect(stagesHtml).not.toContain('开始作战');
+    expect(firstChapterHtml).toContain('糖霜街口的封条令');
+    expect(firstChapterHtml).toContain('enemy-gingerbread.webp');
+    expect(firstChapterHtml).not.toContain('焦糖山脚的餐车首航');
+    expect(secondChapterHtml).toContain('焦糖山脚的餐车首航');
+    expect(secondChapterHtml).not.toContain('糖霜街口的封条令');
 
     const rosterHtml = renderToStaticMarkup(
       createElement(OperatorRosterView, {

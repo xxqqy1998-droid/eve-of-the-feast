@@ -2,8 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { getEnemyCodexImage } from '../../assets/enemyCodexArt';
 import { BattleEngine } from '../../core/BattleEngine';
 import { COMBAT_CODEX, describeBuffEffects, getCodexEnemyStats, matchesCodexEntry } from '../combatCodex';
+import { ARCHETYPES, BASE_CLASSES } from '../archetypes';
+import { getProfessionReference } from '../professionReference';
 
 describe('combat codex', () => {
+  it('has design ranges for every official profession, branch and rarity without imposing them on operators', () => {
+    for (const base of BASE_CLASSES) {
+      for (const branch of [undefined, ...ARCHETYPES.filter((entry) => entry.baseClassId === base.id)]) {
+        for (const rarity of [1, 2, 3] as const) {
+          const reference = getProfessionReference(base.id, rarity, branch?.id)!;
+          expect(reference.phases).toHaveLength(rarity === 1 ? 2 : 3);
+          expect(reference.phases[0].max.hp[0]).toBeGreaterThan(0);
+          expect(reference.samples.every((op) => op.role === base.id)).toBe(true);
+        }
+      }
+    }
+    const misha = getProfessionReference('vanguard', 1, 'vanguard-charger')!;
+    expect(misha.estimated).toBe(false);
+    expect(misha.phases[0].cap).toEqual([30, 30]);
+    expect(misha.phases[1].cost).toEqual([7, 7]);
+    const ginger = getProfessionReference('medic', 2, 'medic-aoe')!;
+    expect(ginger.estimated).toBe(true);
+    expect(ginger.sampleRarity).toBe(3);
+    expect(ginger.phases[2].cap).toEqual([70, 70]);
+  });
   it('provides a standalone image for every built-in enemy', () => {
     for (const entry of COMBAT_CODEX) {
       if (entry.kind === 'enemy') {

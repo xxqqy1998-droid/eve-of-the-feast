@@ -240,6 +240,7 @@ export function BattleView({
   const [selectedOpId, setSelectedOpId] = useState<string | null>(null);
   const [previewOperatorId, setPreviewOperatorId] = useState<string | null>(null);
   const skillPreviewRef = useRef<{ operatorId: string; skillId: string } | null>(null);
+  const rosterStripRef = useRef<HTMLDivElement>(null);
   const rosterScrollRef = useRef<HTMLDivElement>(null);
   const rosterCardsRef = useRef<HTMLDivElement>(null);
   const [rosterScroll, setRosterScroll] = useState({ left: false, right: false });
@@ -262,6 +263,66 @@ export function BattleView({
     return () => {
       observer?.disconnect();
       viewport.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const strip = rosterStripRef.current;
+    const viewport = rosterScrollRef.current;
+    if (!strip || !viewport) return;
+
+    let frame: number | undefined;
+    let direction = 0;
+    let lastTime = 0;
+    const stop = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
+      direction = 0;
+    };
+    const scrollFrame = (now: number) => {
+      const elapsed = lastTime ? Math.min(now - lastTime, 32) : 16;
+      lastTime = now;
+      viewport.scrollLeft += direction * elapsed * 0.42;
+      const end = viewport.scrollWidth - viewport.clientWidth;
+      if (direction < 0 ? viewport.scrollLeft > 1 : viewport.scrollLeft < end - 1) {
+        frame = requestAnimationFrame(scrollFrame);
+      } else {
+        stop();
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.buttons) {
+        stop();
+        return;
+      }
+      const { left, right, width } = viewport.getBoundingClientRect();
+      const edge = Math.min(width / 4, 36);
+      const canScrollLeft = viewport.scrollLeft > 1;
+      const canScrollRight = viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1;
+      const nextDirection = event.clientX < left + edge && canScrollLeft ? -1
+        : event.clientX > right - edge && canScrollRight ? 1 : 0;
+      if (!nextDirection) stop();
+      else if (frame === undefined || direction !== nextDirection) {
+        stop();
+        direction = nextDirection;
+        lastTime = 0;
+        frame = requestAnimationFrame(scrollFrame);
+      }
+    };
+    strip.addEventListener('pointerenter', onPointerMove);
+    strip.addEventListener('pointermove', onPointerMove);
+    strip.addEventListener('pointerleave', stop);
+    strip.addEventListener('pointerdown', stop);
+    strip.addEventListener('pointercancel', stop);
+    window.addEventListener('blur', stop);
+    return () => {
+      stop();
+      strip.removeEventListener('pointerenter', onPointerMove);
+      strip.removeEventListener('pointermove', onPointerMove);
+      strip.removeEventListener('pointerleave', stop);
+      strip.removeEventListener('pointerdown', stop);
+      strip.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', stop);
     };
   }, []);
 
@@ -2141,7 +2202,7 @@ export function BattleView({
         </div>
 
         {/* Half-Body Closeup Operator Cards + Roadblock Crate Card */}
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div ref={rosterStripRef} className="flex min-w-0 flex-1 items-center gap-1">
           {(rosterScroll.left || rosterScroll.right) && (
             <button
               type="button"

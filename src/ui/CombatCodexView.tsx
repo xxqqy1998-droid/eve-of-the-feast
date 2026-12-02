@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, BookOpen, Clipboard, Search, Shield, Swords } from 'lucide-react';
+import { ArrowLeft, BookOpen, Clipboard, Layers, Search, Shield, Swords } from 'lucide-react';
 import { getEnemyCodexImage } from '../assets/enemyCodexArt';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { getSkillRange } from '../core/gridUtils';
 import { computeOperatorStats } from '../core/StatPipeline';
-import { getArchetype } from '../data/archetypes';
+import { BASE_CLASSES, getArchetype, getArchetypeRedeployTime, getArchetypesByBaseClass } from '../data/archetypes';
 import {
   COMBAT_CODEX, DAMAGE_LABELS, describeBuffEffects, getCodexEnemyStats,
   getCombatImmunities, matchesCodexEntry, numberText, percentText, type CombatCodexEntry,
@@ -12,17 +12,18 @@ import {
 import { getDisplacementForceLabel } from '../data/displacementRules';
 import { ROLE_SHORT_LABELS, SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
 import { describeModuleStage, getActiveModuleStages, getModulesForOperator, resolveTalentMechanic } from '../data/operatorModules';
+import { getProfessionReference } from '../data/professionReference';
 import {
   buildGrowthModifiers, createDefaultOperatorGrowth, getLevelCap, getOperatorEliteMax,
   getOperatorRarity, getUnlockedSkillSlots, isSkillUnlockedForElite, MAX_TRUST, resolveOperatorSkill,
 } from '../data/progression';
 import { formatSkillDescription } from '../data/skillDescription';
-import type { OperatorDef, OperatorGrowthState } from '../data/types';
+import type { ArchetypeDef, BaseClassDef, OperatorDef, OperatorGrowthState, OperatorRarity } from '../data/types';
 import { AttackRangeGrid } from './AttackRangeGrid';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 
-type Kind = CombatCodexEntry['kind'];
+type Kind = CombatCodexEntry['kind'] | 'profession';
 type Stat = readonly [label: string, value: string | number, base?: string | number];
 const control = 'rounded-xl border border-[#D8C9AE] bg-white px-2.5 py-1.5 text-sm text-[#422B20]';
 const card = 'rounded-2xl border border-[#E3D6BF] bg-[#FFFDF8] p-4 sm:p-5';
@@ -329,12 +330,128 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
   );
 }
 
+const RARITIES = [1, 2, 3] as const;
+const formatBounds = ([min, max]: readonly [number, number]) =>
+  min === max ? numberText(min) : `${numberText(min)}–${numberText(max)}`;
+
+function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: ArchetypeDef[] }) {
+  const [branchId, setBranchId] = useState('');
+  const [rarity, setRarity] = useState<OperatorRarity>(1);
+  const branch = branches.find(({ id }) => id === branchId);
+  const reference = getProfessionReference(base.id, rarity, branch?.id);
+
+  return (
+    <article className="min-w-0 space-y-4">
+      <Section title={base.name}>
+        <p className="text-sm leading-relaxed text-[#6B5140]">{base.description}</p>
+        <div className="mt-4 flex flex-wrap gap-2" aria-label="职业分支">
+          <button type="button" className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={!branch} onClick={() => setBranchId('')}>职业总览</button>
+          {branches.map(({ id, name }) => (
+            <button type="button" key={id} className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={branchId === id} onClick={() => setBranchId(id)}>{name}</button>
+          ))}
+        </div>
+      </Section>
+      {branch ? (
+        <Section title={branch.name}>
+          <p className="mb-3 text-sm font-bold">{branch.traitDescription}</p>
+          <Stats rows={[
+            ['可部署地形', deployLabels[branch.deployType]],
+            ['基础阻挡', branch.defaultBlockCount],
+            ['普攻类型', DAMAGE_LABELS[branch.defaultDamageType]],
+            ['可攻击空中', branch.defaultCanTargetAir ? '可以' : '不可以'],
+            ['普攻目标上限', branch.defaultMaxTargets ?? 1],
+            ['基础攻击间隔', `${branch.defaultAttackInterval} 秒`],
+            ['基础再部署', `${getArchetypeRedeployTime(branch.id)} 秒`],
+          ]} />
+        </Section>
+      ) : (
+        <Section title="分支特性">
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {branches.map((entry) => (
+              <li key={entry.id}>
+                <button type="button" className={`${action} h-full w-full text-left`} onClick={() => setBranchId(entry.id)}>
+                  <span className="block font-black">{entry.name}</span>
+                  <span className="block text-xs font-medium leading-relaxed text-[#6B5140]">{entry.traitDescription}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {reference && (
+        <Section title="设计参考 · 面板与成长">
+          <div className="flex flex-wrap items-center gap-2" aria-label="参考稀有度">
+            {RARITIES.map((star) => (
+              <button type="button" key={star} className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={rarity === star} onClick={() => setRarity(star)}>{star} 星</button>
+            ))}
+          </div>
+          <p className="my-3 text-xs leading-relaxed text-[#6B5140]">
+            区间供设计新干员时参考，人物可以超出区间。以下只计等级和精英化。
+            取自{reference.usesBranch ? '同分支' : '同职业'} {reference.sampleRarity} 星干员（{reference.samples.map((op) => op.name).join('、')}），
+            {reference.estimated ? '依据目标星级的等级上限粗略推算。' : '在现有数值周围留出设计空间。'}
+          </p>
+          <Stats rows={[
+            ['生命 / 每级', formatBounds(reference.growth.hp)],
+            [base.id === 'medic' ? '治疗力 / 每级' : '攻击 / 每级', formatBounds(reference.growth.atk)],
+            ['防御 / 每级', formatBounds(reference.growth.def)],
+          ]} />
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[30rem] border-collapse text-left text-sm tabular-nums">
+              <thead className="bg-[#F7F0E3]">
+                <tr>
+                  {['阶段', '生命', base.id === 'medic' ? '治疗力' : '攻击', '防御', '阻挡数', '基础部署费用'].map((label) => (
+                    <th key={label} scope="col" className="px-2 py-2 text-xs font-bold">{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {reference.phases.map(({ elite, cap, start, max, block, cost }) => (
+                  <tr key={elite} className="border-b border-[#E3D6BF]">
+                    <th scope="row" className="px-2 py-2 text-xs">
+                      精英 {elite}<span className="block text-[#6B5140]">{start ? `1 → ${formatBounds(cap)} 级` : `满级 · ${formatBounds(cap)}`}</span>
+                    </th>
+                    {(['hp', 'atk', 'def'] as const).map((stat) => (
+                      <td key={stat} className="px-2 py-2">
+                        {start && <span className="block text-xs text-[#6B5140]">{formatBounds(start[stat])} →</span>}
+                        {formatBounds(max[stat])}
+                      </td>
+                    ))}
+                    <td className="px-2 py-2">{formatBounds(block)}</td>
+                    <td className="px-2 py-2">{formatBounds(cost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
+      {branch && reference && (
+        <Section title={branch.defaultDamageType === 'heal' ? '各精英阶段的基础治疗范围' : '各精英阶段的基础攻击范围'}>
+          <div className="flex flex-wrap gap-5">
+            {reference.phases.map(({ elite }) => (
+              <div key={elite}>
+                <p className="mb-1 text-xs font-bold">精英 {elite}</p>
+                <AttackRangeGrid range={branch.defaultRange} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-[#6B5140]">目前分支的默认范围在各精英阶段相同。「我」是干员站位，朝向右侧。个别干员和技能的实际范围可在干员条目查看。</p>
+        </Section>
+      )}
+    </article>
+  );
+}
+
 export function CombatCodexView({ onBack }: { onBack: () => void }) {
   const [kind, setKind] = useState<Kind>('enemy');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const entries = COMBAT_CODEX.filter((entry) => entry.kind === kind && matchesCodexEntry(entry, query));
   const selected = entries.find(({ unit }) => unit.id === selectedId) ?? entries[0];
+  const professions = kind === 'profession' ? BASE_CLASSES.filter((base) =>
+    [base.name, base.englishName, ...getArchetypesByBaseClass(base.id).map((entry) => entry.name)]
+      .some((label) => label.toLowerCase().includes(query.trim().toLowerCase()))) : [];
+  const selectedProfession = professions.find(({ id }) => id === selectedId) ?? professions[0];
 
   return (
     <div className="min-h-dvh bg-[#F5EDDC] text-[#422B20]">
@@ -348,16 +465,19 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
       </header>
       <main className="mx-auto grid max-w-7xl items-start gap-4 px-4 py-5 md:grid-cols-[16rem_minmax(0,1fr)] sm:px-6">
         <aside className={`${card} md:sticky md:top-4`} aria-label="检索">
-          <div className="mb-3 flex gap-2">
-            {(['enemy', 'operator'] as const).map((tab) => (
+          <div className="mb-3 flex gap-1.5">
+            {(['enemy', 'operator', 'profession'] as const).map((tab) => (
               <button type="button" key={tab} className={`${action} inline-flex flex-1 items-center justify-center gap-1 aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={kind === tab} onClick={() => { setKind(tab); setQuery(''); setSelectedId(''); }}>
-                {tab === 'enemy' ? <Swords size={15} aria-hidden="true" /> : <Shield size={15} aria-hidden="true" />} {tab === 'enemy' ? '敌人' : '干员'}
+                {tab === 'enemy' && <Swords size={15} aria-hidden="true" />}
+                {tab === 'operator' && <Shield size={15} aria-hidden="true" />}
+                {tab === 'profession' && <Layers size={15} aria-hidden="true" />}
+                {{ enemy: '敌人', operator: '干员', profession: '职业' }[tab]}
               </button>
             ))}
           </div>
           <label className="relative block">
             <Search size={16} className="pointer-events-none absolute left-2.5 top-2.5 text-[#6B5140]" aria-hidden="true" />
-            <input type="search" aria-label="搜索单位" placeholder={kind === 'enemy' ? '名称 / 关卡，如 1-10' : '名称 / 职业 / 技能'} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
+            <input type="search" aria-label={kind === 'profession' ? '搜索职业或分支' : '搜索单位'} placeholder={{ enemy: '名称 / 关卡，如 1-10', operator: '名称 / 职业 / 技能', profession: '职业 / 分支，如游厨' }[kind]} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <div className="mt-3 max-h-52 space-y-1 overflow-auto md:max-h-[64vh]" aria-label="搜索结果">
             {entries.map(({ unit, kind: unitKind }) => {
@@ -369,11 +489,17 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
                 </button>
               );
             })}
-            {!entries.length && <p className="p-2 text-sm text-[#6B5140]">没有找到对应单位。</p>}
+            {professions.map((base) => (
+              <button type="button" key={base.id} aria-pressed={base.id === selectedProfession?.id} className="block w-full rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(base.id)}>
+                {base.name}
+              </button>
+            ))}
+            {!entries.length && !professions.length && <p className="p-2 text-sm text-[#6B5140]">{kind === 'profession' ? '没有找到对应职业。' : '没有找到对应单位。'}</p>}
           </div>
         </aside>
         {selected?.kind === 'enemy' && <EnemyDetails key={selected.unit.id} entry={selected} />}
         {selected?.kind === 'operator' && <OperatorDetails key={selected.unit.id} operator={selected.unit} />}
+        {selectedProfession && <ProfessionDetails key={selectedProfession.id} base={selectedProfession} branches={getArchetypesByBaseClass(selectedProfession.id)} />}
       </main>
     </div>
   );
