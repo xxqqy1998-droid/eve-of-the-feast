@@ -56,6 +56,7 @@ const PORTRAIT_LOADERS: Record<string, PortraitLoader> = {
   cumin: makeLazyPortraitLoader(() => import('./characters/cumin/portrait.webp')),
   'cumin:e2': makeLazyPortraitLoader(() => import('./characters/cumin/portrait_e2.webp')),
   misha: makeLazyPortraitLoader(() => import('./characters/misha/portrait.webp')),
+  huajiao: makeLazyPortraitLoader(() => import('./characters/huajiao/portrait.webp')),
   'enemy-boss-ringpull': makeLazyPortraitLoader(
     () => import('./enemies/boss_ringpull_portrait.webp'),
   ),
