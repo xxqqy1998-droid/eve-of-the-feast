@@ -69,6 +69,14 @@ export const TERRAIN_TRAIT_META: Record<TerrainTraitType, TerrainTraitMeta> = {
     strokeColor: 0x7e22ce,
     uiBadgeClass: 'border-[#A855F7] bg-[#F3E8FF] text-[#6B21A8]',
   },
+  boiling_oil: {
+    type: 'boiling_oil',
+    label: '沸油热浪格',
+    description: '地面敌人接触此格每秒受到 180 点真实灼烧，站在沸油格的干员每秒受到 40 点。',
+    fillColor: 0xffedd5,
+    strokeColor: 0xea580c,
+    uiBadgeClass: 'border-[#EA580C] bg-[#FFEDD5] text-[#9A3412]',
+  },
 };
 
 export function findTerrainTraitAt(
@@ -84,18 +92,25 @@ export function findTerrainTraitAt(
 // Approximate a ground enemy's footprint in tile units, independently of animation.
 const GROUND_ENEMY_FOOTPRINT_RADIUS = 0.2;
 
-export function isEnemyTouchingBurningTerrain(
+/** Chapter 2 scalding ground: `burn_caramel` hurts enemies only, `boiling_oil` hurts both sides. */
+export type ScaldingTraitType = 'burn_caramel' | 'boiling_oil';
+
+export function resolveEnemyScaldingTrait(
   traits: readonly TerrainTraitPlacement[] | undefined,
   enemy: Pick<EnemyInstance, 'x' | 'y' | 'hp' | 'def' | 'buffs'>,
-): boolean {
-  if (!traits?.length || enemy.hp <= 0 || enemy.def.isFlying || isUnitSleeping(enemy.buffs)) return false;
-  return traits.some(({ x, y, trait }) => {
-    if (trait !== 'burn_caramel') return false;
+): ScaldingTraitType | null {
+  if (!traits?.length || enemy.hp <= 0 || enemy.def.isFlying || isUnitSleeping(enemy.buffs)) return null;
+  let scalding: ScaldingTraitType | null = null;
+  for (const { x, y, trait } of traits) {
+    if (trait !== 'burn_caramel' && trait !== 'boiling_oil') continue;
     // Distance to the nearest point of the tile, including corners.
     const dx = Math.max(0, Math.abs(enemy.x - x) - 0.5);
     const dy = Math.max(0, Math.abs(enemy.y - y) - 0.5);
-    return dx * dx + dy * dy <= GROUND_ENEMY_FOOTPRINT_RADIUS ** 2;
-  });
+    if (dx * dx + dy * dy > GROUND_ENEMY_FOOTPRINT_RADIUS ** 2) continue;
+    if (trait === 'boiling_oil') return trait;
+    scalding = trait;
+  }
+  return scalding;
 }
 
 export function buildOperatorTerrainModifiers(

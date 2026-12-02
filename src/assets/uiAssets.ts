@@ -55,6 +55,7 @@ import matTrustGiftDeluxe from './ui/materials/trust-gift-deluxe.webp';
 import gachaPosterSera from './ui/gacha/gacha_poster_sera.webp';
 import gachaPosterCayenne from './ui/gacha/gacha_poster_cayenne.webp';
 import gachaPosterMerlot from './ui/gacha/gacha_poster_merlot.webp';
+import gachaPosterScorchspire from './ui/gacha/gacha_poster_scorchspire.webp';
 import gachaBgStarter from './ui/gacha/gacha_bg_starter.webp';
 import gachaBgStandard from './ui/gacha/gacha_bg_standard.webp';
 import gachaBoxR1 from './ui/gacha/box_r1.webp';
@@ -131,6 +132,7 @@ export const UI_GACHA_ART = {
   posterSera: gachaPosterSera,
   posterCayenne: gachaPosterCayenne,
   posterMerlot: gachaPosterMerlot,
+  posterScorchspire: gachaPosterScorchspire,
   bgStarter: gachaBgStarter,
   bgStandard: gachaBgStandard,
   boxR1: gachaBoxR1,
@@ -138,11 +140,17 @@ export const UI_GACHA_ART = {
   boxR3: gachaBoxR3,
 } as const;
 
-export function getGachaBannerArt(bannerId: string, customPoster?: string): string {
+export function getGachaBannerPoster(bannerId: string, customPoster?: string): string | undefined {
   if (customPoster) return customPoster;
   if (bannerId === 'banner-sera-up') return UI_GACHA_ART.posterSera;
   if (bannerId === 'banner-cayenne-up') return UI_GACHA_ART.posterCayenne;
   if (bannerId === 'banner-merlot-up') return UI_GACHA_ART.posterMerlot;
+  return undefined;
+}
+
+export function getGachaBannerArt(bannerId: string, customPoster?: string): string {
+  const poster = getGachaBannerPoster(bannerId, customPoster);
+  if (poster) return poster;
   if (bannerId === 'banner-starter') return UI_GACHA_ART.bgStarter;
   return UI_GACHA_ART.bgStandard;
 }

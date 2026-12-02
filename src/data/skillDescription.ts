@@ -9,6 +9,10 @@ const values: Record<string, (skill: SkillDef) => string | number | undefined> =
   duration: (skill) => (skill.isPermanent ? '永续' : skill.duration),
   dotMultiplier: (skill) => skill.effects.dotMultiplier ?? 1,
   costGain: (skill) => skill.effects.instantCostGain,
+  costPerSec: (skill) => skill.effects.costPerSec,
+  costOverDuration: (skill) => skill.effects.costPerSec !== undefined && !skill.isPermanent
+    ? Math.floor(skill.effects.costPerSec * skill.duration + 1e-8)
+    : undefined,
   atkBonus: (skill) => percent((skill.effects.atkMultiplier ?? 1) - 1),
   atkPercent: (skill) => percent(skill.effects.atkMultiplier ?? 1),
   defBonus: (skill) => percent((skill.effects.defMultiplier ?? 1) - 1),
@@ -16,6 +20,7 @@ const values: Record<string, (skill: SkillDef) => string | number | undefined> =
   targets: (skill) => skill.effects.maxTargets ?? 1,
   charges: (skill) => skill.maxCharges ?? 1,
   shield: (skill) => skill.effects.selfBuff?.effects.shieldAmount,
+  instantShield: (skill) => skill.effects.instantShield,
   buffDuration: (skill) => skill.effects.selfBuff?.duration,
   blockBonus: (skill) => skill.effects.selfBuff?.effects.blockCountBonus,
   activationForce: (skill) => skill.effects.activationDisplacement && getDisplacementForceLabel(skill.effects.activationDisplacement.force),

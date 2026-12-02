@@ -5,8 +5,8 @@ import { preloadBattleRigs } from '../assets/characterAssets';
 import { loadBattlefieldArt, type BattlefieldArt, type BattlefieldPropKind } from '../assets/battlefieldArt';
 import { getEnemyEffects, loadEnemyBattleAssets, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
-import { getEnemyBlockConsume } from '../core/CombatMechanics';
-import { findTerrainTraitAt, isEnemyTouchingBurningTerrain, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
+import { canUnitCastSkill, getEnemyBlockConsume } from '../core/CombatMechanics';
+import { findTerrainTraitAt, resolveEnemyScaldingTrait, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
   BattleEvent,
@@ -63,6 +63,20 @@ interface CandyParticle {
   maxLife: number;
 }
 
+/**
+ * 敌方主动技能的预警圈：外圈固定在最终作用半径上（告诉玩家「站出去」），
+ * 内圈从前摇开始一路涨到满，涨满的一刻正是伤害生效的时刻。
+ */
+interface TelegraphRing {
+  gfx: Graphics;
+  life: number;
+  maxLife: number;
+  fromScale: number;
+  toScale: number;
+  fromAlpha: number;
+  toAlpha: number;
+}
+
 function hexToNum(hex: string): number {
   return Number.parseInt(hex.replace('#', ''), 16);
 }
@@ -117,6 +131,7 @@ export class DessertBoardRenderer {
   private projectileMuzzleOffsets = new Map<string, { x: number; y: number }>();
   private popups: FloatingPopup[] = [];
   private particles: CandyParticle[] = [];
+  private telegraphs: TelegraphRing[] = [];
 
   private pulseTime = 0;
 
@@ -1047,11 +1062,13 @@ export class DessertBoardRenderer {
     const rig = this.operatorRigs.get(op.instanceId);
     const hasRevealAura = op.def.revealsStealth || op.buffs.some((b) => b.effects.reveal);
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, op.gridX, op.gridY);
+    const onBoilingOil = terrain === 'boiling_oil';
     const statuses = collectBattleStatuses(op, {
       reveal: op.def.revealsStealth ? '反隐范围' : undefined,
       conceal: op.isCamouflaged && !op.buffs.some((b) => b.effects.camouflage) ? '迷彩' : undefined,
       heal: terrain === 'heal_cream' ? TERRAIN_TRAIT_META.heal_cream.label : undefined,
-      up: terrain && terrain !== 'burn_caramel' && terrain !== 'heal_cream'
+      burn: onBoilingOil ? TERRAIN_TRAIT_META.boiling_oil.label : undefined,
+      up: terrain && terrain !== 'burn_caramel' && terrain !== 'heal_cream' && !onBoilingOil
         ? TERRAIN_TRAIT_META[terrain].label : undefined,
     });
     const statusTint = getBattleStatusTint(statuses);
@@ -1283,7 +1300,8 @@ export class DessertBoardRenderer {
       hud.roundRect(-20, -31.2 + barYOffset, 40 * spRatio, 3, 1.5).fill({ color: spColor });
     }
 
-    const hasReadySkill = op.skills.some((s) => !s.isActive && (s.charges > 0 || s.sp >= s.def.maxSp));
+    const hasReadySkill = canUnitCastSkill(op.buffs) &&
+      op.skills.some((s) => !s.isActive && (s.charges > 0 || s.sp >= s.def.maxSp));
     if (hasReadySkill) {
       const bobY = -25 + barYOffset + Math.sin(this.pulseTime * 7) * 1.5;
       hud.poly([
@@ -1396,6 +1414,13 @@ export class DessertBoardRenderer {
             .fill({ color: 0xfde047 })
             .stroke({ width: 2.4, color: 0xb45309 });
           body.circle(0, -14, 5).fill({ color: 0xfef9c3 });
+        } else if (dev.def.type === 'geothermal_valve') {
+          body.roundRect(-18, 4, 36, 13, 4).fill(0x9a5030).stroke({ width: 2, color: 0x592d24 });
+          body.roundRect(-4, -6, 8, 13, 2).fill(0xb87342);
+          body.circle(0, -10, 12).fill(0xffe3ba).stroke({ width: 3, color: 0xb4432c });
+          body.moveTo(-9, -10).lineTo(9, -10).moveTo(0, -19).lineTo(0, -1)
+            .stroke({ width: 3, color: 0xb4432c });
+          body.circle(0, -10, 3.5).fill(0x8a3224);
         } else {
           // supply_station
           body.roundRect(-17, -14, 34, 30, 10)
@@ -1434,10 +1459,10 @@ export class DessertBoardRenderer {
         hud.roundRect(-16, -32.2, 32 * ratio, 3.4, 2).fill({
           color: dev.owner === 'friendly' ? 0x38bdf8 : 0xfacc15,
         });
-      } else if (dev.def.type === 'supply_station') {
+      } else if (dev.def.type === 'supply_station' || dev.def.type === 'geothermal_valve') {
         art?.setBaseClip(dev.cooldownRemaining > 0 ? 'cooldown' : 'idle');
         if (dev.cooldownRemaining > 0) {
-          const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? 10)));
+          const cdRatio = Math.max(0, Math.min(1, dev.cooldownRemaining / (dev.def.cooldown ?? (dev.def.type === 'geothermal_valve' ? 12 : 10))));
           hud.roundRect(-16, -28, 32 * cdRatio, 3, 1.5).fill({ color: 0x94a3b8 });
         }
       } else if (dev.def.type === 'candy_bomb') {
@@ -1450,6 +1475,7 @@ export class DessertBoardRenderer {
       if (event.deviceType === 'candy_bomb') art.play('trigger', true, true);
       if (event.deviceType === 'gramophone') art.play(event.action === 'fire' ? 'fire' : 'capture', false, true);
       if (event.deviceType === 'supply_station') art.play(event.action === 'periodic' ? 'periodic' : 'manual', false, true);
+      if (event.deviceType === 'geothermal_valve') art.play(event.action === 'rupture' ? 'rupture' : 'vent', false, true);
     }
     for (const [id, view] of this.deviceViews) {
       const art = view.getChildByLabel('propArt') as BattlefieldPropView | null;
@@ -1524,6 +1550,14 @@ export class DessertBoardRenderer {
     const root = new Container();
     const body = new Container();
     body.label = 'body';
+    const aura = enemy.def.aura;
+    if (aura || enemy.def.phaseMechanic) {
+      // 领域画在敌人脚下，跟着敌人移动，并随实际状态消失。
+      const auraRing = new Graphics();
+      auraRing.label = 'aura';
+      auraRing.alpha = 0;
+      root.addChild(auraRing);
+    }
     const authored = this.enemyAssets.rigs[enemy.def.id];
     if (authored) {
       const rigView = new EnemyRigView(authored);
@@ -1683,9 +1717,9 @@ export class DessertBoardRenderer {
     const body = view.getChildByLabel('body') as Container;
     const hud = view.getChildByLabel('hud') as Graphics;
     const terrain = findTerrainTraitAt(this.stageDef.terrainTraits, Math.round(enemy.x), Math.round(enemy.y));
+    const scalding = resolveEnemyScaldingTrait(this.stageDef.terrainTraits, enemy);
     const statuses = collectBattleStatuses(enemy, {
-      burn: isEnemyTouchingBurningTerrain(this.stageDef.terrainTraits, enemy)
-        ? TERRAIN_TRAIT_META.burn_caramel.label : undefined,
+      burn: scalding ? TERRAIN_TRAIT_META[scalding].label : undefined,
       conceal: enemy.def.isStealth && !enemy.isRevealed ? '隐匿' : undefined,
       reveal: enemy.def.isStealth && enemy.isRevealed ? '已显形' : undefined,
       up: terrain === 'haste_belt' ? TERRAIN_TRAIT_META.haste_belt.label : undefined,
@@ -1722,6 +1756,29 @@ export class DessertBoardRenderer {
 
     const statusEffects = view.getChildByLabel('statusEffects') as BattleStatusEffectView;
     statusEffects.draw(statuses, this.statusEffectTime, body.y + (enemy.def.isFlying ? 18 : 17), body.alpha);
+
+    const auraRing = view.getChildByLabel('aura') as Graphics | null;
+    if (auraRing) {
+      const aura = enemy.def.aura;
+      const pressure = enemy.def.phaseMechanic;
+      const pressureActive = pressure && enemy.buffs.some(({ id }) => id === pressure.selfBuff.id);
+      const visibleAura = pressureActive
+        ? { color: pressure.selfBuff.color, radius: pressure.auraRadius }
+        : enemy.auraActive ? aura : undefined;
+      auraRing.clear();
+      if (visibleAura) {
+        const color = hexToNum(visibleAura.color);
+        const radiusPx = visibleAura.radius * TILE_SIZE;
+        const pulse = 0.5 + 0.5 * Math.sin(this.pulseTime * 2.1);
+        auraRing.circle(0, 0, radiusPx).fill({ color, alpha: 0.05 + pulse * 0.045 });
+        auraRing.circle(0, 0, radiusPx).stroke({ width: 2.2, color, alpha: 0.28 + pulse * 0.2 });
+        auraRing.circle(0, 0, radiusPx * 0.66).stroke({ width: 1.2, color, alpha: 0.12 });
+        auraRing.alpha = 1;
+      } else {
+        auraRing.alpha = 0;
+      }
+    }
+
     hud.clear();
     if (enemy.isLevitated) {
       // Ground shadow & swirling sky-blue cyclone under levitated unit
@@ -2114,6 +2171,83 @@ export class DessertBoardRenderer {
         txt.position.set(pos.x, pos.y - 42);
         this.fxLayer.addChild(txt);
         this.popups.push({ text: txt, vx: 0, vy: -22, life: 1.0, maxLife: 1.0 });
+      } else if (ev.type === 'enemy_skill') {
+        const color = hexToNum(ev.color);
+        const radiusPx = Math.max(18, ev.radius * TILE_SIZE);
+        const points = ev.points.length ? ev.points : [{ x: ev.x, y: ev.y }];
+        if (ev.phase === 'windup') {
+          // 前摇：外圈定死最终作用范围，内圈涨满即命中。
+          for (const pt of points) {
+            const p = this.tileToPixel(pt.x, pt.y);
+            this.addTelegraphRing(p.x, p.y, radiusPx, color, ev.duration, 1.16, 1, 0.34, 0.72, 'outline');
+            this.addTelegraphRing(p.x, p.y, radiusPx, color, ev.duration, 0.06, 1, 0.1, 0.4, 'fill');
+          }
+          const origin = this.tileToPixel(ev.x, ev.y);
+          const txt = new Text({
+            text: ev.skillName,
+            style: {
+              fontSize: 13,
+              fontWeight: '900',
+              fill: color,
+              stroke: { color: 0xfffbeb, width: 3.2 },
+            },
+          });
+          txt.anchor.set(0.5);
+          txt.position.set(origin.x, origin.y - 46);
+          this.fxLayer.addChild(txt);
+          this.popups.push({ text: txt, vx: 0, vy: -8, life: Math.max(0.35, ev.duration), maxLife: Math.max(0.35, ev.duration) });
+        } else {
+          // 生效：每个落点炸开一圈，再把范围涂成实色闪一下。
+          for (const pt of points) {
+            const p = this.tileToPixel(pt.x, pt.y);
+            this.addTelegraphRing(p.x, p.y, radiusPx, color, 0.24, 1, 1.12, 0.85, 0.1, 'outline');
+            for (let i = 0; i < 5; i++) {
+              const shard = new Graphics();
+              shard.circle(0, 0, 2.6).fill({ color, alpha: 0.9 });
+              shard.position.set(p.x, p.y);
+              this.fxLayer.addChild(shard);
+              const angle = (Math.PI * 2 * i) / 5 + Math.random() * 0.5;
+              this.particles.push({
+                gfx: shard,
+                vx: Math.cos(angle) * 74,
+                vy: Math.sin(angle) * 46 - 16,
+                life: 0.36,
+                maxLife: 0.36,
+              });
+            }
+          }
+          if (ev.kind === 'selfBuff') {
+            const origin = this.tileToPixel(ev.x, ev.y);
+            this.addTelegraphRing(origin.x, origin.y, 34, color, 0.34, 0.3, 1.5, 0.9, 0.05, 'outline');
+            const txt = new Text({
+              text: ev.skillName,
+              style: { fontSize: 12, fontWeight: '900', fill: color, stroke: { color: 0xfffbeb, width: 3 } },
+            });
+            txt.anchor.set(0.5);
+            txt.position.set(origin.x, origin.y - 44);
+            this.fxLayer.addChild(txt);
+            this.popups.push({ text: txt, vx: 0, vy: -26, life: 0.9, maxLife: 0.9 });
+          }
+        }
+      } else if (ev.type === 'enemy_aura') {
+        const color = hexToNum(ev.color);
+        const radiusPx = Math.max(24, ev.radius * TILE_SIZE);
+        const pos = this.tileToPixel(ev.x, ev.y);
+        if (ev.phase === 'collapse') {
+          // 护盾被打穿：冷雾向外炸散，明确告诉玩家「窗口来了」。
+          this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.5, 0.35, 1.25, 0.95, 0.05, 'fill');
+          this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.5, 1, 1.05, 0.9, 0.05, 'outline');
+          const txt = new Text({
+            text: `${ev.label} 崩解`,
+            style: { fontSize: 14, fontWeight: '900', fill: 0x0ea5e9, stroke: { color: 0xfffbeb, width: 3.6 } },
+          });
+          txt.anchor.set(0.5);
+          txt.position.set(pos.x, pos.y - 52);
+          this.fxLayer.addChild(txt);
+          this.popups.push({ text: txt, vx: 0, vy: -30, life: 1.1, maxLife: 1.1 });
+        } else {
+          this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.55, 1.3, 1, 0.05, 0.6, 'outline');
+        }
       } else if (ev.type === 'enemy_die') {
         const effect = ev.enemyDefId && getEnemyEffects(ev.enemyDefId)?.defeat;
         if (effect && this.enemyAssets.effects[effect]) {
@@ -2196,6 +2330,36 @@ export class DessertBoardRenderer {
     });
   }
 
+  private addTelegraphRing(
+    x: number,
+    y: number,
+    radiusPx: number,
+    color: number,
+    duration: number,
+    fromScale: number,
+    toScale: number,
+    fromAlpha: number,
+    toAlpha: number,
+    mode: 'outline' | 'fill',
+  ): void {
+    const gfx = new Graphics();
+    if (mode === 'fill') gfx.circle(0, 0, radiusPx).fill({ color });
+    else gfx.circle(0, 0, radiusPx).stroke({ width: 2.6, color });
+    gfx.position.set(x, y);
+    gfx.scale.set(fromScale);
+    gfx.alpha = fromAlpha;
+    this.fxLayer.addChild(gfx);
+    this.telegraphs.push({
+      gfx,
+      life: Math.max(0.05, duration),
+      maxLife: Math.max(0.05, duration),
+      fromScale,
+      toScale,
+      fromAlpha,
+      toAlpha,
+    });
+  }
+
   private addEnemyEffect(id: EnemyEffectId, x: number, y: number, width: number): void {
     const texture = this.enemyAssets.effects[id];
     if (!texture) return;
@@ -2256,6 +2420,21 @@ export class DessertBoardRenderer {
         pt.gfx.x += pt.vx * dt;
         pt.gfx.y += pt.vy * dt;
         pt.gfx.alpha = pt.life / pt.maxLife;
+      }
+    }
+
+    // 敌方技能预警圈
+    for (let i = this.telegraphs.length - 1; i >= 0; i--) {
+      const ring = this.telegraphs[i];
+      ring.life -= dt;
+      if (ring.life <= 0) {
+        this.fxLayer.removeChild(ring.gfx);
+        ring.gfx.destroy();
+        this.telegraphs.splice(i, 1);
+      } else {
+        const progress = 1 - ring.life / ring.maxLife;
+        ring.gfx.scale.set(ring.fromScale + (ring.toScale - ring.fromScale) * progress);
+        ring.gfx.alpha = ring.fromAlpha + (ring.toAlpha - ring.fromAlpha) * progress;
       }
     }
   }

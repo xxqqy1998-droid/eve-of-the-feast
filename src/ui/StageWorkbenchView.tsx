@@ -61,6 +61,7 @@ const TERRAIN_TRAITS: { type: TerrainTraitType | 'clear'; label: string; badge: 
   { type: 'aa_rune', label: '防空符文', badge: '空' },
   { type: 'taunt_up', label: '聚光嘲讽+', badge: '嘲' },
   { type: 'taunt_down', label: '隐匿嘲讽-', badge: '怯' },
+  { type: 'boiling_oil', label: '沸油热浪', badge: '沸' },
   { type: 'clear', label: '清除特性', badge: '×' },
 ];
 
@@ -69,6 +70,7 @@ const DEVICES: { type: BattlefieldDeviceType | 'remove'; label: string; badge: s
   { type: 'candy_bomb', label: '糖果炸弹', badge: '糖' },
   { type: 'gramophone', label: '留声机', badge: '音' },
   { type: 'supply_station', label: '补给站', badge: '补' },
+  { type: 'geothermal_valve', label: '地热泄压阀', badge: '阀' },
   { type: 'remove', label: '移除装置', badge: '×' },
 ];
 
@@ -77,6 +79,7 @@ const DEVICE_DEFS: Record<BattlefieldDeviceType, { name: string; description: st
   candy_bomb: { name: '糖果炸弹', description: '消耗费用主动引爆，对半径内敌人造成真实伤害并眩晕。' },
   gramophone: { name: '留声机', description: '相邻干员持续充能接管后，可自动向敌人发射法术音波。' },
   supply_station: { name: '甜点补给站', description: '周期性为周围干员回血并回复技能 SP。' },
+  geothermal_valve: { name: '地热泄压阀门', description: '消耗费用喷出冷冽白汽：范围真实伤害、熄灭灼烧，并强行打断高压领域、将其打入过热虚弱。' },
 };
 
 const TILE_CELL_CLASS: Record<TileType, string> = {

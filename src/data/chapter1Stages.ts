@@ -537,9 +537,10 @@ export const CHAPTER1_STAGES: StageDef[] = [
     repeatRewards: { tokens: 90, drops: REWARD_DROPS_RANK2 },
     challengeRule: {
       title: '红线封锁',
-      description: '拉环的爆弹雨更加密集，罐头先锋的生命也略有提升。',
-      enemyHpMultiplier: 1.1,
-      enemyAtkMultiplier: 1.05,
+      description: '拉环的爆弹雨来得更勤，罐头军团也更耐打、攻击更强；南站台会多出两名罐头先锋。',
+      enemyHpMultiplier: 1.12,
+      enemyAtkMultiplier: 1.08,
+      enemySkillCooldownMultiplier: 0.75,
       extraSpawns: [
         { id: 'ch1-1-5-w-extra', enemyId: 'enemy-can-biscuit', routeId: 'route-south-platform', startTime: 12, count: 2, interval: 5 },
       ],
@@ -962,10 +963,11 @@ export const CHAPTER1_STAGES: StageDef[] = [
     repeatRewards: { tokens: 140, drops: REWARD_DROPS_RANK3 },
     challengeRule: {
       title: '无菌圣典总封锁',
-      description: '低温保鲜域笼罩全场，罐头军团的攻防都被推到极限。',
+      description: '真空封装回充更勤，罐头军团的生命、攻击和防御也有所提升。',
       enemyHpMultiplier: 1.15,
       enemyAtkMultiplier: 1.1,
       enemyDefMultiplier: 1.1,
+      enemySkillCooldownMultiplier: 0.8,
     },
     cols: 16,
     rows: 10,

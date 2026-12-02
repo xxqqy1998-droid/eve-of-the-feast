@@ -24,7 +24,7 @@ import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, getRoleBadgeIcon } from '../ass
 import { playBattlefieldAudio } from '../audio/battlefieldAudio';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
-import { getEnemyBlockConsume } from '../core/CombatMechanics';
+import { canUnitCastSkill, getEnemyBlockConsume } from '../core/CombatMechanics';
 import { canDeployOnTile } from '../core/gridUtils';
 import { findTerrainTraitAt, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import type { BattleSnapshot, BattleSquadMember, DeployCardState } from '../core/types';
@@ -1434,7 +1434,8 @@ export function BattleView({
                   const ready = !skill.isActive && hasChargeReady;
                   const manualSkillActive = selectedOperator.skills.some((other) =>
                     other.isActive && other.def.triggerType === 'manual');
-                  const canManualClick = !isAutoSkill && ready && !manualSkillActive;
+                  const canCast = canUnitCastSkill(selectedOperator.buffs);
+                  const canManualClick = !isAutoSkill && ready && !manualSkillActive && canCast;
                   const chargeCap = Math.max(1, skill.maxCharges);
                   const storedCount = isAutoSkill
                     ? Math.min(chargeCap, Math.max(skill.charges, skill.sp >= skill.def.maxSp ? 1 : 0))
@@ -1464,15 +1465,17 @@ export function BattleView({
                       title={
                         skill.isActive
                           ? `${skill.def.name} 生效中 (${skill.def.isPermanent ? '永续' : `${skill.activeRemaining.toFixed(1)}s`})`
-                          : isAutoSkill
-                            ? storedCount > 0
-                              ? `${skill.def.name} 已蓄能 (${storedCount}/${chargeCap}) · ${skill.def.enhanceNextAttack ? '强化下一次普攻' : '遇有效目标自动释放'}`
-                              : `${skill.def.name} 自动充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp} · 充能 ${storedCount}/${chargeCap})`
-                            : ready && manualSkillActive
-                              ? `${skill.def.name} 就绪 · 等待生效中的技能结束`
-                            : ready
-                              ? `释放技能：${skill.def.name}${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
-                              : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
+                          : ready && !canCast
+                            ? `${skill.def.name} 已充能 · 受控期间无法发动`
+                            : isAutoSkill
+                              ? storedCount > 0
+                                ? `${skill.def.name} 已蓄能 (${storedCount}/${chargeCap}) · ${skill.def.enhanceNextAttack ? '强化下一次普攻' : '遇有效目标自动释放'}`
+                                : `${skill.def.name} 自动充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp} · 充能 ${storedCount}/${chargeCap})`
+                              : ready && manualSkillActive
+                                ? `${skill.def.name} 就绪 · 等待生效中的技能结束`
+                              : ready
+                                ? `释放技能：${skill.def.name}${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
+                                : `${skill.def.name} 充能中 (${Math.floor(skill.sp)}/${skill.def.maxSp})${hotkeyLabel ? ` [${hotkeyLabel}]` : ''}`
                       }
                       className={`group relative flex h-13 w-13 flex-col items-center justify-center overflow-hidden rounded-2xl border-3 p-1 shadow-[0_8px_18px_rgba(74,55,40,0.28)] backdrop-blur-xs transition ${
                         canManualClick
@@ -1797,7 +1800,9 @@ export function BattleView({
           const dev = snapshot.devices.find((d) => d.id === selectedDeviceId && !d.consumed);
           if (!dev) return null;
           const canTrigger =
-            (dev.def.type === 'candy_bomb' || dev.def.type === 'supply_station') &&
+            (dev.def.type === 'candy_bomb' ||
+              dev.def.type === 'supply_station' ||
+              dev.def.type === 'geothermal_valve') &&
             dev.cooldownRemaining <= 0 &&
             snapshot.cost >= (dev.def.triggerCost ?? 0);
           return (
@@ -1823,7 +1828,9 @@ export function BattleView({
                   {dev.def.description}
                 </p>
               </div>
-              {(dev.def.type === 'candy_bomb' || dev.def.type === 'supply_station') && (
+              {(dev.def.type === 'candy_bomb' ||
+                dev.def.type === 'supply_station' ||
+                dev.def.type === 'geothermal_valve') && (
                 <button
                   type="button"
                   disabled={!canTrigger}
@@ -1838,7 +1845,7 @@ export function BattleView({
                 >
                   {dev.cooldownRemaining > 0
                     ? `冷却 ${dev.cooldownRemaining.toFixed(1)}s`
-                    : `${dev.def.type === 'candy_bomb' ? '引爆' : '补给'} (${dev.def.triggerCost ?? 0} DP)`}
+                    : `${dev.def.type === 'candy_bomb' ? '引爆' : dev.def.type === 'geothermal_valve' ? '泄压' : '补给'} (${dev.def.triggerCost ?? 0} DP)`}
                 </button>
               )}
               <button

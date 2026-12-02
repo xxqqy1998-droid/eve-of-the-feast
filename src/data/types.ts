@@ -42,6 +42,7 @@ export interface ArchetypeDef {
   traitDescription: string;
   deployType: DeployTerrain;
   defaultBlockCount: number;
+  defaultMaxTargets?: number;
   defaultRange: OffsetPos[];
   defaultDamageType: DamageType;
   defaultCanTargetAir: boolean;
@@ -117,8 +118,13 @@ export type OperatorTargetPriority =
 export interface BuffEffect {
   /** Multiplier on movement speed (e.g. 0.55 = 45% slow) */
   moveSpeedMultiplier?: number;
-  /** Stun disables movement, attacks, and blocking */
+  /** Stun disables movement, attacks, skill activation, and blocking */
   stun?: boolean;
+  /** Disables voluntary movement, attacks, and skill activation while allowing blocking and displacement */
+  freeze?: {
+    /** Physical vulnerability removed together with freeze if resisted */
+    physicalFragile?: number;
+  };
   /** Bind disables movement while still allowing attacks and blocking */
   bind?: boolean;
   /** Sleep disables movement, attacks, and blocking, making the target untargetable and invulnerable */
@@ -154,8 +160,13 @@ export interface BuffEffect {
   hotPerSec?: number;
   /** Fragile bonus multiplier (0.25 = target takes +25% damage from physical, arts, and true attacks) */
   fragile?: number;
+  /** Physical-only fragile bonus independent of freeze */
+  physicalFragile?: number;
   /** Arts-only fragile bonus multiplier (0.10 = target takes +10% arts damage) */
   artsFragile?: number;
+  /** Incoming damage multipliers. 0.65 reduces matching damage by 35%. */
+  dotDamageTakenMultiplier?: number;
+  artsDamageTakenMultiplier?: number;
   /** Independent white shield capacity granted while buff is active */
   shieldAmount?: number;
   /** Flat DEF ignored by attacker [0..inf) */
@@ -189,6 +200,8 @@ export interface BuffDef {
 export interface SkillEffects {
   /** Instant DP gain upon activation */
   instantCostGain?: number;
+  /** Whole deployment points are earned over the active skill's simulated time. */
+  costPerSec?: number;
   /** Attack multiplier while active (e.g., 1.25 = +25% ATK) */
   atkMultiplier?: number;
   /** Defense multiplier while active */
@@ -197,6 +210,11 @@ export interface SkillEffects {
   aspdBonus?: number;
   /** Max simultaneous targets while active (e.g., medic healing 2 allies) */
   maxTargets?: number;
+  /** Block adjustment for the exact duration of the skill. */
+  blockCountBonus?: number;
+  /** In-range status while active. The aura lifetime supersedes BuffDef.duration. */
+  allyAura?: BuffDef;
+  enemyAura?: BuffDef;
   /** Splash damage radius in tiles */
   aoeSplashRadius?: number;
   /** Buff applied to targets hit while skill is active */
@@ -243,6 +261,8 @@ export interface SkillDef {
   maxSp: number;
   /** Facing-right offsets for this skill. 'self' hides the range overlay. Otherwise defaults to normal reach. */
   range?: readonly OffsetPos[] | 'self';
+  /** Optional aura-only facing-right offsets. Defaults to the skill range or the surrounding eight tiles. */
+  auraRange?: readonly OffsetPos[];
   /** An automatic, duration-zero skill that enhances a normal attack instead of firing independently. */
   enhanceNextAttack?: true;
   /** Max stored activation charges for auto-trigger skills (defaults to 1). */
@@ -350,6 +370,7 @@ export interface TalentEffects {
   blockCountFlat?: number;
   costFlat?: number;
   redeployTimePct?: number;
+  retreatRefundRateFlat?: number;
   defPenPct?: number;
   resPenFlat?: number;
 }
@@ -366,7 +387,11 @@ export type TalentMechanicKind =
   | 'cayenne-melee-burn'
   | 'cayenne-heat-stacks'
   | 'attack-dot'
-  | 'attack-dot-followup';
+  | 'attack-dot-followup'
+  | 'kill-cost'
+  | 'hit-defense-stack'
+  | 'retaliate-on-hit'
+  | 'heal-apply-buff';
 
 export interface TalentMechanicSpec {
   kind: TalentMechanicKind;
@@ -420,6 +445,15 @@ export interface TalentMechanicSpec {
   dotExtraTick?: boolean;
   dotSpGain?: number;
   dotSpCooldown?: number;
+  killCostGain?: number;
+  /** Optional defensive stack status applied when an enemy attack lands. */
+  hitStackBuff?: BuffDef;
+  /** Enemy status on a successful incoming attack, including attacks absorbed by shields. */
+  retaliationBuff?: BuffDef;
+  retaliationRequiresBlock?: boolean;
+  retaliationRequiresShieldOrSkill?: boolean;
+  /** Ally status applied after a successful heal. */
+  onHealBuff?: BuffDef;
 }
 
 export interface TalentDef {
@@ -451,6 +485,8 @@ export interface OperatorDef {
   cost: number;
   redeployTime: number;
   blockCount: number;
+  /** Base simultaneous targets, overriding the archetype default. */
+  maxTargets?: number;
   maxHp: number;
   atk: number;
   def: number;
@@ -487,6 +523,7 @@ export interface OperatorDef {
   artsDodge?: number;
   /** Crowd-control immunity flags */
   immuneStun?: boolean;
+  immuneFreeze?: boolean;
   immuneBind?: boolean;
   immuneSleep?: boolean;
   immuneSlow?: boolean;
@@ -499,6 +536,73 @@ export interface OperatorDef {
   visual: CharacterVisualDef;
   /** Optional source tag ('builtin' | modId) for registry conflict & cleanup tracking */
   source?: string;
+}
+
+/** 敌方主动技能类型：轰炸 / 自我强化（含护盾回充）。 */
+export type EnemyActiveSkillKind = 'barrage' | 'selfBuff';
+
+/** 轰炸：在目标附近（或以自身为圆心）落下多个爆炸点，每个点独立结算伤害与附加效果。 */
+export interface EnemyBarrageSpec {
+  /** 单次轰炸的落点数量 */
+  count: number;
+  /** 单点基础伤害 = 敌人攻击力 × ratio */
+  damageRatio: number;
+  /** 单点爆炸半径（格） */
+  radius: number;
+  /** 落点散布半径（格）：以自身为圆心时是冲击环半径，以目标为锚点时是散布范围 */
+  scatter: number;
+  /** 以自身为圆心撒点（霜环类 AOE）；为 false 时围绕索敌目标撒点 */
+  selfCentered?: boolean;
+  /** 施放所需的最大索敌距离（格）；圈内没有干员时不会施放 */
+  castRange: number;
+  /** 是否可以命中高台干员（默认 true） */
+  canHitHighGround?: boolean;
+  /** 每个落点对命中干员施加的效果（眩晕等） */
+  onHitBuff?: BuffDef;
+}
+
+/** 自我强化：给自身套增益，可选同时回充护盾。 */
+export interface EnemySelfBuffSpec {
+  /** 施加给自身的增益（攻速、闪避、防御等） */
+  buff?: BuffDef;
+  /** 护盾回充量与上限 */
+  shield?: { amount: number; cap: number };
+}
+
+export interface EnemyActiveSkill {
+  id: string;
+  name: string;
+  /** 图鉴里展示的一句话说明（机制 + 应对方向） */
+  description: string;
+  kind: EnemyActiveSkillKind;
+  /** 两次施放的间隔（秒） */
+  cooldown: number;
+  /** 出场后第一次施放的延迟（秒）；省略表示只靠血线触发，没有固定节奏 */
+  firstCastDelay?: number;
+  /** 前摇/预警时长（秒），期间敌人停下并画出预警圈 */
+  windup: number;
+  /** 生命比例触发：血量跌破这些比例时立刻追加一次施放（阶段切换） */
+  hpTriggers?: number[];
+  /** 技能配色（预警圈、飘字） */
+  color: string;
+  barrage?: EnemyBarrageSpec;
+  selfBuff?: EnemySelfBuffSpec;
+}
+
+/** 常驻光环：不需要施放，只要该敌人在场就一直生效。 */
+export interface EnemyAuraSpec {
+  radius: number;
+  color: string;
+  /** 圈内干员持续承受的减益 */
+  debuff: BuffDef;
+  /**
+   * 光环由护盾维持：只有该敌人身上还有护盾时才生效。
+   * 护盾被打穿 → 光环立即崩解（减益在 debuff.duration 内自然消失），
+   * 这是「打穿护盾 = 抢回输出窗口」的机制来源，也是玩家可读的正反馈。
+   */
+  requiresShield?: boolean;
+  /** 光环崩解时是否再追加一次「崩解」表现事件（默认跟随 requiresShield） */
+  collapseCue?: boolean;
 }
 
 export interface EnemyDef {
@@ -526,6 +630,12 @@ export interface EnemyDef {
   blockConsume?: number;
   /** Ground unit that cannot be blocked by operators */
   unblockable?: boolean;
+  /**
+   * 重新被阻挡的判定半径（格），默认 0.45。
+   * 用于「眩晕会打断阻挡」类首领：把半径放大到 0.8~0.9 之后，
+   * 被打断的阻挡能在敌人走出该范围前重新接回，避免永久漏怪。
+   */
+  blockRecoverRadius?: number;
   /** Initial permanent white shield upon spawning */
   initialShield?: number;
   /** Armor / RES penetration & dodge [0..1] */
@@ -537,6 +647,7 @@ export interface EnemyDef {
   artsDodge?: number;
   /** Crowd-control immunity flags */
   immuneStun?: boolean;
+  immuneFreeze?: boolean;
   immuneBind?: boolean;
   immuneSleep?: boolean;
   immuneSlow?: boolean;
@@ -552,7 +663,34 @@ export interface EnemyDef {
   untargetable?: boolean;
   /** Optional buff applied to attacked operators (e.g. stun) */
   onHitBuff?: BuffDef;
+  /** 敌方主动技能（1..N 个，各自独立冷却） */
+  activeSkills?: EnemyActiveSkill[];
+  /** 常驻光环（例如低温保鲜域），在场即生效 */
+  aura?: EnemyAuraSpec;
+  /**
+   * Optional periodic boss mechanic (Chapter 2): the unit cycles into an armored
+   * "overpressure domain" that scalds nearby operators, and can be forcibly
+   * vented by a `geothermal_valve` device, which strips the domain and applies
+   * the overheat debuff instead.
+   */
+  phaseMechanic?: PressureDomainMechanic;
   visual: CharacterVisualDef;
+}
+
+export interface PressureDomainMechanic {
+  type: 'pressure_domain';
+  /** Seconds the domain stays open once triggered. */
+  duration: number;
+  /** Seconds between two domain openings. */
+  interval: number;
+  /** Buff applied to the unit itself while the domain is open. */
+  selfBuff: BuffDef;
+  /** Radius in tiles of the scalding aura emitted while open. */
+  auraRadius: number;
+  /** True damage per second dealt to operators standing inside the aura. */
+  auraDotPerSec: number;
+  /** Buff applied instead when a relief valve forcibly breaks the domain. */
+  overheatBuff: BuffDef;
 }
 
 export type TileType =
@@ -589,7 +727,9 @@ export type TerrainTraitType =
   | 'haste_belt'
   | 'aa_rune'
   | 'taunt_up'
-  | 'taunt_down';
+  | 'taunt_down'
+  /** Chapter 2: boiling oil ground that scathes BOTH enemies and operators standing on it. */
+  | 'boiling_oil';
 
 export interface TerrainTraitPlacement {
   x: number;
@@ -601,7 +741,9 @@ export type BattlefieldDeviceType =
   | 'preset_crate'
   | 'candy_bomb'
   | 'gramophone'
-  | 'supply_station';
+  | 'supply_station'
+  /** Chapter 2: vent cold steam, damaging and breaking enemy overpressure states. */
+  | 'geothermal_valve';
 
 export interface BattlefieldDeviceDef {
   id: string;
@@ -645,6 +787,8 @@ export interface StageChallengeModifier {
   enemyAtkMultiplier?: number;
   enemyDefMultiplier?: number;
   enemyMoveSpeedMultiplier?: number;
+  /** 敌方主动技能冷却倍率（0.75 = 施放节奏加快 25%） */
+  enemySkillCooldownMultiplier?: number;
   costRegenMultiplier?: number;
   deploymentLimitOverride?: number;
   banRoles?: OperatorRole[];

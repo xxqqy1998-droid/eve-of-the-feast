@@ -104,6 +104,7 @@ import souffleVoZhSkill1Url from '../assets/audio/vo/souffle/zh/skill1.wav';
 import souffleVoZhVictoryUrl from '../assets/audio/vo/souffle/zh/victory.wav';
 import { BASIC_OPERATORS } from './basicOperators';
 import { CHAPTER1_OPERATORS } from './chapter1Operators';
+import { CHAPTER2_OPERATORS } from './chapter2Operators';
 import { MERLOT_OPERATOR } from './merlotOperator';
 import { getUpdatedSkill2Voice } from './starterOperatorProfiles';
 import type { OffsetPos, OperatorDef, VoiceLineSlot } from './types';
@@ -1166,6 +1167,7 @@ export const OPERATORS: OperatorDef[] = [
   ...CHAPTER1_OPERATORS,
   MERLOT_OPERATOR,
   ...BASIC_OPERATORS,
+  ...CHAPTER2_OPERATORS,
 ];
 
 export const OPERATOR_MAP: Record<string, OperatorDef> = Object.fromEntries(

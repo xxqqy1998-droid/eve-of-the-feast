@@ -331,9 +331,13 @@ describe('save storage fixture', () => {
         onStartBattle: noop,
       }),
     );
-    expect(stagesHtml).toContain('第一章主线');
+    // 主线页签现在装两章 20 关，页签文案不再写死「第一章主线」，
+    // 章与章之间用分节条隔开。
+    expect(stagesHtml).toContain('主线 (20)');
+    expect(stagesHtml).toContain('第二章 · 赤焰炽邦的甜辣账单');
     expect(stagesHtml).toContain('个人试炼');
     expect(stagesHtml).toContain('1-1');
+    expect(stagesHtml).toContain('2-1');
 
     const rosterHtml = renderToStaticMarkup(
       createElement(OperatorRosterView, {

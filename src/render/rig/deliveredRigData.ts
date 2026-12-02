@@ -82,6 +82,36 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.35, 0.72], offHandGrip: [0.48, 0.68],
     hatX: -2, hatY: -54, hatAnchor: [0.50, 0.14],
   },
+  'anise': {
+    sizes: { head: [61, 65], hairBack: [38, 80], hat: [58, 64], torso: [46, 60], armFront: [22, 36],
+      armBack: [18, 36], legFront: [14, 42], legBack: [13, 42], weapon: [25, 54], shield: [38, 44] },
+    weaponGrip: [0.35, 0.56], offHandGrip: [0.48, 0.48],
+    hatX: 0, hatY: -50, hatAnchor: [0.50, 0.72],
+  },
+  'ginger': {
+    sizes: { head: [60, 65], hairBack: [62, 80], hat: [60, 56], torso: [54, 54], armFront: [21, 36],
+      armBack: [19, 36], legFront: [22, 42], legBack: [13, 42], weapon: [20, 54], shield: [32, 44] },
+    weaponGrip: [0.36, 0.24], offHandGrip: [0.45, 0.28],
+    hatX: 0, hatY: -46, hatAnchor: [0.50, 0.65],
+  },
+  'cassia': {
+    sizes: { head: [55, 65], hairBack: [60, 75], hat: [68, 62], torso: [48, 54], armFront: [23, 34],
+      armBack: [20, 34], legFront: [14, 40], legBack: [16, 40], weapon: [24, 44], shield: [24, 46] },
+    weaponGrip: [0.68, 0.78], offHandGrip: [0.35, 0.76],
+    hatX: 0, hatY: -44, hatAnchor: [0.50, 0.65],
+  },
+  'cumin': {
+    sizes: { head: [64, 63], hairBack: [64, 68], hat: [58, 37], torso: [42, 56], armFront: [18, 35],
+      armBack: [17, 35], legFront: [17, 42], legBack: [14, 42], weapon: [25, 46], shield: [29, 46] },
+    weaponGrip: [0.70, 0.30], offHandGrip: [0.66, 0.30],
+    hatX: -2, hatY: -46, hatAnchor: [0.50, 0.68],
+  },
+  'misha': {
+    sizes: { head: [64, 64], hairBack: [68, 68], hat: [34, 38], torso: [48, 54], armFront: [21, 34],
+      armBack: [24, 34], legFront: [22, 38], legBack: [18, 38], weapon: [27, 46], shield: [44, 42] },
+    weaponGrip: [0.66, 0.80], offHandGrip: [0.50, 0.50],
+    hatX: -6, hatY: -42, hatAnchor: [0.50, 0.65],
+  },
 };
 
 function buildDeliveredRig(id: string, name: string, codename: string): RigCharacterDef {
@@ -122,6 +152,11 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
       restRotation: 63,
       restScaleY: -1,
     },
+  ] : id === 'misha' ? [
+    part('armBack', 'torso', [14, -22], 30, backShoulder),
+    part('shield', 'torso', [-11, -14], 15, [0.50, 0.50]),
+    part('armFront', 'torso', [-14, -22], 73, frontShoulder),
+    part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
   ] : [
     part('armBack', 'torso', [14, -22], 30, backShoulder),
     part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
@@ -167,4 +202,9 @@ export const DELIVERED_RIG_DEFS = {
   sera: buildDeliveredRig('sera', '汐盐·焦浪', 'SERA'),
   cayenne: buildDeliveredRig('cayenne', '绯椒·炙刃', 'CAYENNE'),
   merlot: buildDeliveredRig('merlot', '醉酿·梅洛', 'MERLOT'),
+  anise: buildDeliveredRig('anise', '炙铜·茴香', 'ANISE'),
+  ginger: buildDeliveredRig('ginger', '蜜珀·姜花', 'GINGER'),
+  cassia: buildDeliveredRig('cassia', '琥珀·卡西', 'CASSIA'),
+  cumin: buildDeliveredRig('cumin', '炽砂·库敏', 'CUMIN'),
+  misha: buildDeliveredRig('misha', '脆釜·米莎', 'MISHA'),
 };

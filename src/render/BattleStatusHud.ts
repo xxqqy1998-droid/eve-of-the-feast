@@ -15,6 +15,11 @@ const IVORY = 0xfff9e8;
 function drawGlyph(graphics: Graphics, kind: BattleStatusKind, x: number): void {
   const stroke = { width: 1.5, color: IVORY, cap: 'round' as const, join: 'round' as const };
   switch (kind) {
+    case 'freeze':
+      graphics.moveTo(x, -5).lineTo(x, 5)
+        .moveTo(x - 4.3, -2.5).lineTo(x + 4.3, 2.5)
+        .moveTo(x - 4.3, 2.5).lineTo(x + 4.3, -2.5).stroke(stroke);
+      break;
     case 'burn':
       graphics.moveTo(x, 5).quadraticCurveTo(x - 7, 2, x - 2, -2)
         .quadraticCurveTo(x - 1, 0, x + 1, -5)

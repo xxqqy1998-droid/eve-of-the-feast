@@ -14,7 +14,7 @@ import {
   Ticket,
   X,
 } from 'lucide-react';
-import { getGachaBannerArt, getRoleBadgeIcon, UI_MATERIAL_ICONS } from '../assets/uiAssets';
+import { getGachaBannerArt, getGachaBannerPoster, getRoleBadgeIcon, UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
 import { getArchetype } from '../data/archetypes';
@@ -130,6 +130,8 @@ export function ShopAndGachaView({
     [activeBanner, bannerState, catalog],
   );
   const themeMeta = useMemo(() => getBannerThemeMeta(activeBanner), [activeBanner]);
+  const featuredOperators = useMemo(() => bannerOdds.operatorOdds.filter(({ isRateUp }) => isRateUp), [bannerOdds]);
+  const featuredGuarantee = bannerOdds.featuredGuaranteeRarity;
 
   const compositePortraits = useMemo(() => {
     if (activeBanner.id === 'banner-starter') {
@@ -139,15 +141,11 @@ export function ShopAndGachaView({
       return [catalog[4], catalog[5]].filter(Boolean);
     }
     if (activeBanner.poolType === 'rate_up') {
-      const isBuiltinBanner = DEFAULT_BANNERS.some((banner) => banner.id === activeBanner.id);
-      if (isBuiltinBanner) return [];
-      return activeBanner.rateUpOperatorIds
-        .map((id) => resolveOperatorDef(id, catalog))
-        .filter((op): op is OperatorDef => Boolean(op))
-        .slice(0, 2);
+      if (getGachaBannerPoster(activeBanner.id, activeBanner.bannerPoster)) return [];
+      return featuredOperators.slice(0, 2).map(({ operator }) => operator);
     }
     return [catalog[4], catalog[5]].filter(Boolean);
-  }, [activeBanner.id, activeBanner.poolType, activeBanner.rateUpOperatorIds, catalog]);
+  }, [activeBanner.id, activeBanner.poolType, activeBanner.bannerPoster, featuredOperators, catalog]);
 
   const visibleShopItems = useMemo(
     () => SHOP_ITEMS.filter((item) => matchesShopFilter(item, shopFilter)),
@@ -431,12 +429,12 @@ export function ShopAndGachaView({
               </span>
               {activeBanner.poolType === 'rate_up' && (
                 <span className="rounded-full bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#854D0E] shadow-sm">
-                  当期 UP 占对应星级 50% 出率
+                  常规 UP 占对应星级 50% 出率
                 </span>
               )}
-              {bannerState?.guaranteedFeaturedNext && (
+              {featuredGuarantee && (
                 <span className="rounded-full bg-[#FB7185] px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
-                  下个 ★3 必中当期 UP!
+                  下个 ★{featuredGuarantee} 必中当期 UP
                 </span>
               )}
             </div>
@@ -470,6 +468,13 @@ export function ShopAndGachaView({
                 {themeMeta.featuredLabel}
               </span>
             </div>
+            {activeBanner.poolType === 'rate_up' && featuredOperators.length > 0 && (
+              <ul aria-label="当期 UP 干员" className="mt-2 flex flex-wrap gap-1 text-[10px] font-bold text-[#FFF4D7]">
+                {featuredOperators.map(({ operator, rarity }) => (
+                  <li key={operator.id} className="rounded-md border border-white/20 bg-[#25140E]/85 px-1.5 py-0.5">★{rarity} {operator.name}</li>
+                ))}
+              </ul>
+            )}
           </div>
 
           {/* Bottom-Right Consolidated Action Dock (Buttons, Odds & History) */}
@@ -730,7 +735,7 @@ export function ShopAndGachaView({
         odds={bannerOdds}
         ownedOperators={saveData.ownedOperators}
         threeStarPity={threeStarPityCount}
-        guaranteedFeatured={Boolean(bannerState?.guaranteedFeaturedNext)}
+          featuredGuarantee={featuredGuarantee}
       />
 
       {confirmItem && (
@@ -771,7 +776,7 @@ function GachaOddsModal({
   odds,
   ownedOperators,
   threeStarPity,
-  guaranteedFeatured,
+  featuredGuarantee,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -779,7 +784,7 @@ function GachaOddsModal({
   odds: ReturnType<typeof computeBannerOdds>;
   ownedOperators: Record<string, boolean>;
   threeStarPity: number;
-  guaranteedFeatured: boolean;
+  featuredGuarantee?: OperatorRarity;
 }) {
   useEffect(() => {
     if (!isOpen) return;
@@ -818,7 +823,7 @@ function GachaOddsModal({
               </span>
             </div>
             <p className="mt-0.5 text-[11px] font-semibold text-[#785A43]">
-              已垫 ★3：{threeStarPity}/40{guaranteedFeatured ? ' · 下个 ★3 必中当期 UP' : ''}
+              已垫 ★3：{threeStarPity}/40{featuredGuarantee ? ` · 下个 ★${featuredGuarantee} 必中当期 UP` : ''}
             </p>
           </div>
           <button
@@ -837,7 +842,8 @@ function GachaOddsModal({
           {/* Pity Rules Box */}
           <div className="rounded-2xl border border-[#F3D19C] bg-[#FFF8EE] p-3 text-[11px] font-semibold leading-relaxed text-[#5C3D2E]">
             <div>• 稀有度阶梯概率：★3 基础出率 4.0%，连续 24 抽未出 ★3 后每抽递增加 6.0%，第 40 抽必得 ★3 精英干员。</div>
-            <div>• 十连保底与 UP 机制：十连必得至少一位 ★2 中坚或以上干员；限时 UP 池中当期 UP 干员占对应星级总出率 50%（小保底歪出后下个 ★3 100% 必中当期 UP）。</div>
+            <div>• 十连至少一位 ★2 或以上干员。若某星级同时有 UP 和常规干员，通常各分一半概率；同组内均分。</div>
+            <div>• 下方是按当前保底状态计算的下一次单抽概率。</div>
           </div>
 
           {/* Tier Summary Strip */}

@@ -4,7 +4,18 @@ export function getSkillRangeOverride(skill?: SkillDef): readonly OffsetPos[] | 
   return skill?.range === 'self' ? undefined : skill?.range;
 }
 
+const SURROUNDING_TILES: readonly OffsetPos[] = [-1, 0, 1].flatMap((dx) =>
+  [-1, 0, 1].filter((dy) => dx !== 0 || dy !== 0).map((dy) => ({ dx, dy })),
+);
+
+export function getSkillAuraRange(skill: SkillDef): readonly OffsetPos[] | undefined {
+  if (!skill.effects.allyAura && !skill.effects.enemyAura) return undefined;
+  return skill.auraRange ?? (skill.range === 'self' ? [{ dx: 0, dy: 0 }] : skill.range) ?? SURROUNDING_TILES;
+}
+
 export function getSkillRange(skill: SkillDef, attackRange: readonly OffsetPos[]): readonly OffsetPos[] | undefined {
+  const auraRange = getSkillAuraRange(skill);
+  if (auraRange && (skill.range !== 'self' || skill.auraRange)) return auraRange;
   if (skill.range !== undefined) return getSkillRangeOverride(skill);
   const fx = skill.effects;
   const targetsUnits = fx.atkMultiplier !== undefined || fx.aspdBonus !== undefined ||

@@ -33,7 +33,8 @@ export type ModuleStatKey =
   | 'aspd'
   | 'blockCount'
   | 'cost'
-  | 'redeployTime';
+  | 'redeployTime'
+  | 'retreatRefundRate';
 
 export interface ModuleStatDelta {
   atkFlat?: number;
@@ -47,6 +48,7 @@ export interface ModuleStatDelta {
   blockCountFlat?: number;
   costFlat?: number;
   redeployTimePct?: number;
+  retreatRefundRateFlat?: number;
 }
 
 /**
@@ -643,6 +645,259 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
       },
     ],
   },
+  {
+    id: 'mod-anise-lid',
+    operatorId: 'op-anise',
+    code: 'ANS-X',
+    name: '铁壁铸盖',
+    branch: '铸锅卫 · 厚壁防线',
+    summary: '加厚八角铸铜锅盖边缘，强化受击蓄热层数与护盾承受上限。',
+    resonance: '天赋「铸锅厚壁」· 技能「八角护盖」「铜锅守阵」',
+    stages: [
+      {
+        level: 1,
+        title: '铸铜包边',
+        description: '加固锅盖外沿的铜筋，物理防御与生命上限同步稳步提高。',
+        stats: { defFlat: 45, maxHpFlat: 180 },
+      },
+      {
+        level: 2,
+        title: '沉稳立阵',
+        description: '站定门户更不畏法术烘烤，物理防御与法术抗性进一步加固。',
+        stats: { defFlat: 60, resFlat: 5 },
+      },
+      {
+        level: 3,
+        title: '全盖闭守',
+        description: '蓄热守御上限由 5 层增至 6 层，且两项守御护盾厚度显著提升。',
+        stats: { defFlat: 35, maxHpFlat: 120 },
+        talentBoost: {
+          talentId: 'tal-anise-pot-wall',
+          effects: { defPct: 0.04, resFlat: 3 },
+          mechanicOverrides: { maxStacks: 6 },
+          description: '天赋「铸锅厚壁」基础物防额外 +4%、法抗 +3，受击蓄热守御层数上限提升至 6 层',
+        },
+        skillTweaks: [
+          { skillId: 'sk-anise-lid-parry', instantShieldDelta: 140 },
+          { skillId: 'sk-anise-copper-bastion', selfBuffShieldDelta: 250 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mod-anise-broth',
+    operatorId: 'op-anise',
+    code: 'ANS-Y',
+    name: '余火炖汤',
+    branch: '铸锅卫 · 沸锅反震',
+    summary: '轻装出巡减少上场消耗，将受击反震的热汤滚烫威力推向极致。',
+    resonance: '天赋「赤铜反震」· 技能「炙铜沸锅」',
+    stages: [
+      {
+        level: 1,
+        title: '精简巡检袋',
+        description: '卸下冗余巡检厚册后上场更快，出餐筹码消耗下降且体质稳固。',
+        stats: { costFlat: -2, maxHpFlat: 120 },
+      },
+      {
+        level: 2,
+        title: '铜汤导热',
+        description: '滚沸铜勺出击更迅猛，攻击与防御能力获得均衡增强。',
+        stats: { atkFlat: 45, defFlat: 40 },
+      },
+      {
+        level: 3,
+        title: '烈火反扑',
+        description: '强化赤铜反震的防御收益，并缩短主力锅阵技力的启动等待。',
+        stats: { atkFlat: 35 },
+        talentBoost: {
+          talentId: 'tal-anise-ember-rebound',
+          effects: { defPct: 0.06, atkPct: 0.05 },
+          mechanicOverrides: {
+            retaliationBuff: {
+              id: 'buff-anise-rebound-burn',
+              dotVisual: 'burn',
+              label: '滚汤灼烫',
+              duration: 5,
+              color: '#EA580C',
+              effects: { dotPerSec: 80, dotDamageType: 'true' },
+            },
+          },
+          description: '天赋「赤铜反震」防御 +6%、攻击 +5%，反震灼烫延长至 5 秒且每秒灼伤提高至 80 点',
+        },
+        skillTweaks: [
+          { skillId: 'sk-anise-copper-bastion', initSpDelta: 4 },
+          { skillId: 'sk-anise-boiling-pot', initSpDelta: 6, durationDelta: 2 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mod-ginger-censer',
+    operatorId: 'op-ginger',
+    code: 'GNG-X',
+    name: '冰髓铜炉',
+    branch: '熏香食疗师 · 甘露护脉',
+    summary: '炉心嵌入耐热冰髓晶核，让每次群疗伴随更深厚的抗烫甘露保护。',
+    resonance: '天赋「清凉甘露」· 技能「姜花薄雾」「蜜珀清凉结界」',
+    stages: [
+      {
+        level: 1,
+        title: '冰晶温养',
+        description: '降低炉内燥火干扰，提升基础调治攻击力与自身法术抗性。',
+        stats: { atkFlat: 28, resFlat: 5 },
+      },
+      {
+        level: 2,
+        title: '蜜露浓缩',
+        description: '每一口桂蜜凉汤都更加沁甜入脉，大幅提升基础调治上限。',
+        stats: { atkFlat: 36, maxHpFlat: 110 },
+      },
+      {
+        level: 3,
+        title: '彻骨清凉',
+        description: '深化清凉甘露的抗烫与抗法压制，同时增加终极结界的照料人数。',
+        stats: { atkFlat: 22 },
+        talentBoost: {
+          talentId: 'tal-ginger-cool-nectar',
+          effects: { atkPct: 0.05 },
+          mechanicOverrides: {
+            onHealBuff: {
+              id: 'buff-ginger-nectar',
+              label: '甘露',
+              duration: 6,
+              color: '#34D399',
+              effects: {
+                resFlat: 12,
+                dotDamageTakenMultiplier: 0.6,
+                artsDamageTakenMultiplier: 0.74,
+              },
+            },
+          },
+          description: '天赋「清凉甘露」治疗 +5%，「甘露」持续 6 秒且使灼烧持续伤害降低 40%、法术伤害降低 26%',
+        },
+        skillTweaks: [
+          { skillId: 'sk-ginger-herbal-mist', maxTargetsDelta: 1 },
+          { skillId: 'sk-ginger-amber-sanctuary', maxTargetsDelta: 1, durationDelta: 2 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mod-ginger-veil',
+    operatorId: 'op-ginger',
+    code: 'GNG-Y',
+    name: '漫雾远熏',
+    branch: '熏香食疗师 · 轻灵回转',
+    summary: '换上轻便透气纱袖，减轻携带沉重药罐的负累并大幅加快调香频率。',
+    resonance: '天赋「蜜珀蕴香」· 技能「冰镇桂蜜」「蜜珀清凉结界」',
+    stages: [
+      {
+        level: 1,
+        title: '轻装药笼',
+        description: '精简药罐重量后更易登场照看前线，降低 2 点初始筹码需求。',
+        stats: { costFlat: -2, aspdFlat: 5 },
+      },
+      {
+        level: 2,
+        title: '桂香顺风',
+        description: '冷香乘风流转得更快，基础调治与出手节奏同步加快。',
+        stats: { atkFlat: 26, aspdFlat: 7 },
+      },
+      {
+        level: 3,
+        title: '沁香不绝',
+        description: '彻底释放蜜珀蕴香的温柔韵律，令所有食疗手段蓄能起手更加干脆。',
+        stats: { aspdFlat: 6 },
+        talentBoost: {
+          talentId: 'tal-ginger-honey-aroma',
+          effects: { atkPct: 0.06, aspdBonus: 8 },
+          description: '天赋「蜜珀蕴香」额外提高治疗力 6%、出手速度 +8',
+        },
+        skillTweaks: [
+          { skillId: 'sk-ginger-iced-dew', maxSpDelta: -1 },
+          { skillId: 'sk-ginger-herbal-mist', initSpDelta: 6 },
+          { skillId: 'sk-ginger-amber-sanctuary', initSpDelta: 8 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mod-cassia-bell',
+    operatorId: 'op-cassia',
+    code: 'CAS-X',
+    name: '夜市金铃',
+    branch: '摇铃侍者 · 迅捷揽客',
+    summary: '抛光后的黄铜金铃清脆响亮，每逢晃动总能先声夺人揽来双倍好材料。',
+    resonance: '天赋「夜市熟客」· 技能「催单摇铃」「夜市欢铃」',
+    stages: [
+      {
+        level: 1,
+        title: '轻便小推车',
+        description: '顺滑轮轴让出摊更快，进一步降低筹码消耗并提升自身体质。',
+        stats: { costFlat: -1, maxHpFlat: 100 },
+      },
+      {
+        level: 2,
+        title: '响铃招财',
+        description: '吆喝起来更有精气神，出手速度与防御表现同步小幅改善。',
+        stats: { aspdFlat: 8, defFlat: 25 },
+      },
+      {
+        level: 3,
+        title: '开张大吉',
+        description: '进一步压缩重返时间，并让两种摇铃揽客技在开启瞬间立即带来额外筹码。',
+        stats: { atkFlat: 25 },
+        talentBoost: {
+          talentId: 'tal-cassia-bells',
+          effects: { redeployTimePct: -0.08, costFlat: -1 },
+          description: '天赋「夜市熟客」初始筹码额外 -1，休整重返耗时再缩短 8%',
+        },
+        skillTweaks: [
+          { skillId: 'sk-cassia-order-bell', instantCostGainDelta: 2 },
+          { skillId: 'sk-cassia-night-rally', instantCostGainDelta: 2 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'mod-cumin-express-pack',
+    operatorId: 'op-cumin',
+    code: 'CMN-X',
+    name: '急送加急袋',
+    branch: '急送外烩 · 闪电返还',
+    summary: '贴合跑酷身形的轻量化碳钢粉囊，大幅压低外勤消耗并在撤离时带回更多备料。',
+    resonance: '天赋「三分钟必达」· 技能「炙串乱舞」「辣雾截击」',
+    stages: [
+      {
+        level: 1,
+        title: '轻量化绑带',
+        description: '减负调料罐缚绳，降低 1 点出战消耗并加快串叉出击节奏。',
+        stats: { costFlat: -1, aspdFlat: 8 },
+      },
+      {
+        level: 2,
+        title: '干练收摊',
+        description: '磨练收工技巧，撤退返还比例提高 25% 且物理攻击力上升。',
+        stats: { atkFlat: 38, retreatRefundRateFlat: 0.25 },
+      },
+      {
+        level: 3,
+        title: '极速折返',
+        description: '最大化跑酷抄近道效率，令落地爆发压制更加凌厉迅速。',
+        stats: { atkFlat: 28 },
+        talentBoost: {
+          talentId: 'tal-cumin-express',
+          effects: { redeployTimePct: -0.1, atkPct: 0.06 },
+          description: '天赋「三分钟必达」再部署时间额外缩短 10%，物理攻击力 +6%',
+        },
+        skillTweaks: [
+          { skillId: 'sk-cumin-skewer-flurry', atkMultiplierDelta: 0.15 },
+          { skillId: 'sk-cumin-alley-ambush', atkMultiplierDelta: 0.15 },
+        ],
+      },
+    ],
+  },
 ];
 
 export const MODULE_MAP: Record<string, OperatorModuleDef> = Object.fromEntries(
@@ -744,6 +999,7 @@ export function moduleStatDeltaToModifiers(
   pushModifier(modifiers, operatorId, sourceLabel, stage, 'blockCount', { flat: delta.blockCountFlat });
   pushModifier(modifiers, operatorId, sourceLabel, stage, 'cost', { flat: delta.costFlat });
   pushModifier(modifiers, operatorId, sourceLabel, stage, 'redeployTime', { additivePct: delta.redeployTimePct });
+  pushModifier(modifiers, operatorId, sourceLabel, stage, 'retreatRefundRate', { flat: delta.retreatRefundRateFlat });
   return modifiers;
 }
 
@@ -772,6 +1028,7 @@ function talentEffectsToModifiers(
   push('blockCount', { flat: effects.blockCountFlat });
   push('cost', { flat: effects.costFlat });
   push('redeployTime', { additivePct: effects.redeployTimePct });
+  push('retreatRefundRate', { flat: effects.retreatRefundRateFlat });
   return modifiers;
 }
 
@@ -832,7 +1089,7 @@ function mergeOnHitBuff(base: BuffDef | undefined, extra: BuffDef): BuffDef {
   };
 }
 
-function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
+function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak, baseMaxTargets: number): SkillDef {
   const fx = skill.effects;
   let initSp = skill.initSp;
   let maxSp = skill.maxSp;
@@ -872,7 +1129,7 @@ function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak): SkillDef {
   if (tweak.instantCostGainDelta) {
     fx.instantCostGain = Math.max(0, (fx.instantCostGain ?? 0) + tweak.instantCostGainDelta);
   }
-  if (tweak.maxTargetsDelta) fx.maxTargets = Math.max(1, (fx.maxTargets ?? 1) + tweak.maxTargetsDelta);
+  if (tweak.maxTargetsDelta) fx.maxTargets = Math.max(1, (fx.maxTargets ?? baseMaxTargets) + tweak.maxTargetsDelta);
   if (tweak.splashRadiusDelta) {
     fx.aoeSplashRadius = Math.max(0, (fx.aoeSplashRadius ?? 0) + tweak.splashRadiusDelta);
   }
@@ -911,6 +1168,7 @@ export function applyModuleToSkill(
   skill: SkillDef,
   module: OperatorModuleDef | undefined,
   moduleLevel: number,
+  baseMaxTargets = 1,
 ): SkillDef {
   if (!module) return skill;
   const tweaks = getActiveModuleStages(module, moduleLevel)
@@ -919,7 +1177,7 @@ export function applyModuleToSkill(
   if (tweaks.length === 0) return skill;
 
   let next = structuredClone(skill);
-  for (const tweak of tweaks) next = applyTweakToSkill(next, tweak);
+  for (const tweak of tweaks) next = applyTweakToSkill(next, tweak, baseMaxTargets);
   return next;
 }
 
@@ -952,6 +1210,7 @@ export function formatModuleStatDelta(delta: ModuleStatDelta | undefined): strin
   if (delta.blockCountFlat) lines.push(`阻挡数 +${delta.blockCountFlat}`);
   if (delta.costFlat) lines.push(`部署费用 ${delta.costFlat > 0 ? '+' : ''}${delta.costFlat}`);
   if (delta.redeployTimePct) lines.push(`再部署时间 ${pct(delta.redeployTimePct)}`);
+  if (delta.retreatRefundRateFlat) lines.push(`撤退返费率 +${pct(delta.retreatRefundRateFlat)}`);
   return lines;
 }
 

@@ -1,0 +1,452 @@
+import type { AnimationClipDef, Keyframe, RigCharacterDef } from './types';
+
+type CombatMotion = Pick<RigCharacterDef, 'clips' | 'skillAnimations' | 'skillFx' | 'projectileStyle' | 'projectileMuzzle'>;
+
+function rotation(...keys: readonly [time: number, rotation: number][]): Keyframe[] {
+  return keys.map(([time, rotation]) => ({ time, rotation }));
+}
+
+function shift(...keys: readonly [time: number, x: number, y: number][]): Keyframe[] {
+  return keys.map(([time, x, y]) => ({ time, x, y }));
+}
+
+/* ─────────────────────────────── 炙铜·茴香 (Anise) ─────────────────────────────── */
+
+const aniseIdle: AnimationClipDef = {
+  id: 'idle', name: '持盾肃立', loop: true, duration: 2.3,
+  tracks: {
+    pelvis: shift([0, 0, 2], [0.5, 0, 0.5], [1, 0, 2]),
+    torso: rotation([0, 3], [0.5, 1], [1, 3]),
+    head: rotation([0, -2], [0.5, 0], [1, -2]),
+    legFront: rotation([0, 9]),
+    legBack: rotation([0, -10]),
+    armFront: rotation([0, -14], [0.5, -10], [1, -14]),
+    armBack: rotation([0, -26], [0.5, -28], [1, -26]),
+    weapon: rotation([0, 12], [0.5, 10], [1, 12]),
+    shield: rotation([0, 18], [0.5, 21], [1, 18]),
+    hairBack: rotation([0, -2], [0.55, 3], [1, -2]),
+    hat: rotation([0, 0], [0.5, 1], [1, 0]),
+  },
+};
+
+const aniseAttack: AnimationClipDef = {
+  id: 'attack', name: '铜勺沉砸', loop: false, duration: 0.62, hitPoint: 0.44,
+  bladeFlash: { color: 0xf59e0b, arcs: 1, reach: 34, thickness: 4 },
+  tracks: {
+    ...aniseIdle.tracks,
+    pelvis: shift([0, 0, 2], [0.24, -4, 3], [0.44, 8, 4], [0.65, 5, 3], [1, 0, 2]),
+    torso: rotation([0, 3], [0.24, -14], [0.44, 18], [0.65, 10], [1, 3]),
+    head: rotation([0, -2], [0.24, 10], [0.44, -12], [1, -2]),
+    armFront: rotation([0, -14], [0.24, -108], [0.44, -52], [0.65, -36], [1, -14]),
+    weapon: rotation([0, 12], [0.24, -22], [0.44, 72], [0.65, 58], [1, 12]),
+    armBack: rotation([0, -26], [0.24, -42], [0.44, -16], [1, -26]),
+    shield: rotation([0, 18], [0.24, 34], [0.44, 12], [1, 18]),
+  },
+};
+
+const aniseSkill1: AnimationClipDef = {
+  id: 'skill_anise_lid_parry', name: '八角护盖反震', loop: false, duration: 0.64, hitPoint: 0.34,
+  bladeFlash: { color: 0xfbbf24, arcs: 2, reach: 36, thickness: 5 },
+  tracks: {
+    ...aniseIdle.tracks,
+    // 身体右倾沉肩，将八角铸铜火锅盖重盾猛烈前顶弹开敌势
+    pelvis: shift([0, 0, 2], [0.16, -5, 4], [0.34, 10, 2], [0.64, 4, 2], [1, 0, 2]),
+    torso: rotation([0, 3], [0.16, -12], [0.34, 16], [1, 3]),
+    head: rotation([0, -2], [0.34, -14], [1, -2]),
+    armBack: [
+      { time: 0, rotation: -26 },
+      { time: 0.16, rotation: -52, x: -3, y: 2 },
+      { time: 0.34, rotation: -78, x: 10, y: -6 },
+      { time: 0.64, rotation: -50, x: 4, y: -2 },
+      { time: 1, rotation: -26 },
+    ],
+    shield: rotation([0, 18], [0.16, 42], [0.34, 72], [0.64, 44], [1, 18]),
+    armFront: rotation([0, -14], [0.34, 18], [1, -14]),
+    weapon: rotation([0, 12], [0.34, 44], [1, 12]),
+  },
+};
+
+const aniseSkill2: AnimationClipDef = {
+  id: 'skill_anise_bastion', name: '铜锅守阵', loop: false, duration: 0.72, hitPoint: 0.42,
+  bladeFlash: { color: 0xfb923c, arcs: 2, reach: 42, thickness: 5 },
+  tracks: {
+    ...aniseIdle.tracks,
+    // 双足扎稳降低重心，高举锅盖稳固防御同时横扫汤勺驱退近身敌军
+    pelvis: shift([0, 0, 2], [0.22, -2, 6], [0.42, 6, 7], [0.72, 2, 5], [1, 0, 2]),
+    torso: rotation([0, 3], [0.22, -8], [0.42, 12], [1, 3]),
+    legFront: rotation([0, 9], [0.22, 22], [0.72, 18], [1, 9]),
+    legBack: rotation([0, -10], [0.22, -24], [0.72, -20], [1, -10]),
+    armBack: rotation([0, -26], [0.24, -68], [0.68, -62], [1, -26]),
+    shield: rotation([0, 18], [0.24, 58], [0.68, 52], [1, 18]),
+    armFront: rotation([0, -14], [0.2, -96], [0.42, -32], [0.72, -18], [1, -14]),
+    weapon: rotation([0, 12], [0.2, -34], [0.42, 66], [0.72, 42], [1, 12]),
+  },
+};
+
+const aniseSkill3: AnimationClipDef = {
+  id: 'skill_anise_boiling', name: '炙铜沸锅震地', loop: false, duration: 0.9, hitPoint: 0.48,
+  bladeFlash: { color: 0xef4444, arcs: 3, reach: 50, thickness: 6 },
+  tracks: {
+    ...aniseIdle.tracks,
+    // 跃起高举锅盖与铜勺后重重震地扣合，激起四周滚烫沸锅域
+    pelvis: shift([0, 0, 2], [0.24, -3, -9], [0.36, 2, -10], [0.48, 6, 8], [0.76, 3, 4], [1, 0, 2]),
+    torso: rotation([0, 3], [0.26, -20], [0.48, 24], [0.76, 8], [1, 3]),
+    head: rotation([0, -2], [0.26, 12], [0.48, -16], [1, -2]),
+    legFront: rotation([0, 9], [0.26, -18], [0.48, 26], [1, 9]),
+    legBack: rotation([0, -10], [0.26, 18], [0.48, -26], [1, -10]),
+    armFront: rotation([0, -14], [0.26, -138], [0.48, -42], [0.76, -24], [1, -14]),
+    weapon: rotation([0, 12], [0.26, -34], [0.48, 86], [1, 12]),
+    armBack: rotation([0, -26], [0.26, -118], [0.48, -48], [0.76, -38], [1, -26]),
+    shield: rotation([0, 18], [0.26, 66], [0.48, 12], [1, 18]),
+  },
+};
+
+/* ─────────────────────────────── 蜜珀·姜花 (Ginger) ─────────────────────────────── */
+
+const gingerIdle: AnimationClipDef = {
+  id: 'idle', name: '慵懒晃炉', loop: true, duration: 2.6,
+  tracks: {
+    pelvis: shift([0, 0, 1], [0.5, 1, 2.5], [1, 0, 1]),
+    torso: rotation([0, -4], [0.5, -1], [1, -4]),
+    head: rotation([0, 6], [0.5, 9], [1, 6]),
+    legFront: rotation([0, 5]),
+    legBack: rotation([0, -7]),
+    armFront: rotation([0, -18], [0.5, -10], [1, -18]),
+    armBack: rotation([0, 14], [0.5, 19], [1, 14]),
+    weapon: rotation([0, 16], [0.5, 22], [1, 16]),
+    shield: rotation([0, -12], [0.5, -7], [1, -12]),
+    hairBack: rotation([0, -3], [0.55, 5], [1, -3]),
+    hat: rotation([0, -1], [0.55, 3], [1, -1]),
+  },
+};
+
+const gingerAttack: AnimationClipDef = {
+  id: 'attack', name: '桂蜜轻挥', loop: false, duration: 0.68, hitPoint: 0.45,
+  tracks: {
+    ...gingerIdle.tracks,
+    pelvis: shift([0, 0, 1], [0.24, -2, 2], [0.45, 5, 0], [1, 0, 1]),
+    torso: rotation([0, -4], [0.24, -10], [0.45, 11], [1, -4]),
+    head: rotation([0, 6], [0.24, 2], [0.45, 10], [1, 6]),
+    armFront: rotation([0, -18], [0.24, -84], [0.45, -24], [0.74, -14], [1, -18]),
+    weapon: rotation([0, 16], [0.24, -26], [0.45, 54], [0.74, 34], [1, 16]),
+    armBack: rotation([0, 14], [0.45, 26], [1, 14]),
+  },
+};
+
+const gingerSkill1: AnimationClipDef = {
+  id: 'skill_ginger_iced_dew', name: '倾壶洒甘露', loop: false, duration: 0.72, hitPoint: 0.44,
+  bladeFlash: { color: 0xfde047, arcs: 1, reach: 34, thickness: 4 },
+  tracks: {
+    ...gingerIdle.tracks,
+    // 副手高抬冰镇琥珀葫芦壶向前倾倒清甜桂蜜甘露，主手香炉同步划弧引流
+    pelvis: shift([0, 0, 1], [0.22, -3, 1], [0.44, 4, -1], [1, 0, 1]),
+    torso: rotation([0, -4], [0.22, 10], [0.44, -8], [1, -4]),
+    armBack: rotation([0, 14], [0.22, -74], [0.44, -56], [0.74, -24], [1, 14]),
+    shield: rotation([0, -12], [0.22, -48], [0.44, -82], [0.74, -36], [1, -12]),
+    armFront: rotation([0, -18], [0.22, -64], [0.44, -18], [1, -18]),
+    weapon: rotation([0, 16], [0.44, 48], [1, 16]),
+  },
+};
+
+const gingerSkill2: AnimationClipDef = {
+  id: 'skill_ginger_herbal_mist', name: '摆炉散薄雾', loop: false, duration: 0.78, hitPoint: 0.46,
+  bladeFlash: { color: 0x34d399, arcs: 2, reach: 42, thickness: 4 },
+  tracks: {
+    ...gingerIdle.tracks,
+    // 提着铜蜂巢香炉划出优美倒八字大摆弧，弥散凉意薄雾
+    pelvis: shift([0, 0, 1], [0.25, -4, 3], [0.46, 7, 1], [0.74, 3, 2], [1, 0, 1]),
+    torso: rotation([0, -4], [0.25, -14], [0.46, 16], [1, -4]),
+    armFront: rotation([0, -18], [0.25, -116], [0.46, -28], [0.74, 14], [1, -18]),
+    weapon: rotation([0, 16], [0.25, 42], [0.46, -46], [0.74, 32], [1, 16]),
+    hairBack: rotation([0, -3], [0.28, 18], [0.54, -22], [1, -3]),
+  },
+};
+
+const gingerSkill3: AnimationClipDef = {
+  id: 'skill_ginger_sanctuary', name: '蜜珀清凉结界', loop: false, duration: 0.92, hitPoint: 0.5,
+  bladeFlash: { color: 0x6ee7b7, arcs: 3, reach: 50, thickness: 6 },
+  tracks: {
+    ...gingerIdle.tracks,
+    // 轻飘微浮起张开双臂，将糖蜜葫芦与香炉同举于头顶洒下漫天冰髓甘露结界
+    pelvis: shift([0, 0, 1], [0.28, 0, -9], [0.5, 2, -10], [0.78, 1, -4], [1, 0, 1]),
+    torso: rotation([0, -4], [0.28, -16], [0.5, 8], [1, -4]),
+    head: rotation([0, 6], [0.28, -12], [0.5, 4], [1, 6]),
+    legFront: rotation([0, 5], [0.28, -12], [0.5, 14], [1, 5]),
+    legBack: rotation([0, -7], [0.28, 14], [0.5, -16], [1, -7]),
+    armFront: rotation([0, -18], [0.28, -138], [0.5, -92], [1, -18]),
+    weapon: rotation([0, 16], [0.28, -22], [0.5, 36], [1, 16]),
+    armBack: rotation([0, 14], [0.28, -124], [0.5, -82], [1, 14]),
+    shield: rotation([0, -12], [0.28, 22], [0.5, -52], [1, -12]),
+    hairBack: rotation([0, -3], [0.3, 24], [0.58, -28], [1, -3]),
+  },
+};
+
+/* ─────────────────────────────── 琥珀·卡西 (Cassia) ─────────────────────────────── */
+
+const cassiaIdle: AnimationClipDef = {
+  id: 'idle', name: '踮脚招客', loop: true, duration: 1.85,
+  tracks: {
+    pelvis: shift([0, 0, 2], [0.25, 0, -1], [0.5, 0, 2], [0.75, 0, -1], [1, 0, 2]),
+    torso: rotation([0, 4], [0.5, -2], [1, 4]),
+    head: rotation([0, -4], [0.5, 5], [1, -4]),
+    legFront: rotation([0, 10], [0.5, 4], [1, 10]),
+    legBack: rotation([0, -10], [0.5, -4], [1, -10]),
+    armFront: rotation([0, -24], [0.5, -36], [1, -24]),
+    armBack: rotation([0, 12], [0.5, 22], [1, 12]),
+    weapon: rotation([0, 14], [0.5, -8], [1, 14]),
+    shield: rotation([0, 8], [0.5, 16], [1, 8]),
+    hairBack: rotation([0, 0], [0.5, -6], [1, 0]),
+    hat: rotation([0, 0], [0.5, 4], [1, 0]),
+  },
+};
+
+const cassiaAttack: AnimationClipDef = {
+  id: 'attack', name: '烤铲敲击', loop: false, duration: 0.56, hitPoint: 0.42,
+  bladeFlash: { color: 0xfbbf24, arcs: 1, reach: 30, thickness: 4 },
+  tracks: {
+    ...cassiaIdle.tracks,
+    // 挥动副手肉桂木烘铲/正手轻叩铃柄敲击面前敌人
+    pelvis: shift([0, 0, 2], [0.22, -4, 3], [0.42, 8, 2], [1, 0, 2]),
+    torso: rotation([0, 4], [0.22, -12], [0.42, 18], [1, 4]),
+    armBack: rotation([0, 12], [0.22, -68], [0.42, -10], [1, 12]),
+    shield: rotation([0, 8], [0.22, -26], [0.42, 58], [1, 8]),
+    armFront: rotation([0, -24], [0.42, 14], [1, -24]),
+  },
+};
+
+const cassiaSkill1: AnimationClipDef = {
+  id: 'skill_cassia_bell', name: '急促催单摇铃', loop: false, duration: 0.7, hitPoint: 0.35,
+  bladeFlash: { color: 0xfde047, arcs: 2, reach: 32, thickness: 3 },
+  tracks: {
+    ...cassiaIdle.tracks,
+    // 高举右手黄铜摇铃在头顶快速左右摇晃催客产费
+    pelvis: shift([0, 0, 2], [0.2, 0, -4], [0.4, 0, 1], [0.6, 0, -3], [1, 0, 2]),
+    head: rotation([0, -4], [0.25, -14], [0.55, 12], [1, -4]),
+    armFront: rotation([0, -24], [0.18, -138], [0.36, -122], [0.54, -142], [0.72, -120], [1, -24]),
+    weapon: rotation([0, 14], [0.18, -42], [0.36, 38], [0.54, -44], [0.72, 34], [1, 14]),
+    hat: rotation([0, 0], [0.25, -8], [0.55, 8], [1, 0]),
+  },
+};
+
+const cassiaSkill2: AnimationClipDef = {
+  id: 'skill_cassia_rally', name: '夜市欢铃招客', loop: false, duration: 0.82, hitPoint: 0.44,
+  bladeFlash: { color: 0xf59e0b, arcs: 3, reach: 44, thickness: 5 },
+  tracks: {
+    ...cassiaIdle.tracks,
+    // 雀跃高跳双手同时高举摇铃与肉桂烘铲向全夜市大声吆喝增益
+    pelvis: shift([0, 0, 2], [0.24, 0, -10], [0.44, 0, -12], [0.7, 0, 3], [1, 0, 2]),
+    legFront: rotation([0, 10], [0.24, -24], [0.44, 24], [1, 10]),
+    legBack: rotation([0, -10], [0.24, 24], [0.44, -24], [1, -10]),
+    armFront: rotation([0, -24], [0.24, -142], [0.48, -118], [0.68, -138], [1, -24]),
+    weapon: rotation([0, 14], [0.24, -36], [0.48, 34], [0.68, -32], [1, 14]),
+    armBack: rotation([0, 12], [0.24, -132], [0.48, -104], [0.68, -128], [1, 12]),
+    shield: rotation([0, 8], [0.24, -28], [0.48, 28], [1, 8]),
+  },
+};
+
+/* ─────────────────────────────── 炽砂·库敏 (Cumin) ─────────────────────────────── */
+
+const cuminIdle: AnimationClipDef = {
+  id: 'idle', name: '低伏蓄势', loop: true, duration: 1.75,
+  tracks: {
+    pelvis: shift([0, 2, 4], [0.45, 3, 2], [1, 2, 4]),
+    torso: rotation([0, 12], [0.45, 8], [1, 12]),
+    head: rotation([0, -10], [0.45, -7], [1, -10]),
+    legFront: rotation([0, 20]),
+    legBack: rotation([0, -22]),
+    armFront: rotation([0, 8], [0.45, 16], [1, 8]),
+    armBack: rotation([0, -34], [0.45, -42], [1, -34]),
+    weapon: rotation([0, 28], [0.45, 22], [1, 28]),
+    shield: rotation([0, -18], [0.45, -24], [1, -18]),
+    hairBack: rotation([0, -3], [0.45, 4], [1, -3]),
+  },
+};
+
+const cuminAttack: AnimationClipDef = {
+  id: 'attack', name: '串叉快刺', loop: false, duration: 0.44, hitPoint: 0.4,
+  bladeFlash: { color: 0xf97316, arcs: 1, reach: 30, thickness: 3 },
+  tracks: {
+    ...cuminIdle.tracks,
+    pelvis: shift([0, 2, 4], [0.18, -3, 5], [0.4, 11, 4], [1, 2, 4]),
+    torso: rotation([0, 12], [0.18, -6], [0.4, 24], [1, 12]),
+    armFront: rotation([0, 8], [0.18, -68], [0.4, 12], [1, 8]),
+    weapon: rotation([0, 28], [0.18, -18], [0.4, 78], [1, 28]),
+  },
+};
+
+const cuminSkill1: AnimationClipDef = {
+  id: 'skill_cumin_flurry', name: '双串连斩', loop: false, duration: 0.48, hitPoint: 0.36,
+  bladeFlash: { color: 0xef4444, arcs: 2, reach: 38, thickness: 4 },
+  tracks: {
+    ...cuminIdle.tracks,
+    // 左右双手碳钢串叉高频交叉连刺，伴随低身敏捷闪避步
+    pelvis: shift([0, 2, 4], [0.16, 8, 6], [0.36, 14, 2], [0.68, 6, 4], [1, 2, 4]),
+    torso: rotation([0, 12], [0.16, 26], [0.36, -12], [0.68, 18], [1, 12]),
+    armFront: rotation([0, 8], [0.16, -98], [0.36, 28], [0.68, -42], [1, 8]),
+    weapon: rotation([0, 28], [0.16, -42], [0.36, 86], [1, 28]),
+    armBack: rotation([0, -34], [0.16, 22], [0.36, -104], [0.68, 12], [1, -34]),
+    shield: rotation([0, -18], [0.36, 72], [0.68, -36], [1, -18]),
+  },
+};
+
+const cuminSkill2: AnimationClipDef = {
+  id: 'skill_cumin_ambush', name: '暗巷突袭抢点', loop: false, duration: 0.62, hitPoint: 0.42,
+  bladeFlash: { color: 0xfb923c, arcs: 3, reach: 44, thickness: 5 },
+  tracks: {
+    ...cuminIdle.tracks,
+    // 飞身纵跃双匕齐下截击撒辣烟束缚目标
+    pelvis: shift([0, 2, 4], [0.2, 2, -10], [0.42, 14, 5], [0.74, 6, 4], [1, 2, 4]),
+    torso: rotation([0, 12], [0.2, -24], [0.42, 32], [1, 12]),
+    legFront: rotation([0, 20], [0.2, -32], [0.42, 34], [1, 20]),
+    legBack: rotation([0, -22], [0.2, 30], [0.42, -36], [1, -22]),
+    armFront: rotation([0, 8], [0.2, -134], [0.42, 38], [1, 8]),
+    weapon: rotation([0, 28], [0.2, -46], [0.42, 88], [1, 28]),
+    armBack: rotation([0, -34], [0.2, -126], [0.42, 24], [1, -34]),
+    shield: rotation([0, -18], [0.2, -36], [0.42, 74], [1, -18]),
+  },
+};
+
+/* ─────────────────────────────── 脆釜·米莎 (Misha) ─────────────────────────────── */
+
+const mishaIdle: AnimationClipDef = {
+  id: 'idle', name: '风箱鼓劲', loop: true, duration: 1.9,
+  tracks: {
+    pelvis: shift([0, 0, 2], [0.35, 0, 0], [0.7, 0, 2.5], [1, 0, 2]),
+    torso: rotation([0, 5], [0.5, 0], [1, 5]),
+    head: rotation([0, -4], [0.5, 2], [1, -4]),
+    legFront: rotation([0, 12]),
+    legBack: rotation([0, -12]),
+    armFront: rotation([0, -22], [0.5, -14], [1, -22]),
+    armBack: rotation([0, -8], [0.5, -20], [1, -8]),
+    weapon: rotation([0, 24], [0.5, 16], [1, 24]),
+    shield: rotation([0, 0], [0.5, -4], [1, 0]),
+    hairBack: rotation([0, -2], [0.5, 4], [1, -2]),
+  },
+};
+
+const mishaAttack: AnimationClipDef = {
+  id: 'attack', name: '小铲平拍', loop: false, duration: 0.56, hitPoint: 0.44,
+  bladeFlash: { color: 0xfbbf24, arcs: 1, reach: 30, thickness: 4 },
+  tracks: {
+    ...mishaIdle.tracks,
+    pelvis: shift([0, 0, 2], [0.22, -4, 3], [0.44, 8, 4], [1, 0, 2]),
+    torso: rotation([0, 5], [0.22, -16], [0.44, 20], [1, 5]),
+    armFront: rotation([0, -22], [0.22, -112], [0.44, -22], [1, -22]),
+    weapon: rotation([0, 24], [0.22, -28], [0.44, 72], [1, 24]),
+  },
+};
+
+const mishaSkill1: AnimationClipDef = {
+  id: 'skill_misha_bellows_slam', name: '鼓风急火重铲', loop: false, duration: 0.7, hitPoint: 0.45,
+  bladeFlash: { color: 0xf97316, arcs: 2, reach: 38, thickness: 5 },
+  tracks: {
+    ...mishaIdle.tracks,
+    // 后手用力拉转小鼓风箱鼓风，随后跳起将大号平底铸铁饼铲全力下砸！
+    pelvis: shift([0, 0, 2], [0.22, -5, -6], [0.45, 9, 5], [0.75, 4, 3], [1, 0, 2]),
+    torso: rotation([0, 5], [0.22, -24], [0.45, 28], [1, 5]),
+    head: rotation([0, -4], [0.22, 12], [0.45, -14], [1, -4]),
+    legFront: rotation([0, 12], [0.22, -18], [0.45, 24], [1, 12]),
+    legBack: rotation([0, -12], [0.22, 16], [0.45, -24], [1, -12]),
+    armBack: rotation([0, -8], [0.18, -56], [0.36, 18], [0.56, -42], [1, -8]),
+    armFront: rotation([0, -22], [0.24, -144], [0.45, -8], [1, -22]),
+    weapon: rotation([0, 24], [0.24, -36], [0.45, 88], [1, 24]),
+  },
+};
+
+export const CH2_COMBAT_MOTIONS: Record<string, CombatMotion> = {
+  anise: {
+    clips: {
+      idle: aniseIdle,
+      attack: aniseAttack,
+      [aniseSkill1.id]: aniseSkill1,
+      [aniseSkill2.id]: aniseSkill2,
+      [aniseSkill3.id]: aniseSkill3,
+    },
+    skillAnimations: {
+      'sk-anise-lid-parry': { attack: aniseSkill1.id },
+      'sk-anise-copper-bastion': { activation: aniseSkill2.id },
+      'sk-anise-boiling-pot': { activation: aniseSkill3.id },
+    },
+    skillFx: {
+      style: 'caramel_fortress_shield',
+      primaryColor: '#F59E0B',
+      secondaryColor: '#991B1B',
+      accentColor: '#FDE68A',
+    },
+  },
+  ginger: {
+    clips: {
+      idle: gingerIdle,
+      attack: gingerAttack,
+      [gingerSkill1.id]: gingerSkill1,
+      [gingerSkill2.id]: gingerSkill2,
+      [gingerSkill3.id]: gingerSkill3,
+    },
+    skillAnimations: {
+      'sk-ginger-iced-dew': { attack: gingerSkill1.id },
+      'sk-ginger-herbal-mist': { attack: gingerSkill2.id },
+      'sk-ginger-amber-sanctuary': { activation: gingerSkill3.id, attack: gingerSkill3.id },
+    },
+    projectileStyle: 'maple_drop',
+    projectileMuzzle: [0.48, 0.25],
+    skillFx: {
+      style: 'cream_heal_bloom',
+      primaryColor: '#6EE7B7',
+      secondaryColor: '#F59E0B',
+      accentColor: '#FEF3C7',
+    },
+  },
+  cassia: {
+    clips: {
+      idle: cassiaIdle,
+      attack: cassiaAttack,
+      [cassiaSkill1.id]: cassiaSkill1,
+      [cassiaSkill2.id]: cassiaSkill2,
+    },
+    skillAnimations: {
+      'sk-cassia-order-bell': { activation: cassiaSkill1.id },
+      'sk-cassia-night-rally': { activation: cassiaSkill2.id },
+    },
+    skillFx: {
+      style: 'butter_whirlwind',
+      primaryColor: '#FBBF24',
+      secondaryColor: '#B45309',
+      accentColor: '#FEF3C7',
+    },
+  },
+  cumin: {
+    clips: {
+      idle: cuminIdle,
+      attack: cuminAttack,
+      [cuminSkill1.id]: cuminSkill1,
+      [cuminSkill2.id]: cuminSkill2,
+    },
+    skillAnimations: {
+      'sk-cumin-skewer-flurry': { attack: cuminSkill1.id },
+      'sk-cumin-alley-ambush': { activation: cuminSkill2.id, attack: cuminSkill2.id },
+    },
+    projectileStyle: 'fruit_skewer',
+    skillFx: {
+      style: 'citrus_burst_ring',
+      primaryColor: '#FB7185',
+      secondaryColor: '#EA580C',
+      accentColor: '#FED7AA',
+    },
+  },
+  misha: {
+    clips: {
+      idle: mishaIdle,
+      attack: mishaAttack,
+      [mishaSkill1.id]: mishaSkill1,
+    },
+    skillAnimations: {
+      'sk-misha-bellows-slam': { attack: mishaSkill1.id },
+    },
+    skillFx: {
+      style: 'butter_whirlwind',
+      primaryColor: '#F59E0B',
+      secondaryColor: '#78350F',
+      accentColor: '#FDE68A',
+    },
+  },
+};

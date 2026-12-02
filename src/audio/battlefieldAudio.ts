@@ -64,6 +64,17 @@ const SOFT_ENEMIES = new Set(['enemy-drone', 'enemy-marshmallow-puff', 'enemy-me
 const HARD_ENEMIES = new Set(['enemy-knight', 'enemy-colossus-mille', 'enemy-frost-royal', 'enemy-wafer-taunt',
   'enemy-boss-ringpull', 'enemy-boss-canele']);
 
+/**
+ * 敌方主动技能的音效脚本：前摇一声「预警」，生效一声「落下」。
+ * 复用已有素材，不新增资产——前摇必须和预警圈同时开始，否则玩家听不出要躲。
+ */
+const SKILL_SOUNDS: Record<string, { windup?: string; cast?: string; voiceCue?: string }> = {
+  'skill-ringpull-bombardment': { windup: 'ringpull_whistle', cast: 'ringpull_throw' },
+  'skill-ringpull-fuse-laugh': { windup: 'ringpull_laugh', cast: 'ringpull_laugh', voiceCue: 'attack' },
+  'skill-canele-sterile-ring': { windup: 'canele_windup', cast: 'canele_release' },
+  'skill-canele-vacuum-seal': { windup: 'canele_windup', cast: 'canele_shield_on' },
+};
+
 function playSfx(manager: SoundManager, id: string | undefined, group?: string): boolean {
   if (!id) return false;
   const url = sfxUrls[`../assets/audio/battlefield/sfx/${id}.ogg`];
@@ -112,6 +123,18 @@ export function playBattlefieldAudio(manager: SoundManager, events: readonly Bat
     } else if (event.type === 'dodge' && targetEnemy && event.damageType === 'physical') {
       playSfx(manager, ENEMY_SOUNDS[targetEnemy]?.dodge);
       playVoice(manager, targetEnemy, 'dodge');
+    } else if (event.type === 'enemy_skill') {
+      const script = SKILL_SOUNDS[event.skillId];
+      if (event.phase === 'windup') {
+        playSfx(manager, script?.windup);
+      } else {
+        playSfx(manager, script?.cast);
+        if (script?.voiceCue) playVoice(manager, event.enemyDefId, script.voiceCue);
+      }
+    } else if (event.type === 'enemy_aura') {
+      // 领域崩解 / 重新笼罩：崩解是正反馈窗口，给一个明确的「碎冰」提示音。
+      playSfx(manager, event.phase === 'collapse' ? 'canele_shield_break' : 'canele_shield_on');
+      if (event.phase === 'collapse') playVoice(manager, event.enemyDefId, 'shield_break');
     } else if (event.type === 'device_trigger') {
       const sfx = event.deviceType === 'gramophone' ? (event.action === 'fire' ? 'gramophone_wave' : 'gramophone_capture')
         : event.deviceType === 'candy_bomb' ? 'candy_bomb_burst'

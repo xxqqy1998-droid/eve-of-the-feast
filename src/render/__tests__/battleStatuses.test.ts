@@ -38,6 +38,16 @@ describe('battlefield status indicators', () => {
     }))).toBe(0xffffff);
   });
 
+  it('displays freeze separately from stun and removes the ice tint on expiry', () => {
+    const frozen = buff({ freeze: { physicalFragile: 0.25 } }, { label: '霜封冻结' });
+    const statuses = collectBattleStatuses({ shield: 0, buffs: [frozen, buff({ stun: true })] });
+    expect(statuses.map(({ kind }) => kind)).toEqual(['freeze', 'stun']);
+    expect(getBattleStatusTint(statuses)).not.toBe(0xffffff);
+    expect(getBattleStatusTint(collectBattleStatuses({
+      shield: 0, buffs: [{ ...frozen, remaining: 0 }],
+    }))).toBe(0xffffff);
+  });
+
   it('shows a full stack only at the current cap and keeps independent shield status', () => {
     const stack = buff({ aspdBonus: 10, atkPct: 0.2 }, {
       id: 'buff-talent-cayenne-heat',

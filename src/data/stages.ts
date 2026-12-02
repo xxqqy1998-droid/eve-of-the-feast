@@ -1,4 +1,5 @@
 import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from './chapter1Stages';
+import { CHAPTER2_STAGES } from './chapter2Stages';
 import { ENDLESS_STAGES } from './endlessStages';
 import { CARAMEL_JUNCTION_STAGE, TRIPLE_LANE_STAGE } from './largeSandboxStages';
 import { SIDE_STORY_STAGES, getNextSideStoryStage } from './sideStories';
@@ -928,15 +929,18 @@ export const SANDBOX_STAGES: StageDef[] = [
   TRIPLE_LANE_STAGE,
 ];
 
+/** 主线推进序列：第一章十关接第二章十关，`getNextStageInSequence` 靠它跨章衔接。 */
+export const MAIN_STAGES: StageDef[] = [...CHAPTER1_STAGES, ...CHAPTER2_STAGES];
+
 export const STAGES: StageDef[] = [
   ...SANDBOX_STAGES,
-  ...CHAPTER1_STAGES,
+  ...MAIN_STAGES,
   ...CHAPTER1_TRIAL_STAGES,
   ...SIDE_STORY_STAGES,
   ...ENDLESS_STAGES,
 ];
 
-export { ENDLESS_STAGES, SIDE_STORY_STAGES };
+export { CHAPTER1_STAGES, CHAPTER2_STAGES, ENDLESS_STAGES, SIDE_STORY_STAGES };
 
 export function isStoryOnlyStage(stage: StageDef): boolean {
   return Boolean(stage.isStoryOnly);
@@ -957,7 +961,7 @@ export function getNextStageInSequence(
     return getNextSideStoryStage(currentStage);
   }
   const tracks: StageDef[][] = [
-    CHAPTER1_STAGES,
+    MAIN_STAGES,
     CHAPTER1_TRIAL_STAGES,
     SANDBOX_STAGES,
     ENDLESS_STAGES,

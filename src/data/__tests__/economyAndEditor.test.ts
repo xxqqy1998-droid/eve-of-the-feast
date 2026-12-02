@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { BattleEngine } from '../../core/BattleEngine';
+import { ShopAndGachaView } from '../../ui/ShopAndGachaView';
 import { BASIC_OPERATORS } from '../basicOperators';
 import { ENEMIES } from '../enemies';
 import { createDefaultGachaRegistry, defaultGachaRegistry, rollGacha, unlockBanner, computeBannerOdds } from '../gacha';
@@ -11,6 +14,7 @@ import {
 } from '../saveStore';
 import { purchaseShopItem, SHOP_ITEMS } from '../shop';
 import { CHAPTER1_STAGES } from '../chapter1Stages';
+import { CHAPTER2_STAGES } from '../chapter2Stages';
 import { ENDLESS_STAGES } from '../endlessStages';
 import { MATERIALS } from '../materials';
 import { getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from '../stages';
@@ -73,6 +77,45 @@ function rolls(...values: number[]): () => number {
 }
 
 describe('gacha', () => {
+  it('shows all five Chapter 2 rate-ups and discloses the exact dual-featured guarantee', () => {
+    const names = ['炙铜·茴香', '蜜珀·姜花', '琥珀·卡西', '炽砂·库敏', '脆釜·米莎'];
+    const lineup = ['op-anise', 'op-ginger', 'op-cassia', 'op-cumin', 'op-misha'].map((id, index): OperatorDef => ({
+      ...croissant, id, name: names[index], rarity: index < 2 ? 3 : index < 4 ? 2 : 1,
+      visual: { ...croissant.visual, portraitUrl: `/${id}.webp` },
+    }));
+    const banner: GachaBannerDef = {
+      ...seraBanner, id: 'banner-scorchspire-up', name: '炽焰甘露 · 双味契约',
+      featuredRarity3Ids: ['op-anise', 'op-ginger'], featuredRarity2Ids: ['op-cassia', 'op-cumin'],
+      rateUpOperatorIds: ['op-misha'], operatorPoolIds: [...lineup, ...modCatalog].map(({ id }) => id),
+    };
+    const catalog = [...lineup, ...modCatalog];
+    const base = computeBannerOdds(banner, catalog);
+    expect(base.operatorOdds.filter(({ isRateUp }) => isRateUp).map(({ operator }) => operator.name)).toEqual(names);
+    expect(base.operatorOdds.filter(({ rarity, isRateUp }) => rarity === 3 && isRateUp).map(({ ratePct }) => ratePct)).toEqual([1, 1]);
+    const state = pity({ guaranteedFeaturedNext: true, pullsSinceThreeStar: 39, pullsSinceTwoStar: 9 });
+    const guaranteed = computeBannerOdds(banner, catalog, state);
+    expect(guaranteed.featuredGuaranteeRarity).toBe(3);
+    expect(guaranteed.operatorOdds.filter(({ rarity }) => rarity === 3).map(({ ratePct }) => ratePct)).toEqual([50, 50, 0]);
+    const save = { ...fundedSave(), unlockedBannerIds: [banner.id], bannerStates: { [banner.id]: state } };
+    for (const [draw, id] of [[0.1, 'op-anise'], [0.9, 'op-ginger']] as const) {
+      const result = success(rollGacha({ banner, save, count: 1, operatorCatalog: catalog, rng: rolls(draw) }));
+      expect(result.result.records[0].operatorId).toBe(id);
+      expect(result.nextSave.bannerStates[banner.id].guaranteedFeaturedNext).toBe(false);
+    }
+    const html = renderToStaticMarkup(createElement(ShopAndGachaView, {
+      saveData: save, operatorCatalog: catalog, banners: [banner], onUpdateSave: () => {}, onBack: () => {},
+    }));
+    names.forEach((name) => expect(html).toContain(name));
+    expect(html).toContain('/op-anise.webp');
+    expect(html).toContain('/op-ginger.webp');
+    const withPoster = renderToStaticMarkup(createElement(ShopAndGachaView, {
+      saveData: save, operatorCatalog: catalog, banners: [{ ...banner, bannerPoster: '/joint-poster.webp' }],
+      onUpdateSave: () => {}, onBack: () => {},
+    }));
+    expect(withPoster).toContain('/joint-poster.webp');
+    expect(withPoster).not.toContain('/op-anise.webp');
+  });
+
   it('unlocks paid banners once and leaves the input save untouched on success and failure', () => {
     const save = fundedSave();
     expect(rollGacha({ banner: seraBanner, save, count: 1 })).toMatchObject({ ok: false });
@@ -166,7 +209,7 @@ describe('gacha', () => {
   it('allows recruiting 3-star elite operators in the standard pool at the 4% rate tier', () => {
     const save = fundedSave();
     const hit = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.01, 0.99) }));
-    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-merlot', isNew: true, rarity: 3 });
+    expect(hit.result.records[0]).toMatchObject({ operatorId: 'op-ginger', isNew: true, rarity: 3 });
     const regular = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.25, 0) }));
     expect(regular.result.records[0]).toMatchObject({ operatorId: croissant.id, rarity: 2 });
     const basic = success(rollGacha({ banner: standard, save, count: 1, rng: rolls(0.5, 0) }));
@@ -208,7 +251,7 @@ describe('gacha', () => {
     expect(registry.registerBanner(banner)).toBe(true);
     expect(registry.registerBanner({ ...banner, name: 'Conflict' })).toBe(false);
     expect(registry.getBanner(banner.id)).toBe(banner);
-    expect(registry.listBanners()).toHaveLength(6);
+    expect(registry.listBanners()).toHaveLength(7);
     expect(registry.listPlayableOperatorsForBanner(banner.id, catalog)).toEqual([three]);
     const result = success(rollGacha({ banner, save: fundedSave(), count: 10, operatorCatalog: catalog, rng: () => 0.99 }));
     expect(result.result.records.every(({ operatorId }) => operatorId === three.id)).toBe(true);
@@ -481,7 +524,10 @@ describe('stage editor', () => {
     });
 
     expect(getNextStageInSequence(CHAPTER1_STAGES[0])?.id).toBe(CHAPTER1_STAGES[1].id);
-    expect(getNextStageInSequence(CHAPTER1_STAGES[CHAPTER1_STAGES.length - 1])).toBeUndefined();
+    // 主线序列已经跨章连起来：1-10 的下一关就是 2-1，第二章末关才是序列终点。
+    expect(getNextStageInSequence(CHAPTER1_STAGES[CHAPTER1_STAGES.length - 1])?.id).toBe(CHAPTER2_STAGES[0].id);
+    expect(getNextStageInSequence(CHAPTER2_STAGES[0])?.id).toBe(CHAPTER2_STAGES[1].id);
+    expect(getNextStageInSequence(CHAPTER2_STAGES[CHAPTER2_STAGES.length - 1])).toBeUndefined();
   });
 });
 

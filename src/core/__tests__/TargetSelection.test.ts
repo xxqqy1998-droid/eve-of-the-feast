@@ -120,6 +120,17 @@ function makeEnemy(
     displacementRemaining: 0,
     remainingCheckpoints: [],
     buffs: overrides.buffs ?? [],
+    // 敌方主动技能 / 领域光环的运行态：选敌逻辑不关心它们，但类型要求完整。
+    skillStates: (def.activeSkills ?? []).map((skill) => ({
+      id: skill.id,
+      cooldown: skill.firstCastDelay ?? Number.POSITIVE_INFINITY,
+      windupRemaining: 0,
+      castCount: 0,
+      triggered: [],
+      points: [],
+    })),
+    auraTimer: 0,
+    auraActive: false,
   };
 }
 

@@ -63,6 +63,7 @@ describe('content registry', () => {
       ['vanguard-flagbearer', '摇铃侍者'],
       ['vanguard-charger', '催单侍者'],
       ['medic-single', '润色食疗师'],
+      ['medic-aoe', '熏香食疗师'],
       ['sniper-marksman', '连签猎手'],
       ['guard-lord', '片切手'],
       ['guard-duelist', '剔骨手'],
@@ -103,7 +104,7 @@ describe('content registry', () => {
 
   it('gives every built-in operator the skills, talents and growth cap for their rarity', () => {
     const oneStars = OPERATORS.filter(({ rarity }) => rarity === 1);
-    expect(oneStars.map(({ role }) => role).sort()).toEqual(BASE_CLASSES.map(({ id }) => id).sort());
+    expect(Array.from(new Set(oneStars.map(({ role }) => role))).sort()).toEqual(BASE_CLASSES.map(({ id }) => id).sort());
 
     for (const operator of OPERATORS) {
       const rarity = getOperatorRarity(operator);

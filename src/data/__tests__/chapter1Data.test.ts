@@ -244,8 +244,9 @@ describe('Chapter 1 operators', () => {
     expect(CHAPTER1_ENEMY_MAP['enemy-can-sardine'].def).toBe(460);
     expect(CHAPTER1_ENEMY_MAP['enemy-can-sardine'].blockConsume).toBe(2);
     expect(CHAPTER1_ENEMY_MAP['enemy-can-surstromming'].immuneSlow).toBe(true);
-    expect(CHAPTER1_ENEMY_MAP['enemy-boss-ringpull'].physicalDodge).toBe(0.35);
-    expect(CHAPTER1_ENEMY_MAP['enemy-boss-canele'].initialShield).toBe(1600);
+    // 平衡重调后的首领关键数值（见 docs/enemies/ch1-boss-audit-1-5-1-10.md 的复测记录）
+    expect(CHAPTER1_ENEMY_MAP['enemy-boss-ringpull'].physicalDodge).toBe(0.3);
+    expect(CHAPTER1_ENEMY_MAP['enemy-boss-canele'].initialShield).toBe(2200);
     expect(CHAPTER1_ENEMY_MAP['enemy-boss-canele'].immuneStun).toBe(true);
   });
 });

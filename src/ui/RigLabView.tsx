@@ -340,22 +340,16 @@ export function RigLabView({ onBack }: RigLabViewProps) {
 
         <div className="flex items-center gap-2">
           {registeredRigIds.length > 1 && (
-            <div className="flex items-center gap-1 rounded-xl border border-[#E2C7A8] bg-[#FFFDF9] p-1">
+            <select
+              aria-label="选择预览干员"
+              value={selectedRigId}
+              onChange={(event) => handleSelectRig(event.target.value)}
+              className="shrink-0 cursor-pointer rounded-xl border border-[#E2C7A8] bg-[#FFFDF9] px-3 py-2 text-xs font-extrabold text-[#78350F]"
+            >
               {registeredRigIds.map((rid) => (
-                <button
-                  key={rid}
-                  type="button"
-                  onClick={() => handleSelectRig(rid)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-black transition ${
-                    rid === selectedRigId
-                      ? 'bg-[#FEF08A] text-[#78350F]'
-                      : 'text-[#8C6D56] hover:bg-[#FFF4E6]'
-                  }`}
-                >
-                  {getRigDef(rid).name}
-                </button>
+                <option key={rid} value={rid}>{getRigDef(rid).name}</option>
               ))}
-            </div>
+            </select>
           )}
           <span className="rounded-xl border border-[#BAE6FD] bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0369A1]">
             纹理引用计数：<strong className="tabular-nums">{rigRefCount}</strong>
