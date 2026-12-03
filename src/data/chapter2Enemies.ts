@@ -3,10 +3,9 @@ import type { EnemyDef } from './types';
 /**
  * 第二章「香辛炽邦」新增敌军（`2-1` ~ `2-10`）。
  *
- * 说明：这四种单位在本仓库中由关卡侧先行落地为**契约实现**，目的是让十关
- * 可以被 `validateStageDef` 校验、被 `BattleEngine` 实跑、被自动化通关测试
- * 覆盖。敌人设计与实装分支（`codex/enemy-ch2`）产出正式版时，只要保持下列
- * 约定即可直接替换本文件：
+ * 说明：这四种单位已在 Phase B-1 正式化，并按下述契约保持稳定；
+ * 本章物理攻击已按 M4 标尺顺平（热封隔热盾兵、爆椒干锅突击罐），
+ * 确保第 2 章十关参考解继续零漏通关：
  *
  * - 敌人 ID：`enemy-heat-shield` / `enemy-chili-rusher` / `enemy-steam-sentry`
  *   / `enemy-boss-salami`
@@ -25,7 +24,7 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
       '正面竖起一扇双层真空白铜隔热炉门，把整条灶口焊死。砍上去只有闷响——但炉门后面那层真空腔，怕的是持续的火候而不是刀。',
     isFlying: false,
     maxHp: 3400,
-    atk: 300,
+    atk: 440,
     def: 780,
     res: 0,
     moveSpeed: 0.48,
@@ -38,6 +37,7 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
     blockConsume: 2,
     initialShield: 350,
     weight: 3,
+    drops: [{ materialId: 'drop-spice-ember', chance: 0.48 }],
     visual: {
       primaryColor: '#E2E8F0',
       secondaryColor: '#B45309',
@@ -53,7 +53,7 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
       '被改成高压干锅形态的矮胖辣椒罐，两只小铁脚甩得飞快，罐口一路滴着滚油。它撞上谁，谁就得跟着一起辣。',
     isFlying: false,
     maxHp: 1750,
-    atk: 250,
+    atk: 365,
     def: 140,
     res: 5,
     moveSpeed: 1.02,
@@ -76,6 +76,7 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
         aspdBonus: -10,
       },
     },
+    drops: [{ materialId: 'drop-spice-core', chance: 0.38 }],
     visual: {
       primaryColor: '#EF4444',
       secondaryColor: '#7C2D12',
@@ -112,6 +113,7 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
         aspdBonus: -32,
       },
     },
+    drops: [{ materialId: 'drop-spice-core', chance: 0.38 }],
     visual: {
       primaryColor: '#CBD5E1',
       secondaryColor: '#0EA5E9',
@@ -187,6 +189,10 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
         },
       },
     },
+    drops: [
+      { materialId: 'drop-boss-core', chance: 0.95 },
+      { materialId: 'drop-spice-ember', chance: 0.8 },
+    ],
     visual: {
       primaryColor: '#F1F5F9',
       secondaryColor: '#B91C1C',
