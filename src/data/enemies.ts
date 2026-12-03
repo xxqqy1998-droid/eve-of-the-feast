@@ -246,7 +246,7 @@ export const ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-frost-royal',
     name: '冰晶皇冠主刀',
-    description: '持有 650 点白盾与 30% 法术闪避的皇家精锐：免疫眩晕与浮空，但可被束缚和脆弱/法穿击破。',
+    description: '持有 650 点白盾与 30% 法术闪避的皇家精锐：攻击附带寒冷累积，冰晶护体让自身更难被冻结；免疫眩晕与浮空，但可被束缚和脆弱/法穿击破。',
     isFlying: false,
     maxHp: 2500,
     atk: 280,
@@ -265,6 +265,18 @@ export const ENEMIES: EnemyDef[] = [
     immuneStun: true,
     immuneLevitate: true,
     weight: 3,
+    // 冰系精英：普攻把寒气带进防线，但自身冰晶护体让寒冷累积更慢。
+    onHitElemental: {
+      type: 'frost',
+      amount: 200,
+      burstDuration: 1.5,
+      burstPhysicalFragile: 0.25,
+      decayDelay: 5,
+    },
+    elementalTolerance: {
+      thresholdByType: { frost: 1600 },
+      resistanceByType: { frost: 0.2 },
+    },
     visual: {
       primaryColor: '#CCFBF1',
       secondaryColor: '#0EA5E9',

@@ -279,11 +279,12 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(0);
     expect(m.life).toBe('8/8');
-    // 霜环从 0.6 秒延长到 1.5 秒，同一布阵下卡娜蕾从 152.3s 改为 152.6s 倒下。
-    // 铁厨最低仍为 113/2210，结束时仍为 408/2210。
+    // M2 霜环改为「500 寒冷累积 → 两发爆条」后，普通难度仍是零漏，
+    // 但战斗从 152.6s 变为 156.1s；低温保鲜域从 −30 调整为 −15，
+    // 把一部分攻速压制让给寒冷中间态，铁厨最低血由 113 回升到 124。
     expect(m.bossDown['enemy-boss-canele']).toBeTypeOf('number');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(152.6, 1);
-    expect(m.frontlineMinHp).toBe(113);
+    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(156.1, 1);
+    expect(m.frontlineMinHp).toBe(124);
   });
 
   it('1-10 突袭：参考解通关（已知 1 漏）', () => {
@@ -301,15 +302,14 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     });
     console.log(report('1-10 突袭', m, SQUAD_1_10.length));
 
-    // 冻结前 124.5s，冻结后 126.0s（+1.5s）。这条线本来就是「险胜」，不作零漏要求：
-    // 铁厨在冻结窗口里不再放开阻挡，卡娜蕾少走到一次更靠前的位置，
-    // 于是最后一段被磨掉的时间往后挪了一点点；漏怪数与防线都没变。
+    // M2 后突袭仍是「1 漏 / 5/8 防线」，通关时间保持 126.0s；
+    // 寒冷中间态与 2 秒爆条冻结的组合比原来的连续 1.5 秒冻结更宽松，
+    // 铁厨最低血从 161 回升到 200，属于机制迁移后的预期变化。
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(1);
     expect(m.life).toBe('5/8');
     expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(126, 1);
-    // 1.5 秒冻结下通关时间和漏怪数相同，存活期间的最低血量从 173 降为 161。
-    expect(m.frontlineMinHp).toBe(161);
+    expect(m.frontlineMinHp).toBe(200);
   });
 
   // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。
@@ -317,7 +317,9 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
   // 基线锁定（不是目标值）：这是当前实现的实测结果，改动后若数字变化应当在 PR 里显式说明。
   it.each([
     ['精二 Lv20（推荐等级下限）', 20, { wave: 3, kills: 19, leaks: 5, deployed: 8 }],
-    ['精二 Lv90（当前练度上限）', 90, { wave: 5, kills: 30, leaks: 4, deployed: 9 }],
+    // 冰晶皇冠新增「普攻附带寒冷」后，Lv90 的冻结/减速时序让第 4 波多击杀 1 只；
+    // 波次、漏怪、上场人数与 Boss never 的结论不变，AN-03 的正式波次改造仍留给 Phase B。
+    ['精二 Lv90（当前练度上限）', 90, { wave: 5, kills: 31, leaks: 4, deployed: 9 }],
   ])('AN-03 无尽 @ %s', (label, level, expected) => {
     const stage = ENDLESS_STAGES.find((entry) => entry.code === 'AN-03');
     if (!stage) throw new Error('缺少 AN-03');

@@ -142,6 +142,10 @@ export const CHAPTER2_ENEMIES: EnemyDef[] = [
     initialShield: 1200,
     weight: 4,
     immuneStun: true,
+    // 高压热釜对寒气更敏感：比默认首领阈值略低，给冰系留出针对窗口。
+    elementalTolerance: {
+      thresholdByType: { frost: 1800 },
+    },
     onHitBuff: {
       id: 'buff-salami-sterilize',
       label: '高温灭菌灼伤',
