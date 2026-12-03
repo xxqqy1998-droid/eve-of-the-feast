@@ -11,17 +11,19 @@ const COLUMNS = 4;
 const FRAME_SECONDS = {
   burn: 0.12,
   poison: 0.15,
+  chill: 0.14,
+  'frost-burst': 0.04,
   'full-heat': 0.125,
   'full-focus': 0.125,
   'full-shell': 0.14,
 } as const;
 
 export type BattleStatusEffect = keyof typeof FRAME_SECONDS;
-export interface BattleStatusLoop {
+export interface BattleStatusAnimation {
   frames: readonly Texture[];
   frameSeconds: number;
 }
-export type BattleStatusEffects = Partial<Record<BattleStatusEffect, BattleStatusLoop>>;
+export type BattleStatusEffects = Partial<Record<BattleStatusEffect, BattleStatusAnimation>>;
 
 const iconUrls = import.meta.glob<string>('./ui/battle-status/icons/*.png', {
   eager: true, import: 'default', query: '?no-inline',
@@ -55,7 +57,7 @@ async function loadIcon(scope: AssetScope, key: string, url: string): Promise<Te
   }
 }
 
-async function loadEffect(scope: AssetScope, key: BattleStatusEffect): Promise<BattleStatusLoop | undefined> {
+async function loadEffect(scope: AssetScope, key: BattleStatusEffect): Promise<BattleStatusAnimation | undefined> {
   const url = effectUrls[`./ui/battle-status/fx/${key}.png`];
   if (!url) return undefined;
   try {
