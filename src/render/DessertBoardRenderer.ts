@@ -6,6 +6,7 @@ import { loadBattlefieldArt, type BattlefieldArt, type BattlefieldPropKind } fro
 import { getEnemyEffects, loadEnemyBattleAssets, SALAMI_ID, type EnemyBattleAssets, type EnemyEffectId } from '../assets/enemyBattleAssets';
 import { loadMapTileTextures, type MapTileTextures } from '../assets/mapTileTextures';
 import { canUnitCastSkill, getEnemyBlockConsume } from '../core/CombatMechanics';
+import { getElementalInjuryRule, getPrimaryElementalGauge } from '../core/ElementalInjury';
 import { findTerrainTraitAt, resolveEnemyScaldingTrait, TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { canDeployOnTile, getOperatorAttackTiles, getSkillRange } from '../core/gridUtils';
 import type {
@@ -652,7 +653,9 @@ export class DessertBoardRenderer {
 
     // 1. Highlight deployable tiles when dragging an operator card
     if (deployPreview) {
-      const opDef = resolveOperatorDef(deployPreview.operatorId);
+      const opDef =
+        snapshot.cards.find((card) => card.operatorId === deployPreview.operatorId)?.def ??
+        resolveOperatorDef(deployPreview.operatorId);
       if (opDef) {
         for (let y = 0; y < this.stageDef.rows; y++) {
           for (let x = 0; x < this.stageDef.cols; x++) {
@@ -1304,8 +1307,32 @@ export class DessertBoardRenderer {
       hud.roundRect(-21, -44 + barYOffset, 42, 4.5, 2).fill({ color: 0x334155, alpha: 0.85 });
       hud.roundRect(-20, -43.2 + barYOffset, 40 * shieldRatio, 3, 1.5).fill({ color: 0xffffff });
     }
-    this.statusHud.drawRow(op.instanceId, statuses, view.x,
-      view.y + (op.shield > 0 ? -54 : -49) + barYOffset, this.getLogicalSize().width);
+    const opGauge = getPrimaryElementalGauge(op.elementalGauges);
+    if (opGauge) {
+      const rule = getElementalInjuryRule(opGauge.type);
+      const isBurst = opGauge.burstRemaining > 0 && opGauge.burstDuration > 0;
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          isBurst
+            ? opGauge.burstRemaining / opGauge.burstDuration
+            : opGauge.buildup / Math.max(1, opGauge.threshold),
+        ),
+      );
+      const gaugeY = op.shield > 0 ? -49 : -44;
+      hud.roundRect(-21, gaugeY + barYOffset, 42, 4, 2).fill({ color: 0x0f172a, alpha: 0.85 });
+      hud.roundRect(-20, gaugeY + 0.7 + barYOffset, 40 * ratio, 2.6, 1.5).fill({
+        color: isBurst ? 0xbae6fd : rule.colorHex,
+      });
+    }
+    this.statusHud.drawRow(
+      op.instanceId,
+      statuses,
+      view.x,
+      view.y + (op.shield > 0 ? -54 : -49) - (opGauge ? 5 : 0) + barYOffset,
+      this.getLogicalSize().width,
+    );
 
     // Primary SP Bar (first skill slot preview) + Ready Sparkle indicator if any skill is ready
     if (op.skills.length > 0) {
@@ -1869,8 +1896,32 @@ export class DessertBoardRenderer {
       hud.roundRect(-17, barY - 5, 34, 4, 2).fill({ color: 0x334155, alpha: 0.85 });
       hud.roundRect(-16, barY - 4.3, 32 * sRatio, 2.6, 1.5).fill({ color: 0xffffff });
     }
-    this.statusHud.drawRow(enemy.instanceId, statuses, pos.x,
-      pos.y + barY - (enemy.shield > 0 ? 15 : 10), this.getLogicalSize().width);
+    const enemyGauge = getPrimaryElementalGauge(enemy.elementalGauges);
+    if (enemyGauge) {
+      const rule = getElementalInjuryRule(enemyGauge.type);
+      const isBurst = enemyGauge.burstRemaining > 0 && enemyGauge.burstDuration > 0;
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          isBurst
+            ? enemyGauge.burstRemaining / enemyGauge.burstDuration
+            : enemyGauge.buildup / Math.max(1, enemyGauge.threshold),
+        ),
+      );
+      const gaugeY = enemy.shield > 0 ? barY - 10 : barY - 5;
+      hud.roundRect(-17, gaugeY, 34, 4, 2).fill({ color: 0x0f172a, alpha: 0.85 });
+      hud.roundRect(-16, gaugeY + 0.7, 32 * ratio, 2.6, 1.5).fill({
+        color: isBurst ? 0xbae6fd : rule.colorHex,
+      });
+    }
+    this.statusHud.drawRow(
+      enemy.instanceId,
+      statuses,
+      pos.x,
+      pos.y + barY - (enemy.shield > 0 ? 15 : 10) - (enemyGauge ? 5 : 0),
+      this.getLogicalSize().width,
+    );
 
     if (enemy.computedStats.tauntLevel.final > 0) {
       // Amber taunt marker beside the HP bar, leaving space above for statuses
@@ -2306,6 +2357,34 @@ export class DessertBoardRenderer {
           this.popups.push({ text: txt, vx: 0, vy: -30, life: 1.1, maxLife: 1.1 });
         } else {
           this.addTelegraphRing(pos.x, pos.y, radiusPx, color, 0.55, 1.3, 1, 0.05, 0.6, 'outline');
+        }
+      } else if (ev.type === 'elemental_burst') {
+        if (!ev.resisted) {
+          const pos = this.tileToPixel(ev.x, ev.y);
+          const color = hexToNum(ev.color);
+          this.addTelegraphRing(pos.x, pos.y, 44, color, 0.42, 0.25, 1.35, 0.92, 0.05, 'outline');
+          for (let i = 0; i < 6; i++) {
+            const shard = new Graphics();
+            shard.poly([0, -4, 3, 0, 0, 4, -3, 0]).fill({ color: 0xe0f2fe, alpha: 0.95 }).stroke({ width: 1, color });
+            shard.position.set(pos.x, pos.y - 8);
+            this.fxLayer.addChild(shard);
+            const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.3;
+            this.particles.push({
+              gfx: shard,
+              vx: Math.cos(angle) * 68,
+              vy: Math.sin(angle) * 44 - 18,
+              life: 0.42,
+              maxLife: 0.42,
+            });
+          }
+          const txt = new Text({
+            text: `${ev.label}!`,
+            style: { fontSize: 14, fontWeight: '900', fill: color, stroke: { color: 0xffffff, width: 3.4 } },
+          });
+          txt.anchor.set(0.5);
+          txt.position.set(pos.x, pos.y - 46);
+          this.fxLayer.addChild(txt);
+          this.popups.push({ text: txt, vx: 0, vy: -28, life: 0.95, maxLife: 0.95 });
         }
       } else if (ev.type === 'enemy_die') {
         const effect = ev.enemyDefId && getEnemyEffects(ev.enemyDefId)?.defeat;

@@ -1,4 +1,12 @@
-import type { ArchetypeDef, BaseClassDef, BaseClassId, OffsetPos, OperatorDef } from './types';
+import type {
+  ArchetypeDef,
+  BaseClassDef,
+  BaseClassId,
+  EliteRangeMap,
+  EliteTier,
+  OffsetPos,
+  OperatorDef,
+} from './types';
 
 export const BASE_CLASSES: BaseClassDef[] = [
   { id: 'vanguard', name: '侍者', englishName: 'Server', description: '前厅跑堂，迎击第一波来客并通过点单与上菜回复部署费用。', defaultDeployType: 'ground', accentColor: '#F59E0B' },
@@ -122,3 +130,52 @@ export function getOperatorBaseMaxTargets(operator: Pick<OperatorDef, 'archetype
 }
 export const getArchetypesByBaseClass = (id: BaseClassId): ArchetypeDef[] =>
   ARCHETYPES.filter((def) => def.baseClassId === id);
+
+/** Compares two range tile arrays as coordinate sets regardless of tile order. */
+export function areRangeTilesEqual(a: readonly OffsetPos[], b: readonly OffsetPos[]): boolean {
+  const setA = new Set(a.map((pos) => `${pos.dx},${pos.dy}`));
+  const setB = new Set(b.map((pos) => `${pos.dx},${pos.dy}`));
+  if (setA.size !== setB.size) return false;
+  for (const key of setA) {
+    if (!setB.has(key)) return false;
+  }
+  return true;
+}
+
+/** Finds the range defined for `elite`, falling back to the nearest lower defined elite tier. */
+export function pickEliteRange(map: EliteRangeMap | undefined, elite: EliteTier): OffsetPos[] | undefined {
+  if (!map) return undefined;
+  for (let tier = elite; tier >= 0; tier -= 1) {
+    const entry = map[tier as EliteTier];
+    if (entry) return entry;
+  }
+  return undefined;
+}
+
+/** Resolves an archetype's base range for the given elite tier (defaults to `defaultRange`). */
+export function resolveArchetypeRange(
+  archetype: Pick<ArchetypeDef, 'defaultRange' | 'defaultRangeByElite'>,
+  elite?: EliteTier,
+): OffsetPos[] {
+  if (elite === undefined) return archetype.defaultRange;
+  return pickEliteRange(archetype.defaultRangeByElite, elite) ?? archetype.defaultRange;
+}
+
+/**
+ * Resolves an operator's effective attack/heal range for a given elite tier.
+ * When `elite` is omitted, returns `operator.range` directly for backward compatibility.
+ */
+export function resolveOperatorRange(
+  operator: Pick<OperatorDef, 'archetypeId' | 'range' | 'rangeByElite'>,
+  elite?: EliteTier,
+): OffsetPos[] {
+  if (elite === undefined) return operator.range;
+  const own = pickEliteRange(operator.rangeByElite, elite);
+  if (own) return own;
+  const archetype = operator.archetypeId ? getArchetype(operator.archetypeId) : undefined;
+  if (archetype?.defaultRangeByElite && areRangeTilesEqual(operator.range, archetype.defaultRange)) {
+    const fromArchetype = pickEliteRange(archetype.defaultRangeByElite, elite);
+    if (fromArchetype) return fromArchetype;
+  }
+  return operator.range;
+}

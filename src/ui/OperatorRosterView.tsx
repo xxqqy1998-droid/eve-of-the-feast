@@ -25,7 +25,7 @@ import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
 import { getSkillRange } from '../core/gridUtils';
 import { computeOperatorStats, type StatModifier, type StatTone } from '../core/StatPipeline';
-import { BASE_CLASSES, getArchetype } from '../data/archetypes';
+import { BASE_CLASSES, getArchetype, resolveOperatorRange } from '../data/archetypes';
 import {
   ROLE_FULL_LABELS,
   ROLE_SHORT_LABELS,
@@ -230,6 +230,7 @@ export function OperatorRosterView({
   const equippedSkillSlotsCap = getUnlockedSkillSlots(selectedGrowth.elite);
   const canViewE2Portrait = isOwned && eliteMax >= 2 && selectedGrowth.elite >= 2;
   const archetype = selected.archetypeId ? getArchetype(selected.archetypeId) : undefined;
+  const selectedRange = resolveOperatorRange(selected, isOwned ? selectedGrowth.elite : 0);
 
   const promoCost = getPromoteMaterialCost(selectedGrowth);
   const promoMatEntry = promoCost ? Object.entries(promoCost)[0] : null;
@@ -855,7 +856,7 @@ export function OperatorRosterView({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5" title="攻击范围">
                   <Crosshair className="h-3 w-3 text-[#D97706]" />
-                  <AttackRangeGrid range={selected.range} />
+                  <AttackRangeGrid range={selectedRange} />
                 </div>
               </div>
 
@@ -1273,7 +1274,7 @@ export function OperatorRosterView({
                     isSlotUnlocked && selectedGrowth.equippedSkillIndices.includes(idx);
                   const skillRank = selectedGrowth.skillLevels[idx] ?? 1;
                   const masteryTier = selectedGrowth.masteries[idx] ?? 0;
-                  const skillRange = getSkillRange(skill, selected.range);
+                  const skillRange = getSkillRange(skill, selectedRange);
 
                   return (
                     <div

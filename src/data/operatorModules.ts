@@ -78,6 +78,8 @@ export interface ModuleSkillTweak {
   resPenPctDelta?: number;
   /** 推拉力度增量（onHit / activation 位移均生效） */
   displacementForceDelta?: number;
+  /** 技能命中附带的元素累积值增量（需技能已有 onHitElemental） */
+  onHitElementalAmountDelta?: number;
   /** 技能命中时附加的状态（已有状态则按最强条款合并） */
   onHitBuff?: BuffDef;
 }
@@ -1150,6 +1152,12 @@ function applyTweakToSkill(skill: SkillDef, tweak: ModuleSkillTweak, baseMaxTarg
       };
     }
   }
+  if (tweak.onHitElementalAmountDelta && fx.onHitElemental) {
+    fx.onHitElemental = {
+      ...fx.onHitElemental,
+      amount: Math.max(0, fx.onHitElemental.amount + tweak.onHitElementalAmountDelta),
+    };
+  }
   if (tweak.onHitBuff) {
     fx.onHitBuff = mergeOnHitBuff(fx.onHitBuff, tweak.onHitBuff);
   }
@@ -1231,6 +1239,7 @@ const SKILL_TWEAK_LABELS: Array<[keyof Omit<ModuleSkillTweak, 'skillId' | 'onHit
   ['defPenPctDelta', '无视防御'],
   ['resPenFlatDelta', '法术穿透'],
   ['resPenPctDelta', '无视法抗'],
+  ['onHitElementalAmountDelta', '元素累积值'],
 ];
 
 /** 把技能改写翻译成玩家可读的短句，例：「攻击倍率 +0.15」 */

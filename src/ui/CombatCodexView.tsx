@@ -4,10 +4,19 @@ import { getEnemyCodexImage } from '../assets/enemyCodexArt';
 import { getEnemyBlockConsume } from '../core/CombatMechanics';
 import { getSkillRange } from '../core/gridUtils';
 import { computeOperatorStats } from '../core/StatPipeline';
-import { BASE_CLASSES, getArchetype, getArchetypeRedeployTime, getArchetypesByBaseClass } from '../data/archetypes';
 import {
-  COMBAT_CODEX, DAMAGE_LABELS, describeBuffEffects, getCodexEnemyStats,
-  getCombatImmunities, matchesCodexEntry, numberText, percentText, type CombatCodexEntry,
+  areRangeTilesEqual,
+  BASE_CLASSES,
+  getArchetype,
+  getArchetypeRedeployTime,
+  getArchetypesByBaseClass,
+  resolveArchetypeRange,
+  resolveOperatorRange,
+} from '../data/archetypes';
+import {
+  COMBAT_CODEX, DAMAGE_LABELS, describeBuffEffects, describeElementalBuildup,
+  describeElementalTolerance, getCodexEnemyStats, getCombatImmunities,
+  matchesCodexEntry, numberText, percentText, type CombatCodexEntry,
 } from '../data/combatCodex';
 import { getDisplacementForceLabel } from '../data/displacementRules';
 import { ROLE_SHORT_LABELS, SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
@@ -157,6 +166,8 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
           <li>{unit.attackRange ? `远程单体普攻，${unit.canAttackHighGround ? '可选中高台干员' : '无法选中高台专属干员'}。${unit.ignoreBlockRangedTarget ? '可越过阻挡者，优先攻击高台。' : '被阻挡时优先攻击阻挡者。'}其余目标先看嘲讽等级，相同时优先攻击后部署的干员。` : '只会普攻阻挡自己的干员。'}</li>
           {unit.attackWindup !== undefined && <li>普攻前摇 {unit.attackWindup} 秒{unit.projectileSpeed !== undefined && `，远程弹道速度 ${unit.projectileSpeed} 格/秒`}。</li>}
           {buff && <li><strong>{buff.label}</strong> · 普攻命中后施加 {buff.duration} 秒{onHit && `，${onHit}`}。</li>}
+          {unit.onHitElemental && <li>普攻命中 · {describeElementalBuildup(unit.onHitElemental)}。</li>}
+          {describeElementalTolerance(unit.elementalTolerance).map((note) => <li key={note}>{note}。</li>)}
           {Boolean(unit.initialShield) && <li>出场护盾先吸收伤害，护盾耗尽后扣除生命。</li>}
           {evasion && <li>{evasion}。</li>}
           {immunity && <li>{immunity}。</li>}
@@ -206,6 +217,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
                   <p className="text-sm font-black" style={{ color: skill.color }}>{skill.name}</p>
                   <p className="mt-1">{skill.description}</p>
                   {shape && <p className="mt-1 text-[#6B5140]">数值 · {shape}</p>}
+                  {skill.barrage?.onHitElemental && <p className="mt-1 text-[#0369A1]">元素 · {describeElementalBuildup(skill.barrage.onHitElemental)}</p>}
                   <p className="mt-1 text-[#6B5140]">节奏 · {timing} · 前摇 {numberText(skill.windup)} 秒</p>
                 </li>
               );
@@ -232,7 +244,8 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
   const selectedModule = modules.find((item) => item.id === moduleId);
   const moduleStages = selectedModule ? getActiveModuleStages(selectedModule, moduleLevel) : [];
   const attackBuff = operator.onHitBuff;
-  const range = skill ? getSkillRange(skill, operator.range) : undefined;
+  const operatorRange = resolveOperatorRange(operator, elite);
+  const range = skill ? getSkillRange(skill, operatorRange) : undefined;
   const setField = <T extends keyof OperatorGrowthState>(key: T, value: OperatorGrowthState[T]) =>
     setGrowth((prev) => ({ ...prev, [key]: value }));
   const rows: Stat[] = [
@@ -269,8 +282,10 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
           <label>信赖 <input className={`${control} w-22`} type="number" min={0} max={MAX_TRUST} value={trust} onChange={({ target }) => setField('trust', Math.max(0, Math.min(MAX_TRUST, Math.floor(+target.value))))} /></label>
         </div>
         <Stats rows={rows} />
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold"><span>普攻范围（朝右）</span><AttackRangeGrid range={operator.range} /></div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold"><span>普攻范围（朝右）</span><AttackRangeGrid range={operatorRange} /></div>
         {attackBuff && <p className="mt-2 text-sm">普攻命中附加 {attackBuff.label}，{describeBuffEffects(attackBuff.effects).join('、')}，持续 {attackBuff.duration} 秒。</p>}
+        {operator.onHitElemental && <p className="mt-2 text-sm">普攻{describeElementalBuildup(operator.onHitElemental)}。</p>}
+        {describeElementalTolerance(operator.elementalTolerance).map((note) => <p key={note} className="mt-2 text-sm">{note}。</p>)}
         {operator.onHitDisplacement && <p className="mt-2 text-sm">普攻以{getDisplacementForceLabel(operator.onHitDisplacement.force)}{operator.onHitDisplacement.kind === 'push' ? '推开' : '拉近'}目标。</p>}
         {Boolean(operator.splashRadius) && <p className="mt-2 text-sm">普攻溅射半径 {operator.splashRadius} 格。</p>}
       </Section>
@@ -427,15 +442,32 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
       )}
       {branch && reference && (
         <Section title={branch.defaultDamageType === 'heal' ? '各精英阶段的基础治疗范围' : '各精英阶段的基础攻击范围'}>
-          <div className="flex flex-wrap gap-5">
-            {reference.phases.map(({ elite }) => (
-              <div key={elite}>
-                <p className="mb-1 text-xs font-bold">精英 {elite}</p>
-                <AttackRangeGrid range={branch.defaultRange} />
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-xs leading-relaxed text-[#6B5140]">目前分支的默认范围在各精英阶段相同。「我」是干员站位，朝向右侧。个别干员和技能的实际范围可在干员条目查看。</p>
+          {(() => {
+            const phaseRanges = reference.phases.map(({ elite }) => ({
+              elite,
+              range: resolveArchetypeRange(branch, elite),
+            }));
+            const variesByElite = phaseRanges.some(
+              (entry, idx) => idx > 0 && !areRangeTilesEqual(entry.range, phaseRanges[0].range),
+            );
+            return (
+              <>
+                <div className="flex flex-wrap gap-5">
+                  {phaseRanges.map(({ elite, range }) => (
+                    <div key={elite}>
+                      <p className="mb-1 text-xs font-bold">精英 {elite}</p>
+                      <AttackRangeGrid range={range} />
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-[#6B5140]">
+                  {variesByElite
+                    ? '该分支的基础范围会随精英晋升扩展。「我」是干员站位，朝向右侧。个别干员和技能的实际范围可在干员条目查看。'
+                    : '目前分支的默认范围在各精英阶段相同。「我」是干员站位，朝向右侧。个别干员和技能的实际范围可在干员条目查看。'}
+                </p>
+              </>
+            );
+          })()}
         </Section>
       )}
     </article>

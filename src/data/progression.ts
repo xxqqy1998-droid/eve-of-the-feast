@@ -1,6 +1,6 @@
 import type { StatKey, StatModifier } from '../core/StatPipeline';
 import type { BattleSquadMember } from '../core/types';
-import { getOperatorBaseMaxTargets } from './archetypes';
+import { getOperatorBaseMaxTargets, resolveOperatorRange } from './archetypes';
 import {
   applyModuleToSkill,
   collectModuleStatModifiers,
@@ -336,6 +336,7 @@ export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthSt
       moduleId: growth.moduleId,
     },
     modifiers: buildGrowthModifiers(op, growth),
+    range: resolveOperatorRange(op, growth.elite),
     equippedSkills: selection.equippedSkillIndices
       .map((index) => resolveOperatorSkill(op, growth, index))
       .filter((skill) => skill !== undefined),
