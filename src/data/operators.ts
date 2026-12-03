@@ -107,7 +107,14 @@ import { CHAPTER1_OPERATORS } from './chapter1Operators';
 import { CHAPTER2_OPERATORS } from './chapter2Operators';
 import { MERLOT_OPERATOR } from './merlotOperator';
 import { getUpdatedSkill2Voice } from './starterOperatorProfiles';
-import { STANDARD_REDEPLOY_TIME } from './archetypes';
+import {
+  RANGE_CASTER_10,
+  RANGE_MELEE_2,
+  RANGE_RANGED_3X3,
+  RANGE_RANGED_3X4,
+  RANGE_SELF_1,
+  STANDARD_REDEPLOY_TIME,
+} from './archetypes';
 import type { OffsetPos, OperatorDef, VoiceLineSlot } from './types';
 
 export const HOME_VOICE_SLOTS: readonly VoiceLineSlot[] = ['homeTap', 'homeTap2', 'homeTap3'];
@@ -164,10 +171,12 @@ export const OPERATORS: OperatorDef[] = [
     attackWindup: 0.28,
     damageType: 'physical',
     canTargetAir: false,
-    range: [
-      { dx: 0, dy: 0 },
-      { dx: 1, dy: 0 },
-    ],
+    range: RANGE_MELEE_2,
+    rangeByElite: {
+      0: RANGE_MELEE_2,
+      1: RANGE_MELEE_2,
+      2: RANGE_MELEE_2,
+    },
     skills: [
       {
         id: 'sk-caramel-charge',
@@ -344,20 +353,12 @@ export const OPERATORS: OperatorDef[] = [
     projectileSpeed: 8.5,
     damageType: 'heal',
     canTargetAir: false,
-    range: [
-      { dx: 0, dy: -1 },
-      { dx: 0, dy: 0 },
-      { dx: 0, dy: 1 },
-      { dx: 1, dy: -1 },
-      { dx: 1, dy: 0 },
-      { dx: 1, dy: 1 },
-      { dx: 2, dy: -1 },
-      { dx: 2, dy: 0 },
-      { dx: 2, dy: 1 },
-      { dx: 3, dy: -1 },
-      { dx: 3, dy: 0 },
-      { dx: 3, dy: 1 },
-    ],
+    range: RANGE_RANGED_3X4,
+    rangeByElite: {
+      0: RANGE_RANGED_3X4,
+      1: RANGE_RANGED_3X4,
+      2: RANGE_RANGED_3X4,
+    },
     skills: [
       {
         id: 'sk-double-cream',
@@ -515,21 +516,12 @@ export const OPERATORS: OperatorDef[] = [
     canTargetAir: true,
     prioritizeAir: true,
     targetPriority: 'air',
-    range: [
-      { dx: 0, dy: -1 },
-      { dx: 0, dy: 0 },
-      { dx: 0, dy: 1 },
-      { dx: 1, dy: -1 },
-      { dx: 1, dy: 0 },
-      { dx: 1, dy: 1 },
-      { dx: 2, dy: -1 },
-      { dx: 2, dy: 0 },
-      { dx: 2, dy: 1 },
-      { dx: 3, dy: -1 },
-      { dx: 3, dy: 0 },
-      { dx: 3, dy: 1 },
-      { dx: 4, dy: 0 },
-    ],
+    range: [...EXTENDED_THREE_LANE_RANGE],
+    rangeByElite: {
+      0: [...EXTENDED_THREE_LANE_RANGE],
+      1: [...EXTENDED_THREE_LANE_RANGE],
+      2: [...EXTENDED_THREE_LANE_RANGE],
+    },
     skills: [
       {
         id: 'sk-sugar-burst',
@@ -687,7 +679,12 @@ export const OPERATORS: OperatorDef[] = [
     damageType: 'physical',
     canTargetAir: false,
     tauntLevel: 1,
-    range: [{ dx: 0, dy: 0 }],
+    range: RANGE_SELF_1,
+    rangeByElite: {
+      0: RANGE_SELF_1,
+      1: RANGE_SELF_1,
+      2: RANGE_SELF_1,
+    },
     skills: [
       {
         id: 'sk-caramel-fortress',
@@ -853,18 +850,12 @@ export const OPERATORS: OperatorDef[] = [
     damageType: 'arts',
     canTargetAir: true,
     splashRadius: 1.2,
-    range: [
-      { dx: 0, dy: -1 },
-      { dx: 0, dy: 0 },
-      { dx: 0, dy: 1 },
-      { dx: 1, dy: -1 },
-      { dx: 1, dy: 0 },
-      { dx: 1, dy: 1 },
-      { dx: 2, dy: -1 },
-      { dx: 2, dy: 0 },
-      { dx: 2, dy: 1 },
-      { dx: 3, dy: 0 },
-    ],
+    range: RANGE_RANGED_3X3,
+    rangeByElite: {
+      0: RANGE_RANGED_3X3,
+      1: RANGE_CASTER_10,
+      2: RANGE_CASTER_10,
+    },
     skills: [
       {
         id: 'sk-blueberry-meteor',
@@ -1029,25 +1020,21 @@ export const OPERATORS: OperatorDef[] = [
         moveSpeedMultiplier: 0.55,
       },
     },
-    range: [
-      { dx: 0, dy: -1 },
-      { dx: 0, dy: 0 },
-      { dx: 0, dy: 1 },
-      { dx: 1, dy: -1 },
-      { dx: 1, dy: 0 },
-      { dx: 1, dy: 1 },
-      { dx: 2, dy: -1 },
-      { dx: 2, dy: 0 },
-      { dx: 2, dy: 1 },
-      { dx: 3, dy: -1 },
-      { dx: 3, dy: 0 },
-      { dx: 3, dy: 1 },
-    ],
+    onHitElemental: {
+      type: 'frost',
+      amount: 250,
+    },
+    range: RANGE_RANGED_3X3,
+    rangeByElite: {
+      0: RANGE_RANGED_3X3,
+      1: RANGE_RANGED_3X4,
+      2: RANGE_RANGED_3X4,
+    },
     skills: [
       {
         id: 'sk-polar-mint',
         name: '极地薄荷冻',
-        description: '{{duration}} 秒内攻速 +{{aspdBonus}}，更频繁地施加普通攻击的减速。{{extraSlowNote}}',
+        description: '{{duration}} 秒内攻速 +{{aspdBonus}}，更频繁地施加普通攻击的减速，每次攻击的寒冷累积提升至 {{elementalAmount}} 点。{{extraSlowNote}}',
         accentColor: '#14B8A6',
         iconUrl: mintSkill1Url,
         spType: 'auto',
@@ -1056,12 +1043,18 @@ export const OPERATORS: OperatorDef[] = [
         maxSp: 20,
         duration: 12,
         range: 'self',
-        effects: { aspdBonus: 40 },
+        effects: {
+          aspdBonus: 40,
+          onHitElemental: {
+            type: 'frost',
+            amount: 350,
+          },
+        },
       },
       {
         id: 'sk-mint-vortex',
         name: '薄荷飓风牵引',
-        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害，并以{{activationForce}}将其拉向自己。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
+        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害与 {{elementalAmount}} 点寒冷累积，并以{{activationForce}}将其拉向自己。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
         accentColor: '#06B6D4',
         iconUrl: mintSkill2Url,
         spType: 'auto',
@@ -1075,6 +1068,10 @@ export const OPERATORS: OperatorDef[] = [
           activationDisplacement: {
             kind: 'pull',
             force: 2,
+          },
+          onHitElemental: {
+            type: 'frost',
+            amount: 500,
           },
           onHitBuff: {
             id: 'buff-mint-vortex-chill',

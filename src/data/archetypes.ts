@@ -19,8 +19,27 @@ export const BASE_CLASSES: BaseClassDef[] = [
   { id: 'specialist', name: '游厨', englishName: 'Rogue', description: '靠颠勺推击、捞网钩拉或急送快闪应对特殊战况。', defaultDeployType: 'ground', accentColor: '#EC4899' },
 ];
 
-const meleeRange: OffsetPos[] = [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }];
-const rangedRange: OffsetPos[] = [0, 1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy })));
+export const RANGE_SELF_1: OffsetPos[] = [{ dx: 0, dy: 0 }];
+export const RANGE_MELEE_2: OffsetPos[] = [{ dx: 0, dy: 0 }, { dx: 1, dy: 0 }];
+export const RANGE_RANGED_3X3: OffsetPos[] = [0, 1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy })));
+export const RANGE_RANGED_3X4: OffsetPos[] = [0, 1, 2, 3].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy })));
+export const RANGE_CASTER_10: OffsetPos[] = [...RANGE_RANGED_3X3, { dx: 3, dy: 0 }];
+export const RANGE_LORD_E0: OffsetPos[] = [
+  { dx: 0, dy: 0 },
+  { dx: 1, dy: -1 }, { dx: 1, dy: 0 }, { dx: 1, dy: 1 },
+  { dx: 2, dy: 0 },
+];
+export const RANGE_LORD_E1: OffsetPos[] = [
+  { dx: 0, dy: 0 },
+  ...[1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))),
+  { dx: 3, dy: 0 },
+];
+export const RANGE_MEDIC_AOE_E0: OffsetPos[] = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy })));
+export const RANGE_MEDIC_AOE_E1: OffsetPos[] = [-1, 0, 1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy })));
+export const RANGE_PULLER_3: OffsetPos[] = [{ dx: 1, dy: 0 }, { dx: 2, dy: 0 }, { dx: 3, dy: 0 }];
+
+const meleeRange = RANGE_MELEE_2;
+const rangedRange = RANGE_RANGED_3X3;
 
 export const STANDARD_REDEPLOY_TIME = 35;
 
@@ -29,12 +48,14 @@ export const ARCHETYPES: ArchetypeDef[] = [
     id: 'vanguard-pioneer', baseClassId: 'vanguard', name: '传菜侍者',
     description: '开局一边拦住敌人，一边传菜回复部署费用。', traitDescription: '可阻挡两名敌人。',
     deployType: 'ground', defaultBlockCount: 2, defaultRange: meleeRange,
+    defaultRangeByElite: { 0: RANGE_MELEE_2, 1: RANGE_MELEE_2, 2: RANGE_MELEE_2 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 1.05,
   },
   {
     id: 'vanguard-flagbearer', baseClassId: 'vanguard', name: '摇铃侍者',
     description: '摇铃报单，腾出手来集中回复部署费用。', traitDescription: '技能期间停止阻挡并回复费用。',
     deployType: 'ground', defaultBlockCount: 1, defaultRange: meleeRange,
+    defaultRangeByElite: { 0: RANGE_MELEE_2, 1: RANGE_MELEE_2, 2: RANGE_MELEE_2 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 1.3,
   },
   {
@@ -42,31 +63,36 @@ export const ARCHETYPES: ArchetypeDef[] = [
     description: '赶在第一波敌人逼近时出手，击倒敌人赚取部署费用。',
     traitDescription: '阻挡一名敌人，击倒敌人时回复部署费用。',
     deployType: 'ground', defaultBlockCount: 1, defaultRange: meleeRange,
+    defaultRangeByElite: { 0: RANGE_MELEE_2, 1: RANGE_MELEE_2, 2: RANGE_MELEE_2 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 1,
   },
   {
     id: 'medic-single', baseClassId: 'medic', name: '润色食疗师',
     description: '为范围内卖相受损的友方补妆，逐个恢复生命。', traitDescription: '普通攻击治疗一名友方。',
     deployType: 'high', defaultBlockCount: 0, defaultRange: rangedRange,
+    defaultRangeByElite: { 0: RANGE_RANGED_3X3, 1: RANGE_RANGED_3X4, 2: RANGE_RANGED_3X4 },
     defaultDamageType: 'heal', defaultCanTargetAir: false, defaultAttackInterval: 2.6,
   },
   {
     id: 'medic-aoe', baseClassId: 'medic', name: '熏香食疗师',
     description: '同时治疗范围内血量比例最低的多名友方。', traitDescription: '普通攻击同时治疗至多三名友方。',
     deployType: 'high', defaultBlockCount: 0, defaultMaxTargets: 3,
-    defaultRange: [-1, 0, 1, 2].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))),
+    defaultRange: RANGE_MEDIC_AOE_E1,
+    defaultRangeByElite: { 0: RANGE_MEDIC_AOE_E0, 1: RANGE_MEDIC_AOE_E1, 2: RANGE_MEDIC_AOE_E1 },
     defaultDamageType: 'heal', defaultCanTargetAir: false, defaultAttackInterval: 2.85,
   },
   {
     id: 'sniper-marksman', baseClassId: 'sniper', name: '连签猎手',
     description: '连发果签，擅长拦截空中的敌人。', traitDescription: '优先攻击空中敌人。',
     deployType: 'high', defaultBlockCount: 0, defaultRange: rangedRange,
+    defaultRangeByElite: { 0: RANGE_RANGED_3X3, 1: RANGE_RANGED_3X4, 2: RANGE_RANGED_3X4 },
     defaultDamageType: 'physical', defaultCanTargetAir: true, defaultTargetPriority: 'air', defaultAttackInterval: 1,
   },
   {
     id: 'guard-lord', baseClassId: 'guard', name: '片切手',
     description: '用片切刀法从地面攻击更远的敌人。', traitDescription: '可以进行伤害衰减的远程攻击。',
     deployType: 'ground', defaultBlockCount: 2, defaultRange: rangedRange,
+    defaultRangeByElite: { 0: RANGE_LORD_E0, 1: RANGE_LORD_E1, 2: RANGE_LORD_E1 },
     defaultDamageType: 'physical', defaultCanTargetAir: true, defaultAttackInterval: 1.3,
   },
   {
@@ -74,30 +100,35 @@ export const ARCHETYPES: ArchetypeDef[] = [
     description: '用精准的剔骨刀法对付单个地面目标。',
     traitDescription: '阻挡一名敌人并专注于单体近战输出。',
     deployType: 'ground', defaultBlockCount: 1, defaultRange: meleeRange,
+    defaultRangeByElite: { 0: RANGE_MELEE_2, 1: RANGE_MELEE_2, 2: RANGE_MELEE_2 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 1.5,
   },
   {
     id: 'defender-protector', baseClassId: 'defender', name: '铸锅卫',
     description: '用厚重的铸铁锅拦住敌人，保护身后的队伍。', traitDescription: '可阻挡三名敌人，更易被敌人选为目标。',
-    deployType: 'ground', defaultBlockCount: 3, defaultRange: [{ dx: 0, dy: 0 }],
+    deployType: 'ground', defaultBlockCount: 3, defaultRange: RANGE_SELF_1,
+    defaultRangeByElite: { 0: RANGE_SELF_1, 1: RANGE_SELF_1, 2: RANGE_SELF_1 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultTauntLevel: 1, defaultAttackInterval: 1.2,
   },
   {
     id: 'caster-splash', baseClassId: 'caster', name: '漫香炼味师',
     description: '让炼制的风味能量向目标周围扩散，对密集敌群造成法术伤害。', traitDescription: '攻击对目标周围造成溅射伤害。',
     deployType: 'high', defaultBlockCount: 0, defaultRange: rangedRange,
+    defaultRangeByElite: { 0: RANGE_RANGED_3X3, 1: RANGE_CASTER_10, 2: RANGE_CASTER_10 },
     defaultDamageType: 'arts', defaultCanTargetAir: true, defaultAttackInterval: 2.25,
   },
   {
     id: 'supporter-decelerator', baseClassId: 'supporter', name: '勾芡调味师',
     description: '用浓稠的芡汁减缓敌人推进。', traitDescription: '攻击使命中的敌人减速。',
     deployType: 'high', defaultBlockCount: 0, defaultRange: rangedRange,
+    defaultRangeByElite: { 0: RANGE_RANGED_3X3, 1: RANGE_RANGED_3X4, 2: RANGE_RANGED_3X4 },
     defaultDamageType: 'arts', defaultCanTargetAir: true, defaultAttackInterval: 1.75,
   },
   {
     id: 'specialist-pusher', baseClassId: 'specialist', name: '颠勺游厨',
     description: '在地面或高台用颠勺推开敌人，改变他们的位置。', traitDescription: '可攻击所阻挡的敌人，技能可推开敌人。',
     deployType: 'all', defaultBlockCount: 2, defaultRange: meleeRange,
+    defaultRangeByElite: { 0: RANGE_MELEE_2, 1: RANGE_MELEE_2, 2: RANGE_MELEE_2 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 1.2,
   },
   {
@@ -105,12 +136,14 @@ export const ARCHETYPES: ArchetypeDef[] = [
     description: '在地面或高台用捞网把敌人拉向自己。',
     traitDescription: '技能可拉动敌人。',
     deployType: 'all', defaultBlockCount: 2, defaultRange: rangedRange,
+    defaultRangeByElite: { 0: RANGE_PULLER_3, 1: RANGE_PULLER_3, 2: RANGE_PULLER_3 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 1.8,
   },
   {
     id: 'specialist-executor', baseClassId: 'specialist', name: '急送外烩',
     description: '像赶一份急单一样快速奔赴战场，应对突发威胁。', traitDescription: '再部署时间短。',
-    deployType: 'ground', defaultBlockCount: 1, defaultRange: [{ dx: 0, dy: 0 }],
+    deployType: 'ground', defaultBlockCount: 1, defaultRange: RANGE_SELF_1,
+    defaultRangeByElite: { 0: RANGE_SELF_1, 1: RANGE_SELF_1, 2: RANGE_SELF_1 },
     defaultDamageType: 'physical', defaultCanTargetAir: false, defaultAttackInterval: 0.95,
     defaultRedeployTime: 9,
   },

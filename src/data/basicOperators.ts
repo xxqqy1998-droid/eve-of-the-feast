@@ -54,6 +54,7 @@ function basicOperator(role: OperatorRole, archetypeId: string, kit: BasicKit): 
     targetPriority: archetype.defaultTargetPriority,
     tauntLevel: archetype.defaultTauntLevel,
     range: archetype.defaultRange,
+    rangeByElite: archetype.defaultRangeByElite,
     cost,
     redeployTime: getArchetypeRedeployTime(archetypeId),
     ...stats,

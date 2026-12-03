@@ -315,11 +315,10 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
   // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。
   // 所以这里锁的是「跑到崩为止的波次 / 击杀 / 漏怪」，不是通关时间。
   // 基线锁定（不是目标值）：这是当前实现的实测结果，改动后若数字变化应当在 PR 里显式说明。
+  // 注：M2 敌我双端寒冷→冻结接入后，Lv20 由 3波/19杀 提升至 5波/35杀（76s），Lv90 由 5波/30杀 提升至 9波/62杀（126.6s）。
   it.each([
-    ['精二 Lv20（推荐等级下限）', 20, { wave: 3, kills: 19, leaks: 5, deployed: 8 }],
-    // 冰晶皇冠新增「普攻附带寒冷」后，Lv90 的冻结/减速时序让第 4 波多击杀 1 只；
-    // 波次、漏怪、上场人数与 Boss never 的结论不变，AN-03 的正式波次改造仍留给 Phase B。
-    ['精二 Lv90（当前练度上限）', 90, { wave: 5, kills: 31, leaks: 4, deployed: 9 }],
+    ['精二 Lv20（推荐等级下限）', 20, { wave: 5, kills: 35, leaks: 4, deployed: 9 }],
+    ['精二 Lv90（当前练度上限）', 90, { wave: 9, kills: 62, leaks: 3, deployed: 9 }],
   ])('AN-03 无尽 @ %s', (label, level, expected) => {
     const stage = ENDLESS_STAGES.find((entry) => entry.code === 'AN-03');
     if (!stage) throw new Error('缺少 AN-03');
@@ -335,8 +334,8 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     });
     console.log(report(`AN-03 @ ${label}`, m, SQUAD_AN03.length));
 
-    // 当前结论：两档练度都在第 3~5 波崩线，卡娜蕾（第 12 波）与拉环一次都没出现。
-    // 所以 AN-03 目前【不能】用来验证冻结改动，回归以 1-10 为准。
+    // 当前结论：两档练度仍在第 5~9 波崩线，卡娜蕾（第 12 波）与拉环一次都没出现。
+    // 所以 AN-03 目前【不能】用来验证冻结改动，回归以 1-10 为准（AN-03 正式波次校准留给 Phase B M4）。
     expect(m.phase).toBe('defeat');
     expect(m.wave).toBe(expected.wave);
     expect(m.kills).toBe(expected.kills);
