@@ -20,7 +20,7 @@ import merlotVoZhSkill1Url from '../assets/audio/vo/merlot/zh/skill1.wav';
 import merlotVoZhSkill2Url from '../assets/audio/vo/merlot/zh/skill2.wav';
 import merlotVoZhSkill3Url from '../assets/audio/vo/merlot/zh/skill3.wav';
 import merlotVoZhVictoryUrl from '../assets/audio/vo/merlot/zh/victory.wav';
-import { STANDARD_REDEPLOY_TIME } from './archetypes';
+import { RANGE_RANGED_3X3, STANDARD_REDEPLOY_TIME } from './archetypes';
 import type { OffsetPos, OperatorDef } from './types';
 
 const MERLOT_NORMAL_RANGE: OffsetPos[] = [
@@ -131,7 +131,12 @@ export const MERLOT_OPERATOR: OperatorDef = {
   damageType: 'arts',
   canTargetAir: true,
   splashRadius: 1.35,
-  range: MERLOT_NORMAL_RANGE,
+  range: RANGE_RANGED_3X3,
+  rangeByElite: {
+    0: RANGE_RANGED_3X3,
+    1: MERLOT_NORMAL_RANGE,
+    2: MERLOT_NORMAL_RANGE,
+  },
   skills: [
     {
       id: 'sk-merlot-bubble-bomb',

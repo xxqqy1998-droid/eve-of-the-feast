@@ -6,7 +6,11 @@ import seraAvatarUrl from '../assets/characters/sera/avatar.webp';
 import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
 import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
 import seraSkill3Url from '../assets/characters/sera/skill_s3.webp';
-import { STANDARD_REDEPLOY_TIME } from './archetypes';
+import {
+  RANGE_LORD_E1,
+  RANGE_MELEE_2,
+  STANDARD_REDEPLOY_TIME,
+} from './archetypes';
 import { getEliteVoiceLines } from './starterOperatorProfiles';
 import type { OffsetPos, OperatorDef } from './types';
 
@@ -81,10 +85,12 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     attackWindup: 0.24,
     damageType: 'physical',
     canTargetAir: false,
-    range: [
-      { dx: 0, dy: 0 },
-      { dx: 1, dy: 0 },
-    ],
+    range: RANGE_MELEE_2,
+    rangeByElite: {
+      0: RANGE_MELEE_2,
+      1: RANGE_MELEE_2,
+      2: RANGE_MELEE_2,
+    },
     skills: [
       {
         id: 'sk-sera-tide-shovel',
@@ -259,16 +265,12 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     projectileSpeed: 9.5,
     damageType: 'physical',
     canTargetAir: true,
-    range: [
-      { dx: 0, dy: 0 },
-      { dx: 1, dy: -1 },
-      { dx: 1, dy: 0 },
-      { dx: 1, dy: 1 },
-      { dx: 2, dy: -1 },
-      { dx: 2, dy: 0 },
-      { dx: 2, dy: 1 },
-      { dx: 3, dy: 0 },
-    ],
+    range: RANGE_LORD_E1,
+    rangeByElite: {
+      0: RANGE_LORD_E1,
+      1: RANGE_LORD_E1,
+      2: RANGE_LORD_E1,
+    },
     skills: [
       {
         id: 'sk-cayenne-flash-cut',

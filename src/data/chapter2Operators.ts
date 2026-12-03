@@ -15,7 +15,14 @@ import gingerSkill3Url from '../assets/characters/ginger/skill_s3.webp';
 import mishaAvatarUrl from '../assets/characters/misha/avatar.webp';
 import mishaSkill1Url from '../assets/characters/misha/skill_s1.webp';
 import { getCh2VoiceAudioUrls } from '../assets/ch2VoiceAssets';
-import { getArchetype, getArchetypeRedeployTime, STANDARD_REDEPLOY_TIME } from './archetypes';
+import {
+  getArchetype,
+  getArchetypeRedeployTime,
+  RANGE_MEDIC_AOE_E0,
+  RANGE_MELEE_2,
+  RANGE_SELF_1,
+  STANDARD_REDEPLOY_TIME,
+} from './archetypes';
 import type { OffsetPos, OperatorDef, VoiceLineDef, VoiceLineSlot } from './types';
 
 function withCh2VoiceAudio(
@@ -119,7 +126,12 @@ export const ANISE_OPERATOR: OperatorDef = {
   damageType: 'physical',
   canTargetAir: false,
   tauntLevel: 1,
-  range: [{ dx: 0, dy: 0 }],
+  range: RANGE_SELF_1,
+  rangeByElite: {
+    0: RANGE_SELF_1,
+    1: RANGE_SELF_1,
+    2: RANGE_SELF_1,
+  },
   skills: [
     {
       id: 'sk-anise-lid-parry',
@@ -330,7 +342,12 @@ export const GINGER_OPERATOR: OperatorDef = {
   projectileSpeed: 9,
   damageType: 'heal',
   canTargetAir: false,
-  range: GINGER_AOE_RANGE,
+  range: RANGE_MEDIC_AOE_E0,
+  rangeByElite: {
+    0: RANGE_MEDIC_AOE_E0,
+    1: GINGER_AOE_RANGE,
+    2: GINGER_AOE_RANGE,
+  },
   skills: [
     {
       id: 'sk-ginger-iced-dew',
@@ -500,10 +517,12 @@ export const CASSIA_OPERATOR: OperatorDef = {
   attackWindup: 0.25,
   damageType: 'physical',
   canTargetAir: false,
-  range: [
-    { dx: 0, dy: 0 },
-    { dx: 1, dy: 0 },
-  ],
+  range: RANGE_MELEE_2,
+  rangeByElite: {
+    0: RANGE_MELEE_2,
+    1: RANGE_MELEE_2,
+    2: RANGE_MELEE_2,
+  },
   skills: [
     {
       id: 'sk-cassia-order-bell',
@@ -641,10 +660,12 @@ export const CUMIN_OPERATOR: OperatorDef = {
   damageType: 'physical',
   canTargetAir: false,
   tauntLevel: 0,
-  range: [
-    { dx: 0, dy: 0 },
-    { dx: 1, dy: 0 },
-  ],
+  range: RANGE_MELEE_2,
+  rangeByElite: {
+    0: RANGE_MELEE_2,
+    1: RANGE_MELEE_2,
+    2: RANGE_MELEE_2,
+  },
   skills: [
     {
       id: 'sk-cumin-skewer-flurry',
@@ -787,10 +808,11 @@ export const MISHA_OPERATOR: OperatorDef = {
   attackWindup: 0.24,
   damageType: 'physical',
   canTargetAir: false,
-  range: [
-    { dx: 0, dy: 0 },
-    { dx: 1, dy: 0 },
-  ],
+  range: RANGE_MELEE_2,
+  rangeByElite: {
+    0: RANGE_MELEE_2,
+    1: RANGE_MELEE_2,
+  },
   skills: [
     {
       id: 'sk-misha-bellows-slam',

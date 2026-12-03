@@ -372,7 +372,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         level: 3,
         title: '过冷回流',
         description:
-          '过冷霜雾粘在敌人身上：薄荷冻附带减速，飓风牵引也能把敌人拖得更远。',
+          '过冷霜雾粘在敌人身上：极地薄荷冻附带减速并强化寒冷累积，飓风牵引也能把敌人拖得更远并加深寒冷。',
         stats: { atkFlat: 15 },
         talentBoost: {
           talentId: 'tal-mint-frost-domain',
@@ -384,6 +384,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
         skillTweaks: [
           {
             skillId: 'sk-polar-mint',
+            onHitElementalAmountDelta: 50,
             onHitBuff: {
               id: 'buff-module-mint-frostbite',
               label: '过冷霜雾',
@@ -392,7 +393,11 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
               effects: { moveSpeedMultiplier: 0.7 },
             },
           },
-          { skillId: 'sk-mint-vortex', displacementForceDelta: 1 },
+          {
+            skillId: 'sk-mint-vortex',
+            displacementForceDelta: 1,
+            onHitElementalAmountDelta: 100,
+          },
         ],
       },
     ],

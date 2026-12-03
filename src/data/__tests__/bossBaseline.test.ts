@@ -315,9 +315,10 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
   // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。
   // 所以这里锁的是「跑到崩为止的波次 / 击杀 / 漏怪」，不是通关时间。
   // 基线锁定（不是目标值）：这是当前实现的实测结果，改动后若数字变化应当在 PR 里显式说明。
+  // 注：M2 接入 op-mint 寒冷→冻结后，Lv20 由 3波/19杀 提升至 5波/35杀，Lv90 由 5波/30杀 提升至 9波/62杀。
   it.each([
-    ['精二 Lv20（推荐等级下限）', 20, { wave: 3, kills: 19, leaks: 5, deployed: 8 }],
-    ['精二 Lv90（当前练度上限）', 90, { wave: 5, kills: 30, leaks: 4, deployed: 9 }],
+    ['精二 Lv20（推荐等级下限）', 20, { wave: 5, kills: 35, leaks: 4, deployed: 9 }],
+    ['精二 Lv90（当前练度上限）', 90, { wave: 9, kills: 62, leaks: 3, deployed: 9 }],
   ])('AN-03 无尽 @ %s', (label, level, expected) => {
     const stage = ENDLESS_STAGES.find((entry) => entry.code === 'AN-03');
     if (!stage) throw new Error('缺少 AN-03');
