@@ -83,42 +83,58 @@ function makeStage(): StageDef {
   };
 }
 
-function advance(engine: BattleEngine, seconds: number): void {
-  const steps = Math.round(seconds / 0.05);
-  for (let i = 0; i < steps && engine.getSnapshot().phase === 'playing'; i += 1) {
-    engine.step(0.05);
-    engine.consumeEvents();
-  }
-}
-
 describe('M2 敌方寒冷累积与元素耐性', () => {
-  it('卡娜蕾霜环先挂寒冷，第二发才爆条冻结并保留阻挡', () => {
+  it('卡娜蕾先挂寒冷，爆条冻结且保留阻挡，解冻后立刻恢复可连续第二次冻结', () => {
     const blocker = makeBlocker();
     const member = buildBattleSquadMember(blocker, createDefaultOperatorGrowth(blocker));
     const engine = new BattleEngine(makeStage(), [member]);
     const deployed = engine.deployOperator(blocker.id, 1, 1, 'LEFT');
     expect(deployed).toBeDefined();
 
-    // 第一发在入场 5 秒后；这里先看第一发之后的中间态。
-    advance(engine, 10);
-    const afterFirst = engine.getSnapshot().operators[0];
-    expect(afterFirst.elementalGauges.frost?.buildup).toBe(500);
-    expect(afterFirst.elementalGauges.frost?.threshold).toBe(1000);
-    expect(afterFirst.buffs.some((buff) => buff.id === 'buff-elemental-frost-chill')).toBe(true);
-    expect(afterFirst.buffs.some((buff) => buff.id === 'buff-elemental-frost-freeze')).toBe(false);
+    // 第一轮寒冷累积（霜环 450 + 普攻 120）在尚未满 1000 时触发寒冷中间态
+    for (let i = 0; i < 300; i += 1) {
+      engine.step(0.05);
+      engine.consumeEvents();
+      const op = engine.getSnapshot().operators[0];
+      if ((op.elementalGauges.frost?.buildup ?? 0) > 0) break;
+    }
+    const chilled = engine.getSnapshot().operators[0];
+    expect(chilled.elementalGauges.frost?.buildup).toBeGreaterThanOrEqual(120);
+    expect(chilled.elementalGauges.frost?.threshold).toBe(1000);
+    expect(chilled.buffs.some((buff) => buff.id === 'buff-elemental-frost-chill')).toBe(true);
+    expect(chilled.buffs.some((buff) => buff.id === 'buff-elemental-frost-freeze')).toBe(false);
 
-    // 第二发把累积推到 1000，爆条冻结 2 秒；冻结期间仍保持阻挡。
-    for (let i = 0; i < 400; i += 1) {
+    // 继续交战，累积推满 1000 后首次爆条冻结 2 秒；冻结期间仍保持阻挡
+    for (let i = 0; i < 600; i += 1) {
       engine.step(0.05);
       engine.consumeEvents();
       if ((engine.getSnapshot().operators[0].elementalGauges.frost?.burstRemaining ?? 0) > 0) break;
     }
-    const afterSecond = engine.getSnapshot().operators[0];
-    const freeze = afterSecond.buffs.find((buff) => buff.id === 'buff-elemental-frost-freeze');
+    const firstBurst = engine.getSnapshot().operators[0];
+    const freeze = firstBurst.buffs.find((buff) => buff.id === 'buff-elemental-frost-freeze');
     expect(freeze?.remaining).toBeGreaterThan(0);
     expect(freeze?.effects.freeze).toEqual({ physicalFragile: 0.25 });
-    expect(afterSecond.elementalGauges.frost?.burstRemaining).toBeGreaterThan(0);
-    expect(engine.getSnapshot().enemies[0].blockedByOperatorId).toBe(afterSecond.instanceId);
+    expect(firstBurst.elementalGauges.frost?.burstRemaining).toBeGreaterThan(0);
+    expect(engine.getSnapshot().enemies[0].blockedByOperatorId).toBe(firstBurst.instanceId);
+
+    // 等首次 2 秒冻结结束、爆条冷却归零后，立即再次开始累积并能触发第二次连续冻结
+    for (let i = 0; i < 120; i += 1) {
+      engine.step(0.05);
+      engine.consumeEvents();
+      if ((engine.getSnapshot().operators[0].elementalGauges.frost?.burstRemaining ?? 0) === 0) break;
+    }
+    expect(engine.getSnapshot().operators[0].elementalGauges.frost?.burstRemaining ?? 0).toBe(0);
+
+    let secondBurstCount = 0;
+    for (let i = 0; i < 800; i += 1) {
+      engine.step(0.05);
+      for (const ev of engine.consumeEvents()) {
+        if (ev.type === 'elemental_burst' && ev.targetId === firstBurst.instanceId && !ev.resisted) secondBurstCount += 1;
+      }
+      if (secondBurstCount > 0) break;
+    }
+    expect(secondBurstCount).toBe(1);
+    expect(engine.getSnapshot().operators[0].isFrozen).toBe(true);
   }, 20000);
 
   it('冰晶皇冠与首领的寒冷阈值/抗性按数据生效', () => {
@@ -133,14 +149,23 @@ describe('M2 敌方寒冷累积与元素耐性', () => {
     expect(resolveElementalResistance(frostRoyal, 'frost')).toBeCloseTo(0.2);
 
     const canele = CHAPTER1_ENEMY_MAP['enemy-boss-canele'];
+    expect(canele.onHitElemental).toMatchObject({
+      type: 'frost',
+      amount: 120,
+      burstDuration: 2.0,
+      burstPhysicalFragile: 0.25,
+      decayDelay: 10,
+    });
     const ring = canele.activeSkills?.find((skill) => skill.id === 'skill-canele-sterile-ring');
+    expect(ring?.cooldown).toBe(16);
+    expect(ring?.barrage?.damageRatio).toBe(0.3);
     expect(ring?.barrage?.onHitBuff).toBeUndefined();
     expect(ring?.barrage?.onHitElemental).toMatchObject({
       type: 'frost',
-      amount: 500,
+      amount: 450,
       burstDuration: 2.0,
       burstPhysicalFragile: 0.25,
-      decayDelay: 24,
+      decayDelay: 18,
     });
     expect(resolveElementalThreshold(canele, 'frost', true)).toBe(2200);
     expect(resolveElementalResistance(canele, 'frost')).toBeCloseTo(0.2);

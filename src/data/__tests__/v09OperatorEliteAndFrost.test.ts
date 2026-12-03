@@ -160,9 +160,20 @@ describe('V0.9 M1 — 全职业分支与 22 名干员精英化射程校验', () 
 });
 
 describe('V0.9 M2 — op-mint 薄荷·圣代寒冷累积与冻结实局验证', () => {
-  it('普攻 4 次（250×4）触发寒冷爆条冻结，S1 与模组可强化寒冷累积效率', () => {
+  it('薄荷移除反隐并将普攻寒冷归入精一解锁天赋（150），S1/S2 与模组可强化寒冷累积', () => {
     const mint = OPERATOR_MAP['op-mint'];
-    expect(mint.onHitElemental).toEqual({ type: 'frost', amount: 250 });
+    expect(mint.revealsStealth).toBeUndefined();
+    expect(mint.onHitElemental).toBeUndefined();
+    const frostTalent = mint.talents?.find((talent) => talent.id === 'tal-mint-frost-domain');
+    expect(frostTalent?.unlockElite).toBe(1);
+    expect(frostTalent?.mechanic?.onHitElemental).toEqual({ type: 'frost', amount: 150 });
+
+    const e0Member = buildBattleSquadMember(mint, { ...createDefaultOperatorGrowth(mint), elite: 0, level: 1 });
+    const e0Enemy = registerDummyEnemy({ id: 'enemy-test-mint-frost-e0' });
+    const e0Engine = new BattleEngine(makeTestStage(e0Enemy.id), [e0Member], { rng: () => 0.5 });
+    e0Engine.deployOperator(mint.id, 0, 1, 'RIGHT');
+    stepEngine(e0Engine, 2.5);
+    expect(e0Engine.getSnapshot().enemies[0].elementalGauges?.frost?.buildup ?? 0).toBe(0);
 
     const growth = {
       ...createDefaultOperatorGrowth(mint),
@@ -174,8 +185,13 @@ describe('V0.9 M2 — op-mint 薄荷·圣代寒冷累积与冻结实局验证', 
       moduleLevel: 3,
     };
     const member = buildBattleSquadMember(mint, growth);
-    expect(member.equippedSkills?.[0].effects.onHitElemental?.amount).toBe(400);
-    expect(member.equippedSkills?.[1].effects.onHitElemental?.amount).toBe(600);
+    expect(member.equippedSkills?.[0].effects.onHitElemental?.amount).toBe(300);
+    expect(member.equippedSkills?.[1].effects.onHitElemental?.amount).toBe(500);
+    expect(member.equippedSkills?.[1].effects.bonusVsElemental).toEqual({
+      element: 'frost',
+      atkMultiplierBonus: 0.6,
+      extraElementalAmount: 200,
+    });
 
     const enemy = registerDummyEnemy();
     const engine = new BattleEngine(
@@ -186,25 +202,27 @@ describe('V0.9 M2 — op-mint 薄荷·圣代寒冷累积与冻结实局验证', 
     const deployed = engine.deployOperator(mint.id, 0, 1, 'RIGHT');
     expect(deployed).not.toBeNull();
 
-    // 推进至第一次普攻命中（约 2s 内）-> 挂上 250 寒冷中间态
+    // 推进至第一次普攻命中（约 2s 内）-> 挂上 150 寒冷中间态
     stepEngine(engine, 2.2);
     let snap = engine.getSnapshot();
     const target = snap.enemies[0];
     expect(target).toBeDefined();
-    expect(target.elementalGauges?.frost?.buildup).toBeGreaterThanOrEqual(250);
+    expect(target.elementalGauges?.frost?.buildup).toBeGreaterThanOrEqual(150);
     expect(isUnitFrozen(target.buffs)).toBe(false);
 
-    // 继续推进至累计 4 次普攻后触发爆条冻结
-    stepEngine(engine, 6.0);
+    // 2 次普攻（300）后开启 S2「薄荷飓风牵引」（500 + 已寒冷追加 200 = 700），合计 1000 直接爆条冻结
+    stepEngine(engine, 2.5);
     snap = engine.getSnapshot();
-    const frozenOrAfterBurst = snap.enemies[0];
-    expect(
-      isUnitFrozen(frozenOrAfterBurst.buffs) ||
-      (frozenOrAfterBurst.elementalGauges?.frost?.buildup ?? 0) < 1000,
-    ).toBe(true);
+    expect(snap.enemies[0].elementalGauges?.frost?.buildup).toBeGreaterThanOrEqual(300);
+    expect(isUnitFrozen(snap.enemies[0].buffs)).toBe(false);
+
+    engine.healAndChargeAllOperators();
+    expect(engine.activateSkill(deployed!.instanceId, 1)).toBe(true);
+    snap = engine.getSnapshot();
+    expect(isUnitFrozen(snap.enemies[0].buffs)).toBe(true);
   });
 
-  it('薄荷先普攻铺垫后释放 S2「薄荷飓风牵引」可直接引爆冻结', () => {
+  it('薄荷先普攻铺垫后释放 S2「薄荷飓风牵引」借助对寒增伤与追加累积直接引爆冻结', () => {
     const mint = OPERATOR_MAP['op-mint'];
     const growth = {
       ...createDefaultOperatorGrowth(mint),
@@ -224,13 +242,13 @@ describe('V0.9 M2 — op-mint 薄荷·圣代寒冷累积与冻结实局验证', 
       { rng: () => 0.5 },
     );
     const deployed = engine.deployOperator(mint.id, 0, 1, 'RIGHT')!;
-    // 推进 4.5 秒，完成 2 次普攻（250×2 = 500 寒冷）
+    // 推进 4.5 秒，完成 2 次普攻（150×2 = 300 寒冷）
     stepEngine(engine, 4.5);
     let snap = engine.getSnapshot();
-    expect(snap.enemies[0].elementalGauges?.frost?.buildup).toBeGreaterThanOrEqual(500);
+    expect(snap.enemies[0].elementalGauges?.frost?.buildup).toBeGreaterThanOrEqual(300);
     expect(isUnitFrozen(snap.enemies[0].buffs)).toBe(false);
 
-    // 充能并开启 S2（slot 1，模组 3 阶附带 600 寒冷），立刻跨越 1000 阈值触发冻结
+    // 充能并开启 S2（slot 1，模组 3 阶 500 + 对寒冷目标额外 200 = 700），跨越 1000 阈值触发冻结
     engine.healAndChargeAllOperators();
     expect(engine.activateSkill(deployed.instanceId, 1)).toBe(true);
     snap = engine.getSnapshot();

@@ -285,6 +285,14 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold"><span>普攻范围（朝右）</span><AttackRangeGrid range={operatorRange} /></div>
         {attackBuff && <p className="mt-2 text-sm">普攻命中附加 {attackBuff.label}，{describeBuffEffects(attackBuff.effects).join('、')}，持续 {attackBuff.duration} 秒。</p>}
         {operator.onHitElemental && <p className="mt-2 text-sm">普攻{describeElementalBuildup(operator.onHitElemental)}。</p>}
+        {(operator.talents ?? []).map((talent) => {
+          const talentElemental = resolveTalentMechanic(operator, talent.id, growth)?.onHitElemental;
+          return talentElemental ? (
+            <p key={`${talent.id}-elem`} className="mt-2 text-sm">
+              天赋「{talent.name}」生效中：普攻{describeElementalBuildup(talentElemental)}。
+            </p>
+          ) : null;
+        })}
         {describeElementalTolerance(operator.elementalTolerance).map((note) => <p key={note} className="mt-2 text-sm">{note}。</p>)}
         {operator.onHitDisplacement && <p className="mt-2 text-sm">普攻以{getDisplacementForceLabel(operator.onHitDisplacement.force)}{operator.onHitDisplacement.kind === 'push' ? '推开' : '拉近'}目标。</p>}
         {Boolean(operator.splashRadius) && <p className="mt-2 text-sm">普攻溅射半径 {operator.splashRadius} 格。</p>}

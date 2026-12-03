@@ -108,6 +108,8 @@ function makeEnemy(
     isRevealed: !def.isStealth,
     isAttackingRanged: false,
     attackPauseTimer: 0,
+    postCastRushRemaining: 0,
+    postCastRushSpeedMultiplier: 1,
     facingLeft: false,
     hitFlashTimer: 0,
     attackAnimTimer: 0,
@@ -387,5 +389,26 @@ describe('TargetSelection dual-end taunt, priority, stealth/camouflage & reveal 
       defOverrides: { canAttackHighGround: false },
     });
     expect(selectEnemyTarget(lowRanged, [earlyVanguard, lateSniper])?.instanceId).toBe('op-vanguard');
+  });
+
+  it('uses circle-vs-tile-square hitbox overlap across adjacent tiles and larger boss radius', () => {
+    const leftOp = makeOp('op-left', { baseId: 'op-macaron', gridX: 4, gridY: 0, direction: 'DOWN' });
+    const rightOp = makeOp('op-right', { baseId: 'op-macaron', gridX: 5, gridY: 0, direction: 'DOWN' });
+    const farOp = makeOp('op-far', { baseId: 'op-macaron', gridX: 3, gridY: 0, direction: 'DOWN' });
+
+    // Normal enemy radius is 0.22: at x = 4.55 its tile overlap spans [4.33, 4.77], intersecting both (4,1) [3.5..4.5] and (5,1) [4.5..5.5]
+    const boundaryMob = makeEnemy('en-boundary', { x: 4.55, y: 1 });
+    const revealedMob = computeRevealedEnemyIds([leftOp, rightOp, farOp], [boundaryMob], 8, 3);
+    expect(selectOperatorTargets(leftOp, [boundaryMob], [{ x: 4, y: 1 }], revealedMob, 1).map((e) => e.instanceId)).toEqual(['en-boundary']);
+    expect(selectOperatorTargets(rightOp, [boundaryMob], [{ x: 5, y: 1 }], revealedMob, 1).map((e) => e.instanceId)).toEqual(['en-boundary']);
+    expect(selectOperatorTargets(farOp, [boundaryMob], [{ x: 3, y: 1 }], revealedMob, 1)).toEqual([]);
+
+    // At x = 4.75: normal enemy [4.53, 4.97] misses (4,1) [3.5..4.5], while boss radius 0.28 [4.47, 5.03] overlaps (4,1)
+    const normalEdge = makeEnemy('en-normal-edge', { x: 4.75, y: 1 });
+    const bossEdge = makeEnemy('en-boss-edge', { baseId: 'enemy-boss-ringpull', x: 4.75, y: 1 });
+    const revealedEdge = computeRevealedEnemyIds([leftOp], [normalEdge, bossEdge], 8, 3);
+    expect(selectOperatorTargets(leftOp, [normalEdge, bossEdge], [{ x: 4, y: 1 }], revealedEdge, 4).map((e) => e.instanceId)).toEqual([
+      'en-boss-edge',
+    ]);
   });
 });

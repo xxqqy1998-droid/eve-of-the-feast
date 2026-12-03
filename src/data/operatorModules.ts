@@ -379,7 +379,7 @@ export const OPERATOR_MODULES: OperatorModuleDef[] = [
           effects: { aspdBonus: 8 },
           mechanicOverrides: { auraFragile: 0.18 },
           description:
-            '天赋「薄荷霜域」基础攻速 +8；攻击范围内受控/显形敌人受到的全伤害增伤光环提升至 18%',
+            '天赋「薄荷霜域」基础攻速 +8；攻击范围内处于寒冷、冻结或减速状态的敌人受到的全伤害增伤光环提升至 18%',
         },
         skillTweaks: [
           {

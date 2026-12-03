@@ -689,20 +689,26 @@ describe('BattleEngine core rules & regression simulations', () => {
       initialCost: 99,
       spawns: [{ id: 'stealth', enemyId: 'enemy-truffle-assassin', routeId: 'r-main', startTime: 0, count: 1, interval: 0 }],
     });
-    const engine = new BattleEngine(stage, [{
-      operatorId: macaron.id,
-      equippedSkills: [{ ...skill, initSp: skill.maxSp }],
-    }, 'op-mint']);
-    const op = engine.deployOperator(macaron.id, 2, 0, 'LEFT')!;
-    expect(engine.activateSkill(op.instanceId)).toBe(false);
-    const mint = engine.deployOperator('op-mint', 1, 0, 'DOWN')!;
-    advanceEngine(engine, 0.05);
-    expect(op.windupSkillId).toBe(skill.id);
-    engine.retreatOperator(mint.instanceId);
-    advanceEngine(engine, 0.05);
-    expect(op.attackState).toBe('idle');
-    expect(op.skills[0].charges).toBe(1);
-    expect(engine.consumeEvents().some((event) => event.type === 'skill_activate')).toBe(false);
+    const revealerId = 'op-test-stealth-revealer-windup';
+    OPERATOR_MAP[revealerId] = { ...OPERATOR_MAP['op-mint'], id: revealerId, revealsStealth: true };
+    try {
+      const engine = new BattleEngine(stage, [{
+        operatorId: macaron.id,
+        equippedSkills: [{ ...skill, initSp: skill.maxSp }],
+      }, revealerId]);
+      const op = engine.deployOperator(macaron.id, 2, 0, 'LEFT')!;
+      expect(engine.activateSkill(op.instanceId)).toBe(false);
+      const revealer = engine.deployOperator(revealerId, 1, 0, 'DOWN')!;
+      advanceEngine(engine, 0.05);
+      expect(op.windupSkillId).toBe(skill.id);
+      engine.retreatOperator(revealer.instanceId);
+      advanceEngine(engine, 0.05);
+      expect(op.attackState).toBe('idle');
+      expect(op.skills[0].charges).toBe(1);
+      expect(engine.consumeEvents().some((event) => event.type === 'skill_activate')).toBe(false);
+    } finally {
+      delete OPERATOR_MAP[revealerId];
+    }
   });
 
   it('keeps ordinary attacks available when an enhanced attack has no target in its own range', () => {
@@ -1450,33 +1456,39 @@ describe('BattleEngine core rules & regression simulations', () => {
   });
 
   it('integrates stealth/reveal, camouflage windup cancellation, and dual-end taunt matrix in live combat', () => {
-    // 1. Stealth enemy stays untargetable until revealed by Mint, and loses targetability again if Mint retreats mid-windup
+    // 1. Stealth enemy stays untargetable until revealed by a stealth revealer, and loses targetability again if the revealer retreats mid-windup
     const stealthStage = createCustomStage({
       initialCost: 60,
       spawns: [
         { id: 's-stealth', enemyId: 'enemy-truffle-assassin', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
       ],
     });
-    const stealthEngine = new BattleEngine(stealthStage, ['op-macaron', 'op-mint']);
-    stealthEngine.deployOperator('op-macaron', 2, 0, 'LEFT');
-    advanceEngine(stealthEngine, 0.6);
-    expect(stealthEngine.getSnapshot().enemies[0].isRevealed).toBe(false);
-    expect(stealthEngine.getSnapshot().operators[0].attackState).toBe('idle');
+    const revealerId = 'op-test-stealth-revealer';
+    OPERATOR_MAP[revealerId] = { ...OPERATOR_MAP['op-mint'], id: revealerId, revealsStealth: true };
+    try {
+      const stealthEngine = new BattleEngine(stealthStage, ['op-macaron', revealerId]);
+      stealthEngine.deployOperator('op-macaron', 2, 0, 'LEFT');
+      advanceEngine(stealthEngine, 0.6);
+      expect(stealthEngine.getSnapshot().enemies[0].isRevealed).toBe(false);
+      expect(stealthEngine.getSnapshot().operators[0].attackState).toBe('idle');
 
-    // Deploy Mint at (1,0) facing DOWN/LEFT -> covers (1,1), revealing stealth assassin!
-    const mint = stealthEngine.deployOperator('op-mint', 1, 0, 'DOWN')!;
-    advanceEngine(stealthEngine, 0.15);
-    let sSnap = stealthEngine.getSnapshot();
-    expect(sSnap.enemies[0].isRevealed).toBe(true);
-    const macaronInstance = sSnap.operators.find((o) => o.def.id === 'op-macaron')!;
-    expect(macaronInstance.attackState).toBe('windup');
+      // Deploy stealth revealer at (1,0) facing DOWN -> covers (1,1), revealing stealth assassin
+      const revealer = stealthEngine.deployOperator(revealerId, 1, 0, 'DOWN')!;
+      advanceEngine(stealthEngine, 0.15);
+      let sSnap = stealthEngine.getSnapshot();
+      expect(sSnap.enemies[0].isRevealed).toBe(true);
+      const macaronInstance = sSnap.operators.find((o) => o.def.id === 'op-macaron')!;
+      expect(macaronInstance.attackState).toBe('windup');
 
-    // Retreat Mint mid-macaron windup -> assassin drops back into stealth & macaron's windup cancels cleanly!
-    expect(stealthEngine.retreatOperator(mint.instanceId)).toBe(true);
-    stealthEngine.step(0.05);
-    sSnap = stealthEngine.getSnapshot();
-    expect(sSnap.enemies[0].isRevealed).toBe(false);
-    expect(sSnap.operators[0].attackState).toBe('idle');
+      // Retreat revealer mid-macaron windup -> assassin drops back into stealth & macaron's windup cancels cleanly
+      expect(stealthEngine.retreatOperator(revealer.instanceId)).toBe(true);
+      stealthEngine.step(0.05);
+      sSnap = stealthEngine.getSnapshot();
+      expect(sSnap.enemies[0].isRevealed).toBe(false);
+      expect(sSnap.operators[0].attackState).toBe('idle');
+    } finally {
+      delete OPERATOR_MAP[revealerId];
+    }
 
     // 2. Dual-end taunt: Defender (+1 taunt) overrides later-deployed Medic inside caster range
     const camoStage = createCustomStage({

@@ -20,6 +20,7 @@ import type {
   GridPos,
   OperatorDef,
   SkillDef,
+  SkillEffects,
   StageDef,
   TalentMechanicKind,
   TalentMechanicSpec,
@@ -84,10 +85,12 @@ import {
   canDeployOnTile,
   computeRemainingRouteDistance,
   distanceBetween,
+  getEnemyHitboxRadius,
   getOperatorAttackTiles,
   getSkillRange,
   getSkillAuraRange,
   getSkillRangeOverride,
+  isCircleInTileSet,
   isPointInTileSet,
 } from './gridUtils';
 import {
@@ -101,7 +104,6 @@ import {
   isEnemyAirborne,
   isEnemyTargetableByOperator,
   isOperatorCamouflaged,
-  isOperatorStealthRevealer,
   isOperatorTargetableByEnemy,
   isOperatorUntargetable,
   selectEnemyTarget,
@@ -195,7 +197,6 @@ export class BattleEngine {
   >();
   private projectiles: ProjectileEntity[] = [];
   private revealedEnemyIds = new Set<string>();
-  private mintRevealSources = new Map<string, Set<string>>();
   private scheduledSpawns: ScheduledSpawn[] = [];
   private defeatedOrLeakedEnemies = 0;
   private defeatedEnemies = 0;
@@ -644,7 +645,6 @@ export class BattleEngine {
     this.enemyLastDisplacer.clear();
     this.projectiles = [];
     this.revealedEnemyIds.clear();
-    this.mintRevealSources.clear();
     this.defeatedOrLeakedEnemies = 0;
     this.defeatedEnemies = 0;
     this.leakedEnemies = 0;
@@ -1287,13 +1287,15 @@ export class BattleEngine {
         this.stage.rows,
       );
       const dispSpec = skill.def.effects.activationDisplacement;
-      const instantMult = isInstantSkill ? (skill.def.effects.atkMultiplier ?? 0) : 0;
       let struckAny = false;
       for (const enemy of this.enemies) {
         // Strict attack-range check (do not push blocked enemies standing behind/outside attackTiles)
         if (!isEnemyAirborne(enemy) && isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) {
           struckAny = true;
-          if (instantMult > 0) {
+          const payload = isInstantSkill
+            ? this.resolveInstantSkillTargetPayload(skill.def.effects, enemy)
+            : { atkMult: 0, onHitElemental: undefined };
+          if (payload.atkMult > 0) {
             const dmgType =
               skill.def.effects.damageTypeOverride ??
               (op.def.damageType === 'heal' ? 'physical' : op.def.damageType);
@@ -1302,7 +1304,7 @@ export class BattleEngine {
               op.def.atk,
               dmgType,
               enemy,
-              op.computedStats.atk.final * instantMult,
+              op.computedStats.atk.final * payload.atkMult,
               skill.def.effects.onHitBuff ? [skill.def.effects.onHitBuff] : [],
               false,
               false,
@@ -1310,7 +1312,7 @@ export class BattleEngine {
               mergePenetration(op.def, skill.def.effects),
               [dispSpec],
               false,
-              skill.def.effects.onHitElemental ? [skill.def.effects.onHitElemental] : undefined,
+              payload.onHitElemental,
             );
           } else {
             if (skill.def.effects.onHitBuff) {
@@ -1319,14 +1321,16 @@ export class BattleEngine {
                 y: enemy.y,
               });
             }
-            if (skill.def.effects.onHitElemental) {
-              this.applyElementalBuildup(
-                enemy,
-                skill.def.effects.onHitElemental,
-                { x: enemy.x, y: enemy.y },
-                op.instanceId,
-                op.def.id,
-              );
+            if (payload.onHitElemental) {
+              for (const spec of payload.onHitElemental) {
+                this.applyElementalBuildup(
+                  enemy,
+                  spec,
+                  { x: enemy.x, y: enemy.y },
+                  op.instanceId,
+                  op.def.id,
+                );
+              }
             }
             this.applyEnemyDisplacement(
               enemy,
@@ -1387,12 +1391,13 @@ export class BattleEngine {
         const dmgType = skill.def.effects.damageTypeOverride ?? op.def.damageType;
         const pen = mergePenetration(op.def, skill.def.effects);
         for (const enemy of enemies) {
+          const payload = this.resolveInstantSkillTargetPayload(skill.def.effects, enemy);
           this.applyOperatorHit(
             op.instanceId,
             op.def.atk,
             dmgType,
             enemy,
-            op.computedStats.atk.final * mult,
+            op.computedStats.atk.final * payload.atkMult,
             skill.def.effects.onHitBuff ? [skill.def.effects.onHitBuff] : [],
             false,
             false,
@@ -1400,7 +1405,7 @@ export class BattleEngine {
             pen,
             skill.def.effects.onHitDisplacement ? [skill.def.effects.onHitDisplacement] : undefined,
             false,
-            skill.def.effects.onHitElemental ? [skill.def.effects.onHitElemental] : undefined,
+            payload.onHitElemental,
           );
         }
         if (enemies.length > 0) {
@@ -1438,13 +1443,16 @@ export class BattleEngine {
             op.def.id,
           );
         }
-        this.applyElementalBuildup(
-          enemy,
-          skill.def.effects.onHitElemental,
-          { x: enemy.x, y: enemy.y },
-          op.instanceId,
-          op.def.id,
-        );
+        const payload = this.resolveInstantSkillTargetPayload(skill.def.effects, enemy);
+        for (const spec of payload.onHitElemental ?? []) {
+          this.applyElementalBuildup(
+            enemy,
+            spec,
+            { x: enemy.x, y: enemy.y },
+            op.instanceId,
+            op.def.id,
+          );
+        }
       }
       if (enemies.length > 0) {
         op.lastTargetX = enemies[0].x;
@@ -2003,6 +2011,8 @@ export class BattleEngine {
       isRevealed: !def.isStealth,
       isAttackingRanged: false,
       attackPauseTimer: 0,
+      postCastRushRemaining: 0,
+      postCastRushSpeedMultiplier: 1,
       facingLeft: false,
       hitFlashTimer: 0,
       attackAnimTimer: 0,
@@ -2400,7 +2410,10 @@ export class BattleEngine {
         const tiles = getOperatorAttackTiles(source.gridX, source.gridY, range, source.direction, this.stage.cols, this.stage.rows);
         const { allyAura, enemyAura } = skill.def.effects;
         const addAura = (unit: OperatorInstance | EnemyInstance, x: number, y: number, buff: BuffDef) => {
-          if (unit.hp <= 0 || !isPointInTileSet(x, y, tiles)) return;
+          const hit = 'waypoints' in unit
+            ? isCircleInTileSet(x, y, getEnemyHitboxRadius(unit.def), tiles)
+            : isPointInTileSet(x, y, tiles);
+          if (unit.hp <= 0 || !hit) return;
           const key = `${SKILL_AURA_BUFF_PREFIX}${buff.id}`;
           const buffs = desired.get(unit) ?? new Map();
           if (!buffs.has(key)) buffs.set(key, { buff, source });
@@ -2785,23 +2798,11 @@ export class BattleEngine {
       this.stage.cols,
       this.stage.rows,
     );
-    const mintZones = this.operators
-      .filter((op) => isOperatorStealthRevealer(op) && this.getTalentMechanic(op, 'mint-control-aura'))
-      .map((op) => ({
-        instanceId: op.instanceId,
-        tiles: getOperatorAttackTiles(op.gridX, op.gridY, op.def.range, op.direction, this.stage.cols, this.stage.rows),
-      }));
     for (const enemy of this.enemies) {
       const previouslyRevealed = enemy.isRevealed;
       enemy.isRevealed = !enemy.def.isStealth || this.revealedEnemyIds.has(enemy.instanceId);
       if (!enemy.def.isStealth || !enemy.isRevealed || enemy.hp <= 0) continue;
       if (!previouslyRevealed) this.emitEnemyCue(enemy, 'reveal');
-      for (const zone of mintZones) {
-        if (!isPointInTileSet(enemy.x, enemy.y, zone.tiles)) continue;
-        const sources = this.mintRevealSources.get(enemy.instanceId) ?? new Set<string>();
-        sources.add(zone.instanceId);
-        this.mintRevealSources.set(enemy.instanceId, sources);
-      }
     }
     for (const op of this.operators) {
       op.isCamouflaged = isOperatorCamouflaged(op);
@@ -2816,6 +2817,10 @@ export class BattleEngine {
       enemy.attackAnimTimer = Math.max(0, enemy.attackAnimTimer - dt);
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
       enemy.attackPauseTimer = Math.max(0, enemy.attackPauseTimer - dt);
+      enemy.postCastRushRemaining = Math.max(0, enemy.postCastRushRemaining - dt);
+      if (enemy.postCastRushRemaining <= 0) {
+        enemy.postCastRushSpeedMultiplier = 1;
+      }
       enemy.isAttackingRanged = false;
       this.tickBuffList(
         enemy,
@@ -3038,12 +3043,13 @@ export class BattleEngine {
       }
 
       // Case 2: Ranged / flying enemy pauses briefly right after releasing shot, marches between cooldowns
-      if (enemy.attackPauseTimer > 0) {
+      // (During postCastRush, skip ranged shots & pauses so stunned-blocker breakthroughs move smoothly forward)
+      if (enemy.postCastRushRemaining <= 0 && enemy.attackPauseTimer > 0) {
         enemy.isAttackingRanged = true;
         continue;
       }
 
-      if (enemy.def.attackRange > 0 && enemy.attackCooldown <= 0) {
+      if (enemy.postCastRushRemaining <= 0 && enemy.def.attackRange > 0 && enemy.attackCooldown <= 0) {
         const target = selectEnemyTarget(enemy, this.operators);
         if (target) {
           const windup = this.computeScaledWindup(
@@ -3069,7 +3075,8 @@ export class BattleEngine {
         const dx = targetWp.x - enemy.x;
         const dy = targetWp.y - enemy.y;
         const dist = Math.hypot(dx, dy);
-        const stepDist = enemy.computedStats.moveSpeed.final * dt;
+        const rushMult = enemy.postCastRushRemaining > 0 ? enemy.postCastRushSpeedMultiplier : 1;
+        const stepDist = enemy.computedStats.moveSpeed.final * rushMult * dt;
 
         if (Math.abs(dx) > 0.01) {
           enemy.facingLeft = dx < 0;
@@ -3245,15 +3252,21 @@ export class BattleEngine {
     };
 
     if (spec.selfCentered) {
-      const reach = spec.scatter + spec.radius;
+      const reach = Math.max(spec.radius, spec.scatter + spec.radius * 0.65);
       const inRing = this.operators.some(
         (op) => targetable(op) && distanceBetween(enemy.x, enemy.y, op.gridX, op.gridY) <= reach,
       );
       if (!inRing) return null;
-      const points: GridPos[] = [];
-      for (let i = 0; i < spec.count; i += 1) {
-        const angle = (Math.PI * 2 * i) / spec.count + this.rng() * 0.4;
-        const dist = spec.scatter * (0.55 + this.rng() * 0.45);
+      const blocker = this.operators.find(
+        (op) => op.instanceId === enemy.blockedByOperatorId && targetable(op),
+      );
+      const points: GridPos[] = [
+        blocker ? { x: blocker.gridX, y: blocker.gridY } : { x: enemy.x, y: enemy.y },
+      ];
+      const ringCount = Math.max(0, spec.count - 1);
+      for (let i = 0; i < ringCount; i += 1) {
+        const angle = (Math.PI * 2 * i) / ringCount + this.rng() * 0.25;
+        const dist = spec.scatter * (0.65 + this.rng() * 0.30);
         points.push({ x: enemy.x + Math.cos(angle) * dist, y: enemy.y + Math.sin(angle) * dist });
       }
       return points;
@@ -3327,6 +3340,12 @@ export class BattleEngine {
         this.syncUnitShieldAndStatus(enemy);
       }
       this.emitEnemySkillEvent(enemy, def, 'cast', [], 0, 0);
+    }
+
+    if (def.postCastRush && def.postCastRush.duration > 0) {
+      enemy.postCastRushRemaining = def.postCastRush.duration;
+      enemy.postCastRushSpeedMultiplier = Math.max(0.1, def.postCastRush.speedMultiplier ?? 1);
+      enemy.attackPauseTimer = 0;
     }
 
     state.points = [];
@@ -3657,13 +3676,18 @@ export class BattleEngine {
     let splashRadius = op.def.splashRadius ?? 0;
     let damageType: DamageType = op.def.damageType;
     const onHitBuffs: BuffDef[] = [];
-    const onHitElemental: ElementalBuildupSpec[] = [];
+    const elementalByType = new Map<ElementalInjuryType, ElementalBuildupSpec>();
     const onHitDisplacements: DisplacementSpec[] = [];
     if (op.def.onHitBuff) {
       onHitBuffs.push(op.def.onHitBuff);
     }
     if (op.def.onHitElemental) {
-      onHitElemental.push(op.def.onHitElemental);
+      elementalByType.set(op.def.onHitElemental.type, op.def.onHitElemental);
+    }
+    for (const talentMech of this.getUnlockedTalentMechanics(op)) {
+      if (talentMech.onHitElemental) {
+        elementalByType.set(talentMech.onHitElemental.type, talentMech.onHitElemental);
+      }
     }
     if (op.def.onHitDisplacement) {
       onHitDisplacements.push(op.def.onHitDisplacement);
@@ -3685,12 +3709,13 @@ export class BattleEngine {
         onHitBuffs.push(fx.onHitBuff);
       }
       if (fx.onHitElemental) {
-        onHitElemental.push(fx.onHitElemental);
+        elementalByType.set(fx.onHitElemental.type, fx.onHitElemental);
       }
       if (fx.onHitDisplacement) {
         onHitDisplacements.push(fx.onHitDisplacement);
       }
     }
+    const onHitElemental = [...elementalByType.values()];
 
     return {
       atk: op.computedStats.atk.final * (nextAttack?.effects.atkMultiplier ?? 1),
@@ -4582,22 +4607,57 @@ export class BattleEngine {
     }
   }
 
-  private getTalentMechanic(
-    op: OperatorInstance,
-    kind: TalentMechanicKind,
-  ): TalentMechanicSpec | undefined {
+  private getUnlockedTalentMechanics(op: OperatorInstance): TalentMechanicSpec[] {
     const member = this.memberMap.get(op.def.id);
     const growth = {
       elite: member?.overrides?.elite ?? 2,
       moduleLevel: member?.overrides?.moduleLevel ?? 0,
       moduleId: member?.overrides?.moduleId,
     };
+    const mechanics: TalentMechanicSpec[] = [];
     for (const talent of op.def.talents ?? []) {
-      if (talent.mechanic?.kind === kind) {
-        return resolveTalentMechanic(op.def, talent.id, growth);
+      const resolved = resolveTalentMechanic(op.def, talent.id, growth);
+      if (resolved) mechanics.push(resolved);
+    }
+    return mechanics;
+  }
+
+  private getTalentMechanic(
+    op: OperatorInstance,
+    kind: TalentMechanicKind,
+  ): TalentMechanicSpec | undefined {
+    return this.getUnlockedTalentMechanics(op).find((spec) => spec.kind === kind);
+  }
+
+  private isEnemyInElementalState(enemy: EnemyInstance, element: ElementalInjuryType): boolean {
+    if (element === 'frost' && (enemy.isFrozen || isUnitFrozen(enemy.buffs))) return true;
+    const gauge = enemy.elementalGauges[element];
+    if (gauge && (gauge.buildup > 0 || gauge.burstRemaining > 0)) return true;
+    const rule = getElementalInjuryRule(element);
+    return enemy.buffs.some(
+      (b) => b.elementalType === element || b.id === rule.intermediateBuffId || b.id === rule.burstBuffId,
+    );
+  }
+
+  private resolveInstantSkillTargetPayload(
+    effects: SkillEffects,
+    enemy: EnemyInstance,
+  ): { atkMult: number; onHitElemental: ElementalBuildupSpec[] | undefined } {
+    let atkMult = effects.atkMultiplier ?? 0;
+    let elemental = effects.onHitElemental ? { ...effects.onHitElemental } : undefined;
+    const bonus = effects.bonusVsElemental;
+    if (bonus && this.isEnemyInElementalState(enemy, bonus.element)) {
+      if (bonus.atkMultiplierBonus) atkMult += bonus.atkMultiplierBonus;
+      if (bonus.extraElementalAmount && bonus.extraElementalAmount > 0) {
+        elemental = elemental
+          ? { ...elemental, amount: elemental.amount + bonus.extraElementalAmount }
+          : { type: bonus.element, amount: bonus.extraElementalAmount };
       }
     }
-    return undefined;
+    return {
+      atkMult,
+      onHitElemental: elemental ? [elemental] : undefined,
+    };
   }
 
   private getOrCreateTalentRuntime(instanceId: string): OperatorTalentRuntime {
@@ -4641,10 +4701,8 @@ export class BattleEngine {
     this.refreshOperatorStats(op);
   }
 
-  private isMintTalentTarget(op: OperatorInstance, enemy: EnemyInstance): boolean {
-    if (enemy.displacementRemaining > 0) return true;
-    if (isUnitBound(enemy.buffs) || isUnitFrozen(enemy.buffs)) return true;
-    if (this.mintRevealSources.get(enemy.instanceId)?.has(op.instanceId)) return true;
+  private isMintTalentTarget(_op: OperatorInstance, enemy: EnemyInstance): boolean {
+    if (this.isEnemyInElementalState(enemy, 'frost')) return true;
     return enemy.buffs.some(
       (b) => b.effects.moveSpeedMultiplier !== undefined && b.effects.moveSpeedMultiplier < 1,
     );
@@ -4664,7 +4722,7 @@ export class BattleEngine {
         this.stage.cols,
         this.stage.rows,
       );
-      if (isPointInTileSet(Math.round(enemy.x), Math.round(enemy.y), tiles)) {
+      if (isCircleInTileSet(enemy.x, enemy.y, getEnemyHitboxRadius(enemy.def), tiles)) {
         bestAura = Math.max(bestAura, mech.auraFragile);
       }
     }
@@ -4794,7 +4852,6 @@ export class BattleEngine {
         const attr = this.killAttribution.get(enemy.instanceId);
         this.killAttribution.delete(enemy.instanceId);
         this.enemyLastDisplacer.delete(enemy.instanceId);
-        this.mintRevealSources.delete(enemy.instanceId);
         const killerOp = attr?.sourceOperatorId
           ? this.operators.find((o) => o.instanceId === attr.sourceOperatorId)
           : undefined;
@@ -4848,7 +4905,6 @@ export class BattleEngine {
         this.defeatedOrLeakedEnemies += 1;
         this.pressureDomainNextAt.delete(enemy.instanceId);
         this.enemyLastDisplacer.delete(enemy.instanceId);
-        this.mintRevealSources.delete(enemy.instanceId);
         this.pendingEvents.push({
           type: 'enemy_leak',
           enemyDefId: enemy.def.id,

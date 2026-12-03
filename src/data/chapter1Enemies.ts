@@ -8,7 +8,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       '顶着亮晶晶马口铁盖的饼干小卒。铁壳一碎，就抱着受潮发软的饼干哭喊着溜回后厨。',
     isFlying: false,
     maxHp: 1200,
-    atk: 205,
+    atk: 280,
     def: 70,
     res: 0,
     moveSpeed: 0.68,
@@ -39,7 +39,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       '三四只沙丁鱼挤在一只扁铁盒里左右摇摆地挤过来，厚铁皮极难被普通刀叉划开。',
     isFlying: false,
     maxHp: 2400,
-    atk: 260,
+    atk: 430,
     def: 460,
     res: 5,
     moveSpeed: 0.5,
@@ -103,7 +103,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       '铁皮膨胀鼓包、头顶飘着淡绿雾气的危险鲱鱼罐。跑得飞快，最讨厌被人拖慢脚步。',
     isFlying: false,
     maxHp: 1320,
-    atk: 245,
+    atk: 355,
     def: 120,
     res: 0,
     moveSpeed: 1.15,
@@ -140,7 +140,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       '黑漆马口铁甲上涂满红橙抓痕涂鸦，边吹口哨边把整排调味爆弹往防线头上倒，身影滑溜得难以捉摸。',
     isFlying: false,
     maxHp: 10600,
-    atk: 395,
+    atk: 520,
     def: 240,
     res: 25,
     moveSpeed: 0.5,
@@ -153,7 +153,6 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
     lifePointCost: 2,
     physicalDodge: 0.3,
     weight: 2,
-    blockRecoverRadius: 0.9,
     onHitBuff: {
       id: 'buff-ringpull-shrapnel',
       label: '破片灼伤',
@@ -168,12 +167,16 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         id: 'skill-ringpull-bombardment',
         name: '爆弹雨',
         description:
-          '锁定防线最前端的干员，在 1.9 格范围内连砸 4 颗调味爆弹。爆弹造成范围物理伤害，使被命中的干员眩晕 1 秒并解除阻挡。前摇 0.9 秒会画出落点预警圈——圈亮起来的时候，后排就该散开了。',
+          '锁定防线最前端的干员，在 1.9 格范围内连砸 4 颗调味爆弹。爆弹造成范围物理伤害，使被命中的干员眩晕 2.2 秒并解除阻挡，趁机加速穿过单人防线（需靠多段防线或推拉留人）。',
         kind: 'barrage',
         cooldown: 15,
         firstCastDelay: 6,
         windup: 0.9,
         color: '#FB923C',
+        postCastRush: {
+          duration: 2.2,
+          speedMultiplier: 1.4,
+        },
         barrage: {
           count: 4,
           damageRatio: 0.55,
@@ -183,7 +186,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
           onHitBuff: {
             id: 'buff-ringpull-barrage-stun',
             label: '爆弹震荡',
-            duration: 1,
+            duration: 2.2,
             color: '#FDBA74',
             effects: { stun: true },
           },
@@ -257,8 +260,8 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       thresholdByType: { frost: 2200 },
       resistanceByType: { frost: 0.2 },
     },
-    /** 阻挡被其他效果中断后，可在接战距离内重新建立。 */
-    blockRecoverRadius: 0.75,
+    /** 阻挡被其他效果中断后，在标准贴身距离内重新建立。 */
+    blockRecoverRadius: 0.48,
     onHitBuff: {
       id: 'buff-canele-frostbite',
       label: '脆化冻伤',
@@ -267,6 +270,13 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
       effects: {
         fragile: 0.08,
       },
+    },
+    onHitElemental: {
+      type: 'frost',
+      amount: 120,
+      burstDuration: 2.0,
+      burstPhysicalFragile: 0.25,
+      decayDelay: 10,
     },
     aura: {
       radius: 2.6,
@@ -301,27 +311,25 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         id: 'skill-canele-sterile-ring',
         name: '无菌霜环',
         description:
-          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，并附加 500 点寒冷累积。寒冷期间攻速与移速下降；累积达到 1000 点后爆条冻结 2 秒，冻结期间干员无法攻击、无法开新技能，但仍站在原地保持阻挡，并且承受的物理伤害提高 25%。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
+          '以自身为圆心炸开一圈无菌霜环：每 16 秒施放一次，覆盖阻挡者与周围 5 个落点造成法术伤害并附加 450 点寒冷累积（普攻另附加 120 点寒冷）。寒冷期间攻速与移速下降；累积达到 1000 点后爆条冻结 2 秒并触发 25% 物理易伤，解冻后立刻恢复可再次累积。',
         kind: 'barrage',
-        cooldown: 20,
+        cooldown: 16,
         firstCastDelay: 5,
         windup: 1.0,
         color: '#60A5FA',
         barrage: {
           count: 5,
-          damageRatio: 0.55,
+          damageRatio: 0.3,
           radius: 0.9,
           scatter: 1.3,
           selfCentered: true,
           castRange: 0,
-          // M2：寒冷累积 → 爆条冻结。500 × 2 = 1000，普通关两发霜环触发一次爆条；
-          // 24 秒宽限大于霜环冷却，保证第二发能接上，又能在真正脱手后自然衰减。
           onHitElemental: {
             type: 'frost',
-            amount: 500,
+            amount: 450,
             burstDuration: 2.0,
             burstPhysicalFragile: 0.25,
-            decayDelay: 24,
+            decayDelay: 18,
           },
         },
       },

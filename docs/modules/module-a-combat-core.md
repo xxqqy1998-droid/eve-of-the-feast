@@ -32,7 +32,7 @@
 ## 3. 敌我双端嘲讽与索敌矩阵（Taunt & Target Selection Matrix）
 显式使用可配置的多级权重排序器，避免隐晦特判 Bug：
 1. **我方干员索敌管线（寻找攻击目标）**：
-   - **过滤阶段**：`hp > 0`、`!untargetable`、隐匿判定（敌方 `isStealth` 且未被阻挡且不在反隐范围内则不可选中）、对空限制（`isFlying && !canTargetAir`）、攻击范围格子或自身正在阻挡的敌人。
+   - **过滤阶段**：`hp > 0`、`!untargetable`、隐匿判定（敌方 `isStealth` 且未被阻挡且不在反隐范围内则不可选中）、对空限制（`isFlying && !canTargetAir`）、攻击范围与体型交叉判定（使用圆形体积框与格子边界的相交测试 `isCircleInTileSet`，常规半径 `0.22` / 首领 `0.28`，保证跨在两格之间的敌人可被相邻格火力正常选中）或自身正在阻挡的敌人。
    - **排序权重（从高到低）**：
      1. 敌方有效嘲讽等级 `enemy.effectiveTauntLevel`（普通 `0`，嘲讽精英 `+1`，低仇恨单位 `-1`）；
      2. 职业/技能目标偏好标签 `targetPriority`（如 `prioritizeAir`、`prioritizeLowestDef`、`prioritizeHighestWeight`、`prioritizeUnblocked`）；
@@ -86,7 +86,7 @@
 - **状态异常与免疫**：在现有 `slow`、`stun`、`dot`、`hot` 基础上补齐 `bind`（束缚）、`sleep`（沉睡）、`levitate`（浮空）、`stealth/camouflage`（隐匿/迷彩）与 `reveal`（反隐），同时为敌人配置对应控制免疫标签（如 `immuneStun`、`immuneSleep`、`immuneSlow`）。
 - 冻结期间暂停自主移动、攻击及新技能发动，仍可阻挡和被推拉。眩晕会解除阻挡。手动、自动技能共用控制判定，受控期间保留技力和充能，已激活技能照常计时。
 - 冻结免疫独立配置。冻结附带的物理易伤随冻结一起被免疫。物理易伤取最高值，与通用易伤相乘，在护盾结算前生效。战斗血条上方显示雪花，图鉴显示冻结效果和免疫。[敌方分支接入说明](../enemies/freeze-engine-handoff.md)
-- **通用元素损伤与爆条管线（`ElementalInjury`）**：支持为敌我普攻、技能与弹幕配置元素累积值（`onHitElemental`）及单位阈值/抗性/免疫（`elementalTolerance`）。默认常规单位阈值 `1000`、首领 `2000`，脱战延迟后平滑衰减。首批落地的 `frost`（寒冷）在未爆条前降低攻速（`-30`）与移速（`×0.75`），满条后清零并爆条进入冻结（爆条持续期内防同类重复叠条）。详情与参数见 [V0.9 M1/M2 接口同步手册](../v09-m1-m2-engine-handoff.md)。
+- **通用元素损伤与爆条管线（`ElementalInjury`）**：支持为敌我普攻、已解锁天赋（`TalentMechanicSpec.onHitElemental`）、技能与弹幕配置元素累积值（`onHitElemental`）、对元素受态目标追加增伤/额外累积的技能呼应（`SkillEffects.bonusVsElemental`）及单位阈值/抗性/免疫（`elementalTolerance`）。默认常规单位阈值 `1000`、首领 `2000`，脱战延迟后平滑衰减；敌方主动技能亦可通过 `postCastRush` 在施放控制清阻挡后进入短时疾走突破期。首批落地的 `frost`（寒冷）在未爆条前降低攻速（`-30`）与移速（`×0.75`），满条后清零并爆条进入冻结（爆条持续期内防同类重复叠条）。详情与参数见 [V0.9 M1/M2 接口同步手册](../v09-m1-m2-engine-handoff.md)。
 
 ---
 

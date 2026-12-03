@@ -1,6 +1,11 @@
 import type { GridPos, OperatorTargetPriority } from '../data/types';
 import { canUnitAttack, isUnitLevitated, isUnitSleeping } from './CombatMechanics';
-import { distanceBetween, getOperatorAttackTiles, isPointInTileSet } from './gridUtils';
+import {
+  distanceBetween,
+  getEnemyHitboxRadius,
+  getOperatorAttackTiles,
+  isCircleInTileSet,
+} from './gridUtils';
 import type { EnemyInstance, OperatorInstance } from './types';
 
 export function isEnemyAirborne(enemy: Pick<EnemyInstance, 'def' | 'buffs'>): boolean {
@@ -57,7 +62,7 @@ export function computeRevealedEnemyIds(
     for (const zone of revealerZones) {
       if (
         zone.blockedSet.has(enemy.instanceId) ||
-        isPointInTileSet(enemy.x, enemy.y, zone.tiles)
+        isCircleInTileSet(enemy.x, enemy.y, getEnemyHitboxRadius(enemy.def), zone.tiles)
       ) {
         revealed.add(enemy.instanceId);
         break;
@@ -94,7 +99,7 @@ export function isEnemyTargetableByOperator(
     return false;
   }
   if (includeBlocked && op.blockedEnemyIds.includes(enemy.instanceId)) return true;
-  return isPointInTileSet(enemy.x, enemy.y, attackTiles);
+  return isCircleInTileSet(enemy.x, enemy.y, getEnemyHitboxRadius(enemy.def), attackTiles);
 }
 
 /**

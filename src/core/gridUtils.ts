@@ -1,4 +1,15 @@
-import type { DeployTerrain, Direction, GridPos, OffsetPos, SkillDef, TileType } from '../data/types';
+import type { DeployTerrain, Direction, EnemyDef, GridPos, OffsetPos, SkillDef, TileType } from '../data/types';
+
+export const DEFAULT_ENEMY_HITBOX_RADIUS = 0.22;
+export const BOSS_ENEMY_HITBOX_RADIUS = 0.28;
+
+export function getEnemyHitboxRadius(def: Pick<EnemyDef, 'id' | 'hitboxRadius'>): number {
+  if (typeof def.hitboxRadius === 'number' && Number.isFinite(def.hitboxRadius) && def.hitboxRadius > 0) {
+    return def.hitboxRadius;
+  }
+  const isBoss = def.id === 'enemy-boss' || def.id.startsWith('enemy-boss-');
+  return isBoss ? BOSS_ENEMY_HITBOX_RADIUS : DEFAULT_ENEMY_HITBOX_RADIUS;
+}
 
 export function getSkillRangeOverride(skill?: SkillDef): readonly OffsetPos[] | undefined {
   return skill?.range === 'self' ? undefined : skill?.range;
@@ -62,6 +73,28 @@ export function getOperatorAttackTiles(
 export function isPointInTileSet(x: number, y: number, tiles: readonly GridPos[]): boolean {
   for (const t of tiles) {
     if (Math.abs(x - t.x) <= 0.52 && Math.abs(y - t.y) <= 0.52) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether an enemy circle centered at `(x, y)` with `radius` intersects any `[t.x ± 0.5, t.y ± 0.5]` tile square.
+ * Allows operators covering either side of a two-tile boundary to target units sitting between tiles cleanly.
+ */
+export function isCircleInTileSet(
+  x: number,
+  y: number,
+  radius: number,
+  tiles: readonly GridPos[],
+): boolean {
+  const safeRadius = Math.max(0, radius);
+  const rSq = safeRadius * safeRadius;
+  for (const t of tiles) {
+    const dx = Math.max(0, Math.abs(x - t.x) - 0.5);
+    const dy = Math.max(0, Math.abs(y - t.y) - 0.5);
+    if (dx * dx + dy * dy <= rSq) {
       return true;
     }
   }

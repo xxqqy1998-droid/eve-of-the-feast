@@ -283,6 +283,12 @@ export interface SkillEffects {
   dotMultiplierTag?: string;
   /** Elemental buildup applied to targets hit while skill is active */
   onHitElemental?: ElementalBuildupSpec;
+  /** Optional bonus damage & extra elemental buildup when target already has an active elemental status/gauge */
+  bonusVsElemental?: {
+    element: ElementalInjuryType;
+    atkMultiplierBonus?: number;
+    extraElementalAmount?: number;
+  };
 }
 
 export interface SkillDef {
@@ -492,6 +498,8 @@ export interface TalentMechanicSpec {
   retaliationRequiresShieldOrSkill?: boolean;
   /** Ally status applied after a successful heal. */
   onHealBuff?: BuffDef;
+  /** Optional elemental buildup applied on basic attacks when this talent is unlocked. */
+  onHitElemental?: ElementalBuildupSpec;
 }
 
 export interface TalentDef {
@@ -632,6 +640,11 @@ export interface EnemyActiveSkill {
   color: string;
   barrage?: EnemyBarrageSpec;
   selfBuff?: EnemySelfBuffSpec;
+  /** Post-cast forward rush window during which ranged stops are skipped to break past stunned blockers. */
+  postCastRush?: {
+    duration: number;
+    speedMultiplier?: number;
+  };
 }
 
 /** 常驻光环：不需要施放，只要该敌人在场就一直生效。 */
@@ -673,6 +686,8 @@ export interface EnemyDef {
   exclusiveBgm?: string;
   /** Block slots consumed while blocked (default 1) */
   blockConsume?: number;
+  /** Physical circular collision radius in tiles for attack-tile overlap (defaults to 0.22 / 0.28 for bosses) */
+  hitboxRadius?: number;
   /** Ground unit that cannot be blocked by operators */
   unblockable?: boolean;
   /**

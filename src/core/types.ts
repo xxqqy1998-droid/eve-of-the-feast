@@ -218,6 +218,9 @@ export interface EnemyInstance {
   isRevealed: boolean;
   isAttackingRanged: boolean;
   attackPauseTimer: number;
+  /** Post-skill forward rush remaining duration (skips ranged pauses and optionally boosts speed). */
+  postCastRushRemaining: number;
+  postCastRushSpeedMultiplier: number;
   facingLeft: boolean;
   hitFlashTimer: number;
   attackAnimTimer: number;

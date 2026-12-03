@@ -524,31 +524,80 @@ describe('Operator Talent Rework (6 Core + 2 Elite)', () => {
     expect(mint.buffs.some((b) => b.id === 'buff-talent-mint-self-aspd')).toBe(true);
   });
 
-  it.each([false, true])('Mint remembers only her own reveal when ally blocking exposes stealth: %s', (previouslyRevealedByMint) => {
-    const stage = createTestStage();
-    stage.tiles[1][1] = 'high';
-    const dummy = makeDummyEnemy('dummy-mint-stealth', { isStealth: true, maxHp: 20000, moveSpeed: 0 });
+  it('Mint drops stealth reveal, gates basic frost at E1 talent (150), and echoes frost with S2 bonusVsElemental', () => {
     const mintDef = OPERATOR_MAP['op-mint'];
-    const mintMember = buildBattleSquadMember(mintDef, {
-      ...createDefaultOperatorGrowth(mintDef), elite: 1, equippedSkillIndices: [1],
+    expect(mintDef.revealsStealth).toBeUndefined();
+    expect(mintDef.onHitElemental).toBeUndefined();
+
+    // 1. E0 Mint does not reveal stealth enemies and inflicts 0 frost buildup on basic hits
+    const stageE0 = createTestStage();
+    stageE0.tiles[1][1] = 'high';
+    const e0Engine = new BattleEngine(stageE0, [
+      buildBattleSquadMember(mintDef, { ...createDefaultOperatorGrowth(mintDef), elite: 0, level: 1 }),
+    ], { rng: () => 0.99 });
+    e0Engine.deployOperator('op-mint', 1, 1, 'RIGHT');
+    const stealthDummy = makeDummyEnemy('dummy-mint-no-reveal', { isStealth: true, maxHp: 20000, moveSpeed: 0 });
+    const hiddenTarget = spawnDirect(e0Engine, stealthDummy, 'r1', { x: 2, y: 1 });
+    const normalDummy = makeDummyEnemy('dummy-mint-e0-normal', { maxHp: 20000, moveSpeed: 0 });
+    const e0Target = spawnDirect(e0Engine, normalDummy, 'r1', { x: 3, y: 1 });
+    advance(e0Engine, 2.0);
+    expect(hiddenTarget.isRevealed).toBe(false);
+    expect(e0Target.hp).toBeLessThan(normalDummy.maxHp);
+    expect(e0Target.elementalGauges.frost?.buildup ?? 0).toBe(0);
+
+    // 2. E1 Mint unlocks basic-attack 150 frost buildup and S2 echoes chilled/frozen targets with bonus Arts dmg +200 extra frost
+    const growthE1 = { ...createDefaultOperatorGrowth(mintDef), elite: 1 as const, level: 1, equippedSkillIndices: [1] };
+    const e1Member = buildBattleSquadMember(mintDef, growthE1);
+
+    const basicStage = createTestStage();
+    const basicEngine = new BattleEngine(basicStage, [e1Member], { rng: () => 0.99 });
+    basicEngine.deployOperator('op-mint', 1, 0, 'RIGHT');
+    const e1Target = spawnDirect(basicEngine, makeDummyEnemy('dummy-mint-e1-basic', { maxHp: 20000, moveSpeed: 0 }), 'r1', { x: 2, y: 1 });
+    advance(basicEngine, 1.8);
+    expect(e1Target.elementalGauges.frost?.buildup).toBeGreaterThanOrEqual(150);
+
+    // S2 (MINT_PULL_RANGE: dx 1..4, dy 0) on unchilled target vs chilled target
+    const freshStage = createTestStage();
+    freshStage.tiles[1][1] = 'high';
+    const freshEngine = new BattleEngine(freshStage, [e1Member], { rng: () => 0.99 });
+    const freshMint = freshEngine.deployOperator('op-mint', 1, 1, 'RIGHT')!;
+    freshEngine.healAndChargeAllOperators();
+    const freshEnemy = spawnDirect(freshEngine, makeDummyEnemy('dummy-mint-s2-fresh', { maxHp: 20000, moveSpeed: 0 }), 'r1', { x: 3, y: 1 });
+    expect(freshEngine.activateSkill(freshMint.instanceId, 0)).toBe(true);
+    const freshDmg = 20000 - freshEnemy.hp;
+    const freshFrost = freshEnemy.elementalGauges.frost?.buildup ?? 0;
+    expect(freshDmg).toBeGreaterThan(0);
+    expect(freshFrost).toBe(400);
+
+    const chilledStage = createTestStage();
+    chilledStage.tiles[1][1] = 'high';
+    const chilledEngine = new BattleEngine(chilledStage, [e1Member], { rng: () => 0.99 });
+    const chilledMint = chilledEngine.deployOperator('op-mint', 1, 1, 'RIGHT')!;
+    chilledEngine.healAndChargeAllOperators();
+    const chilledEnemy = spawnDirect(chilledEngine, makeDummyEnemy('dummy-mint-s2-chilled', { maxHp: 20000, moveSpeed: 0 }), 'r1', { x: 3, y: 1 });
+    chilledEnemy.elementalGauges.frost = {
+      type: 'frost',
+      buildup: 150,
+      threshold: 1000,
+      burstRemaining: 0,
+      burstDuration: 2.0,
+      decayDelayRemaining: 10,
+    };
+    chilledEnemy.buffs.push({
+      id: 'buff-elemental-frost-chill',
+      label: '寒冷',
+      color: '#67E8F9',
+      duration: 10,
+      remaining: 10,
+      tickTimer: 0.5,
+      elementalType: 'frost',
+      effects: { aspdBonus: -30, moveSpeedMultiplier: 0.75 },
     });
-    const engine = new BattleEngine(stage, [mintMember, 'op-pudding'], { rng: () => 0.99 });
-    const mint = engine.deployOperator('op-mint', 1, 1, 'RIGHT')!;
-    const pudding = engine.deployOperator('op-pudding', 5, 1, 'LEFT')!;
-    engine.healAndChargeAllOperators();
-    const enemy = spawnDirect(engine, dummy, 'r1', { x: previouslyRevealedByMint ? 4 : 5, y: 1 });
-    if (previouslyRevealedByMint) {
-      advance(engine, 0.1);
-      expect(enemy.isRevealed).toBe(true);
-      expect(enemy.blockedByOperatorId).toBeNull();
-      enemy.x = 5;
-    }
-    advance(engine, 0.1);
-    expect(enemy.blockedByOperatorId).toBe(pudding.instanceId);
-    expect(enemy.isRevealed).toBe(true);
-    expect(engine.activateSkill(mint.instanceId)).toBe(true);
-    expect(enemy.hp).toBeLessThan(dummy.maxHp);
-    expect(mint.buffs.some((buff) => buff.id === 'buff-talent-mint-self-aspd')).toBe(previouslyRevealedByMint);
+    expect(chilledEngine.activateSkill(chilledMint.instanceId, 0)).toBe(true);
+    const chilledDmg = 20000 - chilledEnemy.hp;
+    const chilledFrost = chilledEnemy.elementalGauges.frost?.buildup ?? 0;
+    expect(chilledDmg).toBeGreaterThan(freshDmg);
+    expect(chilledFrost).toBe(750);
   });
 
   it('Review P2-4: Cayenne burn kill attributes sourceOperatorId and cause=burn to HookBus onKill', () => {

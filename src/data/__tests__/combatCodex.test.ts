@@ -55,7 +55,7 @@ describe('combat codex', () => {
 
   it.each([
     // 突袭数值 = 基础值 × 关卡 challengeRule 的乘区（见 chapter1Enemies.ts）
-    ['enemy-boss-ringpull', '1-5-CM', { hp: 11872, atk: 427, def: 240 }],
+    ['enemy-boss-ringpull', '1-5-CM', { hp: 11872, atk: 562, def: 240 }],
     ['enemy-boss-canele', '1-10-CM', { hp: 17250, atk: 495, def: 660 }],
   ])('matches the actual deployed boss stats for %s in %s', (id, stageCode, expected) => {
     const entry = COMBAT_CODEX.find((item) => item.unit.id === id);

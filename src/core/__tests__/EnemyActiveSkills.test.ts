@@ -449,13 +449,14 @@ describe('冻结 — 敌方施法走公共控制判定', () => {
     // 冻结不是眩晕：它不清阻挡，所以被冻住的敌人应该还贴在阻挡位上。
     registerEnemy(makeEnemy({
       maxHp: 30000,
-      moveSpeed: 0.5,
+      moveSpeed: 2.0,
       activeSkills: [{ ...BARRAGE_SKILL, firstCastDelay: 6, cooldown: 99 }],
     }));
     registerOperator({
       ...OPERATOR_MAP['op-basic-defender'],
       id: FREEZER_DEFENDER,
       attackInterval: 0.8,
+      range: [{ dx: 0, dy: 0 }],
       onHitBuff: FREEZE_ON_HIT,
     });
     const stage = makeStage({ spawns: [{ id: 'w1', enemyId: TEST_ENEMY_ID, routeId: 'r-main', startTime: 0, count: 1, interval: 1 }] });
@@ -510,33 +511,49 @@ describe('冻结 — 敌方施法走公共控制判定', () => {
 });
 
 describe('卡娜蕾「无菌霜环」— 寒冷累积接入', () => {
-  it('霜环改为 500 寒冷累积，两发爆条冻结 2 秒并附带 25% 物理易伤', () => {
-    const ring = ENEMY_MAP['enemy-boss-canele'].activeSkills
+  it('霜环与普攻协同叠加寒冷（普攻 120 + 霜环 450），快速爆条冻结并物理易伤', () => {
+    const canele = ENEMY_MAP['enemy-boss-canele'];
+    expect(canele.onHitElemental).toEqual({
+      type: 'frost',
+      amount: 120,
+      burstDuration: 2.0,
+      burstPhysicalFragile: 0.25,
+      decayDelay: 10,
+    });
+    const ring = canele.activeSkills
       ?.find((skill) => skill.id === 'skill-canele-sterile-ring');
     expect(ring).toBeDefined();
+    expect(ring?.cooldown).toBe(16);
+    expect(ring?.barrage?.damageRatio).toBe(0.3);
     // M2 起不再直接挂冻结 Buff，改由元素爆条管线在满 1000 时施加。
     expect(ring?.barrage?.onHitBuff).toBeUndefined();
     expect(ring?.barrage?.onHitElemental).toEqual({
       type: 'frost',
-      amount: 500,
+      amount: 450,
       burstDuration: 2.0,
       burstPhysicalFragile: 0.25,
-      decayDelay: 24,
+      decayDelay: 18,
     });
   });
 
-  it('拉环「爆弹雨」命中附加 1 秒眩晕', () => {
+  it('拉环「爆弹雨」命中附加 2.2 秒眩晕并开启 postCastRush', () => {
     const barrage = ENEMY_MAP['enemy-boss-ringpull'].activeSkills
       ?.find((skill) => skill.id === 'skill-ringpull-bombardment');
-    expect(barrage?.barrage?.onHitBuff?.duration).toBe(1);
+    expect(barrage?.barrage?.onHitBuff?.duration).toBe(2.2);
     expect(barrage?.barrage?.onHitBuff?.effects.stun).toBe(true);
     expect(barrage?.barrage?.onHitBuff?.effects.freeze).toBeUndefined();
+    expect(barrage?.postCastRush).toEqual({ duration: 2.2, speedMultiplier: 1.4 });
   });
 
-  it('拉环爆弹命中后解除阻挡，让敌人趁眩晕窗口向前走', () => {
+  it('拉环爆弹命中后解除阻挡，并在眩晕与冲刺窗口内完整穿过单个阻挡干员', () => {
     const barrage = ENEMY_MAP['enemy-boss-ringpull'].activeSkills!
       .find((skill) => skill.id === 'skill-ringpull-bombardment')!;
-    registerEnemy(makeEnemy({ activeSkills: [barrage], blockRecoverRadius: 0.9 }));
+    registerEnemy(makeEnemy({
+      attackRange: 2.2,
+      attackInterval: 2.3,
+      canAttackHighGround: true,
+      activeSkills: [barrage],
+    }));
     const stage = makeStage({
       spawns: [{ id: 'w1', enemyId: TEST_ENEMY_ID, routeId: 'r-main', startTime: 0, count: 1, interval: 1 }],
     });
@@ -545,17 +562,20 @@ describe('卡娜蕾「无菌霜环」— 寒冷累积接入', () => {
     const events: BattleEvent[] = [];
     runFor(engine, 6, events);
     expect(engine.getSnapshot().enemies[0].blockedByOperatorId).toBe(defender.instanceId);
-    for (let i = 0; i < 30 && skillEvents(events, 'cast').length === 0; i++) runFor(engine, 0.05, events);
+    for (let i = 0; i < 40 && skillEvents(events, 'cast').length === 0; i++) runFor(engine, 0.05, events);
     expect(skillEvents(events, 'cast')).toHaveLength(1);
     const xAtHit = engine.getSnapshot().enemies[0].x;
 
-    runFor(engine, 0.75, events);
+    runFor(engine, 1.5, events);
     const duringStun = engine.getSnapshot();
     expect(duringStun.operators[0].isStunned).toBe(true);
     expect(duringStun.enemies[0].blockedByOperatorId).toBeNull();
     expect(duringStun.enemies[0].x).toBeGreaterThan(xAtHit);
 
-    runFor(engine, 0.3, events);
-    expect(engine.getSnapshot().operators[0].isStunned).toBe(false);
+    runFor(engine, 0.85, events);
+    const afterStun = engine.getSnapshot();
+    expect(afterStun.operators[0].isStunned).toBe(false);
+    expect(afterStun.enemies[0].x).toBeGreaterThan(defender.gridX + 0.5);
+    expect(afterStun.enemies[0].blockedByOperatorId).toBeNull();
   });
 });

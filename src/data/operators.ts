@@ -987,11 +987,15 @@ export const OPERATORS: OperatorDef[] = [
         id: 'tal-mint-frost-domain',
         name: '薄荷霜域',
         description:
-          '精1解锁：攻击力 +5%；攻击处于减速/束缚/位移中或曾被自身反隐的敌人时，自身攻速 +15，且攻击范围内该类敌人受到全伤害 +12%（与脆弱同乘区，取最高值不叠加）。',
+          '精1解锁：攻击力 +5%；普通攻击命中附带 150 点寒冷累积。攻击处于寒冷、冻结或减速状态的敌人时，自身攻速 +15，且攻击范围内该类敌人受到全伤害 +12%（与脆弱同乘区，取最高值不叠加）。',
         unlockElite: 1,
         effects: { atkPct: 0.05 },
         mechanic: {
           kind: 'mint-control-aura',
+          onHitElemental: {
+            type: 'frost',
+            amount: 150,
+          },
           selfAspdBonus: 15,
           auraFragile: 0.12,
         },
@@ -1010,7 +1014,6 @@ export const OPERATORS: OperatorDef[] = [
     projectileSpeed: 7.5,
     damageType: 'arts',
     canTargetAir: true,
-    revealsStealth: true,
     onHitBuff: {
       id: 'buff-syrup-slow',
       label: '糖浆减速',
@@ -1019,10 +1022,6 @@ export const OPERATORS: OperatorDef[] = [
       effects: {
         moveSpeedMultiplier: 0.55,
       },
-    },
-    onHitElemental: {
-      type: 'frost',
-      amount: 250,
     },
     range: RANGE_RANGED_3X3,
     rangeByElite: {
@@ -1034,7 +1033,7 @@ export const OPERATORS: OperatorDef[] = [
       {
         id: 'sk-polar-mint',
         name: '极地薄荷冻',
-        description: '{{duration}} 秒内攻速 +{{aspdBonus}}，更频繁地施加普通攻击的减速，每次攻击的寒冷累积提升至 {{elementalAmount}} 点。{{extraSlowNote}}',
+        description: '{{duration}} 秒内攻速 +{{aspdBonus}}，更频繁地施加普通攻击的减速，每次攻击附加 {{elementalAmount}} 点寒冷累积。{{extraSlowNote}}',
         accentColor: '#14B8A6',
         iconUrl: mintSkill1Url,
         spType: 'auto',
@@ -1047,14 +1046,14 @@ export const OPERATORS: OperatorDef[] = [
           aspdBonus: 40,
           onHitElemental: {
             type: 'frost',
-            amount: 350,
+            amount: 250,
           },
         },
       },
       {
         id: 'sk-mint-vortex',
         name: '薄荷飓风牵引',
-        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害与 {{elementalAmount}} 点寒冷累积，并以{{activationForce}}将其拉向自己。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
+        description: '对正前方 1 至 4 格内的地面敌人造成相当于攻击力 {{atkPercent}}% 的法术伤害与 {{elementalAmount}} 点寒冷累积，并以{{activationForce}}将其拉向自己。若目标已处于寒冷或冻结状态，呼应「薄荷霜域」额外造成 60% 攻击力的法术伤害并追加 200 点寒冷累积。命中的敌人移速降低 {{slowPercent}}%，持续 {{onHitDuration}} 秒。',
         accentColor: '#06B6D4',
         iconUrl: mintSkill2Url,
         spType: 'auto',
@@ -1071,7 +1070,12 @@ export const OPERATORS: OperatorDef[] = [
           },
           onHitElemental: {
             type: 'frost',
-            amount: 500,
+            amount: 400,
+          },
+          bonusVsElemental: {
+            element: 'frost',
+            atkMultiplierBonus: 0.6,
+            extraElementalAmount: 200,
           },
           onHitBuff: {
             id: 'buff-mint-vortex-chill',

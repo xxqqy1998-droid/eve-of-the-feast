@@ -47,10 +47,10 @@ const STARTER = {
 
 /* ---------------------------------------------------------------- 1-10 --- */
 
-// 与 chapter1Redesign.test.ts 的 1-10 参考解同构：北封锁线 (12,1) 铁厨接卡娜蕾，
-// 南封锁线 (12,4) 绯椒处理沙丁鱼与辣油炮罐，(6,8) 猎手压底部航路。
+// 与 chapter1Redesign.test.ts 的 1-10 参考解同构：北封锁线先锋 (13,1) 开局站治疗范围，
+// 铁厨 (12,1) 接卡娜蕾，南封锁线 (12,4) 绯椒处理沙丁鱼与辣油炮罐，(6,8) 猎手压底部航路。
 const PLAN_1_10: Placement[] = [
-  { op: STARTER.vanguard, x: 5, y: 1, dir: 'LEFT' },
+  { op: STARTER.vanguard, x: 13, y: 1, dir: 'LEFT' },
   { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
   { op: STARTER.caster, x: 12, y: 0, dir: 'DOWN' },
   { op: STARTER.sniper, x: 6, y: 8, dir: 'UP' },
@@ -279,12 +279,11 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(0);
     expect(m.life).toBe('8/8');
-    // M2 霜环改为「500 寒冷累积 → 两发爆条」后，普通难度仍是零漏，
-    // 但战斗从 152.6s 变为 156.1s；低温保鲜域从 −30 调整为 −15，
-    // 把一部分攻速压制让给寒冷中间态，铁厨最低血由 113 回升到 124。
+    // Phase A.5 卡娜蕾普攻 120 + 16s 霜环 450（伤害倍率 0.30，且中心圈锁定阻挡者），
+    // 全场可连续触发多轮冻结并保持零漏 152.6s 通关，铁厨最低血为 93。
     expect(m.bossDown['enemy-boss-canele']).toBeTypeOf('number');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(156.1, 1);
-    expect(m.frontlineMinHp).toBe(124);
+    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(152.6, 1);
+    expect(m.frontlineMinHp).toBe(93);
   });
 
   it('1-10 突袭：参考解通关（已知 1 漏）', () => {
@@ -302,23 +301,21 @@ describe('冻结迁移基线 — 1-10 与 AN-03', () => {
     });
     console.log(report('1-10 突袭', m, SQUAD_1_10.length));
 
-    // M2 后突袭仍是「1 漏 / 5/8 防线」，通关时间保持 126.0s；
-    // 寒冷中间态与 2 秒爆条冻结的组合比原来的连续 1.5 秒冻结更宽松，
-    // 铁厨最低血从 161 回升到 200，属于机制迁移后的预期变化。
+    // Phase A.5 突袭仍是「1 漏 / 5/8 防线」，卡娜蕾离场时间 149.2s，铁厨阵亡前最低探到 171。
     expect(m.phase).toBe('victory');
     expect(m.leaks).toBe(1);
     expect(m.life).toBe('5/8');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(126, 1);
-    expect(m.frontlineMinHp).toBe(200);
+    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(149.2, 1);
+    expect(m.frontlineMinHp).toBe(171);
   });
 
   // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。
   // 所以这里锁的是「跑到崩为止的波次 / 击杀 / 漏怪」，不是通关时间。
   // 基线锁定（不是目标值）：这是当前实现的实测结果，改动后若数字变化应当在 PR 里显式说明。
-  // 注：M2 敌我双端寒冷→冻结接入后，Lv20 由 3波/19杀 提升至 5波/35杀（76s），Lv90 由 5波/30杀 提升至 9波/62杀（126.6s）。
+  // 注：Phase A.5 调整第一章物攻基准且薄荷精二普攻寒冷 250→150 后，Lv20 维持 5波/35杀（76s），Lv90 为 6波/48杀（92.9s）。
   it.each([
     ['精二 Lv20（推荐等级下限）', 20, { wave: 5, kills: 35, leaks: 4, deployed: 9 }],
-    ['精二 Lv90（当前练度上限）', 90, { wave: 9, kills: 62, leaks: 3, deployed: 9 }],
+    ['精二 Lv90（当前练度上限）', 90, { wave: 6, kills: 48, leaks: 4, deployed: 9 }],
   ])('AN-03 无尽 @ %s', (label, level, expected) => {
     const stage = ENDLESS_STAGES.find((entry) => entry.code === 'AN-03');
     if (!stage) throw new Error('缺少 AN-03');

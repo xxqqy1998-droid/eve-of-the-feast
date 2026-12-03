@@ -105,18 +105,19 @@ const REFERENCE_SOLUTIONS: Record<
       { op: STARTER.supporter, x: 3, y: 3, dir: 'UP' },
     ],
   },
-  // 14×8 黑椒铁道：拉环从北轨来，双轨末段合流，两门远程 + 一名近卫分摊两轨。
+  // 14×8 黑椒铁道：拉环从北轨来并会在爆弹雨后高速穿单盾，
+  // 南轨由先锋+铁厨+绯椒接流，北轨转角 (11,2) 由布丁兜底防突破，高台医疗稳住双线血线。
   '2-5': {
-    squad: [STARTER.defender, PULLED.cayenne, STARTER.vanguard, PULLED.pudding, STARTER.sniper, PULLED.macaron, STARTER.caster, PULLED.blueberry],
+    squad: [STARTER.defender, PULLED.cayenne, STARTER.vanguard, PULLED.pudding, STARTER.sniper, PULLED.macaron, STARTER.caster, STARTER.medic],
     plan: [
-      { op: STARTER.defender, x: 8, y: 4, dir: 'LEFT' },
-      { op: STARTER.vanguard, x: 2, y: 4, dir: 'RIGHT' },
+      { op: STARTER.vanguard, x: 6, y: 4, dir: 'LEFT' },
       { op: STARTER.sniper, x: 9, y: 2, dir: 'RIGHT' },
+      { op: STARTER.defender, x: 8, y: 4, dir: 'LEFT' },
       { op: PULLED.macaron, x: 9, y: 3, dir: 'RIGHT' },
-      { op: PULLED.cayenne, x: 6, y: 4, dir: 'LEFT' },
-      { op: PULLED.pudding, x: 9, y: 4, dir: 'LEFT' },
-      { op: STARTER.caster, x: 8, y: 2, dir: 'RIGHT' },
-      { op: PULLED.blueberry, x: 8, y: 5, dir: 'RIGHT' },
+      { op: STARTER.medic, x: 8, y: 2, dir: 'DOWN' },
+      { op: PULLED.cayenne, x: 10, y: 4, dir: 'LEFT' },
+      { op: PULLED.pudding, x: 11, y: 2, dir: 'DOWN' },
+      { op: STARTER.caster, x: 8, y: 5, dir: 'UP' },
     ],
   },
   // 13×5 辣雾温室：喷汽哨兵专打高台，治疗得压在中段，别让它把后排点掉。
