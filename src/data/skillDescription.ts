@@ -8,6 +8,7 @@ function percent(ratio: number): number {
 const values: Record<string, (skill: SkillDef) => string | number | undefined> = {
   duration: (skill) => (skill.isPermanent ? '永续' : skill.duration),
   dotMultiplier: (skill) => skill.effects.dotMultiplier ?? 1,
+  elementalAmount: (skill) => skill.effects.onHitElemental?.amount,
   costGain: (skill) => skill.effects.instantCostGain,
   costPerSec: (skill) => skill.effects.costPerSec,
   costOverDuration: (skill) => skill.effects.costPerSec !== undefined && !skill.isPermanent

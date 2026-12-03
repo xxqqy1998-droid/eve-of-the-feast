@@ -1,5 +1,5 @@
 import { ENEMY_MAP } from '../data/enemies';
-import { getOperatorBaseMaxTargets } from '../data/archetypes';
+import { getOperatorBaseMaxTargets, resolveOperatorRange } from '../data/archetypes';
 import { defaultContentRegistry } from '../data/contentRegistry';
 import { resolveTalentMechanic } from '../data/operatorModules';
 import { OPERATOR_MAP } from '../data/operators';
@@ -11,6 +11,8 @@ import type {
   DamageType,
   Direction,
   DisplacementSpec,
+  ElementalBuildupSpec,
+  ElementalInjuryType,
   EnemyActiveSkill,
   EnemyBarrageSpec,
   EnemyDef,
@@ -22,6 +24,16 @@ import type {
   TalentMechanicKind,
   TalentMechanicSpec,
 } from '../data/types';
+import {
+  buildElementalBurstBuff,
+  buildElementalIntermediateBuff,
+  cloneElementalGauges,
+  getElementalInjuryRule,
+  isBossEnemyId,
+  isElementallyImmune,
+  resolveElementalResistance,
+  resolveElementalThreshold,
+} from './ElementalInjury';
 import {
   advanceDisplacementStep,
   computeDisplacementImpulse,
@@ -59,6 +71,7 @@ import {
   getMaxPhysicalFragileFromBuffs,
   isEnemyBlockable,
   isUnitBound,
+  isUnitFrozen,
   isUnitLevitated,
   isUnitSleeping,
   isUnitStunned,
@@ -104,6 +117,7 @@ import type {
   BuffInstance,
   CrateInstance,
   DeployCardState,
+  ElementalGaugeState,
   EnemyInstance,
   EnemySkillRuntime,
   OperatorInstance,
@@ -685,9 +699,11 @@ export class BattleEngine {
 
     this.cards = [];
     for (const member of this.squadMembers) {
-      const def = (Object.hasOwn(OPERATOR_MAP, member.operatorId) ? OPERATOR_MAP[member.operatorId] : undefined)
+      const baseDef = (Object.hasOwn(OPERATOR_MAP, member.operatorId) ? OPERATOR_MAP[member.operatorId] : undefined)
         ?? defaultContentRegistry.getOperator(member.operatorId);
-      if (!def) continue;
+      if (!baseDef) continue;
+      const resolvedRange = member.range ?? resolveOperatorRange(baseDef, member.overrides?.elite);
+      const def = resolvedRange === baseDef.range ? baseDef : { ...baseDef, range: resolvedRange };
       this.memberMap.set(def.id, member);
       const staticStats = computeOperatorStats(def, this.getMemberStaticModifiers(member));
       const overrides = member.overrides;
@@ -1067,9 +1083,11 @@ export class BattleEngine {
       blockedEnemyIds: [],
       isCamouflaged: false,
       isStunned: false,
+      isFrozen: false,
       isBound: false,
       isSleeping: false,
       isLevitated: false,
+      elementalGauges: {},
       lastTargetX: null,
       hitFlashTimer: 0,
       attackAnimTimer: 0,
@@ -1291,6 +1309,8 @@ export class BattleEngine {
               true,
               mergePenetration(op.def, skill.def.effects),
               [dispSpec],
+              false,
+              skill.def.effects.onHitElemental ? [skill.def.effects.onHitElemental] : undefined,
             );
           } else {
             if (skill.def.effects.onHitBuff) {
@@ -1298,6 +1318,15 @@ export class BattleEngine {
                 x: enemy.x,
                 y: enemy.y,
               });
+            }
+            if (skill.def.effects.onHitElemental) {
+              this.applyElementalBuildup(
+                enemy,
+                skill.def.effects.onHitElemental,
+                { x: enemy.x, y: enemy.y },
+                op.instanceId,
+                op.def.id,
+              );
             }
             this.applyEnemyDisplacement(
               enemy,
@@ -1370,12 +1399,56 @@ export class BattleEngine {
             true,
             pen,
             skill.def.effects.onHitDisplacement ? [skill.def.effects.onHitDisplacement] : undefined,
+            false,
+            skill.def.effects.onHitElemental ? [skill.def.effects.onHitElemental] : undefined,
           );
         }
         if (enemies.length > 0) {
           op.lastTargetX = enemies[0].x;
           op.attackAnimTimer = Math.max(op.attackAnimTimer, 0.28);
         }
+      }
+    } else if (isInstantSkill && skill.def.effects.onHitElemental && op.def.damageType !== 'heal') {
+      const tiles = getOperatorAttackTiles(
+        op.gridX,
+        op.gridY,
+        getSkillRangeOverride(skill.def) ?? op.def.range,
+        op.direction,
+        this.stage.cols,
+        this.stage.rows,
+      );
+      const instantTargets =
+        skill.def.effects.maxTargets ?? this.getEffectiveOperatorStats(op).maxTargets;
+      const enemies = selectOperatorTargets(
+        op,
+        this.enemies,
+        tiles,
+        this.revealedEnemyIds,
+        instantTargets,
+        getSkillRangeOverride(skill.def) === undefined,
+      );
+      for (const enemy of enemies) {
+        if (skill.def.effects.onHitBuff) {
+          this.applyBuffToUnit(
+            enemy,
+            skill.def.effects.onHitBuff,
+            enemy.def,
+            { x: enemy.x, y: enemy.y },
+            op.instanceId,
+            op.def.id,
+          );
+        }
+        this.applyElementalBuildup(
+          enemy,
+          skill.def.effects.onHitElemental,
+          { x: enemy.x, y: enemy.y },
+          op.instanceId,
+          op.def.id,
+        );
+      }
+      if (enemies.length > 0) {
+        op.lastTargetX = enemies[0].x;
+        op.attackAnimTimer = Math.max(op.attackAnimTimer, 0.28);
       }
     }
 
@@ -1940,9 +2013,11 @@ export class BattleEngine {
         nextIdx,
       ),
       isStunned: false,
+      isFrozen: false,
       isBound: false,
       isSleeping: false,
       isLevitated: false,
+      elementalGauges: {},
       displacementVx: 0,
       displacementVy: 0,
       displacementDistanceRemaining: 0,
@@ -1979,6 +2054,7 @@ export class BattleEngine {
     maxShield: number;
     buffs: BuffInstance[];
     isStunned: boolean;
+    isFrozen: boolean;
     isBound: boolean;
     isSleeping: boolean;
     isLevitated: boolean;
@@ -1997,6 +2073,7 @@ export class BattleEngine {
       unit.maxShield = total;
     }
     unit.isStunned = isUnitStunned(unit.buffs);
+    unit.isFrozen = isUnitFrozen(unit.buffs);
     unit.isBound = isUnitBound(unit.buffs);
     unit.isSleeping = isUnitSleeping(unit.buffs);
     unit.isLevitated = isUnitLevitated(unit.buffs);
@@ -2046,16 +2123,7 @@ export class BattleEngine {
   }
 
   private applyBuffToUnit(
-    unit: {
-      baseShield: number;
-      shield: number;
-      maxShield: number;
-      buffs: BuffInstance[];
-      isStunned: boolean;
-      isBound: boolean;
-      isSleeping: boolean;
-      isLevitated: boolean;
-    },
+    unit: OperatorInstance | EnemyInstance,
     def: BuffDef,
     immunities: UnitImmunityFlags,
     pos: { x: number; y: number },
@@ -2063,7 +2131,19 @@ export class BattleEngine {
     sourceOperatorDefId?: string,
     matchSource = false,
   ): void {
-    const { filtered, resisted } = filterBuffForImmunities(def, immunities);
+    let effectiveDef = def;
+    if (def.effects.elementalBuildup) {
+      const { elementalBuildup, ...restEffects } = def.effects;
+      if (Number.isFinite(def.duration)) {
+        this.applyElementalBuildup(unit, elementalBuildup, pos, sourceOperatorId, sourceOperatorDefId);
+      }
+      if (!Object.values(restEffects).some((v) => v !== undefined && v !== false)) {
+        return;
+      }
+      effectiveDef = { ...def, effects: restEffects };
+    }
+
+    const { filtered, resisted } = filterBuffForImmunities(effectiveDef, immunities);
     if (resisted.length > 0) {
       this.pendingEvents.push({
         type: 'status_immune',
@@ -2088,6 +2168,7 @@ export class BattleEngine {
       existing.remaining = filtered.duration;
       existing.effects = filtered.effects;
       existing.dotVisual = filtered.dotVisual;
+      existing.elementalType = filtered.elementalType;
       existing.stacks = filtered.stacks;
       if (sourceOperatorId !== undefined) {
         existing.sourceOperatorId = sourceOperatorId;
@@ -2109,6 +2190,164 @@ export class BattleEngine {
       sourceOperatorDefId,
     });
     this.syncUnitShieldAndStatus(unit);
+  }
+
+  private applyElementalBuildup(
+    unit: OperatorInstance | EnemyInstance,
+    spec: ElementalBuildupSpec,
+    pos: { x: number; y: number },
+    sourceOperatorId?: string,
+    sourceOperatorDefId?: string,
+  ): void {
+    if (unit.hp <= 0 || spec.amount <= 0 || !Number.isFinite(spec.amount)) return;
+    const rule = getElementalInjuryRule(spec.type);
+    if (isElementallyImmune(unit.def, spec.type)) {
+      this.pendingEvents.push({
+        type: 'status_immune',
+        x: pos.x,
+        y: pos.y,
+        label: `${rule.label}免疫`,
+      });
+      return;
+    }
+    const resistance = resolveElementalResistance(unit.def, spec.type);
+    const effectiveAmount = spec.amount * (1 - resistance);
+    if (effectiveAmount <= 0) return;
+
+    const existing = unit.elementalGauges[spec.type];
+    if (existing && existing.burstRemaining > 0) return;
+
+    const isEnemy = 'waypoints' in unit;
+    const threshold = resolveElementalThreshold(
+      unit.def,
+      spec.type,
+      isEnemy && isBossEnemyId(unit.def.id),
+    );
+    const gauge: ElementalGaugeState = existing
+      ? { ...existing, threshold }
+      : {
+          type: spec.type,
+          buildup: 0,
+          threshold,
+          decayDelayRemaining: 0,
+          burstRemaining: 0,
+          burstDuration: 0,
+        };
+    gauge.buildup = Math.min(threshold, gauge.buildup + effectiveAmount);
+    gauge.decayDelayRemaining = Math.max(0, spec.decayDelay ?? rule.defaultDecayDelay);
+    unit.elementalGauges[spec.type] = gauge;
+
+    if (gauge.buildup >= gauge.threshold) {
+      gauge.buildup = 0;
+      gauge.decayDelayRemaining = 0;
+      unit.buffs = unit.buffs.filter((b) => b.id !== rule.intermediateBuffId);
+
+      const burstDuration = Math.max(0.1, spec.burstDuration ?? rule.defaultBurstDuration);
+      gauge.burstRemaining = burstDuration;
+      gauge.burstDuration = burstDuration;
+
+      const burstBuff = buildElementalBurstBuff(rule, spec);
+      const { filtered, resisted } = filterBuffForImmunities(burstBuff, unit.def);
+      if (resisted.length > 0) {
+        this.pendingEvents.push({
+          type: 'status_immune',
+          x: pos.x,
+          y: pos.y,
+          label: `${resisted.join('/')}免疫`,
+        });
+      }
+      if (filtered) {
+        this.applyBuffToUnit(unit, filtered, unit.def, pos, sourceOperatorId, sourceOperatorDefId);
+      }
+
+      let dealtInstant = false;
+      if (rule.burstInstantDamage && rule.burstInstantDamage > 0 && unit.hp > 0) {
+        const dmgType = rule.burstDamageType ?? 'true';
+        const dmg = calculateMitigatedDamage({
+          atk: rule.burstInstantDamage,
+          damageType: dmgType,
+          targetDef: dmgType === 'physical' ? unit.computedStats.def.final : 0,
+          targetRes: dmgType === 'arts' ? unit.computedStats.res.final : 0,
+          damageTakenMultiplier: getDamageTakenMultiplier(unit.buffs, dmgType),
+        });
+        if (dmg > 0) {
+          dealtInstant = true;
+          const prevHp = unit.hp;
+          const { shieldAbsorbed } = this.applyShieldAndHpDamage(unit, dmg);
+          if (isEnemy && prevHp > 0 && unit.hp <= 0) {
+            this.markEnemyKill(unit.instanceId, sourceOperatorId, 'damage', sourceOperatorDefId);
+          }
+          this.pendingEvents.push({
+            type: 'hit',
+            x: pos.x,
+            y: pos.y,
+            amount: dmg,
+            damageType: dmgType,
+            isCrit: true,
+            shieldAbsorbed: shieldAbsorbed > 0 ? shieldAbsorbed : undefined,
+            targetId: unit.instanceId,
+            sourceOperatorId,
+          });
+        }
+      }
+
+      this.pendingEvents.push({
+        type: 'elemental_burst',
+        element: spec.type,
+        x: pos.x,
+        y: pos.y,
+        targetId: unit.instanceId,
+        label: rule.burstLabel,
+        color: rule.color,
+        duration: burstDuration,
+        resisted: !filtered && !dealtInstant ? true : undefined,
+      });
+    } else if (gauge.buildup > 0 && !unit.buffs.some((b) => b.id === rule.intermediateBuffId)) {
+      this.applyBuffToUnit(unit, buildElementalIntermediateBuff(rule), unit.def, pos, sourceOperatorId, sourceOperatorDefId);
+    }
+
+    this.syncUnitShieldAndStatus(unit);
+    if (isEnemy) {
+      this.refreshEnemyStats(unit);
+    } else {
+      this.refreshOperatorStats(unit);
+    }
+  }
+
+  private tickElementalGauges(unit: OperatorInstance | EnemyInstance, dt: number): void {
+    const entries = Object.entries(unit.elementalGauges) as [ElementalInjuryType, ElementalGaugeState | undefined][];
+    if (entries.length === 0) return;
+
+    let buffRemoved = false;
+    for (const [type, gauge] of entries) {
+      if (!gauge) continue;
+      const rule = getElementalInjuryRule(type);
+      if (gauge.burstRemaining > 0) {
+        gauge.burstRemaining = Math.max(0, gauge.burstRemaining - dt);
+      } else if (gauge.buildup > 0) {
+        if (gauge.decayDelayRemaining > 0) {
+          gauge.decayDelayRemaining = Math.max(0, gauge.decayDelayRemaining - dt);
+        } else {
+          gauge.buildup = Math.max(0, gauge.buildup - rule.decayPerSec * dt);
+        }
+      }
+
+      if (gauge.buildup <= 0 && gauge.burstRemaining <= 0) {
+        const before = unit.buffs.length;
+        unit.buffs = unit.buffs.filter((b) => b.id !== rule.intermediateBuffId);
+        if (unit.buffs.length !== before) buffRemoved = true;
+        delete unit.elementalGauges[type];
+      }
+    }
+
+    if (buffRemoved) {
+      this.syncUnitShieldAndStatus(unit);
+      if ('waypoints' in unit) {
+        this.refreshEnemyStats(unit);
+      } else {
+        this.refreshOperatorStats(unit);
+      }
+    }
   }
 
   private applySingleDotTick(
@@ -2242,6 +2481,7 @@ export class BattleEngine {
       op.spawnAnimTimer = Math.max(0, op.spawnAnimTimer - dt);
       op.attackCooldown = Math.max(0, op.attackCooldown - dt);
       this.tickBuffList(op, { x: op.gridX, y: op.gridY }, dt, op.computedStats.res.final);
+      this.tickElementalGauges(op, dt);
 
       const autoPaused = this.hasActiveNonAutoSkill(op);
       for (let i = 0; i < op.skills.length; i++) {
@@ -2584,6 +2824,7 @@ export class BattleEngine {
         enemy.computedStats.res.final,
         enemy.instanceId,
       );
+      this.tickElementalGauges(enemy, dt);
       this.refreshEnemyStats(enemy);
       this.updateEnemyAura(enemy, dt);
       const castingSkill = this.updateEnemySkills(enemy, dt);
@@ -2752,6 +2993,7 @@ export class BattleEngine {
             resPenFlat: enemyPen.resPenFlat,
             resPenPct: enemyPen.resPenPct,
             onHitBuffs: enemy.def.onHitBuff ? [enemy.def.onHitBuff] : undefined,
+            onHitElemental: enemy.def.onHitElemental ? [enemy.def.onHitElemental] : undefined,
           });
         } else {
           this.resolveEnemyHit(
@@ -2763,6 +3005,7 @@ export class BattleEngine {
             enemyPen,
             enemy.def.id,
             enemy,
+            enemy.def.onHitElemental ? [enemy.def.onHitElemental] : undefined,
           );
         }
         continue;
@@ -3050,6 +3293,7 @@ export class BattleEngine {
       const rawAtk = Math.max(1, Math.round(enemy.computedStats.atk.final * spec.damageRatio));
       const penetration = this.getEnemyPenetration(enemy);
       const hitBuffs = spec.onHitBuff ? [spec.onHitBuff] : undefined;
+      const hitElemental = spec.onHitElemental ? [spec.onHitElemental] : undefined;
       // 一次轰炸对同一个干员只结算一次，避免多圈重叠时伤害成倍翻车
       for (const op of this.operators) {
         if (op.hp <= 0 || isOperatorUntargetable(op)) continue;
@@ -3066,6 +3310,8 @@ export class BattleEngine {
           false,
           penetration,
           enemy.def.id,
+          enemy,
+          hitElemental,
         );
       }
       this.emitEnemySkillEvent(enemy, def, 'cast', points, spec.radius, 0);
@@ -3169,6 +3415,7 @@ export class BattleEngine {
     penetration?: PenetrationSpec,
     sourceEnemyDefId?: string,
     attacker?: EnemyInstance,
+    onHitElemental?: ElementalBuildupSpec[],
   ): void {
     if (isOperatorUntargetable(target)) return;
     this.refreshOperatorStats(target);
@@ -3221,6 +3468,15 @@ export class BattleEngine {
         });
       }
       this.refreshOperatorStats(target);
+    }
+
+    if (target.hp > 0 && onHitElemental && onHitElemental.length > 0) {
+      for (const spec of onHitElemental) {
+        this.applyElementalBuildup(target, spec, {
+          x: target.gridX,
+          y: target.gridY,
+        });
+      }
     }
 
     this.grantSkillSp(target, 'hit');
@@ -3393,6 +3649,7 @@ export class BattleEngine {
     damageType: DamageType;
     penetration: Required<PenetrationSpec>;
     onHitBuffs: BuffDef[];
+    onHitElemental: ElementalBuildupSpec[];
     onHitDisplacements: DisplacementSpec[];
   } {
     this.refreshOperatorStats(op);
@@ -3400,9 +3657,13 @@ export class BattleEngine {
     let splashRadius = op.def.splashRadius ?? 0;
     let damageType: DamageType = op.def.damageType;
     const onHitBuffs: BuffDef[] = [];
+    const onHitElemental: ElementalBuildupSpec[] = [];
     const onHitDisplacements: DisplacementSpec[] = [];
     if (op.def.onHitBuff) {
       onHitBuffs.push(op.def.onHitBuff);
+    }
+    if (op.def.onHitElemental) {
+      onHitElemental.push(op.def.onHitElemental);
     }
     if (op.def.onHitDisplacement) {
       onHitDisplacements.push(op.def.onHitDisplacement);
@@ -3423,6 +3684,9 @@ export class BattleEngine {
       if (fx.onHitBuff) {
         onHitBuffs.push(fx.onHitBuff);
       }
+      if (fx.onHitElemental) {
+        onHitElemental.push(fx.onHitElemental);
+      }
       if (fx.onHitDisplacement) {
         onHitDisplacements.push(fx.onHitDisplacement);
       }
@@ -3437,6 +3701,7 @@ export class BattleEngine {
       damageType,
       penetration: this.getOperatorPenetration(op, nextAttack),
       onHitBuffs,
+      onHitElemental,
       onHitDisplacements,
     };
   }
@@ -3454,6 +3719,7 @@ export class BattleEngine {
     penetration?: PenetrationSpec,
     onHitDisplacements?: DisplacementSpec[],
     isSecondaryTarget = false,
+    onHitElemental?: ElementalBuildupSpec[],
   ): void {
     if (isUnitSleeping(enemy.buffs)) return;
     this.refreshEnemyStats(enemy);
@@ -3541,6 +3807,17 @@ export class BattleEngine {
     }
     if (onHitBuffs.length > 0) {
       this.refreshEnemyStats(enemy);
+    }
+    if (enemy.hp > 0 && onHitElemental && onHitElemental.length > 0) {
+      for (const spec of onHitElemental) {
+        this.applyElementalBuildup(
+          enemy,
+          spec,
+          { x: enemy.x, y: enemy.y },
+          sourceInstanceId,
+          sourceOp?.def.id,
+        );
+      }
     }
     if (onHitDisplacements && onHitDisplacements.length > 0 && enemy.hp > 0) {
       const sx = sourceOp ? sourceOp.gridX : enemy.x;
@@ -3917,6 +4194,7 @@ export class BattleEngine {
               resPenFlat: stats.penetration.resPenFlat,
               resPenPct: stats.penetration.resPenPct,
               onHitBuffs: stats.onHitBuffs,
+              onHitElemental: stats.onHitElemental,
               onHitDisplacements: stats.onHitDisplacements,
               isSecondaryTarget: targetIdx > 0,
             });
@@ -3948,6 +4226,8 @@ export class BattleEngine {
               undefined,
               stats.penetration,
               stats.onHitDisplacements,
+              false,
+              stats.onHitElemental,
             );
 
             if (stats.splashRadius > 0) {
@@ -3969,6 +4249,8 @@ export class BattleEngine {
                     undefined,
                     stats.penetration,
                     stats.onHitDisplacements,
+                    false,
+                    stats.onHitElemental,
                   );
                 }
               }
@@ -4121,6 +4403,7 @@ export class BattleEngine {
             projPen,
             p.onHitDisplacements,
             p.isSecondaryTarget,
+            p.onHitElemental,
           );
         }
 
@@ -4137,6 +4420,8 @@ export class BattleEngine {
             undefined,
             projPen,
             p.onHitDisplacements,
+            false,
+            p.onHitElemental,
           );
         }
       } else if (p.kind === 'operator_heal') {
@@ -4167,6 +4452,7 @@ export class BattleEngine {
             },
             p.sourceEnemyDefId,
             enemyMap.get(p.sourceInstanceId),
+            p.onHitElemental,
           );
         }
       } else if (p.kind === 'device_attack') {
@@ -4357,7 +4643,7 @@ export class BattleEngine {
 
   private isMintTalentTarget(op: OperatorInstance, enemy: EnemyInstance): boolean {
     if (enemy.displacementRemaining > 0) return true;
-    if (isUnitBound(enemy.buffs)) return true;
+    if (isUnitBound(enemy.buffs) || isUnitFrozen(enemy.buffs)) return true;
     if (this.mintRevealSources.get(enemy.instanceId)?.has(op.instanceId)) return true;
     return enemy.buffs.some(
       (b) => b.effects.moveSpeedMultiplier !== undefined && b.effects.moveSpeedMultiplier < 1,
@@ -4665,15 +4951,18 @@ export class BattleEngine {
         skills: op.skills.map((s) => ({ ...s })),
         buffs: op.buffs.map((b) => ({ ...b })),
         blockedEnemyIds: [...op.blockedEnemyIds],
+        elementalGauges: cloneElementalGauges(op.elementalGauges),
       })),
       enemies: this.enemies.map((e) => ({
         ...e,
         buffs: e.buffs.map((b) => ({ ...b })),
         skillStates: e.skillStates.map((s) => ({ ...s, triggered: [...s.triggered], points: s.points.map((p) => ({ ...p })) })),
+        elementalGauges: cloneElementalGauges(e.elementalGauges),
       })),
       projectiles: this.projectiles.map((p) => ({
         ...p,
         onHitBuffs: p.onHitBuffs ? [...p.onHitBuffs] : undefined,
+        onHitElemental: p.onHitElemental ? p.onHitElemental.map((spec) => ({ ...spec })) : undefined,
       })),
     };
   }
