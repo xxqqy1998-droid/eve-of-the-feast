@@ -40,6 +40,17 @@ import decorRosterRibbon from './ui/decors/decor_roster_ribbon.webp';
 import decorSparkles from './ui/decors/decor_sparkles.webp';
 import decorWaxSeal from './ui/decors/decor_wax_seal.webp';
 
+import matDropSugarCrystal from './ui/materials/drop-sugar-crystal.webp';
+import matDropSugarPrism from './ui/materials/drop-sugar-prism.webp';
+import matDropCaramelPlate from './ui/materials/drop-caramel-plate.webp';
+import matDropCaramelBulwark from './ui/materials/drop-caramel-bulwark.webp';
+import matDropTinplateSeal from './ui/materials/drop-tinplate-seal.webp';
+import matDropTinplateValve from './ui/materials/drop-tinplate-valve.webp';
+import matDropSpiceCore from './ui/materials/drop-spice-core.webp';
+import matDropSpiceEmber from './ui/materials/drop-spice-ember.webp';
+import matDropFrostShard from './ui/materials/drop-frost-shard.webp';
+import matDropFrostMarrow from './ui/materials/drop-frost-marrow.webp';
+import matDropBossCore from './ui/materials/drop-boss-core.webp';
 import matEliteBadge1 from './ui/materials/elite-badge-1.webp';
 import matEliteBadge2 from './ui/materials/elite-badge-2.webp';
 import matExpSweet from './ui/materials/exp-sweet.webp';
@@ -122,6 +133,17 @@ export const UI_MATERIAL_ICONS: Record<string, string> = {
   'module-block-refined': matModuleBlockRefined,
   'trust-gift': matTrustGift,
   'trust-gift-deluxe': matTrustGiftDeluxe,
+  'drop-sugar-crystal': matDropSugarCrystal,
+  'drop-sugar-prism': matDropSugarPrism,
+  'drop-caramel-plate': matDropCaramelPlate,
+  'drop-caramel-bulwark': matDropCaramelBulwark,
+  'drop-tinplate-seal': matDropTinplateSeal,
+  'drop-tinplate-valve': matDropTinplateValve,
+  'drop-spice-core': matDropSpiceCore,
+  'drop-spice-ember': matDropSpiceEmber,
+  'drop-frost-shard': matDropFrostShard,
+  'drop-frost-marrow': matDropFrostMarrow,
+  'drop-boss-core': matDropBossCore,
 };
 
 export function getMaterialIconUrl(materialId: string): string | undefined {
