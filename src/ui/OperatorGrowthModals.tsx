@@ -16,6 +16,7 @@ import {
 import { UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { computeOperatorStats } from '../core/StatPipeline';
+import { areRangeTilesEqual, resolveOperatorRange } from '../data/archetypes';
 import { SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
 import { getMaterial } from '../data/materials';
 import {
@@ -47,6 +48,7 @@ import {
 import type { GameSaveData } from '../data/saveStore';
 import { formatSkillDescription } from '../data/skillDescription';
 import type { OperatorDef, OperatorGrowthState } from '../data/types';
+import { AttackRangeGrid } from './AttackRangeGrid';
 import { OperatorAvatar } from './OperatorAvatar';
 
 interface BaseGrowthModalProps {
@@ -287,6 +289,24 @@ function OperatorLevelModalContent({
                     <span>解锁精二动态立绘、双技能同时装配、技能专精与干员专属模组</span>
                   </div>
                 )}
+                {(() => {
+                  const curRange = resolveOperatorRange(operator, growth.elite);
+                  const nextRange = resolveOperatorRange(operator, nextElite);
+                  if (areRangeTilesEqual(curRange, nextRange)) return null;
+                  return (
+                    <div className="rounded-xl bg-white/80 px-3 py-2">
+                      <div className="mb-1.5 flex items-center gap-2">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                        <span>{operator.damageType === 'heal' ? '治疗范围扩大' : '攻击范围扩大'}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <AttackRangeGrid range={curRange} />
+                        <ArrowRight className="h-4 w-4 text-[#D97706]" />
+                        <AttackRangeGrid range={nextRange} />
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 

@@ -6,10 +6,13 @@ import type {
   Direction,
   DisplacementKind,
   DisplacementSpec,
+  ElementalBuildupSpec,
+  ElementalInjuryType,
   EnemyActiveSkillKind,
   EnemyDef,
   EnemyRoute,
   GridPos,
+  OffsetPos,
   OperatorDef,
   SkillDef,
   StageDef,
@@ -49,6 +52,8 @@ export interface BattleSquadMember {
   modifiers?: StatModifier[];
   /** Equipped skill definitions in deployment order, with progression already applied. */
   equippedSkills?: SkillDef[];
+  /** Effective attack/heal range resolved for the squad member's elite tier. */
+  range?: OffsetPos[];
   /** Progression badges keyed by skill ID, independent of equipped slot order. */
   skillRanks?: Readonly<Record<string, { level: number; mastery: number }>>;
   /** Whether deploying this unit counts toward global deploymentLimit (false reserved for summons) */
@@ -77,6 +82,15 @@ export interface SkillInstance {
   isActive: boolean;
   activeRemaining: number;
   costProgress?: number;
+}
+
+export interface ElementalGaugeState {
+  type: ElementalInjuryType;
+  buildup: number;
+  threshold: number;
+  decayDelayRemaining: number;
+  burstRemaining: number;
+  burstDuration: number;
 }
 
 export interface BuffInstance extends BuffDef {
@@ -119,6 +133,7 @@ export interface ProjectileEntity {
   resPenFlat?: number;
   resPenPct?: number;
   onHitBuffs?: BuffDef[];
+  onHitElemental?: ElementalBuildupSpec[];
   onHitDisplacements?: DisplacementSpec[];
   isSecondaryTarget?: boolean;
 }
@@ -151,9 +166,11 @@ export interface OperatorInstance {
   /** Whether enemy ranged attacks are currently blocked from locking onto this operator */
   isCamouflaged: boolean;
   isStunned: boolean;
+  isFrozen: boolean;
   isBound: boolean;
   isSleeping: boolean;
   isLevitated: boolean;
+  elementalGauges: Partial<Record<ElementalInjuryType, ElementalGaugeState>>;
   lastTargetX?: number | null;
   hitFlashTimer: number;
   attackAnimTimer: number;
@@ -206,9 +223,11 @@ export interface EnemyInstance {
   attackAnimTimer: number;
   remainingDistance: number;
   isStunned: boolean;
+  isFrozen: boolean;
   isBound: boolean;
   isSleeping: boolean;
   isLevitated: boolean;
+  elementalGauges: Partial<Record<ElementalInjuryType, ElementalGaugeState>>;
   /** Forced push/pull physics velocity & remaining travel budget (tiles/sec, tiles, sec) */
   displacementVx: number;
   displacementVy: number;
@@ -343,6 +362,17 @@ export type BattleEvent =
       x: number;
       y: number;
       label: string;
+    }
+  | {
+      type: 'elemental_burst';
+      element: ElementalInjuryType;
+      x: number;
+      y: number;
+      targetId: string;
+      label: string;
+      color: string;
+      duration: number;
+      resisted?: boolean;
     }
   | {
       type: 'displacement';

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Clock, Heart, Shield, Sparkles, Sword, Undo2, X, Zap } from 'lucide-react';
 import { getRoleBadgeIcon, UI_MATERIAL_ICONS } from '../assets/uiAssets';
+import { getElementalInjuryRule } from '../core/ElementalInjury';
 import { getSkillRange } from '../core/gridUtils';
 import type { TerrainTraitMeta } from '../core/TerrainAndDevices';
 import type { BattleSquadMember, DeployCardState, OperatorInstance, SkillInstance } from '../core/types';
@@ -293,25 +294,48 @@ export function BattleOperatorPanel({
           </div>
         )}
 
-        {(terrain || Boolean(deployed?.buffs.length)) && (
-          <div className={`flex w-[70%] flex-wrap gap-1 ${drawerOnLeft ? 'ml-auto justify-end' : ''}`}>
-            {terrain && (
-              <button
-                type="button"
-                className={`cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-black hover:brightness-95 ${terrain.uiBadgeClass}`}
-                onClick={onInspectTerrain}
-              >
-                地形 · {terrain.label}
-              </button>
-            )}
-            {deployed?.buffs.map((buff) => (
-              <span key={buff.id} className="inline-flex items-center gap-1 rounded-full border bg-[#FFFDF9]/92 px-2 py-0.5 text-[10px] font-extrabold" style={{ borderColor: buff.color }}>
-                <span className="size-1.5 rounded-full" style={{ backgroundColor: buff.color }} />
-                {buff.label}{Number.isFinite(buff.remaining) ? ` ${buff.remaining.toFixed(1)}s` : ''}
-              </span>
-            ))}
-          </div>
-        )}
+        {(() => {
+          const elementalGauges = deployed
+            ? Object.values(deployed.elementalGauges).filter((g) => Boolean(g && (g.buildup > 0 || g.burstRemaining > 0)))
+            : [];
+          if (!terrain && !deployed?.buffs.length && elementalGauges.length === 0) return null;
+          return (
+            <div className={`flex w-[70%] flex-wrap gap-1 ${drawerOnLeft ? 'ml-auto justify-end' : ''}`}>
+              {terrain && (
+                <button
+                  type="button"
+                  className={`cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-black hover:brightness-95 ${terrain.uiBadgeClass}`}
+                  onClick={onInspectTerrain}
+                >
+                  地形 · {terrain.label}
+                </button>
+              )}
+              {elementalGauges.map((gauge) => {
+                if (!gauge) return null;
+                const rule = getElementalInjuryRule(gauge.type);
+                const isBurst = gauge.burstRemaining > 0;
+                return (
+                  <span
+                    key={`elem-${gauge.type}`}
+                    className="inline-flex items-center gap-1 rounded-full border bg-[#F0F9FF]/95 px-2 py-0.5 text-[10px] font-extrabold text-[#0369A1]"
+                    style={{ borderColor: rule.color }}
+                  >
+                    <span className="size-1.5 rounded-full" style={{ backgroundColor: rule.color }} />
+                    {isBurst
+                      ? `${rule.burstLabel} ${gauge.burstRemaining.toFixed(1)}s`
+                      : `${rule.label} ${Math.round(gauge.buildup)}/${gauge.threshold}`}
+                  </span>
+                );
+              })}
+              {deployed?.buffs.map((buff) => (
+                <span key={buff.id} className="inline-flex items-center gap-1 rounded-full border bg-[#FFFDF9]/92 px-2 py-0.5 text-[10px] font-extrabold" style={{ borderColor: buff.color }}>
+                  <span className="size-1.5 rounded-full" style={{ backgroundColor: buff.color }} />
+                  {buff.label}{Number.isFinite(buff.remaining) ? ` ${buff.remaining.toFixed(1)}s` : ''}
+                </span>
+              ))}
+            </div>
+          );
+        })()}
 
         <div className={`mt-auto w-2/3 min-w-[min(100%,11.5rem)] space-y-1.5 pt-1 ${drawerOnLeft ? 'ml-auto' : ''}`}>
           {card.equippedSkills.map((skill, index) => {

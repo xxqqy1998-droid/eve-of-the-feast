@@ -20,6 +20,10 @@ function drawGlyph(graphics: Graphics, kind: BattleStatusKind, x: number): void 
         .moveTo(x - 4.3, -2.5).lineTo(x + 4.3, 2.5)
         .moveTo(x - 4.3, 2.5).lineTo(x + 4.3, -2.5).stroke(stroke);
       break;
+    case 'chill':
+      graphics.poly([x, -5, x + 4.2, 0, x, 5, x - 4.2, 0]).stroke(stroke);
+      graphics.moveTo(x, -2.5).lineTo(x, 2.5).stroke(stroke);
+      break;
     case 'burn':
       graphics.moveTo(x, 5).quadraticCurveTo(x - 7, 2, x - 2, -2)
         .quadraticCurveTo(x - 1, 0, x + 1, -5)
