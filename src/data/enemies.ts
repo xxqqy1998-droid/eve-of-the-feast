@@ -18,6 +18,7 @@ export const ENEMIES: EnemyDef[] = [
     damageType: 'physical',
     canAttackHighGround: false,
     lifePointCost: 1,
+    drops: [{ materialId: 'drop-sugar-crystal', chance: 0.3 }],
     visual: {
       primaryColor: '#C68B59',
       secondaryColor: '#865439',
@@ -43,6 +44,7 @@ export const ENEMIES: EnemyDef[] = [
     damageType: 'arts',
     canAttackHighGround: true,
     lifePointCost: 1,
+    drops: [{ materialId: 'drop-sugar-crystal', chance: 0.3 }],
     visual: {
       primaryColor: '#A78BFA',
       secondaryColor: '#5B21B6',
@@ -68,6 +70,7 @@ export const ENEMIES: EnemyDef[] = [
     damageType: 'physical',
     canAttackHighGround: true,
     lifePointCost: 1,
+    drops: [{ materialId: 'drop-sugar-crystal', chance: 0.3 }],
     visual: {
       primaryColor: '#BAE6FD',
       secondaryColor: '#38BDF8',
@@ -92,6 +95,7 @@ export const ENEMIES: EnemyDef[] = [
     canAttackHighGround: false,
     lifePointCost: 1,
     weight: 3,
+    drops: [{ materialId: 'drop-caramel-plate', chance: 0.38 }],
     visual: {
       primaryColor: '#FDBA74',
       secondaryColor: '#9A3412',
@@ -127,6 +131,10 @@ export const ENEMIES: EnemyDef[] = [
         stun: true,
       },
     },
+    drops: [
+      { materialId: 'drop-boss-core', chance: 0.75 },
+      { materialId: 'drop-sugar-prism', chance: 0.55 },
+    ],
     visual: {
       primaryColor: '#6B4423',
       secondaryColor: '#E11D48',
@@ -138,7 +146,7 @@ export const ENEMIES: EnemyDef[] = [
   {
     id: 'enemy-truffle-assassin',
     name: '暗影松露刺客',
-    description: '自带隐匿效果（isStealth）：未被阻挡且未进入反隐范围时无法被干员锁定，需依靠铁厨/侍者阻挡或薄荷·圣代反隐显形。',
+    description: '自带隐匿效果（isStealth）：未被阻挡且未进入反隐范围时无法被干员锁定，需依靠铁厨/侍者阻挡或进入我方反隐范围后显形。',
     isFlying: false,
     maxHp: 1550,
     atk: 265,
@@ -153,6 +161,7 @@ export const ENEMIES: EnemyDef[] = [
     lifePointCost: 1,
     isStealth: true,
     weight: 1,
+    drops: [{ materialId: 'drop-sugar-prism', chance: 0.42 }],
     visual: {
       primaryColor: '#4C1D95',
       secondaryColor: '#C084FC',
@@ -178,6 +187,7 @@ export const ENEMIES: EnemyDef[] = [
     lifePointCost: 1,
     tauntLevel: 1,
     weight: 3,
+    drops: [{ materialId: 'drop-caramel-plate', chance: 0.38 }],
     visual: {
       primaryColor: '#FDE68A',
       secondaryColor: '#D97706',
@@ -206,6 +216,7 @@ export const ENEMIES: EnemyDef[] = [
     defPenPct: 0.35,
     immuneSleep: true,
     weight: 4,
+    drops: [{ materialId: 'drop-caramel-bulwark', chance: 0.48 }],
     visual: {
       primaryColor: '#D97706',
       secondaryColor: '#FEF3C7',
@@ -235,6 +246,7 @@ export const ENEMIES: EnemyDef[] = [
     artsDodge: 0.15,
     immuneStun: true,
     weight: 1,
+    drops: [{ materialId: 'drop-sugar-prism', chance: 0.42 }],
     visual: {
       primaryColor: '#E0F2FE',
       secondaryColor: '#F43F5E',
@@ -277,6 +289,7 @@ export const ENEMIES: EnemyDef[] = [
       thresholdByType: { frost: 1600 },
       resistanceByType: { frost: 0.2 },
     },
+    drops: [{ materialId: 'drop-frost-shard', chance: 0.45 }],
     visual: {
       primaryColor: '#CCFBF1',
       secondaryColor: '#0EA5E9',
@@ -301,6 +314,7 @@ export const ENEMIES: EnemyDef[] = [
     canAttackHighGround: false,
     lifePointCost: 1,
     weight: 1,
+    drops: [{ materialId: 'drop-sugar-crystal', chance: 0.3 }],
     visual: {
       primaryColor: '#FDF2F8',
       secondaryColor: '#F472B6',
@@ -325,6 +339,7 @@ export const ENEMIES: EnemyDef[] = [
     canAttackHighGround: false,
     lifePointCost: 2,
     weight: 3,
+    drops: [{ materialId: 'drop-caramel-bulwark', chance: 0.48 }],
     visual: {
       primaryColor: '#78350F',
       secondaryColor: '#F59E0B',

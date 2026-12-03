@@ -20,6 +20,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
     lifePointCost: 1,
     initialShield: 250,
     weight: 1,
+    drops: [{ materialId: 'drop-tinplate-seal', chance: 0.3 }],
     visual: {
       primaryColor: '#FCD34D',
       secondaryColor: '#B45309',
@@ -51,6 +52,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
     lifePointCost: 1,
     blockConsume: 2,
     weight: 3,
+    drops: [{ materialId: 'drop-tinplate-valve', chance: 0.42 }],
     visual: {
       primaryColor: '#94A3B8',
       secondaryColor: '#334155',
@@ -88,6 +90,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         moveSpeedMultiplier: 0.85,
       },
     },
+    drops: [{ materialId: 'drop-tinplate-seal', chance: 0.35 }],
     visual: {
       primaryColor: '#EF4444',
       secondaryColor: '#7F1D1D',
@@ -124,6 +127,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         fragile: 0.25,
       },
     },
+    drops: [{ materialId: 'drop-tinplate-seal', chance: 0.35 }],
     visual: {
       primaryColor: '#A3E635',
       secondaryColor: '#4D7C0F',
@@ -212,6 +216,10 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
           },
         },
       },
+    ],
+    drops: [
+      { materialId: 'drop-boss-core', chance: 0.85 },
+      { materialId: 'drop-tinplate-valve', chance: 0.65 },
     ],
     visual: {
       primaryColor: '#F97316',
@@ -333,6 +341,10 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
           },
         },
       },
+    ],
+    drops: [
+      { materialId: 'drop-boss-core', chance: 0.9 },
+      { materialId: 'drop-frost-marrow', chance: 0.75 },
     ],
     visual: {
       primaryColor: '#F8FAFC',
