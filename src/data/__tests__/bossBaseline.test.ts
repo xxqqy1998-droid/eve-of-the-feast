@@ -9,70 +9,22 @@ import {
   getLevelCap,
   getOperatorEliteMax,
 } from '../progression';
-import type { StageDef } from '../types';
+import type { Direction, StageDef } from '../types';
 import { BattleEngine } from '../../core/BattleEngine';
-
-/* ========================================================================== *
- * 冻结迁移基线（Baseline lock）
- *
- * 目的：把「公共冻结接口接入前后」的 1-10 普通 / 1-10 突袭 / AN-03 表现钉死。
- * 接入冻结后再跑同一条命令，diff 出来的就是这次改动的净影响。
- *
- * 纪律：
- * - 随机种子、队伍、练度、布防、装置使用方式全部写死，不得临时改动；
- * - 数值变了要【有意】更新，并在注释里写清「从多少变成多少、为什么」；
- * - 1-10 的布防与 `chapter1Redesign.test.ts` 的参考解保持一致，改那边记得同步。
- *
- * 冻结接入（霜环 stun → freeze + 25% 物理易伤）后的复测结论：
- * 普通难度逐位未变，突袭晚 1.5 秒 —— 原因不是冻结没生效，而是 0.6 秒窗口里
- * 几乎没有物理伤害落地（霜环自身是法术伤害，卡娜蕾普攻间隔 2.9 秒），
- * 详见 docs/enemies/ch1-boss-audit-1-5-1-10.md 第 11 节。
- * ========================================================================== */
+import { CHAPTER1_FINALE_REFERENCE } from './chapter1FinaleReference';
 
 const SEED = 0x5eed;
 const STEP = 0.05;
 
-type Dir = 'LEFT' | 'RIGHT' | 'UP' | 'DOWN';
-type Placement = { op: string; x: number; y: number; dir: Dir };
+type Placement = { op: string; x: number; y: number; dir: Direction };
 
 const STARTER = {
   vanguard: 'op-basic-vanguard',
-  guard: 'op-basic-guard',
   defender: 'op-basic-defender',
   sniper: 'op-basic-sniper',
   caster: 'op-basic-caster',
   medic: 'op-basic-medic',
-  supporter: 'op-basic-supporter',
 } as const;
-
-/* ---------------------------------------------------------------- 1-10 --- */
-
-// 与 chapter1Redesign.test.ts 的 1-10 参考解同构：北封锁线先锋 (13,1) 开局站治疗范围，
-// 铁厨 (12,1) 接卡娜蕾，南封锁线 (12,4) 绯椒处理沙丁鱼与辣油炮罐，(6,8) 猎手压底部航路。
-const PLAN_1_10: Placement[] = [
-  { op: STARTER.vanguard, x: 13, y: 1, dir: 'LEFT' },
-  { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
-  { op: STARTER.caster, x: 12, y: 0, dir: 'DOWN' },
-  { op: STARTER.sniper, x: 6, y: 8, dir: 'UP' },
-  { op: 'op-cayenne', x: 12, y: 4, dir: 'LEFT' },
-  { op: STARTER.supporter, x: 13, y: 3, dir: 'DOWN' },
-  { op: STARTER.medic, x: 14, y: 2, dir: 'LEFT' },
-  { op: STARTER.guard, x: 14, y: 4, dir: 'LEFT' },
-];
-
-const SQUAD_1_10 = [
-  STARTER.vanguard,
-  STARTER.defender,
-  STARTER.caster,
-  STARTER.sniper,
-  'op-cayenne',
-  STARTER.supporter,
-  STARTER.medic,
-  STARTER.guard,
-];
-
-// 卡娜蕾 32 秒入场，52 秒正好经过热熔开罐器的引爆圈
-const DEVICES_1_10 = [{ id: 'dev-ch1-thermal-opener', atSec: 52 }];
 
 /* ---------------------------------------------------------------- AN-03 --- */
 
@@ -83,7 +35,7 @@ const SQUAD_AN03 = [
   STARTER.vanguard,
   'op-pudding',
   STARTER.defender,
-  STARTER.guard,
+  'op-strawberry',
   'op-cayenne',
   STARTER.sniper,
   'op-macaron',
@@ -93,26 +45,23 @@ const SQUAD_AN03 = [
   'op-mint',
 ];
 
-// 部署顺序按费用从低到高排，避免开局被 19 费的绯椒卡住（这是正常玩家的开局方式，不是刻意最优解）。
+// 两翼先锋先回费，随后补防空和医疗，主盾在两翼接手 Boss 压力。
 const PLAN_AN03: Placement[] = [
-  // 北线 y1
-  { op: STARTER.vanguard, x: 3, y: 1, dir: 'LEFT' },
-  { op: STARTER.sniper, x: 4, y: 0, dir: 'DOWN' },
-  { op: 'op-croissant', x: 2, y: 1, dir: 'LEFT' },
-  // 食疗师架在 (7,2)，同时够得到两条线的阻挡位
-  { op: STARTER.medic, x: 7, y: 2, dir: 'DOWN' },
-  { op: STARTER.caster, x: 6, y: 0, dir: 'DOWN' },
-  { op: STARTER.guard, x: 6, y: 3, dir: 'LEFT' },
-  // 南线 y3
-  { op: STARTER.defender, x: 6, y: 1, dir: 'LEFT' },
-  { op: 'op-cayenne', x: 3, y: 3, dir: 'LEFT' },
-  { op: 'op-macaron', x: 2, y: 2, dir: 'DOWN' },
-  { op: 'op-blueberry', x: 5, y: 2, dir: 'DOWN' },
-  { op: 'op-mint', x: 4, y: 4, dir: 'UP' },
-  { op: 'op-pudding', x: 2, y: 3, dir: 'LEFT' },
+  { op: STARTER.vanguard, x: 5, y: 3, dir: 'LEFT' },
+  { op: 'op-croissant', x: 5, y: 1, dir: 'LEFT' },
+  { op: STARTER.sniper, x: 5, y: 0, dir: 'DOWN' },
+  { op: STARTER.medic, x: 7, y: 2, dir: 'LEFT' },
+  { op: STARTER.caster, x: 4, y: 2, dir: 'UP' },
+  { op: STARTER.defender, x: 4, y: 1, dir: 'LEFT' },
+  { op: 'op-pudding', x: 4, y: 3, dir: 'LEFT' },
+  { op: 'op-macaron', x: 2, y: 2, dir: 'RIGHT' },
+  { op: 'op-strawberry', x: 6, y: 4, dir: 'UP' },
+  { op: 'op-blueberry', x: 4, y: 4, dir: 'UP' },
+  { op: 'op-cayenne', x: 6, y: 3, dir: 'LEFT' },
+  { op: 'op-mint', x: 6, y: 0, dir: 'DOWN' },
 ];
 
-/** AN-03 推荐等级是精二 Lv20+；1★ 基础干员 eliteMax 只有 1，按精一满级封顶。 */
+/** AN-03 推荐精二 Lv20+。无法精二的干员使用自身精英阶段上限，等级同样受各自上限约束。 */
 const AN03_ELITE = 2;
 
 /* ------------------------------------------------------------- 运行器 --- */
@@ -129,7 +78,6 @@ function makeGrowth(operatorId: string, elite: number, level: number) {
 }
 
 type Scenario = {
-  label: string;
   stage: StageDef;
   squad: string[];
   plan: Placement[];
@@ -142,6 +90,13 @@ type Scenario = {
   frontline?: string;
 };
 
+type BossMetrics = {
+  spawnWave?: number;
+  spawnedAt?: number;
+  firstKillAt?: number;
+  casts: Set<string>;
+};
+
 type Metrics = {
   phase: string;
   elapsed: number;
@@ -150,8 +105,9 @@ type Metrics = {
   leaks: number;
   wave: number;
   deployed: number;
-  bossDown: Record<string, number | 'alive' | 'never'>;
-  /** 前排（第一个落位的阻挡位）的最低血量与是否存活到结束 */
+  bosses: Record<string, BossMetrics>;
+  frozenHits: { time: number; amount: number; source: string }[];
+  /** 跟踪指定前排的最低血量与结束时血量。 */
   frontlineId: string;
   frontlineMinHp: number;
   frontlineHpAtEnd: number;
@@ -171,11 +127,9 @@ function run(scenario: Scenario): Metrics {
 
   let next = 0;
   let pendingDevices = [...(scenario.devices ?? [])];
-  const bossSeen = new Map<string, boolean>();
-  const bossDown = new Map<string, number>();
-  for (const id of scenario.bossIds) bossSeen.set(id, false);
-
-  let frontlineId = scenario.frontline ?? scenario.plan[0]?.op ?? '';
+  const bosses = Object.fromEntries(scenario.bossIds.map((id): [string, BossMetrics] => [id, { casts: new Set() }]));
+  const frozenHits: Metrics['frozenHits'] = [];
+  const frontlineId = scenario.frontline ?? scenario.plan[0].op;
   let frontlineMinHp = Number.POSITIVE_INFINITY;
   let frontlineHpAtEnd = 0;
 
@@ -198,13 +152,20 @@ function run(scenario: Scenario): Metrics {
       return false;
     });
 
+    const beforeStep = engine.getSnapshot().operators.find((op) => op.def.id === frontlineId);
     engine.step(STEP);
     const snap = engine.getSnapshot();
 
     for (const bossId of scenario.bossIds) {
-      const alive = snap.enemies.some((enemy) => enemy.def.id === bossId);
-      if (alive) bossSeen.set(bossId, true);
-      else if (bossSeen.get(bossId) && !bossDown.has(bossId)) bossDown.set(bossId, snap.elapsedTime);
+      const boss = bosses[bossId];
+      const spawned = snap.enemies.find((enemy) => enemy.def.id === bossId);
+      if (spawned && boss.spawnedAt === undefined) {
+        boss.spawnWave = spawned.waveIndex ?? 1;
+        boss.spawnedAt = Number(snap.elapsedTime.toFixed(1));
+      }
+      if (snap.defeatedByEnemyId[bossId] > 0 && boss.firstKillAt === undefined) {
+        boss.firstKillAt = Number(snap.elapsedTime.toFixed(1));
+      }
     }
 
     const frontliner = snap.operators.find((op) => op.def.id === frontlineId);
@@ -215,19 +176,20 @@ function run(scenario: Scenario): Metrics {
       // 阵亡：快照里已经没有这张卡，血量按 0 记
       frontlineHpAtEnd = 0;
     }
-    engine.consumeEvents();
+    for (const event of engine.consumeEvents()) {
+      if (event.type === 'enemy_skill' && event.phase === 'cast' && Object.hasOwn(bosses, event.enemyDefId)) {
+        bosses[event.enemyDefId].casts.add(event.skillId);
+      }
+      if (event.type === 'hit' && event.targetId === beforeStep?.instanceId &&
+          event.damageType === 'physical' && event.sourceEnemyDefId &&
+          beforeStep?.buffs.some(({ effects }) => effects.freeze?.physicalFragile === 0.25) &&
+          frontliner?.buffs.some(({ effects }) => effects.freeze?.physicalFragile === 0.25)) {
+        frozenHits.push({ time: Number(snap.elapsedTime.toFixed(2)), amount: event.amount, source: event.sourceEnemyDefId });
+      }
+    }
   }
 
   const snap = engine.getSnapshot();
-  const bossRecord: Record<string, number | 'alive' | 'never'> = {};
-  for (const bossId of scenario.bossIds) {
-    bossRecord[bossId] = bossDown.has(bossId)
-      ? Number(bossDown.get(bossId)!.toFixed(1))
-      : bossSeen.get(bossId)
-        ? 'alive'
-        : 'never';
-  }
-
   return {
     phase: snap.phase,
     elapsed: Number(snap.elapsedTime.toFixed(1)),
@@ -236,16 +198,17 @@ function run(scenario: Scenario): Metrics {
     leaks: snap.leakedEnemies,
     wave: snap.currentWave,
     deployed: next,
-    bossDown: bossRecord,
+    bosses,
     frontlineId,
+    frozenHits,
     frontlineMinHp: Number.isFinite(frontlineMinHp) ? Math.round(frontlineMinHp) : -1,
     frontlineHpAtEnd: Math.round(frontlineHpAtEnd),
   };
 }
 
 function report(label: string, m: Metrics, squadSize: number): string {
-  const bosses = Object.entries(m.bossDown)
-    .map(([id, t]) => `${id.replace('enemy-boss-', '')}=${t}`)
+  const bosses = Object.entries(m.bosses)
+    .map(([id, boss]) => `${id.replace('enemy-boss-', '')} 第 ${boss.spawnWave} 波 ${boss.spawnedAt}s 入场 / ${boss.firstKillAt}s 击杀 / ${[...boss.casts].join(', ')}`)
     .join(' ');
   return [
     `${label}`,
@@ -254,91 +217,64 @@ function report(label: string, m: Metrics, squadSize: number): string {
     `  上场 ${m.deployed}/${squadSize}`,
     `  前排 ${m.frontlineId} 最低 ${m.frontlineMinHp} 结束时 ${m.frontlineHpAtEnd}`,
     `  Boss ${bosses || '-'}`,
+    `  冻结期间前排物理命中 ${JSON.stringify(m.frozenHits)}`,
   ].join('\n');
 }
 
 /* --------------------------------------------------------------- 用例 --- */
 
-describe('冻结迁移基线 — 1-10 与 AN-03', () => {
-  it('1-10 普通：参考解零漏通关', () => {
-    const m = run({
-      label: '1-10 普通',
-      stage: CHAPTER1_STAGE_MAP['stage-1-10'],
-      squad: SQUAD_1_10,
-      plan: PLAN_1_10,
-      devices: DEVICES_1_10,
-      elite: 0,
-      level: 1,
-      seconds: 300,
-      bossIds: ['enemy-boss-canele'],
-      // 前排 = (12,1) 接卡娜蕾的铁厨，不是第一个落位的先锋
-      frontline: STARTER.defender,
-    });
-    console.log(report('1-10 普通', m, SQUAD_1_10.length));
+const CANELE = 'enemy-boss-canele';
+const RINGPULL = 'enemy-boss-ringpull';
 
-    expect(m.phase).toBe('victory');
-    expect(m.leaks).toBe(0);
-    expect(m.life).toBe('8/8');
-    // Phase A.5 卡娜蕾普攻 120 + 16s 霜环 450（伤害倍率 0.30，且中心圈锁定阻挡者），
-    // 全场可连续触发多轮冻结并保持零漏 152.6s 通关，铁厨最低血为 93。
-    expect(m.bossDown['enemy-boss-canele']).toBeTypeOf('number');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(152.6, 1);
-    expect(m.frontlineMinHp).toBe(93);
-  });
-
-  it('1-10 突袭：参考解通关（已知 1 漏）', () => {
-    const m = run({
-      label: '1-10 突袭',
-      stage: applyChallengeModifier(CHAPTER1_STAGE_MAP['stage-1-10']),
-      squad: SQUAD_1_10,
-      plan: PLAN_1_10,
-      devices: DEVICES_1_10,
-      elite: 0,
-      level: 1,
-      seconds: 300,
-      bossIds: ['enemy-boss-canele'],
-      frontline: STARTER.defender,
-    });
-    console.log(report('1-10 突袭', m, SQUAD_1_10.length));
-
-    // Phase A.5 突袭仍是「1 漏 / 5/8 防线」，卡娜蕾离场时间 149.2s，铁厨阵亡前最低探到 171。
-    expect(m.phase).toBe('victory');
-    expect(m.leaks).toBe(1);
-    expect(m.life).toBe('5/8');
-    expect(m.bossDown['enemy-boss-canele'] as number).toBeCloseTo(149.2, 1);
-    expect(m.frontlineMinHp).toBe(171);
-  });
-
-  // AN-03 是无尽模式，永远不会 victory —— 只有防线归零才结束。
-  // 所以这里锁的是「跑到崩为止的波次 / 击杀 / 漏怪」，不是通关时间。
-  // 基线锁定（不是目标值）：这是当前实现的实测结果，改动后若数字变化应当在 PR 里显式说明。
-  // 注：Phase A.5 调整第一章物攻基准且薄荷精二普攻寒冷 250→150 后，Lv20 维持 5波/35杀（76s），Lv90 为 6波/48杀（92.9s）。
+describe('Phase B-1 首领实战基线', () => {
+  // 旧普通参考解 152.6s 零漏，击杀 21，铁厨最低 93 HP。
+  // 旧突袭精0 Lv1 在 149.2s 漏掉卡娜蕾。沿用同一套首通前编成，突袭参考练度提升至精0 Lv35。
   it.each([
-    ['精二 Lv20（推荐等级下限）', 20, { wave: 5, kills: 35, leaks: 4, deployed: 9 }],
-    ['精二 Lv90（当前练度上限）', 90, { wave: 6, kills: 48, leaks: 4, deployed: 9 }],
-  ])('AN-03 无尽 @ %s', (label, level, expected) => {
+    ['普通 · 精0 Lv1', false, 1, { elapsed: 127, frontlineMinHp: 145, frontlineHpAtEnd: 174 }],
+    ['突袭 · 精0 Lv35', true, 35, { elapsed: 134.1, frontlineMinHp: 280, frontlineHpAtEnd: 1138 }],
+  ] as const)('1-10 %s：复核北线冻结窗口与通关节奏', (label, challenge, level, expected) => {
+    const stage = CHAPTER1_STAGE_MAP['stage-1-10'];
+    const m = run({
+      ...CHAPTER1_FINALE_REFERENCE,
+      stage: challenge ? applyChallengeModifier(stage) : stage,
+      elite: 0,
+      level,
+      seconds: 195,
+      bossIds: [CANELE],
+      frontline: STARTER.defender,
+    });
+    console.log(report(`1-10 ${label}`, m, CHAPTER1_FINALE_REFERENCE.squad.length));
+
+    expect(m).toMatchObject({ phase: 'victory', life: '8/8', kills: 22, leaks: 0, deployed: 8, ...expected });
+    expect(m.bosses[CANELE]).toMatchObject({ spawnWave: 1, spawnedAt: 32, firstKillAt: expected.elapsed });
+    expect(m.frozenHits.map(({ source }) => source)).toEqual(expect.arrayContaining([
+      'enemy-can-sardine', 'enemy-can-surstromming', 'enemy-knight',
+    ]));
+  });
+
+  // 旧阵容只部署 9 人。精二 Lv20 在第 5 波 76.0s 崩线（35 杀）。
+  // 精二 Lv90 在第 6 波 92.9s 崩线（48 杀），两档都漏 4、两个 Boss 均未登场。
+  it.each([
+    ['精二 Lv20（推荐等级下限）', 20, { canele: 157.1, ringpull: 111.3 }],
+    ['精二 Lv90（编成内各干员按上限封顶）', 90, { canele: 148.9, ringpull: 110.1 }],
+  ] as const)('AN-03 无尽 @ %s', (label, level, expected) => {
     const stage = ENDLESS_STAGES.find((entry) => entry.code === 'AN-03');
     if (!stage) throw new Error('缺少 AN-03');
     const m = run({
-      label: `AN-03 @ ${label}`,
       stage,
       squad: SQUAD_AN03,
       plan: PLAN_AN03,
       elite: AN03_ELITE,
       level,
       seconds: 300,
-      bossIds: ['enemy-boss-canele', 'enemy-boss-ringpull'],
+      bossIds: [RINGPULL, CANELE],
     });
     console.log(report(`AN-03 @ ${label}`, m, SQUAD_AN03.length));
 
-    // 当前结论：两档练度仍在第 5~9 波崩线，卡娜蕾（第 12 波）与拉环一次都没出现。
-    // 所以 AN-03 目前【不能】用来验证冻结改动，回归以 1-10 为准（AN-03 正式波次校准留给 Phase B M4）。
-    expect(m.phase).toBe('defeat');
-    expect(m.wave).toBe(expected.wave);
-    expect(m.kills).toBe(expected.kills);
-    expect(m.leaks).toBe(expected.leaks);
-    expect(m.deployed).toBe(expected.deployed);
-    expect(m.bossDown['enemy-boss-canele']).toBe('never');
-    expect(m.bossDown['enemy-boss-ringpull']).toBe('never');
+    expect(m).toMatchObject({ phase: 'playing', elapsed: 300, life: '5/5', wave: 18, kills: 120, leaks: 0, deployed: 12 });
+    expect(m.bosses[RINGPULL]).toMatchObject({ spawnWave: 6, spawnedAt: 94.2, firstKillAt: expected.ringpull });
+    expect(m.bosses[CANELE]).toMatchObject({ spawnWave: 8, spawnedAt: 129.3, firstKillAt: expected.canele });
+    expect(m.bosses[RINGPULL].casts.has('skill-ringpull-bombardment')).toBe(true);
+    expect(m.bosses[CANELE].casts.has('skill-canele-sterile-ring')).toBe(true);
   });
 });

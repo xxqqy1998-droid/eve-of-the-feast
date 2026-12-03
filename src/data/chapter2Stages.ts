@@ -47,21 +47,21 @@ function drop(materialId: string, chance: number, minCount: number, maxCount: nu
 }
 
 const REPEAT_DROPS_BASE: StageDropItem[] = [
-  drop('exp-sweet', 1, 2, 3),
-  drop('skill-book-basic', 0.7, 1, 1),
+  drop('exp-sweet', 0.3, 1, 2),
+  drop('skill-book-basic', 0.18, 1, 1),
 ];
 
 const REPEAT_DROPS_MID: StageDropItem[] = [
-  drop('exp-sweet', 1, 3, 4),
-  drop('skill-book-basic', 0.8, 1, 2),
-  drop('elite-badge-1', 0.4, 1, 1),
+  drop('exp-sweet', 0.35, 1, 2),
+  drop('skill-book-advanced', 0.14, 1, 1),
+  drop('elite-badge-1', 0.08, 1, 1),
 ];
 
 const REPEAT_DROPS_LATE: StageDropItem[] = [
-  drop('exp-sweet', 1, 4, 6),
-  drop('skill-book-mastery', 0.5, 1, 1),
-  drop('module-block', 0.3, 1, 1),
-  drop('elite-badge-1', 0.6, 1, 2),
+  drop('exp-sweet-deluxe', 0.22, 1, 1),
+  drop('skill-book-mastery', 0.1, 1, 1),
+  drop('module-block', 0.08, 1, 1),
+  drop('elite-badge-1', 0.1, 1, 1),
 ];
 
 const FIRST_CLEAR_EARLY: StageDef['firstClearRewards'] = {
@@ -72,18 +72,18 @@ const FIRST_CLEAR_EARLY: StageDef['firstClearRewards'] = {
 const FIRST_CLEAR_TICKET: StageDef['firstClearRewards'] = {
   tokens: 220,
   unlockTickets: 1,
-  materials: { 'exp-sweet': 5, 'skill-book-basic': 3 },
+  materials: { 'exp-sweet': 5, 'skill-book-advanced': 2, 'elite-badge-1': 1 },
 };
 
 const FIRST_CLEAR_LATE: StageDef['firstClearRewards'] = {
   tokens: 260,
-  materials: { 'exp-sweet': 6, 'skill-book-mastery': 1, 'elite-badge-1': 1 },
+  materials: { 'exp-sweet-deluxe': 3, 'skill-book-mastery': 1, 'elite-badge-1': 1, 'module-block': 1 },
 };
 
 const FIRST_CLEAR_BOSS: StageDef['firstClearRewards'] = {
   tokens: 380,
   unlockTickets: 1,
-  materials: { 'exp-sweet': 8, 'skill-book-mastery': 2, 'module-block': 1 },
+  materials: { 'exp-sweet-deluxe': 4, 'skill-book-mastery': 2, 'module-block': 2, 'elite-badge-2': 1 },
 };
 
 /* ========================================================================== *

@@ -9,6 +9,8 @@ import { buildBattleSquadMember, createDefaultOperatorGrowth } from '../progress
 import { validateStageDef } from '../stageEditor';
 import type { Direction, GridPos, StageDef } from '../types';
 
+import { CHAPTER1_FINALE_REFERENCE } from './chapter1FinaleReference';
+
 const KNOWN_ENEMY_IDS = new Set(Object.keys(ENEMY_MAP));
 
 function validate(stage: StageDef) {
@@ -159,24 +161,7 @@ const REFERENCE_SOLUTIONS: Record<string, { squad: string[]; plan: Placement[]; 
       { op: STARTER.supporter, x: 9, y: 4, dir: 'LEFT' },
     ],
   },
-  // 16×10 双封锁线 + 底层空巡：无人机贴着 y7 货运道低空掠过再爬升，
-  // 所以防空火力压在 (6,8)。北封锁线先由侍者在 (13,1) 吃治疗回费再交由铁厨 (12,1) 接住卡娜蕾，
-  // 南封锁线由绯椒 (12,4) 与剑士 (14,4) 守住。
-  '1-10': {
-    squad: [STARTER.vanguard, STARTER.defender, STARTER.caster, STARTER.sniper, 'op-cayenne', STARTER.supporter, STARTER.medic, STARTER.guard],
-    plan: [
-      { op: STARTER.vanguard, x: 13, y: 1, dir: 'LEFT' },
-      { op: STARTER.defender, x: 12, y: 1, dir: 'LEFT' },
-      { op: STARTER.caster, x: 12, y: 0, dir: 'DOWN' },
-      { op: STARTER.sniper, x: 6, y: 8, dir: 'UP' },
-      { op: 'op-cayenne', x: 12, y: 4, dir: 'LEFT' },
-      { op: STARTER.supporter, x: 13, y: 3, dir: 'DOWN' },
-      { op: STARTER.medic, x: 14, y: 2, dir: 'LEFT' },
-      { op: STARTER.guard, x: 14, y: 4, dir: 'LEFT' },
-    ],
-    // 卡娜蕾 32 秒入场、移速 0.36，52 秒正好经过开罐器的引爆圈
-    devices: [{ id: 'dev-ch1-thermal-opener', atSec: 52 }],
-  },
+  '1-10': CHAPTER1_FINALE_REFERENCE,
 };
 
 /** 静态检查布防坐标：地块类型是否匹配部署类型、是否与装置/其他干员重叠。 */
@@ -428,11 +413,7 @@ const CLEAR_TIME_BUDGET: Record<string, number> = {
   '1-7': 103,
   '1-8': 112,
   '1-9': 78,
-  // 1-10 的卡娜蕾补上「真空封装 / 无菌霜环 / 低温保鲜域」后，参考解实测 152.3s
-  // （Boss 在 152.3s 倒下，那一刻铁厨还剩 408/2210，全程最低探到 113/2210）。
-  // 这条线本来就没有安全余量：北封锁线唯一的输出位够不到 x11 之前的她，
-  // 整场全靠 (12,1) 铁厨顶住 90 秒——5% 的残血不是手感问题，是关卡编成问题，
-  // 已在 docs/enemies/ch1-boss-audit-1-5-1-10.md 里作为待办上报给关卡设计师。
+  // 北线物理护卫加入后仍沿用章末 195 秒的节奏上限。
   '1-10': 195,
 };
 
