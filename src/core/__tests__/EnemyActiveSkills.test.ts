@@ -509,17 +509,20 @@ describe('冻结 — 敌方施法走公共控制判定', () => {
   });
 });
 
-describe('卡娜蕾「无菌霜环」— 冻结接入', () => {
-  it('霜环命中冻结 1.5 秒，并附带 25% 物理易伤', () => {
+describe('卡娜蕾「无菌霜环」— 寒冷累积接入', () => {
+  it('霜环改为 500 寒冷累积，两发爆条冻结 2 秒并附带 25% 物理易伤', () => {
     const ring = ENEMY_MAP['enemy-boss-canele'].activeSkills
       ?.find((skill) => skill.id === 'skill-canele-sterile-ring');
     expect(ring).toBeDefined();
-    const buff = ring?.barrage?.onHitBuff;
-    // 继续使用原 Buff ID，保持既有的显示与资源绑定。
-    expect(buff?.id).toBe('buff-canele-sterile-chill');
-    expect(buff?.duration).toBe(1.5);
-    expect(buff?.effects.stun).toBeUndefined();
-    expect(buff?.effects.freeze).toEqual({ physicalFragile: 0.25 });
+    // M2 起不再直接挂冻结 Buff，改由元素爆条管线在满 1000 时施加。
+    expect(ring?.barrage?.onHitBuff).toBeUndefined();
+    expect(ring?.barrage?.onHitElemental).toEqual({
+      type: 'frost',
+      amount: 500,
+      burstDuration: 2.0,
+      burstPhysicalFragile: 0.25,
+      decayDelay: 24,
+    });
   });
 
   it('拉环「爆弹雨」命中附加 1 秒眩晕', () => {

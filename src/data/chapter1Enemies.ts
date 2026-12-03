@@ -252,6 +252,11 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
     initialShield: 2200,
     weight: 4,
     immuneStun: true,
+    // 冰系首领：可作为未来冰系干员的高阈值目标，但不直接免疫冻结。
+    elementalTolerance: {
+      thresholdByType: { frost: 2200 },
+      resistanceByType: { frost: 0.2 },
+    },
     /** 阻挡被其他效果中断后，可在接战距离内重新建立。 */
     blockRecoverRadius: 0.75,
     onHitBuff: {
@@ -274,7 +279,9 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         label: '低温保鲜域',
         duration: 0.5,
         color: '#93C5FD',
-        effects: { aspdBonus: -30 },
+        // M2 寒冷中间态已提供 -30 ASPD；领域本体从 -30 调整为 -15，
+        // 保持总压制接近旧版，避免 1-10 铁厨被「领域 + 寒冷」直接压死。
+        effects: { aspdBonus: -15 },
       },
     },
     activeSkills: [
@@ -294,7 +301,7 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
         id: 'skill-canele-sterile-ring',
         name: '无菌霜环',
         description:
-          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，被命中的干员冻结 1.5 秒。冻结期间干员无法攻击、无法开新技能，但仍站在原地保持阻挡，并且承受的物理伤害提高 25%。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
+          '以自身为圆心炸开一圈无菌霜环：5 个落点范围内造成法术伤害，并附加 500 点寒冷累积。寒冷期间攻速与移速下降；累积达到 1000 点后爆条冻结 2 秒，冻结期间干员无法攻击、无法开新技能，但仍站在原地保持阻挡，并且承受的物理伤害提高 25%。前摇 1 秒，圈里的干员要么硬扛，要么先撤一步。',
         kind: 'barrage',
         cooldown: 20,
         firstCastDelay: 5,
@@ -307,14 +314,14 @@ export const CHAPTER1_ENEMIES: EnemyDef[] = [
           scatter: 1.3,
           selfCentered: true,
           castRange: 0,
-          onHitBuff: {
-            id: 'buff-canele-sterile-chill',
-            label: '霜封冻结',
-            duration: 1.5,
-            color: '#BFDBFE',
-            // 第一轮只做「直接冻结」：寒冷叠层（减攻速 → 满层转冻结）等试玩结果再定。
-            // physicalFragile 写在 freeze 内部，因此它随冻结一起失效、也一起被 immuneFreeze 免疫。
-            effects: { freeze: { physicalFragile: 0.25 } },
+          // M2：寒冷累积 → 爆条冻结。500 × 2 = 1000，普通关两发霜环触发一次爆条；
+          // 24 秒宽限大于霜环冷却，保证第二发能接上，又能在真正脱手后自然衰减。
+          onHitElemental: {
+            type: 'frost',
+            amount: 500,
+            burstDuration: 2.0,
+            burstPhysicalFragile: 0.25,
+            decayDelay: 24,
           },
         },
       },
