@@ -25,6 +25,10 @@ export type BaseClassId = OperatorRole | (string & {});
 
 export type ArchetypeId = string;
 
+export type EliteTier = 0 | 1 | 2;
+/** Per-elite attack/heal range offsets (right-facing). Missing higher tiers fall back to the nearest lower defined tier. */
+export type EliteRangeMap = Partial<Record<EliteTier, OffsetPos[]>>;
+
 export interface BaseClassDef {
   id: BaseClassId;
   name: string;
@@ -44,6 +48,7 @@ export interface ArchetypeDef {
   defaultBlockCount: number;
   defaultMaxTargets?: number;
   defaultRange: OffsetPos[];
+  defaultRangeByElite?: EliteRangeMap;
   defaultDamageType: DamageType;
   defaultCanTargetAir: boolean;
   defaultTargetPriority?: OperatorTargetPriority;
@@ -116,6 +121,32 @@ export type OperatorTargetPriority =
   | 'highestWeight'
   | 'unblocked';
 
+/** Extensible elemental injury families. Future elements plug into ELEMENTAL_INJURY_DEFS. */
+export type ElementalInjuryType = 'frost';
+
+export interface ElementalBuildupSpec {
+  type: ElementalInjuryType;
+  /** Accumulation points applied toward the target's burst threshold (e.g. 350, 500, 1000). */
+  amount: number;
+  /** Optional override for the burst status duration in seconds. */
+  burstDuration?: number;
+  /** Optional override for frost freeze physicalFragile bonus (defaults to 0.25). */
+  burstPhysicalFragile?: number;
+  /** Optional override for delay in seconds before natural buildup decay begins. */
+  decayDelay?: number;
+}
+
+export interface ElementalToleranceConfig {
+  /** Base threshold required to trigger elemental burst (defaults: 1000 regular / 2000 boss). */
+  threshold?: number;
+  thresholdByType?: Partial<Record<ElementalInjuryType, number>>;
+  /** Fractional incoming buildup resistance [0..1] (0.5 = 50% less buildup taken). */
+  resistance?: number;
+  resistanceByType?: Partial<Record<ElementalInjuryType, number>>;
+  /** Element families this unit cannot accumulate or burst from. */
+  immuneTypes?: ElementalInjuryType[];
+}
+
 export interface BuffEffect {
   /** Multiplier on movement speed (e.g. 0.55 = 45% slow) */
   moveSpeedMultiplier?: number;
@@ -184,6 +215,8 @@ export interface BuffEffect {
   artsDodge?: number;
   /** Dynamic weight offset (e.g. -1 makes heavy enemies lighter to push/pull) */
   weightFlat?: number;
+  /** Instant elemental buildup applied on buff delivery when duration is finite */
+  elementalBuildup?: ElementalBuildupSpec;
 }
 
 export interface BuffDef {
@@ -194,6 +227,8 @@ export interface BuffDef {
   effects: BuffEffect;
   /** Optional display category for a damage-over-time effect. */
   dotVisual?: 'burn' | 'poison';
+  /** Marks an intermediate elemental debuff managed by the elemental injury gauge pipeline. */
+  elementalType?: ElementalInjuryType;
   /** The actual current and maximum stacks, for battlefield indicators. */
   stacks?: Readonly<{ count: number; max: number }>;
 }
@@ -246,6 +281,8 @@ export interface SkillEffects {
   dotMultiplier?: number;
   /** Optional tag matching the operator DoT buff affected by dotMultiplier */
   dotMultiplierTag?: string;
+  /** Elemental buildup applied to targets hit while skill is active */
+  onHitElemental?: ElementalBuildupSpec;
 }
 
 export interface SkillDef {
@@ -510,8 +547,12 @@ export interface OperatorDef {
   splashRadius?: number;
   /** Optional base buff applied on every hit */
   onHitBuff?: BuffDef;
+  /** Optional base elemental buildup applied on every hit */
+  onHitElemental?: ElementalBuildupSpec;
   /** Optional base push/pull applied on every basic attack */
   onHitDisplacement?: DisplacementSpec;
+  /** Optional elemental injury threshold / resistance / immunity tuning */
+  elementalTolerance?: ElementalToleranceConfig;
   /** Initial permanent white shield on deployment */
   initialShield?: number;
   /** Passive armor / RES penetration */
@@ -530,6 +571,7 @@ export interface OperatorDef {
   immuneSlow?: boolean;
   immuneLevitate?: boolean;
   range: OffsetPos[];
+  rangeByElite?: EliteRangeMap;
   /** Multi-skill slot architecture: supports 1..N equipped skills natively */
   skills: SkillDef[];
   /** Reserved VO slots for deploy / select / skills / victory / homeTap (Module F) */
@@ -560,6 +602,8 @@ export interface EnemyBarrageSpec {
   canHitHighGround?: boolean;
   /** 每个落点对命中干员施加的效果（眩晕等） */
   onHitBuff?: BuffDef;
+  /** 每个落点对命中干员施加的元素累积（例如寒冷） */
+  onHitElemental?: ElementalBuildupSpec;
 }
 
 /** 自我强化：给自身套增益，可选同时回充护盾。 */
@@ -664,6 +708,10 @@ export interface EnemyDef {
   untargetable?: boolean;
   /** Optional buff applied to attacked operators (e.g. stun) */
   onHitBuff?: BuffDef;
+  /** Optional elemental buildup applied to attacked operators */
+  onHitElemental?: ElementalBuildupSpec;
+  /** Optional elemental injury threshold / resistance / immunity tuning */
+  elementalTolerance?: ElementalToleranceConfig;
   /** 敌方主动技能（1..N 个，各自独立冷却） */
   activeSkills?: EnemyActiveSkill[];
   /** 常驻光环（例如低温保鲜域），在场即生效 */

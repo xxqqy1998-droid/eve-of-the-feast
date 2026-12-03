@@ -1,4 +1,5 @@
 import { computeEnemyStats } from '../core/StatPipeline';
+import { getElementalInjuryRule } from '../core/ElementalInjury';
 import { buildChallengeStageModifiers } from '../core/stageEnemyModifiers';
 import { ENEMIES } from './enemies';
 import { ROLE_SHORT_LABELS } from './labels';
@@ -6,7 +7,17 @@ import { OPERATORS } from './operators';
 import { applyChallengeModifier } from './stageEditor';
 import { STAGES } from './stages';
 import { getArchetype } from './archetypes';
-import type { BuffEffect, DamageType, EnemyDef, OperatorDef, SpawnWaveItem, StageDef } from './types';
+import type {
+  BuffEffect,
+  DamageType,
+  ElementalBuildupSpec,
+  ElementalInjuryType,
+  ElementalToleranceConfig,
+  EnemyDef,
+  OperatorDef,
+  SpawnWaveItem,
+  StageDef,
+} from './types';
 
 export const DAMAGE_LABELS: Record<DamageType, string> = { physical: '物理', arts: '法术', true: '真实', heal: '治疗' };
 
@@ -99,10 +110,44 @@ export function describeBuffEffects(effects: BuffEffect): string[] {
   if (effects.dotPerSec) lines.push(`每秒 ${numberText(effects.dotPerSec)} 点${DAMAGE_LABELS[effects.dotDamageType ?? 'arts']}持续伤害`);
   if (effects.hotPerSec) lines.push(`每秒恢复 ${numberText(effects.hotPerSec)} 生命`);
   if (effects.shieldAmount) lines.push(`护盾 ${numberText(effects.shieldAmount)}`);
+  if (effects.elementalBuildup) lines.push(describeElementalBuildup(effects.elementalBuildup));
   return lines;
+}
+
+export function describeElementalBuildup(spec: ElementalBuildupSpec): string {
+  const rule = getElementalInjuryRule(spec.type);
+  const duration = spec.burstDuration ?? rule.defaultBurstDuration;
+  return `附加 ${numberText(spec.amount)} 点${rule.label}累积，满条后触发 ${numberText(duration)} 秒${rule.burstLabel}`;
+}
+
+export function describeElementalTolerance(tolerance?: ElementalToleranceConfig): string[] {
+  if (!tolerance) return [];
+  const notes: string[] = [];
+  if (tolerance.threshold !== undefined) {
+    notes.push(`元素爆条阈值 ${numberText(tolerance.threshold)}`);
+  }
+  for (const [type, value] of Object.entries(tolerance.thresholdByType ?? {}) as [ElementalInjuryType, number | undefined][]) {
+    if (value !== undefined) {
+      notes.push(`${getElementalInjuryRule(type).label}爆条阈值 ${numberText(value)}`);
+    }
+  }
+  if (tolerance.resistance) {
+    notes.push(`元素累积抗性 ${percentText(tolerance.resistance)}`);
+  }
+  for (const [type, value] of Object.entries(tolerance.resistanceByType ?? {}) as [ElementalInjuryType, number | undefined][]) {
+    if (value) {
+      notes.push(`${getElementalInjuryRule(type).label}累积抗性 ${percentText(value)}`);
+    }
+  }
+  if (tolerance.immuneTypes?.length) {
+    notes.push(`免疫${tolerance.immuneTypes.map((type) => getElementalInjuryRule(type).label).join('、')}累积`);
+  }
+  return notes;
 }
 
 export function getCombatImmunities(unit: EnemyDef | OperatorDef): string[] {
   return [unit.immuneStun && '眩晕', unit.immuneFreeze && '冻结', unit.immuneBind && '束缚', unit.immuneSleep && '沉睡',
-    unit.immuneSlow && '减速', unit.immuneLevitate && '浮空'].filter((name): name is string => Boolean(name));
+    unit.immuneSlow && '减速', unit.immuneLevitate && '浮空',
+    ...(unit.elementalTolerance?.immuneTypes ?? []).map((type) => `${getElementalInjuryRule(type).label}累积`),
+  ].filter((name): name is string => Boolean(name));
 }

@@ -2,6 +2,7 @@ import type { BuffInstance, SkillInstance } from '../core/types';
 
 export const BATTLE_STATUS_STYLES = {
   freeze: { label: '冻结', color: 0x246594, tint: 0xb2deff },
+  chill: { label: '寒冷', color: 0x0284c7, tint: 0xd9f2ff },
   stun: { label: '眩晕', color: 0x914700 },
   bind: { label: '束缚', color: 0x166c59 },
   sleep: { label: '沉睡', color: 0x5055a7 },
@@ -59,6 +60,10 @@ export function collectBattleStatuses(
     if (buff.remaining <= 0) continue;
     const fx = buff.effects;
     const source = { buffId: buff.id, label: buff.label, remaining: buff.remaining, color: buff.color, stacks: buff.stacks };
+    if (buff.elementalType === 'frost' || buff.id === 'buff-elemental-frost-chill') {
+      add('chill', source);
+      continue;
+    }
     const kinds: BattleStatusKind[] = [];
     if (fx.freeze) kinds.push('freeze');
     if (fx.stun) kinds.push('stun');
@@ -112,6 +117,7 @@ export function getBattleStatusTint(statuses: readonly BattleStatus[]): number {
   // When both are active, keep the burn tint. Both icons stay in the row.
   if (statuses.some(({ kind }) => kind === 'burn')) return BATTLE_STATUS_STYLES.burn.tint;
   if (statuses.some(({ kind }) => kind === 'poison')) return BATTLE_STATUS_STYLES.poison.tint;
+  if (statuses.some(({ kind }) => kind === 'chill')) return BATTLE_STATUS_STYLES.chill.tint;
   return 0xffffff;
 }
 
