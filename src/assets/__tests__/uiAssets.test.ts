@@ -59,8 +59,27 @@ describe('UI assets & home wallpapers', () => {
     expect(UI_ROLE_ICONS.specialist).toMatch(/\/role_specialist\.webp$/);
     expect(UI_ICONS.gameLogo).toMatch(/\/icon_game_logo\.webp$/);
     expect(UI_ICONS.guideBook).toMatch(/\/icon_guide_book\.webp$/);
-    expect(Object.keys(UI_MATERIAL_ICONS)).toHaveLength(12);
+    expect(Object.keys(UI_MATERIAL_ICONS)).toHaveLength(23);
     expect(getMaterialIconUrl('elite-badge-2')).toMatch(/\/elite-badge-2\.webp$/);
+  });
+
+  it('uses the matching WebP path for each M3 hunt drop', () => {
+    const dropIds = [
+      'drop-sugar-crystal',
+      'drop-sugar-prism',
+      'drop-caramel-plate',
+      'drop-caramel-bulwark',
+      'drop-tinplate-seal',
+      'drop-tinplate-valve',
+      'drop-spice-core',
+      'drop-spice-ember',
+      'drop-frost-shard',
+      'drop-frost-marrow',
+      'drop-boss-core',
+    ];
+    for (const id of dropIds) {
+      expect(getMaterialIconUrl(id)).toMatch(new RegExp(`/ui/materials/${id}[.]webp$`));
+    }
   });
 
   it('loads the new Merlot backgrounds without replacing the final bakery interior', async () => {
