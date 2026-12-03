@@ -22,7 +22,7 @@ import { resolveOperatorDef } from '../data/modRuntime';
 import { getDisplacementForceLabel } from '../data/displacementRules';
 import type { Direction, GridPos, StageDef } from '../data/types';
 import type { RoutePreviewFrame } from './BattleRoutePreview';
-import { BattleStatusEffectView } from './BattleStatusEffects';
+import { BattleStatusEffectView, FrostBurstView } from './BattleStatusEffects';
 import { BattlefieldPropView } from './BattlefieldPropView';
 import { BattleStatusHud } from './BattleStatusHud';
 import { EnemyEffectView, EnemyRigView } from './EnemyRigView';
@@ -100,6 +100,7 @@ export class DessertBoardRenderer {
   private statusHud = new BattleStatusHud();
   private statusEffects: BattleStatusEffects = {};
   private statusEffectTime = 0;
+  private readonly frostBursts = new Set<FrostBurstView>();
 
   private routeGraphics = new Graphics();
   private highlightGraphics = new Graphics();
@@ -279,6 +280,7 @@ export class DessertBoardRenderer {
     this.enemyRigs.clear();
     this.defeatedEnemyViews.clear();
     this.enemyEffects.clear();
+    this.frostBursts.clear();
     this.pressureViews.clear();
     this.burnClearEffects.clear();
     this.enemyAssets = { rigs: {}, effects: {} };
@@ -297,6 +299,8 @@ export class DessertBoardRenderer {
     }
     for (const effect of this.enemyEffects) effect.destroy();
     this.enemyEffects.clear();
+    for (const burst of this.frostBursts) burst.destroy();
+    this.frostBursts.clear();
     for (const pressure of this.pressureViews.values()) pressure.destroy();
     this.pressureViews.clear();
     for (const sprite of this.burnClearEffects.keys()) sprite.destroy();
@@ -540,6 +544,11 @@ export class DessertBoardRenderer {
     this.syncOperators(snapshot.operators, snapshot.enemies, selectedOperatorId);
     this.consumeBattleEvents(events);
     this.syncEnemies(snapshot.enemies, events, authoredDt);
+    for (const burst of this.frostBursts) {
+      if (burst.advance(this.statusEffectTime)) continue;
+      burst.destroy();
+      this.frostBursts.delete(burst);
+    }
     for (const effect of this.enemyEffects) {
       if (!effect.advance(authoredDt)) {
         effect.destroy();
@@ -1323,7 +1332,7 @@ export class DessertBoardRenderer {
       const gaugeY = op.shield > 0 ? -49 : -44;
       hud.roundRect(-21, gaugeY + barYOffset, 42, 4, 2).fill({ color: 0x0f172a, alpha: 0.85 });
       hud.roundRect(-20, gaugeY + 0.7 + barYOffset, 40 * ratio, 2.6, 1.5).fill({
-        color: isBurst ? 0xbae6fd : rule.colorHex,
+        color: isBurst ? 0xbae6fd : opGauge.type === 'frost' ? 0x63dfbc : rule.colorHex,
       });
     }
     this.statusHud.drawRow(
@@ -1912,7 +1921,7 @@ export class DessertBoardRenderer {
       const gaugeY = enemy.shield > 0 ? barY - 10 : barY - 5;
       hud.roundRect(-17, gaugeY, 34, 4, 2).fill({ color: 0x0f172a, alpha: 0.85 });
       hud.roundRect(-16, gaugeY + 0.7, 32 * ratio, 2.6, 1.5).fill({
-        color: isBurst ? 0xbae6fd : rule.colorHex,
+        color: isBurst ? 0xbae6fd : enemyGauge.type === 'frost' ? 0x63dfbc : rule.colorHex,
       });
     }
     this.statusHud.drawRow(
@@ -2362,20 +2371,31 @@ export class DessertBoardRenderer {
         if (!ev.resisted) {
           const pos = this.tileToPixel(ev.x, ev.y);
           const color = hexToNum(ev.color);
-          this.addTelegraphRing(pos.x, pos.y, 44, color, 0.42, 0.25, 1.35, 0.92, 0.05, 'outline');
-          for (let i = 0; i < 6; i++) {
-            const shard = new Graphics();
-            shard.poly([0, -4, 3, 0, 0, 4, -3, 0]).fill({ color: 0xe0f2fe, alpha: 0.95 }).stroke({ width: 1, color });
-            shard.position.set(pos.x, pos.y - 8);
-            this.fxLayer.addChild(shard);
-            const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.3;
-            this.particles.push({
-              gfx: shard,
-              vx: Math.cos(angle) * 68,
-              vy: Math.sin(angle) * 44 - 18,
-              life: 0.42,
-              maxLife: 0.42,
-            });
+          const animation = ev.element === 'frost' ? this.statusEffects['frost-burst'] : undefined;
+          if (animation) {
+            const operator = this.operatorViews.get(ev.targetId);
+            const actor = operator ?? this.enemyViews.get(ev.targetId);
+            const footY = actor?.getChildByLabel('statusEffects')?.y ?? 17;
+            const burst = new FrostBurstView(animation, this.statusEffectTime);
+            burst.position.set(pos.x, (operator?.y ?? pos.y) + footY);
+            this.fxLayer.addChild(burst);
+            this.frostBursts.add(burst);
+          } else {
+            this.addTelegraphRing(pos.x, pos.y, 44, color, 0.42, 0.25, 1.35, 0.92, 0.05, 'outline');
+            for (let i = 0; i < 6; i++) {
+              const shard = new Graphics();
+              shard.poly([0, -4, 3, 0, 0, 4, -3, 0]).fill({ color: 0xe0f2fe, alpha: 0.95 }).stroke({ width: 1, color });
+              shard.position.set(pos.x, pos.y - 8);
+              this.fxLayer.addChild(shard);
+              const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.3;
+              this.particles.push({
+                gfx: shard,
+                vx: Math.cos(angle) * 68,
+                vy: Math.sin(angle) * 44 - 18,
+                life: 0.42,
+                maxLife: 0.42,
+              });
+            }
           }
           const txt = new Text({
             text: `${ev.label}!`,

@@ -111,6 +111,8 @@ export function playBattlefieldAudio(manager: SoundManager, events: readonly Bat
     } else if (event.type === 'enemy_attack_release') {
       playSfx(manager, ENEMY_SOUNDS[event.enemyDefId]?.release);
       playVoice(manager, event.enemyDefId, 'attack');
+    } else if (event.type === 'elemental_burst' && event.element === 'frost' && !event.resisted) {
+      playSfx(manager, 'frost_burst', 'elemental-frost-burst');
     } else if (event.type === 'hit') {
       const impact = event.sourceEnemyDefId && ENEMY_SOUNDS[event.sourceEnemyDefId]?.impact;
       const usedSpecial = playSfx(manager, impact) || (targetEnemy && event.damageType !== 'heal' &&

@@ -2,7 +2,7 @@ import type { BuffInstance, SkillInstance } from '../core/types';
 
 export const BATTLE_STATUS_STYLES = {
   freeze: { label: '冻结', color: 0x246594, tint: 0xb2deff },
-  chill: { label: '寒冷', color: 0x0284c7, tint: 0xd9f2ff },
+  chill: { label: '寒冷', color: 0x164348, tint: 0xd9f2ff },
   stun: { label: '眩晕', color: 0x914700 },
   bind: { label: '束缚', color: 0x166c59 },
   sleep: { label: '沉睡', color: 0x5055a7 },

@@ -28,6 +28,45 @@ describe('battlefield audio delivery', () => {
     expect(playSfx.mock.calls.map(([, group]) => group)).toEqual(['canele_shield_on', 'gramophone_wave', 'supply_station_heal']);
   });
 
+  it('plays an effective frost burst and rate-limits same-tick targets independently of other sounds', () => {
+    const urls: string[] = [];
+    class FakeAudio {
+      constructor(url: string) {
+        urls.push(url);
+      }
+
+      play = async () => {};
+    }
+    vi.stubGlobal('Audio', FakeAudio);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      const manager = new SoundManager();
+      const frost = {
+        type: 'elemental_burst', element: 'frost', targetId: 'target-a',
+        x: 0, y: 3, label: 'Freeze', color: '#bae6fd', duration: 3,
+      } as const;
+      playBattlefieldAudio(manager, [{ ...frost, resisted: true }], []);
+      expect(urls).toHaveLength(0);
+
+      playBattlefieldAudio(manager, [
+        frost,
+        { ...frost, targetId: 'target-b', x: 1 },
+        { type: 'device_trigger', action: 'fire', deviceType: 'gramophone', deviceId: 'g1', x: 1, y: 2, label: 'Wave' },
+      ], []);
+      expect(urls).toEqual([
+        expect.stringContaining('frost_burst.ogg'),
+        expect.stringContaining('gramophone_wave.ogg'),
+      ]);
+      now.mockReturnValue(1120);
+      playBattlefieldAudio(manager, [frost], []);
+      expect(urls).toHaveLength(3);
+      expect(urls[2]).toContain('frost_burst.ogg');
+    } finally {
+      now.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('loops the boss theme, ducks it under Japanese dialogue, and restores it on scene-line cleanup', () => {
     const clips: FakeAudio[] = [];
     class FakeAudio {
