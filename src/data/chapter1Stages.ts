@@ -116,20 +116,20 @@ function drop(materialId: string, chance: number, minCount: number, maxCount: nu
 }
 
 const REWARD_DROPS_RANK1: StageDropItem[] = [
-  drop('exp-sweet', 0.85, 1, 3),
+  drop('exp-sweet', 0.3, 1, 1),
   drop('trust-gift', 0.25, 1, 1),
 ];
 
 const REWARD_DROPS_RANK2: StageDropItem[] = [
-  drop('exp-sweet-deluxe', 0.7, 1, 2),
-  drop('skill-book-advanced', 0.4, 1, 1),
-  drop('elite-badge-1', 0.2, 1, 1),
+  drop('exp-sweet-deluxe', 0.2, 1, 1),
+  drop('skill-book-advanced', 0.12, 1, 1),
+  drop('elite-badge-1', 0.08, 1, 1),
 ];
 
 const REWARD_DROPS_RANK3: StageDropItem[] = [
-  drop('skill-book-mastery', 0.45, 1, 1),
-  drop('module-block', 0.35, 1, 1),
-  drop('elite-badge-1', 0.5, 1, 2),
+  drop('skill-book-mastery', 0.1, 1, 1),
+  drop('module-block', 0.06, 1, 1),
+  drop('elite-badge-1', 0.08, 1, 1),
 ];
 
 const FIRST_CLEAR_INTRO: StageDef['firstClearRewards'] = {
@@ -875,7 +875,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     afterScriptId: 'ch1-1-9-after',
     firstClearRewards: {
       tokens: 270,
-      materials: { 'module-block': 1, 'skill-book-advanced': 2, 'exp-sweet-deluxe': 3 },
+      materials: { 'module-block': 1, 'skill-book-advanced': 2, 'exp-sweet-deluxe': 3, 'elite-badge-1': 1 },
     },
     repeatRewards: { tokens: 85, drops: REWARD_DROPS_RANK3 },
     challengeRule: {
@@ -958,7 +958,7 @@ export const CHAPTER1_STAGES: StageDef[] = [
     firstClearRewards: {
       tokens: 500,
       unlockTickets: 1,
-      materials: { 'elite-badge-2': 1, 'module-block': 2, 'skill-book-mastery': 1 },
+      materials: { 'elite-badge-2': 1, 'module-block': 2, 'skill-book-mastery': 1, 'exp-sweet-deluxe': 2 },
     },
     repeatRewards: { tokens: 140, drops: REWARD_DROPS_RANK3 },
     challengeRule: {
@@ -1041,8 +1041,11 @@ export const CHAPTER1_STAGES: StageDef[] = [
       { id: 'ch1-1-10-w7', enemyId: 'enemy-knight', routeId: 'route-border-north', startTime: 30, count: 1, interval: 1 },
       { id: 'ch1-1-10-boss', enemyId: 'enemy-boss-canele', routeId: 'route-border-north', startTime: 32, count: 1, interval: 1 },
       { id: 'ch1-1-10-w8', enemyId: 'enemy-can-sardine', routeId: 'route-border-south', startTime: 42, count: 2, interval: 6 },
-      { id: 'ch1-1-10-w9', enemyId: 'enemy-can-biscuit', routeId: 'route-border-north', startTime: 50, count: 3, interval: 4 },
+      // 沙丁鱼先挤占两格阻挡，骑士和快行鲱鱼错时出发，在下一轮霜环附近接敌。
+      { id: 'ch1-1-10-w9', enemyId: 'enemy-can-sardine', routeId: 'route-border-north', startTime: 50, count: 1, interval: 1 },
       { id: 'ch1-1-10-w10', enemyId: 'enemy-drone', routeId: 'route-border-air', startTime: 56, count: 1, interval: 6 },
+      { id: 'ch1-1-10-escort-heavy', enemyId: 'enemy-knight', routeId: 'route-border-north', startTime: 66, count: 1, interval: 1 },
+      { id: 'ch1-1-10-escort', enemyId: 'enemy-can-surstromming', routeId: 'route-border-north', startTime: 69, count: 2, interval: 12 },
     ],
   },
 ];

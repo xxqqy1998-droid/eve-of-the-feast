@@ -551,7 +551,7 @@ function materialsValue(materials: Record<string, number> = {}): number {
 }
 
 function chapterStage(code: string): StageDef {
-  const stage = CHAPTER1_STAGES.find((entry) => entry.code === code);
+  const stage = [...CHAPTER1_STAGES, ...CHAPTER2_STAGES].find((entry) => entry.code === code);
   if (!stage) throw new Error(`Missing chapter stage ${code}`);
   return stage;
 }
@@ -621,19 +621,28 @@ describe('endless annihilation stages', () => {
       }
     }
 
-    const assertTopTierBetween = (code: string, repeatStages: string[], firstStages: string[]) => {
+    const assertYieldBetween = (code: string, mainStages: string[]) => {
       const rule = endlessByCode(code).annihilationRule!;
-      const topTier = rule.killRewardTiers.at(-1)!;
-      const topValue = topTier.tokens + materialsValue(topTier.materials);
-      const maxRepeat = Math.max(...repeatStages.map((id) => repeatRewardValue(chapterStage(id))));
-      const minFirstClear = Math.min(...firstStages.map((id) => firstClearRewardValue(chapterStage(id))));
-      expect(topValue).toBeGreaterThan(maxRepeat);
-      expect(topValue).toBeLessThan(minFirstClear);
+      const stages = mainStages.map(chapterStage);
+      const maxRepeat = Math.max(...stages.map(repeatRewardValue));
+      const minFirstClear = Math.min(...stages.map(firstClearRewardValue));
+      for (const tier of rule.killRewardTiers) {
+        const rewardValue = tier.tokens + materialsValue(tier.materials);
+        expect(rewardValue, `${code} @ ${tier.minKills}`).toBeGreaterThan(maxRepeat);
+        expect(rewardValue, `${code} @ ${tier.minKills}`).toBeLessThan(minFirstClear);
+      }
     };
 
-    assertTopTierBetween('AN-01', ['1-1', '1-2', '1-3'], ['1-1', '1-2', '1-3']);
-    assertTopTierBetween('AN-02', ['1-4', '1-6', '1-7', '1-8'], ['1-4', '1-6', '1-7', '1-8']);
-    assertTopTierBetween('AN-03', ['1-9', '1-10'], ['1-10']);
+    assertYieldBetween('AN-01', ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3']);
+    assertYieldBetween('AN-02', ['1-4', '1-5', '1-6', '1-7', '1-8', '2-4', '2-7']);
+    assertYieldBetween('AN-03', ['1-9', '1-10', '2-5', '2-6', '2-8', '2-9', '2-10']);
+
+    for (const stage of [...CHAPTER1_STAGES, ...CHAPTER2_STAGES]) {
+      for (const drop of stage.repeatRewards?.drops ?? []) {
+        expect(drop.chance, stage.code).toBeLessThanOrEqual(0.35);
+        expect(MATERIALS.find(({ id }) => id === drop.materialId)?.category, stage.code).not.toBe('monster_drop');
+      }
+    }
   });
 
   it('settles defeat rewards strictly from defeated enemies and persists annihilation records', () => {
