@@ -36,12 +36,13 @@ import { resolveSelectedModule } from '../data/operatorModules';
 import { OPERATORS } from '../data/operators';
 import {
   buildGrowthModifiers,
+  canAffordGrowthCost,
   createDefaultOperatorGrowth,
   getLevelCap,
   getMaxSkillSlotsForOperator,
   getOperatorEliteMax,
   getOperatorRarity,
-  getPromoteMaterialCost,
+  getPromoteGrowthCost,
   getUnlockedSkillCount,
   getUnlockedSkillSlots,
   isSkillUnlockedForElite,
@@ -232,11 +233,8 @@ export function OperatorRosterView({
   const archetype = selected.archetypeId ? getArchetype(selected.archetypeId) : undefined;
   const selectedRange = resolveOperatorRange(selected, isOwned ? selectedGrowth.elite : 0);
 
-  const promoCost = getPromoteMaterialCost(selectedGrowth);
-  const promoMatEntry = promoCost ? Object.entries(promoCost)[0] : null;
-  const hasPromoBadge = promoMatEntry
-    ? (saveData.materialInventory[promoMatEntry[0]] ?? 0) >= promoMatEntry[1]
-    : false;
+  const promoCost = getPromoteGrowthCost(selectedGrowth, selected);
+  const hasPromoBadge = canAffordGrowthCost(saveData, promoCost);
   const ownedGiftTotal =
     (saveData.materialInventory['trust-gift'] ?? 0) +
     (saveData.materialInventory['trust-gift-deluxe'] ?? 0);

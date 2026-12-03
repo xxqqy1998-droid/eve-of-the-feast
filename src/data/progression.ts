@@ -10,9 +10,11 @@ import {
 } from './operatorModules';
 import type { GameSaveData } from './saveStore';
 import type {
+  GrowthCostSpec,
   OperatorDef,
   OperatorGrowthState,
   OperatorRarity,
+  OperatorRole,
   SkillDef,
   TalentDef,
 } from './types';
@@ -349,9 +351,79 @@ export function buildBattleSquadMember(op: OperatorDef, growth: OperatorGrowthSt
   };
 }
 
-export function getLevelUpMaterialCost(growth: OperatorGrowthState, levels = 1): Record<string, number> {
+const ROLE_DROP_PROFILE: Record<
+  OperatorRole,
+  { base: string; refined: string; altBase: string; altRefined: string }
+> = {
+  vanguard: {
+    base: 'drop-tinplate-seal',
+    refined: 'drop-tinplate-valve',
+    altBase: 'drop-sugar-crystal',
+    altRefined: 'drop-sugar-prism',
+  },
+  defender: {
+    base: 'drop-caramel-plate',
+    refined: 'drop-caramel-bulwark',
+    altBase: 'drop-tinplate-seal',
+    altRefined: 'drop-tinplate-valve',
+  },
+  guard: {
+    base: 'drop-tinplate-seal',
+    refined: 'drop-tinplate-valve',
+    altBase: 'drop-spice-core',
+    altRefined: 'drop-spice-ember',
+  },
+  sniper: {
+    base: 'drop-sugar-crystal',
+    refined: 'drop-sugar-prism',
+    altBase: 'drop-spice-core',
+    altRefined: 'drop-spice-ember',
+  },
+  caster: {
+    base: 'drop-sugar-crystal',
+    refined: 'drop-sugar-prism',
+    altBase: 'drop-frost-shard',
+    altRefined: 'drop-frost-marrow',
+  },
+  medic: {
+    base: 'drop-sugar-crystal',
+    refined: 'drop-sugar-prism',
+    altBase: 'drop-caramel-plate',
+    altRefined: 'drop-caramel-bulwark',
+  },
+  supporter: {
+    base: 'drop-frost-shard',
+    refined: 'drop-frost-marrow',
+    altBase: 'drop-sugar-crystal',
+    altRefined: 'drop-sugar-prism',
+  },
+  specialist: {
+    base: 'drop-caramel-plate',
+    refined: 'drop-caramel-bulwark',
+    altBase: 'drop-spice-core',
+    altRefined: 'drop-spice-ember',
+  },
+};
+
+function getRoleDropProfile(op?: Pick<OperatorDef, 'role'>) {
+  return ROLE_DROP_PROFILE[op?.role ?? 'vanguard'];
+}
+
+export function getLevelUpTokenPerLevel(elite: OperatorGrowthState['elite']): number {
+  return elite === 0 ? 5 : elite === 1 ? 10 : 15;
+}
+
+export function getLevelUpGrowthCost(growth: OperatorGrowthState, levels = 1): GrowthCostSpec {
   const count = Math.max(1, Math.floor(levels));
-  return growth.elite === 0 ? { 'exp-sweet': count } : { 'exp-sweet-deluxe': count };
+  const matId = growth.elite === 0 ? 'exp-sweet' : 'exp-sweet-deluxe';
+  return {
+    tokens: getLevelUpTokenPerLevel(growth.elite) * count,
+    materials: { [matId]: count },
+  };
+}
+
+export function getLevelUpMaterialCost(growth: OperatorGrowthState, levels = 1): Record<string, number> {
+  return getLevelUpGrowthCost(growth, levels).materials;
 }
 
 export function getMaxAffordableLevelDelta(
@@ -364,38 +436,150 @@ export function getMaxAffordableLevelDelta(
   levelCap: number;
   materialId: string;
   owned: number;
+  tokenPerLevel: number;
+  ownedTokens: number;
+  maxByTokens: number;
 } {
   const growth = growthOverride ?? save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
   const levelCap = getLevelCap(op, growth.elite);
   const remaining = Math.max(0, levelCap - growth.level);
   const materialId = growth.elite === 0 ? 'exp-sweet' : 'exp-sweet-deluxe';
   const owned = save.materialInventory[materialId] ?? 0;
-  const maxDelta = Math.min(remaining, owned);
+  const tokenPerLevel = getLevelUpTokenPerLevel(growth.elite);
+  const ownedTokens = save.progressionTokens ?? 0;
+  const maxByTokens = Math.floor(ownedTokens / tokenPerLevel);
+  const maxDelta = Math.min(remaining, owned, maxByTokens);
   return {
     maxDelta,
     targetLevel: growth.level + maxDelta,
     levelCap,
     materialId,
     owned,
+    tokenPerLevel,
+    ownedTokens,
+    maxByTokens,
   };
 }
 
-export function getPromoteMaterialCost(growth: OperatorGrowthState): Record<string, number> | null {
-  if (growth.elite === 0) return { 'elite-badge-1': 1 };
-  if (growth.elite === 1) return { 'elite-badge-2': 1 };
+export function getPromoteGrowthCost(
+  growth: OperatorGrowthState,
+  op?: Pick<OperatorDef, 'role' | 'rarity'>,
+): GrowthCostSpec | null {
+  const rarity: OperatorRarity = op?.rarity ?? 2;
+  const profile = getRoleDropProfile(op);
+  if (growth.elite === 0) {
+    if (rarity === 1) {
+      return { tokens: 60, materials: { 'elite-badge-1': 1, [profile.base]: 2 } };
+    }
+    if (rarity === 3) {
+      return { tokens: 140, materials: { 'elite-badge-1': 2, [profile.base]: 4 } };
+    }
+    return { tokens: 100, materials: { 'elite-badge-1': 1, [profile.base]: 3 } };
+  }
+  if (growth.elite === 1) {
+    if (rarity === 3) {
+      return {
+        tokens: 320,
+        materials: { 'elite-badge-2': 2, [profile.refined]: 4, 'drop-boss-core': 2 },
+      };
+    }
+    return {
+      tokens: 240,
+      materials: { 'elite-badge-2': 1, [profile.refined]: 3, 'drop-boss-core': 1 },
+    };
+  }
   return null;
 }
 
-export function getSkillRankMaterialCost(currentRank: number): Record<string, number> {
-  return currentRank < 4 ? { 'skill-book-basic': 1 } : { 'skill-book-advanced': 1 };
+export function getPromoteMaterialCost(
+  growth: OperatorGrowthState,
+  op?: Pick<OperatorDef, 'role' | 'rarity'>,
+): Record<string, number> | null {
+  return getPromoteGrowthCost(growth, op)?.materials ?? null;
 }
 
-export function getMasteryMaterialCost(): Record<string, number> {
-  return { 'skill-book-mastery': 1 };
+export function getSkillRankGrowthCost(
+  currentRank: number,
+  op?: Pick<OperatorDef, 'role'>,
+): GrowthCostSpec {
+  if (currentRank < 4) {
+    return { tokens: 20, materials: { 'skill-book-basic': 1 } };
+  }
+  const profile = getRoleDropProfile(op);
+  const dropCount = Math.max(1, currentRank - 3);
+  return {
+    tokens: 45 + (currentRank - 4) * 15,
+    materials: { 'skill-book-advanced': 1, [profile.base]: dropCount },
+  };
 }
 
-export function getModuleMaterialCost(currentModuleLevel: number): Record<string, number> {
-  return currentModuleLevel === 0 ? { 'module-block': 1 } : { 'module-block-refined': 1 };
+export function getSkillRankMaterialCost(
+  currentRank: number,
+  op?: Pick<OperatorDef, 'role'>,
+): Record<string, number> {
+  return getSkillRankGrowthCost(currentRank, op).materials;
+}
+
+export function getMasteryGrowthCost(
+  currentMastery = 0,
+  op?: Pick<OperatorDef, 'role'>,
+): GrowthCostSpec {
+  const profile = getRoleDropProfile(op);
+  if (currentMastery <= 0) {
+    return { tokens: 120, materials: { 'skill-book-mastery': 1, [profile.refined]: 2 } };
+  }
+  if (currentMastery === 1) {
+    return {
+      tokens: 180,
+      materials: { 'skill-book-mastery': 2, [profile.refined]: 3, 'drop-boss-core': 1 },
+    };
+  }
+  return {
+    tokens: 260,
+    materials: { 'skill-book-mastery': 3, [profile.refined]: 4, 'drop-boss-core': 2 },
+  };
+}
+
+export function getMasteryMaterialCost(
+  currentMastery = 0,
+  op?: Pick<OperatorDef, 'role'>,
+): Record<string, number> {
+  return getMasteryGrowthCost(currentMastery, op).materials;
+}
+
+export function getModuleGrowthCost(
+  currentModuleLevel: number,
+  op?: Pick<OperatorDef, 'role'>,
+): GrowthCostSpec {
+  const profile = getRoleDropProfile(op);
+  if (currentModuleLevel <= 0) {
+    return { tokens: 120, materials: { 'module-block': 1, [profile.altBase]: 3 } };
+  }
+  if (currentModuleLevel === 1) {
+    return {
+      tokens: 200,
+      materials: { 'module-block-refined': 1, [profile.altRefined]: 2, 'drop-boss-core': 1 },
+    };
+  }
+  return {
+    tokens: 300,
+    materials: { 'module-block-refined': 2, [profile.altRefined]: 3, 'drop-boss-core': 2 },
+  };
+}
+
+export function getModuleMaterialCost(
+  currentModuleLevel: number,
+  op?: Pick<OperatorDef, 'role'>,
+): Record<string, number> {
+  return getModuleGrowthCost(currentModuleLevel, op).materials;
+}
+
+export function canAffordGrowthCost(save: GameSaveData, cost: GrowthCostSpec | null): boolean {
+  if (!cost) return false;
+  if ((save.progressionTokens ?? 0) < (cost.tokens ?? 0)) return false;
+  return Object.entries(cost.materials).every(
+    ([materialId, amount]) => (save.materialInventory[materialId] ?? 0) >= amount,
+  );
 }
 
 export type GrowthTransactionResult =
@@ -405,7 +589,7 @@ export type GrowthTransactionResult =
 function executeGrowthTransaction(
   save: GameSaveData,
   op: OperatorDef,
-  cost: Record<string, number>,
+  cost: GrowthCostSpec,
   transform: (growth: OperatorGrowthState) => OperatorGrowthState | null,
 ): GrowthTransactionResult {
   if (!save.ownedOperators[op.id]) {
@@ -416,19 +600,24 @@ function executeGrowthTransaction(
   if (!nextGrowth) {
     return { ok: false, reason: '已达当前阶段上限或条件未满足' };
   }
-  for (const [materialId, amount] of Object.entries(cost)) {
+  const tokenCost = Math.max(0, cost.tokens ?? 0);
+  if ((save.progressionTokens ?? 0) < tokenCost) {
+    return { ok: false, reason: '甜点代币不足' };
+  }
+  for (const [materialId, amount] of Object.entries(cost.materials)) {
     if ((save.materialInventory[materialId] ?? 0) < amount) {
       return { ok: false, reason: '养成材料数量不足' };
     }
   }
   const nextInventory = { ...save.materialInventory };
-  for (const [materialId, amount] of Object.entries(cost)) {
+  for (const [materialId, amount] of Object.entries(cost.materials)) {
     nextInventory[materialId] = Math.max(0, (nextInventory[materialId] ?? 0) - amount);
   }
   return {
     ok: true,
     nextSave: {
       ...save,
+      progressionTokens: save.progressionTokens - tokenCost,
       materialInventory: nextInventory,
       operatorGrowth: {
         ...save.operatorGrowth,
@@ -443,14 +632,14 @@ export function performLevelUp(save: GameSaveData, op: OperatorDef, levels = 1):
     return { ok: false, reason: '升级幅度无效' };
   }
   const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
-  return executeGrowthTransaction(save, op, getLevelUpMaterialCost(growth, levels), (g) =>
+  return executeGrowthTransaction(save, op, getLevelUpGrowthCost(growth, levels), (g) =>
     levelUpOperator(op, g, levels),
   );
 }
 
 export function performPromote(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
   const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
-  const cost = getPromoteMaterialCost(growth);
+  const cost = getPromoteGrowthCost(growth, op);
   if (!cost) return { ok: false, reason: '已达最高精英阶段' };
   return executeGrowthTransaction(save, op, cost, (g) => promoteOperator(op, g));
 }
@@ -462,7 +651,7 @@ export function performSkillRankUp(
 ): GrowthTransactionResult {
   const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
   const rank = growth.skillLevels[skillIndex] ?? 1;
-  return executeGrowthTransaction(save, op, getSkillRankMaterialCost(rank), (g) =>
+  return executeGrowthTransaction(save, op, getSkillRankGrowthCost(rank, op), (g) =>
     rankUpSkill(op, g, skillIndex),
   );
 }
@@ -472,14 +661,16 @@ export function performSkillMastery(
   op: OperatorDef,
   skillIndex: number,
 ): GrowthTransactionResult {
-  return executeGrowthTransaction(save, op, getMasteryMaterialCost(), (g) =>
+  const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
+  const mastery = growth.masteries[skillIndex] ?? 0;
+  return executeGrowthTransaction(save, op, getMasteryGrowthCost(mastery, op), (g) =>
     upgradeMastery(op, g, skillIndex),
   );
 }
 
 export function performModuleUpgrade(save: GameSaveData, op: OperatorDef): GrowthTransactionResult {
   const growth = save.operatorGrowth[op.id] ?? createDefaultOperatorGrowth(op);
-  return executeGrowthTransaction(save, op, getModuleMaterialCost(growth.moduleLevel), (g) =>
+  return executeGrowthTransaction(save, op, getModuleGrowthCost(growth.moduleLevel, op), (g) =>
     upgradeModule(g),
   );
 }
@@ -519,7 +710,7 @@ export function performModuleEquip(
   if (getModulesForOperator(op.id).length < 2) {
     return { ok: false, reason: '该干员只有一条模组分支' };
   }
-  return executeGrowthTransaction(save, op, {}, (g) => equipModule(op, g, moduleId));
+  return executeGrowthTransaction(save, op, { materials: {} }, (g) => equipModule(op, g, moduleId));
 }
 
 export function performTrustGift(
@@ -535,7 +726,7 @@ export function performTrustGift(
   if (growth.trust >= MAX_TRUST) {
     return { ok: false, reason: '信赖值已达上限' };
   }
-  return executeGrowthTransaction(save, op, { [materialId]: quantity }, (g) =>
+  return executeGrowthTransaction(save, op, { materials: { [materialId]: quantity } }, (g) =>
     giveTrustGift(g, materialId, quantity),
   );
 }
@@ -545,5 +736,5 @@ export function performEquipSkills(
   op: OperatorDef,
   indices: readonly number[],
 ): GrowthTransactionResult {
-  return executeGrowthTransaction(save, op, {}, (g) => equipSkills(op, g, indices));
+  return executeGrowthTransaction(save, op, { materials: {} }, (g) => equipSkills(op, g, indices));
 }

@@ -59,7 +59,17 @@ export interface ArchetypeDef {
 
 export type MaterialRank = 1 | 2 | 3 | 4;
 
-export type MaterialCategory = 'exp' | 'currency' | 'skill' | 'elite' | 'module' | 'gift';
+export type MaterialCategory =
+  | 'exp'
+  | 'currency'
+  | 'skill'
+  | 'elite'
+  | 'module'
+  | 'gift'
+  | 'monster_drop';
+
+export type MonsterDropFamily = 'sugar' | 'caramel' | 'tinplate' | 'spice' | 'frost' | 'boss';
+export type MonsterDropTier = 'base' | 'refined' | 'boss';
 
 export interface MaterialDef {
   id: string;
@@ -69,6 +79,24 @@ export interface MaterialDef {
   description: string;
   accentColor: string;
   iconUrl?: string;
+  dropFamily?: MonsterDropFamily;
+  dropTier?: MonsterDropTier;
+  sourceHint?: string;
+}
+
+export interface EnemyDropSpec {
+  materialId: string;
+  /** Independent per-kill Bernoulli drop chance in [0..1] */
+  chance: number;
+  /** Quantity awarded on each successful per-kill roll (default 1) */
+  quantity?: number;
+}
+
+export interface GrowthCostSpec {
+  /** Generic currency (`progressionTokens`) required by the upgrade */
+  tokens?: number;
+  /** Required inventory materials keyed by MaterialDef.id */
+  materials: Record<string, number>;
 }
 
 export interface OperatorGrowthState {
@@ -738,6 +766,8 @@ export interface EnemyDef {
    * the overheat debuff instead.
    */
   phaseMechanic?: PressureDomainMechanic;
+  /** Optional per-kill monster drop table (V0.9 M3 RPG drops) */
+  drops?: EnemyDropSpec[];
   visual: CharacterVisualDef;
 }
 
@@ -1046,6 +1076,15 @@ export interface GachaPullResult {
 export type ShopItemCategory = 'material' | 'gift' | 'ticket' | 'operator';
 export type ShopCurrency = 'progressionTokens' | 'sparkTokens';
 
+export interface ShopMilestoneQuota {
+  /** Mainline stage ID required to unlock/expand quota (omit for base stock) */
+  requiredStageId?: string;
+  /** Short stage code displayed in the UI, e.g. '1-5' or '1-10' */
+  stageCode?: string;
+  /** Additional purchase quota granted once the milestone is cleared */
+  addQuota: number;
+}
+
 export interface ShopItemDef {
   id: string;
   name: string;
@@ -1053,8 +1092,10 @@ export interface ShopItemDef {
   category: ShopItemCategory;
   currency: ShopCurrency;
   price: number;
-  /** Optional per-account purchase limit (undefined = unlimited) */
+  /** Optional static per-account purchase limit (undefined = unlimited) */
   maxPurchases?: number;
+  /** Optional mainline milestone quota schedule (overrides static maxPurchases when set) */
+  milestoneQuotas?: ShopMilestoneQuota[];
   rewardMaterialId?: string;
   rewardQuantity?: number;
   rewardOperatorId?: string;

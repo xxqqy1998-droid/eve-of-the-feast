@@ -18,7 +18,7 @@ import { CHAPTER1_STAGES, CHAPTER1_TRIAL_STAGES } from '../data/chapter1Stages';
 import { normalizeEnemyWeight } from '../data/displacementRules';
 import { ENEMY_MAP } from '../data/enemies';
 import { ROLE_SHORT_LABELS } from '../data/labels';
-import { getMaterial } from '../data/materials';
+import { getMaterial, resolveEnemyDrops } from '../data/materials';
 import { resolveOperatorDef } from '../data/modRuntime';
 import { OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
@@ -37,6 +37,7 @@ import { SIDE_STORIES, findSideStoryForStage, resolveSideStoryStageUnlock } from
 import { THEATER_SCRIPT_MAP } from '../data/theaterScripts';
 import type { AnnihilationResourceFocus, EnemyDef, OperatorDef, StageDef, TileType } from '../data/types';
 import { ChibiAvatar } from './ChibiAvatar';
+import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { StageAlbumCard } from './StageAlbumCard';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
@@ -691,13 +692,7 @@ export function StageSelectView({
                               key={matId}
                               className="flex items-center gap-1 rounded border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5"
                             >
-                              {UI_MATERIAL_ICONS[matId] && (
-                                <img
-                                  src={UI_MATERIAL_ICONS[matId]}
-                                  alt=""
-                                  className="h-3.5 w-3.5 object-contain"
-                                />
-                              )}
+                              <MaterialIconBadge materialId={matId} sizeClass="h-3.5 w-3.5" />
                               {getMaterial(matId)?.name ?? matId} ×{cnt}
                             </span>
                           ))}
@@ -781,9 +776,7 @@ export function StageSelectView({
                         key={matId}
                         className="flex items-center gap-1 rounded border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5"
                       >
-                        {UI_MATERIAL_ICONS[matId] && (
-                          <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-3.5 w-3.5 object-contain" />
-                        )}
+                        <MaterialIconBadge materialId={matId} sizeClass="h-3.5 w-3.5" />
                         {getMaterial(matId)?.name ?? matId} ×{cnt}
                       </span>
                     ))}
@@ -868,6 +861,27 @@ export function StageSelectView({
                       <p className="mt-1 text-[10px] leading-snug text-[#785A43]">
                         {enemy.description}
                       </p>
+                      {(() => {
+                        const enemyDrops = resolveEnemyDrops(enemy);
+                        if (enemyDrops.length === 0) return null;
+                        return (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            {enemyDrops.map((drop) => {
+                              const mat = getMaterial(drop.materialId);
+                              return (
+                                <span
+                                  key={drop.materialId}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5 text-[9px] font-extrabold text-[#5C3D2E]"
+                                  title={`每击杀 1 只独立判定 ${Math.round(drop.chance * 100)}% 掉落`}
+                                >
+                                  <MaterialIconBadge materialId={drop.materialId} sizeClass="h-3 w-3" />
+                                  {mat?.name ?? drop.materialId} {Math.round(drop.chance * 100)}%
+                                </span>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 ))}

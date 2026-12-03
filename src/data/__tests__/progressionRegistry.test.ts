@@ -319,6 +319,7 @@ describe('progression persistence', () => {
 
     let save: GameSaveData = {
       ...base,
+      progressionTokens: 100,
       materialInventory: {
         'exp-sweet': 2,
         'skill-book-basic': 1,
@@ -334,6 +335,7 @@ describe('progression persistence', () => {
       save = lvRes.nextSave;
       expect(save.operatorGrowth[croissant.id].level).toBe(2);
       expect(save.materialInventory['exp-sweet']).toBe(1);
+      expect(save.progressionTokens).toBe(95);
     }
 
     const skRes = performSkillRankUp(save, croissant, 0);
@@ -342,6 +344,7 @@ describe('progression persistence', () => {
       save = skRes.nextSave;
       expect(skRes.nextSave.operatorGrowth[croissant.id].skillLevels[0]).toBe(2);
       expect(save.materialInventory['skill-book-basic']).toBe(0);
+      expect(save.progressionTokens).toBe(75);
     }
 
     const giftRes = performTrustGift(save, croissant, 'trust-gift', 1);
@@ -351,9 +354,10 @@ describe('progression persistence', () => {
       expect(save.operatorGrowth[croissant.id].trust).toBe(10);
     }
 
-    // Batch multi-level upgrade capped by stock and elite limit
+    // Batch multi-level upgrade capped by stock, tokens, and elite limit
     const bulkSave: GameSaveData = {
       ...save,
+      progressionTokens: 200,
       materialInventory: { ...save.materialInventory, 'exp-sweet': 4, 'trust-gift': 2 },
     };
     expect(getMaxAffordableLevelDelta(bulkSave, croissant)).toMatchObject({
@@ -367,6 +371,7 @@ describe('progression persistence', () => {
     if (bulkLvRes.ok) {
       expect(bulkLvRes.nextSave.operatorGrowth[croissant.id].level).toBe(5);
       expect(bulkLvRes.nextSave.materialInventory['exp-sweet']).toBe(1);
+      expect(bulkLvRes.nextSave.progressionTokens).toBe(185);
     }
     const bulkGiftRes = performTrustGift(bulkSave, croissant, 'trust-gift', 2);
     expect(bulkGiftRes.ok).toBe(true);
@@ -375,18 +380,35 @@ describe('progression persistence', () => {
       expect(bulkGiftRes.nextSave.materialInventory['trust-gift']).toBe(0);
     }
 
-    // E2 max promotion unlocks module, mastery, and dual skill slot equip
+    // E2 max promotion unlocks module, mastery, and dual skill slot equip (with ternary costs)
     const readyForPromote = {
       ...save,
-      materialInventory: { ...save.materialInventory, 'elite-badge-2': 1 },
+      progressionTokens: 1000,
+      materialInventory: {
+        ...save.materialInventory,
+        'elite-badge-2': 1,
+        'drop-tinplate-valve': 6,
+        'drop-sugar-crystal': 4,
+        'drop-boss-core': 2,
+      },
       operatorGrowth: {
         ...save.operatorGrowth,
         [croissant.id]: { ...save.operatorGrowth[croissant.id], elite: 1 as const, level: 60 },
       },
     };
+    // 缺少怪物掉落时拒绝突破
+    expect(
+      performPromote(
+        { ...readyForPromote, materialInventory: { 'elite-badge-2': 1 } },
+        croissant,
+      ).ok,
+    ).toBe(false);
+
     const promoRes = performPromote(readyForPromote, croissant);
     expect(promoRes.ok).toBe(true);
     if (promoRes.ok) {
+      expect(promoRes.nextSave.materialInventory['drop-tinplate-valve']).toBe(3);
+      expect(promoRes.nextSave.materialInventory['drop-boss-core']).toBe(1);
       const modRes = performModuleUpgrade(promoRes.nextSave, croissant);
       const mastRes = performSkillMastery(promoRes.nextSave, croissant, 1);
       const eqRes = performEquipSkills(promoRes.nextSave, croissant, [0, 1]);

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MATERIALS } from '../../data/materials';
 import { OPERATOR_MAP } from '../../data/operators';
 import { createDefaultOperatorGrowth } from '../../data/progression';
 import { loadSaveData, type GameSaveData } from '../../data/saveStore';
@@ -23,11 +24,20 @@ const noop = () => undefined;
 
 function saveData(operatorId: string, growth: OperatorGrowthState): GameSaveData {
   const base = loadSaveData();
+  const fullDrops = Object.fromEntries(
+    MATERIALS.filter((m) => m.category === 'monster_drop').map((m) => [m.id, 10]),
+  );
   return {
     ...base,
+    progressionTokens: 2000,
     ownedOperators: { ...base.ownedOperators, [operatorId]: true },
     operatorGrowth: { ...base.operatorGrowth, [operatorId]: growth },
-    materialInventory: { ...base.materialInventory, 'module-block': 3, 'module-block-refined': 3 },
+    materialInventory: {
+      ...base.materialInventory,
+      ...fullDrops,
+      'module-block': 3,
+      'module-block-refined': 3,
+    },
   };
 }
 

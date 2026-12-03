@@ -52,6 +52,7 @@ import {
 } from '../render/DessertBoardRenderer';
 import { BattleOperatorPanel } from './BattleOperatorPanel';
 import { GameSettingsModal } from './GameSettingsModal';
+import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 
@@ -62,6 +63,7 @@ export interface StageBattleEndOutcome {
   defeatedEnemies: number;
   leakedEnemies: number;
   currentWave: number;
+  defeatedByEnemyId?: Record<string, number>;
 }
 
 export interface AnnihilationBattleRewardInfo {
@@ -81,6 +83,7 @@ export interface StageVictoryRewardSummary {
   gainedTickets: number;
   unlockedOperatorId?: string;
   gainedMaterials: Record<string, number>;
+  enemyDropMaterials?: Record<string, number>;
   annihilation?: AnnihilationBattleRewardInfo;
 }
 
@@ -1061,6 +1064,7 @@ export function BattleView({
         defeatedEnemies: snapshot.defeatedEnemies,
         leakedEnemies: snapshot.leakedEnemies,
         currentWave: snapshot.currentWave,
+        defeatedByEnemyId: snapshot.defeatedByEnemyId,
       });
     }
   }, [
@@ -1068,6 +1072,7 @@ export function BattleView({
     snapshot.life,
     snapshot.maxLife,
     snapshot.defeatedEnemies,
+    snapshot.defeatedByEnemyId,
     snapshot.leakedEnemies,
     snapshot.currentWave,
     stage.id,
@@ -2088,15 +2093,19 @@ export function BattleView({
                             )}
                             {Object.entries(victoryRewards.gainedMaterials).map(([matId, count]) => {
                               const mat = getMaterial(matId);
+                              const dropCount = victoryRewards.enemyDropMaterials?.[matId] ?? 0;
                               return (
                                 <span
                                   key={matId}
                                   className="flex items-center gap-1 rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-2 py-0.5 text-[#5C3D2E]"
                                 >
-                                  {UI_MATERIAL_ICONS[matId] && (
-                                    <img src={UI_MATERIAL_ICONS[matId]} alt="" className="h-4 w-4 object-contain" />
-                                  )}
+                                  <MaterialIconBadge materialId={matId} sizeClass="h-4 w-4" alt={mat?.name ?? matId} />
                                   <span>{mat?.name ?? matId} ×{count}</span>
+                                  {dropCount > 0 && (
+                                    <span className="rounded bg-[#FEF3C7] px-1 text-[9px] font-black text-[#9A5B25]">
+                                      讨伐{dropCount}
+                                    </span>
+                                  )}
                                 </span>
                               );
                             })}

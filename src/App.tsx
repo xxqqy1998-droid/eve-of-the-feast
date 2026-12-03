@@ -324,10 +324,11 @@ export function App() {
   );
 
   const handleVictory = useCallback(
-    (_stageId: string, stars: number) => {
+    (_stageId: string, stars: number, defeatedByEnemyId?: Record<string, number>) => {
       const res = applyStageRewards(activeStage, stars, {
         isChallenge: activeStage.stageKind === 'challenge',
         operatorCatalog: effectiveOperators,
+        defeatedByEnemyId,
       });
       setSaveData(res.save);
       setBattleRewards({
@@ -336,6 +337,7 @@ export function App() {
         gainedTickets: res.gainedTickets,
         unlockedOperatorId: res.unlockedOperatorId,
         gainedMaterials: res.gainedMaterials,
+        enemyDropMaterials: res.enemyDropMaterials,
       });
     },
     [activeStage, effectiveOperators],
@@ -349,6 +351,7 @@ export function App() {
           defeatedEnemies: outcome.defeatedEnemies,
           leakedEnemies: outcome.leakedEnemies,
           reachedWave: outcome.currentWave,
+          defeatedByEnemyId: outcome.defeatedByEnemyId,
         });
         setSaveData(res.save);
         setBattleRewards({
@@ -356,6 +359,7 @@ export function App() {
           gainedTokens: res.gainedTokens,
           gainedTickets: 0,
           gainedMaterials: res.gainedMaterials,
+          enemyDropMaterials: res.enemyDropMaterials,
           annihilation: {
             defeatedEnemies: outcome.defeatedEnemies,
             leakedEnemies: outcome.leakedEnemies,
@@ -370,7 +374,7 @@ export function App() {
         return;
       }
       if (outcome.phase === 'victory') {
-        handleVictory(outcome.stageId, outcome.stars);
+        handleVictory(outcome.stageId, outcome.stars, outcome.defeatedByEnemyId);
       }
     },
     [activeStage, handleVictory],

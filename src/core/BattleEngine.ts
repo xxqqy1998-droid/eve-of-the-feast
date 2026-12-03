@@ -200,6 +200,7 @@ export class BattleEngine {
   private scheduledSpawns: ScheduledSpawn[] = [];
   private defeatedOrLeakedEnemies = 0;
   private defeatedEnemies = 0;
+  private defeatedByEnemyId: Record<string, number> = {};
   private leakedEnemies = 0;
   private currentWave = 1;
   private generatedWaveCount = 1;
@@ -647,6 +648,7 @@ export class BattleEngine {
     this.revealedEnemyIds.clear();
     this.defeatedOrLeakedEnemies = 0;
     this.defeatedEnemies = 0;
+    this.defeatedByEnemyId = {};
     this.leakedEnemies = 0;
     this.currentWave = 1;
     this.generatedWaveCount = 1;
@@ -4847,6 +4849,7 @@ export class BattleEngine {
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) {
         this.defeatedEnemies += 1;
+        this.defeatedByEnemyId[enemy.def.id] = (this.defeatedByEnemyId[enemy.def.id] ?? 0) + 1;
         this.defeatedOrLeakedEnemies += 1;
         this.pressureDomainNextAt.delete(enemy.instanceId);
         const attr = this.killAttribution.get(enemy.instanceId);
@@ -4986,6 +4989,7 @@ export class BattleEngine {
       totalEnemies: this.scheduledSpawns.length,
       defeatedOrLeakedEnemies: this.defeatedOrLeakedEnemies,
       defeatedEnemies: this.defeatedEnemies,
+      defeatedByEnemyId: { ...this.defeatedByEnemyId },
       leakedEnemies: this.leakedEnemies,
       currentWave: this.currentWave,
       maxWaves: rule?.mode === 'multi_wave' ? (rule.maxWaves ?? this.generatedWaveCount) : null,

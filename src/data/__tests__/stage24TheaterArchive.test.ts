@@ -60,7 +60,7 @@ describe('Stage 24 theater replay archive — save migration', () => {
     });
 
     expect(migrated.saveVersion).toBe(CURRENT_SAVE_VERSION);
-    expect(CURRENT_SAVE_VERSION).toBe(7);
+    expect(CURRENT_SAVE_VERSION).toBe(8);
     expect(migrated.theaterArchive).toEqual({});
     expect(migrated.stageProgress['stage-1-1']).toEqual({ stars: 3, clears: 2 });
     expect(migrated.progressionTokens).toBe(120);

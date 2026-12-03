@@ -5,6 +5,7 @@ import { soundManager } from '../audio/SoundManager';
 import { MATERIALS } from '../data/materials';
 import type { GameSaveData } from '../data/saveStore';
 import type { MaterialCategory, MaterialDef, MaterialRank } from '../data/types';
+import { MaterialIconBadge } from './MaterialIconBadge';
 
 export interface WarehouseModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ type WarehouseCategoryFilter = 'all' | Exclude<MaterialCategory, 'currency'>;
 
 const CATEGORY_TABS: { id: WarehouseCategoryFilter; label: string }[] = [
   { id: 'all', label: '全部物资' },
+  { id: 'monster_drop', label: '讨伐掉落' },
   { id: 'exp', label: '经验糖果' },
   { id: 'skill', label: '技能书卷' },
   { id: 'elite', label: '精英徽章' },
@@ -32,6 +34,7 @@ const CATEGORY_LABELS: Record<MaterialCategory, string> = {
   elite: '精英晋升',
   module: '模组工程',
   gift: '信赖赠礼',
+  monster_drop: '讨伐掉落',
 };
 
 const RANK_LABELS: Record<MaterialRank, { tag: string; border: string; badge: string }> = {
@@ -63,8 +66,12 @@ const SOURCE_HINTS: Record<MaterialCategory, { usage: string; acquisition: strin
     acquisition: '风味补给商店 · 关卡战利品随机掉落',
   },
   currency: {
-    usage: '用于风味招募抽卡与补给商店采购各类后厨物资。',
+    usage: '用于风味招募抽卡、干员养成与补给商店采购各类后厨物资。',
     acquisition: '关卡通关赏格 · 招募溢潜返还',
+  },
+  monster_drop: {
+    usage: '精英晋升、技能 4→7 阶与专精、专属模组激活及强化的核心讨伐素材。',
+    acquisition: '关卡内按对应敌军讨伐数量逐只独立概率掉落 · 主线解锁后于补给商店限购兑换',
   },
 };
 
@@ -287,7 +294,6 @@ function WarehouseModalContent({
                   const count = saveData.materialInventory[mat.id] ?? 0;
                   const rankMeta = RANK_LABELS[mat.rank];
                   const isSelected = selectedMaterial.id === mat.id;
-                  const iconUrl = UI_MATERIAL_ICONS[mat.id] ?? mat.iconUrl ?? '';
                   return (
                     <button
                       key={mat.id}
@@ -307,11 +313,11 @@ function WarehouseModalContent({
                       >
                         {rankMeta.tag}
                       </span>
-                      <img
-                        src={iconUrl}
+                      <MaterialIconBadge
+                        materialId={mat.id}
+                        sizeClass="h-14 w-14"
                         alt={mat.name}
-                        className="h-14 w-14 object-contain drop-shadow-2xs"
-                        draggable={false}
+                        className="drop-shadow-2xs"
                       />
                       <span className="line-clamp-1 text-[11px] font-black text-[#4A3728]">
                         {mat.name}
@@ -340,11 +346,10 @@ function WarehouseModalContent({
                   className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 bg-white shadow-xs"
                   style={{ borderColor: selectedMaterial.accentColor }}
                 >
-                  <img
-                    src={UI_MATERIAL_ICONS[selectedMaterial.id] ?? selectedMaterial.iconUrl ?? ''}
+                  <MaterialIconBadge
+                    materialId={selectedMaterial.id}
+                    sizeClass="h-13 w-13"
                     alt={selectedMaterial.name}
-                    className="h-13 w-13 object-contain"
-                    draggable={false}
                   />
                 </div>
                 <div className="min-w-0">
@@ -379,7 +384,7 @@ function WarehouseModalContent({
                 <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF8EE] p-2.5">
                   <div className="font-black text-[#9A5B25]">获取途径</div>
                   <div className="mt-0.5 font-medium leading-relaxed text-[#5C3D2E]">
-                    {selectedHint.acquisition}
+                    {selectedMaterial.sourceHint ?? selectedHint.acquisition}
                   </div>
                 </div>
               </div>

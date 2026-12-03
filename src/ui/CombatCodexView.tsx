@@ -20,6 +20,7 @@ import {
 } from '../data/combatCodex';
 import { getDisplacementForceLabel } from '../data/displacementRules';
 import { ROLE_SHORT_LABELS, SP_TYPE_LABELS, TRIGGER_LABELS } from '../data/labels';
+import { getMaterial, resolveEnemyDrops } from '../data/materials';
 import { describeModuleStage, getActiveModuleStages, getModulesForOperator, resolveTalentMechanic } from '../data/operatorModules';
 import { getProfessionReference } from '../data/professionReference';
 import {
@@ -29,6 +30,7 @@ import {
 import { formatSkillDescription } from '../data/skillDescription';
 import type { ArchetypeDef, BaseClassDef, OperatorDef, OperatorGrowthState, OperatorRarity } from '../data/types';
 import { AttackRangeGrid } from './AttackRangeGrid';
+import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 
@@ -225,6 +227,40 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
           </ul>
         </Section>
       )}
+
+      {(() => {
+        const drops = resolveEnemyDrops(unit);
+        if (drops.length === 0) return null;
+        return (
+          <Section title="讨伐掉落">
+            <p className="mb-3 text-xs text-[#6B5140]">
+              关卡结算时，每击杀 1 名该敌军都会独立按下方概率判定掉落对应养成素材（多杀可掉多个，也可能空车）。
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {drops.map((drop) => {
+                const mat = getMaterial(drop.materialId);
+                return (
+                  <div
+                    key={drop.materialId}
+                    className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E3D6BF] bg-[#FFFDF8] px-3 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <MaterialIconBadge materialId={drop.materialId} sizeClass="h-8 w-8" alt={mat?.name ?? drop.materialId} />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-black text-[#422B20]">{mat?.name ?? drop.materialId}</div>
+                        <div className="truncate text-xs text-[#6B5140]">R{mat?.rank ?? 2} · 讨伐素材</div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-xs font-black text-[#92400E]">
+                      每次击杀独立判定 {percentText(drop.chance)} 掉落
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </Section>
+        );
+      })()}
     </div>
   );
 }

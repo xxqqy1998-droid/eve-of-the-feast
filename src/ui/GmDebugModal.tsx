@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Bug, Coins, Crown, PackagePlus, Sparkles, Ticket, Users, X } from 'lucide-react';
-import { UI_MATERIAL_ICONS } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { MATERIALS } from '../data/materials';
 import { OPERATORS } from '../data/operators';
@@ -12,6 +11,7 @@ import {
 } from '../data/progression';
 import type { GameSaveData } from '../data/saveStore';
 import type { OperatorDef } from '../data/types';
+import { MaterialIconBadge } from './MaterialIconBadge';
 
 export interface GmDebugModalProps {
   isOpen: boolean;
@@ -252,11 +252,7 @@ function GmDebugModalContent({
                   className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#E6CDB2] bg-[#FFF8EE] px-2.5 py-1.5 text-left hover:border-[#D97706]"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <img
-                      src={UI_MATERIAL_ICONS[mat.id] ?? mat.iconUrl ?? ''}
-                      alt={mat.name}
-                      className="h-6 w-6 shrink-0 object-contain"
-                    />
+                    <MaterialIconBadge materialId={mat.id} sizeClass="h-6 w-6" alt={mat.name} />
                     <div className="min-w-0">
                       <div className="truncate text-[11px] font-black text-[#4A3728]">{mat.name}</div>
                       <div className="tabular-nums text-[9px] font-bold text-[#8C6D56]">

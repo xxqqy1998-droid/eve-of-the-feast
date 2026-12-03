@@ -29,7 +29,7 @@ import { getMaterial } from '../data/materials';
 import { resolveOperatorDef } from '../data/modRuntime';
 import { OPERATORS } from '../data/operators';
 import type { GameSaveData } from '../data/saveStore';
-import { purchaseShopItem, SHOP_ITEMS } from '../data/shop';
+import { purchaseShopItem, resolveShopItemQuota, SHOP_ITEMS } from '../data/shop';
 import type {
   GachaBannerDef,
   GachaPoolType,
@@ -42,6 +42,7 @@ import type {
 import { GachaRecruitOverlay } from './GachaRecruitOverlay';
 import { getBannerThemeMeta } from './gachaVisuals';
 import { GmDebugModal } from './GmDebugModal';
+import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
 import { RarityStarsBadge } from './RarityStarsBadge';
@@ -56,7 +57,7 @@ export interface ShopAndGachaViewProps {
 }
 
 type ViewTab = 'recruit' | 'shop';
-type ShopFilter = 'all' | 'material' | 'gift' | 'spark';
+type ShopFilter = 'all' | 'material' | 'monster_drop' | 'gift' | 'spark';
 
 const POOL_LABELS: Record<GachaPoolType, string> = {
   starter: '新手特惠',
@@ -67,6 +68,7 @@ const POOL_LABELS: Record<GachaPoolType, string> = {
 const SHOP_FILTERS: { id: ShopFilter; label: string }[] = [
   { id: 'all', label: '全部商品' },
   { id: 'material', label: '养成素材 (代币)' },
+  { id: 'monster_drop', label: '讨伐掉落 (代币)' },
   { id: 'gift', label: '好感礼物' },
   { id: 'spark', label: '晶核直兑 (溢彩晶核)' },
 ];
@@ -94,7 +96,11 @@ function matchesShopFilter(item: ShopItemDef, filter: ShopFilter): boolean {
   if (filter === 'all') return true;
   if (filter === 'gift') return item.category === 'gift';
   if (filter === 'spark') return item.currency === 'sparkTokens';
-  return item.category === 'material' || item.category === 'ticket';
+  if (filter === 'monster_drop') {
+    const mat = item.rewardMaterialId ? getMaterial(item.rewardMaterialId) : undefined;
+    return item.currency === 'progressionTokens' && mat?.category === 'monster_drop';
+  }
+  return item.currency === 'progressionTokens' && (item.category === 'material' || item.category === 'ticket');
 }
 
 export function ShopAndGachaView({
@@ -587,16 +593,11 @@ export function ShopAndGachaView({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibleShopItems.map((item) => {
-            const purchased = saveData.shopPurchases[item.id] ?? 0;
-            const remaining =
-              item.maxPurchases === undefined ? Infinity : Math.max(0, item.maxPurchases - purchased);
+            const quota = resolveShopItemQuota(item, saveData);
+            const { remaining, maxQuota, isLocked, hasLimit, nextMilestone } = quota;
             const balance = saveData[item.currency];
             const operator = item.rewardOperatorId
               ? operatorFor(item.rewardOperatorId, catalog)
-              : undefined;
-            const material = item.rewardMaterialId ? getMaterial(item.rewardMaterialId) : undefined;
-            const iconUrl = item.rewardMaterialId
-              ? UI_MATERIAL_ICONS[item.rewardMaterialId] ?? material?.iconUrl
               : undefined;
             const owned = item.rewardOperatorId
               ? Boolean(saveData.ownedOperators[item.rewardOperatorId])
@@ -605,24 +606,22 @@ export function ShopAndGachaView({
               ? saveData.operatorGrowth[item.rewardOperatorId]?.potential ?? 0
               : 0;
             const opRarity: OperatorRarity = operator?.rarity ?? 2;
-            const canBuy = (quantity: number) => remaining >= quantity && balance >= item.price * quantity;
+            const canBuy = (quantity: number) =>
+              !isLocked && remaining >= quantity && balance >= item.price * quantity;
 
             return (
               <div
                 key={item.id}
                 style={{ borderTopColor: item.accentColor }}
-                className="flex flex-col gap-2.5 rounded-3xl border-3 border-t-8 border-[#E6CDB2] bg-[#FFFDF9] p-4 shadow-sm"
+                className={`flex flex-col gap-2.5 rounded-3xl border-3 border-t-8 border-[#E6CDB2] bg-[#FFFDF9] p-4 shadow-sm ${
+                  isLocked ? 'opacity-80' : ''
+                }`}
               >
                 <div className="flex items-start gap-2.5">
                   {item.category === 'operator' && operator ? (
                     <OperatorAvatar visual={operator.visual} name={operator.name} size={46} />
-                  ) : iconUrl ? (
-                    <img
-                      src={iconUrl}
-                      alt={item.name}
-                      className="h-11 w-11 shrink-0 object-contain"
-                      draggable={false}
-                    />
+                  ) : item.rewardMaterialId ? (
+                    <MaterialIconBadge materialId={item.rewardMaterialId} sizeClass="h-11 w-11" alt={item.name} />
                   ) : item.category === 'ticket' ? (
                     <Ticket className="h-9 w-9 shrink-0 text-[#0284C7]" />
                   ) : (
@@ -636,9 +635,18 @@ export function ShopAndGachaView({
                           <RarityStars rarity={opRarity} />
                         )}
                       </div>
-                      {item.maxPurchases !== undefined && (
+                      {isLocked ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-black text-[#475569]">
+                          <Lock className="h-3 w-3" />
+                          通关 {nextMilestone?.stageCode ?? '主线'} 解锁
+                        </span>
+                      ) : hasLimit ? (
                         <span className="shrink-0 rounded-full bg-[#FDEBD2] px-2 py-0.5 text-[10px] font-black text-[#9A5B25]">
-                          已购 {purchased} / {item.maxPurchases}
+                          剩余 {remaining} / {maxQuota}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-black text-[#047857]">
+                          不限购
                         </span>
                       )}
                     </div>
@@ -648,15 +656,23 @@ export function ShopAndGachaView({
                   </div>
                 </div>
 
+                {nextMilestone && !isLocked && (
+                  <div className="rounded-lg bg-[#FFF8EE] px-2 py-1 text-[10px] font-bold text-[#8C6D56]">
+                    通关 {nextMilestone.stageCode} 后限购额度追加 +{nextMilestone.addQuota}
+                  </div>
+                )}
+
                 {item.category === 'operator' && (
                   <span
                     className={`rounded-lg px-2 py-1 text-[10px] font-black ${
                       opRarity === 3
                         ? 'bg-[#FFE4E6] text-[#9F1239]'
-                        : 'bg-[#FEF3C7] text-[#92400E]'
+                        : opRarity === 2
+                          ? 'bg-[#FEF3C7] text-[#92400E]'
+                          : 'bg-[#ECFCCB] text-[#3F6212]'
                     }`}
                   >
-                    {opRarity === 3 ? '★3 精英 · ' : '★2 中坚 · '}
+                    {opRarity === 3 ? '★3 精英 · ' : opRarity === 2 ? '★2 中坚 · ' : '★1 基础 · '}
                     {owned ? `已拥有 · 潜能 P${potential}` : '尚未拥有 · 兑换即刻招募'}
                   </span>
                 )}
@@ -957,9 +973,8 @@ function ShopPurchaseModal({
   onClose: () => void;
   onConfirm: (qty: number) => void;
 }) {
-  const purchased = saveData.shopPurchases[item.id] ?? 0;
-  const stockRemaining =
-    item.maxPurchases === undefined ? 99 : Math.max(0, item.maxPurchases - purchased);
+  const quota = resolveShopItemQuota(item, saveData);
+  const stockRemaining = quota.hasLimit ? quota.remaining : 99;
   const balance = saveData[item.currency];
   const maxByCurrency = Math.floor(balance / Math.max(1, item.price));
   const maxAllowed = Math.max(1, Math.min(stockRemaining, maxByCurrency));
@@ -978,12 +993,8 @@ function ShopPurchaseModal({
   }, [onClose]);
 
   const operator = item.rewardOperatorId ? operatorFor(item.rewardOperatorId) : undefined;
-  const material = item.rewardMaterialId ? getMaterial(item.rewardMaterialId) : undefined;
-  const iconUrl = item.rewardMaterialId
-    ? UI_MATERIAL_ICONS[item.rewardMaterialId] ?? material?.iconUrl
-    : undefined;
   const totalCost = item.price * qty;
-  const canAfford = balance >= totalCost && stockRemaining >= qty;
+  const canAfford = !quota.isLocked && balance >= totalCost && stockRemaining >= qty;
   const currencyLabel = item.currency === 'sparkTokens' ? '溢彩晶核' : '甜点代币';
 
   return (
@@ -1014,8 +1025,8 @@ function ShopPurchaseModal({
           <div className="flex items-center gap-3 rounded-2xl border border-[#EEDCC5] bg-[#FFFBF5] p-3">
             {item.category === 'operator' && operator ? (
               <OperatorAvatar visual={operator.visual} name={operator.name} size={48} />
-            ) : iconUrl ? (
-              <img src={iconUrl} alt={item.name} className="h-12 w-12 object-contain" />
+            ) : item.rewardMaterialId ? (
+              <MaterialIconBadge materialId={item.rewardMaterialId} sizeClass="h-12 w-12" alt={item.name} />
             ) : (
               <Ticket className="h-10 w-10 text-[#0284C7]" />
             )}

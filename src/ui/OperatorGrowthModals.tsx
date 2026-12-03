@@ -27,12 +27,14 @@ import {
 } from '../data/operatorModules';
 import {
   buildGrowthModifiers,
+  canAffordGrowthCost,
   getLevelCap,
-  getMasteryMaterialCost,
+  getLevelUpGrowthCost,
+  getMasteryGrowthCost,
   getMaxAffordableLevelDelta,
-  getModuleMaterialCost,
-  getPromoteMaterialCost,
-  getSkillRankMaterialCost,
+  getModuleGrowthCost,
+  getPromoteGrowthCost,
+  getSkillRankGrowthCost,
   levelUpOperator,
   MAX_TRUST,
   performLevelUp,
@@ -47,8 +49,9 @@ import {
 } from '../data/progression';
 import type { GameSaveData } from '../data/saveStore';
 import { formatSkillDescription } from '../data/skillDescription';
-import type { OperatorDef, OperatorGrowthState } from '../data/types';
+import type { GrowthCostSpec, OperatorDef, OperatorGrowthState } from '../data/types';
 import { AttackRangeGrid } from './AttackRangeGrid';
+import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 
 interface BaseGrowthModalProps {
@@ -74,6 +77,80 @@ function useModalEscape(isOpen: boolean, onClose: () => void) {
     window.addEventListener('keydown', handleEsc, { capture: true });
     return () => window.removeEventListener('keydown', handleEsc, { capture: true });
   }, [isOpen, onClose]);
+}
+
+function GrowthCostGrid({
+  title,
+  subtitle,
+  cost,
+  saveData,
+}: {
+  title: string;
+  subtitle?: string;
+  cost: GrowthCostSpec;
+  saveData: GameSaveData;
+}) {
+  const entries: { id: string; need: number; have: number }[] = [];
+  if ((cost.tokens ?? 0) > 0) {
+    entries.push({
+      id: 'progression-token',
+      need: cost.tokens ?? 0,
+      have: saveData.progressionTokens ?? 0,
+    });
+  }
+  for (const [matId, need] of Object.entries(cost.materials)) {
+    entries.push({
+      id: matId,
+      need,
+      have: saveData.materialInventory[matId] ?? 0,
+    });
+  }
+  if (entries.length === 0) return null;
+
+  return (
+    <div className="space-y-2 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-black text-[#4A3728]">{title}</span>
+        {subtitle && <span className="text-[10px] font-semibold text-[#8C6D56]">{subtitle}</span>}
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {entries.map((entry) => {
+          const mat = getMaterial(entry.id);
+          const ok = entry.have >= entry.need;
+          return (
+            <div
+              key={entry.id}
+              className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 ${
+                ok ? 'border-[#E6CDB2] bg-[#FFF8EE]/70' : 'border-[#FDA4AF] bg-[#FFF1F2]/80'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <MaterialIconBadge materialId={entry.id} sizeClass="h-8 w-8" />
+                <div className="min-w-0">
+                  <div className="truncate text-[11px] font-black text-[#4A3728]">
+                    {mat?.name ?? entry.id}
+                  </div>
+                  {mat?.category === 'monster_drop' && (
+                    <div className="text-[9px] font-bold text-[#9A5B25]">讨伐掉落素材</div>
+                  )}
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div
+                  className={`tabular-nums text-xs font-black ${
+                    ok ? 'text-[#059669]' : 'text-[#E11D48]'
+                  }`}
+                >
+                  {entry.have} / {entry.need}
+                </div>
+                <div className="text-[9px] font-bold text-[#8C6D56]">持有 / 消耗</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function ModalShell({
@@ -158,12 +235,9 @@ function OperatorLevelModalContent({
     [operator, previewTargetGrowth],
   );
 
-  const promoCost = getPromoteMaterialCost(growth);
-  const promoEntry = promoCost ? Object.entries(promoCost)[0] : null;
-  const promoMatId = promoEntry?.[0];
-  const promoNeed = promoEntry?.[1] ?? 0;
-  const promoHave = promoMatId ? (saveData.materialInventory[promoMatId] ?? 0) : 0;
-  const promoMat = promoMatId ? getMaterial(promoMatId) : undefined;
+  const promoCost = getPromoteGrowthCost(growth, operator);
+  const canPromoAfford = canAffordGrowthCost(saveData, promoCost);
+  const levelCost = getLevelUpGrowthCost(growth, Math.max(1, effectiveDelta));
   const expMat = getMaterial(affordable.materialId);
 
   const nextElite = (growth.elite + 1) as 1 | 2;
@@ -310,35 +384,13 @@ function OperatorLevelModalContent({
               </div>
             </div>
 
-            {promoMatId && (
-              <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3.5">
-                <div className="flex items-center gap-3">
-                  <img
-                    src={UI_MATERIAL_ICONS[promoMatId] ?? promoMat?.iconUrl ?? ''}
-                    alt={promoMat?.name ?? promoMatId}
-                    className="h-11 w-11 object-contain"
-                    draggable={false}
-                  />
-                  <div>
-                    <div className="text-xs font-black text-[#4A3728]">
-                      突破所需：{promoMat?.name ?? promoMatId}
-                    </div>
-                    <div className="text-[11px] font-semibold text-[#8C6D56]">
-                      已满当前等级上限，升级入口已自动切换为精英突破
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div
-                    className={`tabular-nums text-sm font-black ${
-                      promoHave >= promoNeed ? 'text-[#059669]' : 'text-[#E11D48]'
-                    }`}
-                  >
-                    {promoHave} / {promoNeed}
-                  </div>
-                  <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 消耗</div>
-                </div>
-              </div>
+            {promoCost && (
+              <GrowthCostGrid
+                title={`精英 ${nextElite} 突破所需（三元配方）`}
+                subtitle="精英徽章 + 怪物讨伐掉落 + 甜点代币"
+                cost={promoCost}
+                saveData={saveData}
+              />
             )}
           </div>
         ) : (
@@ -416,41 +468,21 @@ function OperatorLevelModalContent({
                   <span>本次提升：+{effectiveDelta} 级</span>
                   <span>
                     {affordable.maxDelta < levelCap - growth.level
-                      ? `受持有经验糖限制，当前最多升至 Lv.${affordable.targetLevel}`
+                      ? affordable.maxByTokens < affordable.owned && affordable.maxByTokens < levelCap - growth.level
+                        ? `受持有甜点代币限制，当前最多升至 Lv.${affordable.targetLevel}`
+                        : `受持有${expMat?.name ?? '经验糖'}限制，当前最多升至 Lv.${affordable.targetLevel}`
                       : `可升至本阶段上限 Lv.${levelCap}`}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src={UI_MATERIAL_ICONS[affordable.materialId] ?? expMat?.iconUrl ?? ''}
-                  alt={expMat?.name ?? affordable.materialId}
-                  className="h-10 w-10 object-contain"
-                  draggable={false}
-                />
-                <div>
-                  <div className="text-xs font-black text-[#4A3728]">
-                    消耗材料：{expMat?.name ?? affordable.materialId}
-                  </div>
-                  <div className="text-[10px] font-semibold text-[#8C6D56]">
-                    {growth.elite === 0 ? '精0阶段每级消耗 1 颗经验糖粒' : '精1/精2每级消耗 1 份浓缩经验糖'}
-                  </div>
-                </div>
-              </div>
-              <div className="text-right">
-                <div
-                  className={`tabular-nums text-sm font-black ${
-                    affordable.owned > 0 ? 'text-[#059669]' : 'text-[#E11D48]'
-                  }`}
-                >
-                  {affordable.owned} / {effectiveDelta}
-                </div>
-                <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 本次消耗</div>
-              </div>
-            </div>
+            <GrowthCostGrid
+              title="本次升级消耗"
+              subtitle={`每级 ${affordable.tokenPerLevel} 甜点代币 + 1 ${expMat?.name ?? '经验糖'}`}
+              cost={levelCost}
+              saveData={saveData}
+            />
           </div>
         )}
 
@@ -515,7 +547,7 @@ function OperatorLevelModalContent({
               </button>
               <button
                 type="button"
-                disabled={effectiveDelta <= 0 || affordable.owned < effectiveDelta}
+                disabled={effectiveDelta <= 0 || affordable.maxDelta < effectiveDelta}
                 onClick={() => handleConfirmLevelUp(effectiveDelta)}
                 className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-4 py-2 text-xs font-black text-[#5C3D2E] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -530,7 +562,7 @@ function OperatorLevelModalContent({
           {canPromotePhase && (
             <button
               type="button"
-              disabled={promoHave < promoNeed}
+              disabled={!canPromoAfford}
               onClick={handleConfirmPromote}
               className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FDE68A] via-[#FCD34D] to-[#FAD6A5] px-5 py-2 text-xs font-black text-[#5C3D2E] shadow-sm disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -723,11 +755,8 @@ function OperatorModuleModalContent({
   const isActive = growth.moduleLevel >= 1;
   const canSwitchBranch = branches.length > 1 && isActive && isE2;
 
-  const modCost = getModuleMaterialCost(growth.moduleLevel);
-  const [modMatId, modNeed] = Object.entries(modCost)[0];
-  const modHave = saveData.materialInventory[modMatId] ?? 0;
-  const modMat = getMaterial(modMatId);
-  const canUpgrade = isE2 && growth.moduleLevel < 3 && modHave >= modNeed;
+  const modCost = getModuleGrowthCost(growth.moduleLevel, operator);
+  const canUpgrade = isE2 && growth.moduleLevel < 3 && canAffordGrowthCost(saveData, modCost);
 
   const currentStats = useMemo(
     () => computeOperatorStats(operator, buildGrowthModifiers(operator, growth)),
@@ -1003,34 +1032,12 @@ function OperatorModuleModalContent({
         )}
 
         {growth.moduleLevel < 3 && (
-          <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3">
-            <div className="flex items-center gap-2.5">
-              <img
-                src={UI_MATERIAL_ICONS[modMatId] ?? modMat?.iconUrl ?? ''}
-                alt={modMat?.name ?? modMatId}
-                className="h-10 w-10 object-contain"
-                draggable={false}
-              />
-              <div>
-                <div className="text-xs font-black text-[#4A3728]">
-                  所需材料：{modMat?.name ?? modMatId}
-                </div>
-                <div className="text-[10px] font-semibold text-[#8C6D56]">
-                  {growth.moduleLevel === 0 ? '用于解锁 Stage 1 模组' : `用于升级至 Stage ${growth.moduleLevel + 1}`}
-                </div>
-              </div>
-            </div>
-            <div className="text-right">
-              <div
-                className={`tabular-nums text-sm font-black ${
-                  modHave >= modNeed ? 'text-[#059669]' : 'text-[#E11D48]'
-                }`}
-              >
-                {modHave} / {modNeed}
-              </div>
-              <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 消耗</div>
-            </div>
-          </div>
+          <GrowthCostGrid
+            title={growth.moduleLevel === 0 ? '激活 Stage 1 模组所需' : `升级 Stage ${growth.moduleLevel + 1} 模组所需`}
+            subtitle="模组方块 + 讨伐掉落 + 甜点代币"
+            cost={modCost}
+            saveData={saveData}
+          />
         )}
       </div>
 
@@ -1110,13 +1117,11 @@ function OperatorSkillUpgradeModalContent({
     ? curScaled
     : resolveOperatorSkill(operator, growth, skillIndex, nextRank, nextMastery) ?? curScaled;
 
-  const [matId, need] = Object.entries(
-    isMasteryPhase ? getMasteryMaterialCost() : getSkillRankMaterialCost(rank),
-  )[0];
-  const have = saveData.materialInventory[matId] ?? 0;
-  const mat = getMaterial(matId);
+  const skillCost = isMasteryPhase
+    ? getMasteryGrowthCost(mastery, operator)
+    : getSkillRankGrowthCost(rank, operator);
   const canConfirm =
-    !isMaxed && have >= need && (!isMasteryPhase || growth.elite >= 2);
+    !isMaxed && canAffordGrowthCost(saveData, skillCost) && (!isMasteryPhase || growth.elite >= 2);
 
   const diffRows: SkillDiffRow[] = [
     {
@@ -1330,38 +1335,18 @@ function OperatorSkillUpgradeModalContent({
 
         {/* Consumed Material */}
         {!isMaxed && (
-          <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3">
-            <div className="flex items-center gap-3">
-              <img
-                src={UI_MATERIAL_ICONS[matId] ?? mat?.iconUrl ?? ''}
-                alt={mat?.name ?? matId}
-                className="h-10 w-10 object-contain"
-                draggable={false}
-              />
-              <div>
-                <div className="text-xs font-black text-[#4A3728]">
-                  消耗材料：{mat?.name ?? matId}
-                </div>
-                <div className="text-[10px] font-semibold text-[#8C6D56]">
-                  {isMasteryPhase && growth.elite < 2
-                    ? '技能专精需干员先晋升至精英二阶'
-                    : isMasteryPhase
-                      ? '专精阶段大幅降低技力消耗并提高倍率'
-                      : '升阶技能同步提升数值表现与回转效率'}
-                </div>
-              </div>
-            </div>
-            <div className="text-right">
-              <div
-                className={`tabular-nums text-sm font-black ${
-                  have >= need ? 'text-[#059669]' : 'text-[#E11D48]'
-                }`}
-              >
-                {have} / {need}
-              </div>
-              <div className="text-[10px] font-bold text-[#8C6D56]">持有 / 消耗</div>
-            </div>
-          </div>
+          <GrowthCostGrid
+            title={isMasteryPhase ? `专精 ${nextMastery} 消耗` : `技能 Lv.${nextRank} 消耗`}
+            subtitle={
+              isMasteryPhase && growth.elite < 2
+                ? '需干员先晋升至精英二阶'
+                : rank >= 4
+                  ? '技能书 + 讨伐掉落 + 甜点代币'
+                  : '技能书 + 甜点代币'
+            }
+            cost={skillCost}
+            saveData={saveData}
+          />
         )}
       </div>
 

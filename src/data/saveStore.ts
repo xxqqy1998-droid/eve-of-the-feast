@@ -8,12 +8,14 @@ import {
   type StorageAdapter,
 } from '../platform/desktopBridge';
 import { INITIAL_OPERATOR_IDS } from './basicOperators';
+import { ENEMY_MAP } from './enemies';
 import { resolveRecruitableOperator } from './gacha';
 import {
   DEFAULT_BATTLE_KEYBINDINGS,
   normalizeKeybindings,
   type BattleKeybindings,
 } from './keybindings';
+import { resolveEnemyDrops } from './materials';
 import { validateModPackage } from './modRuntime';
 import type { DessertModPackage, InstalledModEntry } from './modTypes';
 import { assembleModPackageFromEntries, importModPackageFromZip } from './modZip';
@@ -29,6 +31,7 @@ import type {
   AnnihilationRewardTier,
   AnnihilationStageRecord,
   AnnihilationStageRule,
+  EnemyDef,
   GachaBannerState,
   GachaPullRecord,
   OperatorDef,
@@ -78,7 +81,7 @@ export interface GameSaveData {
 }
 
 const SAVE_KEY = DEFAULT_SAVE_STORAGE_KEY;
-export const CURRENT_SAVE_VERSION = 7;
+export const CURRENT_SAVE_VERSION = 8;
 
 const LEGACY_STARTER_IDS = ['op-croissant', 'op-strawberry', 'op-macaron', 'op-pudding', 'op-blueberry', 'op-mint'];
 
@@ -226,7 +229,7 @@ function readBackupMeta(value: unknown): GameSaveData['saveBackupMeta'] {
 }
 
 /**
- * Explicit v1 -> v2 -> ... -> v7 upgrade path. Every step only fills in
+ * Explicit v1 -> v2 -> ... -> v8 upgrade path. Every step only fills in
  * structures that the older format did not know about; unknown fields are left
  * untouched and sanitized by the normalizer below.
  */
@@ -317,6 +320,16 @@ export function migrateSaveData(rawInput: unknown): GameSaveData {
     working = {
       ...working,
       theaterArchive: readRecord(working.theaterArchive),
+    };
+  }
+
+  if (sourceVersion < 8) {
+    // v7 -> v8: V0.9 M3 expands materials with 11 tiered monster drops (`drop-*`) and
+    // milestone shop quotas derived from `stageProgress`, preserving all v7 inventory & growth.
+    working = {
+      ...working,
+      materialInventory: readRecord(working.materialInventory),
+      shopPurchases: readRecord(working.shopPurchases),
     };
   }
 
@@ -558,21 +571,66 @@ export function clearSaveData(): GameSaveData {
   return fresh;
 }
 
+/**
+ * 按本局实际击杀的敌军种类与数量执行【逐只独立伯努利掷骰】掉落结算。
+ * 例如某敌军掉落率 30%、击杀 6 只，则独立判定 6 次，可能掉落 0 个或复数个。
+ */
+export function rollEnemyKillDrops(
+  defeatedByEnemyId?: Record<string, number>,
+  rng: () => number = Math.random,
+  enemyMap: Record<string, EnemyDef> = ENEMY_MAP,
+): Record<string, number> {
+  if (!defeatedByEnemyId) return {};
+  const rolled: Record<string, number> = {};
+  for (const [enemyId, rawCount] of Object.entries(defeatedByEnemyId)) {
+    const kills = Number.isFinite(rawCount) ? Math.max(0, Math.floor(rawCount)) : 0;
+    if (kills <= 0) continue;
+    const drops = resolveEnemyDrops(enemyMap[enemyId] ?? { id: enemyId });
+    if (drops.length === 0) continue;
+    for (const spec of drops) {
+      if (spec.chance <= 0) continue;
+      const qty = Math.max(1, Math.floor(spec.quantity ?? 1));
+      for (let i = 0; i < kills; i += 1) {
+        if (spec.chance >= 1 || rng() < spec.chance) {
+          rolled[spec.materialId] = (rolled[spec.materialId] ?? 0) + qty;
+        }
+      }
+    }
+  }
+  return rolled;
+}
+
 export function applyStageRewards(stage: StageDef, stars: number, {
   isChallenge = stage.stageKind === 'challenge',
   rng = Math.random,
   operatorCatalog = OPERATORS,
-}: { isChallenge?: boolean; rng?: () => number; operatorCatalog?: OperatorDef[] } = {}): {
+  defeatedByEnemyId,
+  enemyMap = ENEMY_MAP,
+}: {
+  isChallenge?: boolean;
+  rng?: () => number;
+  operatorCatalog?: OperatorDef[];
+  defeatedByEnemyId?: Record<string, number>;
+  enemyMap?: Record<string, EnemyDef>;
+} = {}): {
   save: GameSaveData;
   firstClear: boolean;
   gainedTokens: number;
   gainedTickets: number;
   unlockedOperatorId?: string;
   gainedMaterials: Record<string, number>;
+  enemyDropMaterials: Record<string, number>;
 } {
   const current = loadSaveData();
   if (!Number.isInteger(stars) || stars < 1 || stars > 3) {
-    return { save: current, firstClear: false, gainedTokens: 0, gainedTickets: 0, gainedMaterials: {} };
+    return {
+      save: current,
+      firstClear: false,
+      gainedTokens: 0,
+      gainedTickets: 0,
+      gainedMaterials: {},
+      enemyDropMaterials: {},
+    };
   }
 
   const firstClear = isChallenge
@@ -592,6 +650,12 @@ export function applyStageRewards(stage: StageDef, stars: number, {
       ? drop.minCount
       : Math.min(drop.maxCount, drop.minCount + Math.floor(rng() * (drop.maxCount - drop.minCount + 1)));
     if (count > 0) gainedMaterials.set(drop.materialId, (gainedMaterials.get(drop.materialId) ?? 0) + count);
+  }
+  const enemyDropMaterials = rollEnemyKillDrops(defeatedByEnemyId, rng, enemyMap);
+  for (const [materialId, count] of Object.entries(enemyDropMaterials)) {
+    if (count > 0) {
+      gainedMaterials.set(materialId, (gainedMaterials.get(materialId) ?? 0) + count);
+    }
   }
 
   let unlockedOperatorId: string | undefined;
@@ -616,7 +680,15 @@ export function applyStageRewards(stage: StageDef, stars: number, {
     ])),
   };
   writeSaveData(save);
-  return { save, firstClear, gainedTokens, gainedTickets, unlockedOperatorId, gainedMaterials: Object.fromEntries(gainedMaterials) };
+  return {
+    save,
+    firstClear,
+    gainedTokens,
+    gainedTickets,
+    unlockedOperatorId,
+    gainedMaterials: Object.fromEntries(gainedMaterials),
+    enemyDropMaterials,
+  };
 }
 
 export interface AnnihilationTierSummary {
@@ -647,12 +719,24 @@ export interface AnnihilationRewardOutcome {
   defeatedEnemies: number;
   leakedEnemies: number;
   reachedWave: number;
+  defeatedByEnemyId?: Record<string, number>;
 }
 
-export function applyAnnihilationRewards(stage: StageDef, outcome: AnnihilationRewardOutcome): {
+export function applyAnnihilationRewards(
+  stage: StageDef,
+  outcome: AnnihilationRewardOutcome,
+  {
+    rng = Math.random,
+    enemyMap = ENEMY_MAP,
+  }: {
+    rng?: () => number;
+    enemyMap?: Record<string, EnemyDef>;
+  } = {},
+): {
   save: GameSaveData;
   gainedTokens: number;
   gainedMaterials: Record<string, number>;
+  enemyDropMaterials: Record<string, number>;
   reachedTier?: AnnihilationRewardTier;
   nextTier?: AnnihilationRewardTier;
   isNewRecord: boolean;
@@ -667,7 +751,13 @@ export function applyAnnihilationRewards(stage: StageDef, outcome: AnnihilationR
     ? resolveAnnihilationTierSummary(rule, defeated)
     : { reachedTier: undefined, nextTier: undefined, tokens: 0, materials: {} };
   const gainedTokens = summary.tokens;
-  const gainedMaterials = { ...summary.materials };
+  const gainedMaterials: Record<string, number> = { ...summary.materials };
+  const enemyDropMaterials = rollEnemyKillDrops(outcome.defeatedByEnemyId, rng, enemyMap);
+  for (const [materialId, count] of Object.entries(enemyDropMaterials)) {
+    if (count > 0) {
+      gainedMaterials[materialId] = (gainedMaterials[materialId] ?? 0) + count;
+    }
+  }
 
   const previous = current.annihilationRecords[stage.id];
   const previousBestKills = previous?.bestKills ?? 0;
@@ -700,6 +790,7 @@ export function applyAnnihilationRewards(stage: StageDef, outcome: AnnihilationR
     save,
     gainedTokens,
     gainedMaterials,
+    enemyDropMaterials,
     reachedTier: summary.reachedTier,
     nextTier: summary.nextTier,
     isNewRecord,

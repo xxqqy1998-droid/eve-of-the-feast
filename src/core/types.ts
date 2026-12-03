@@ -468,6 +468,8 @@ export interface BattleSnapshot {
   defeatedOrLeakedEnemies: number;
   /** Strictly true enemy kills (never counts blue-gate leaks or skipped spawns) */
   defeatedEnemies: number;
+  /** Strictly true kills grouped by enemy definition ID (`enemy.def.id`) */
+  defeatedByEnemyId: Record<string, number>;
   leakedEnemies: number;
   currentWave: number;
   maxWaves: number | null;
