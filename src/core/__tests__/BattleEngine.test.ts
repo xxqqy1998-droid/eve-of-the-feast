@@ -1383,14 +1383,18 @@ describe('BattleEngine core rules & regression simulations', () => {
     const hitEvents = engine.consumeEvents().filter((e) => e.type === 'hit');
     expect(hitEvents.length).toBe(0);
 
-    // Verify ranged operator (op-macaron) + medic (op-strawberry) spawn physical projectiles on windup release
+    // Verify ranged operator (op-macaron @ E1) + medic (op-strawberry @ E1) spawn physical projectiles on windup release over 3 tiles
     const combatStage = createCustomStage({
       initialCost: 50,
       spawns: [
         { id: 's-boss', enemyId: 'enemy-knight', routeId: 'r-main', startTime: 0.05, count: 1, interval: 1 },
       ],
     });
-    const duelEngine = new BattleEngine(combatStage, ['op-pudding', 'op-strawberry', 'op-macaron']);
+    const duelEngine = new BattleEngine(combatStage, [
+      'op-pudding',
+      { operatorId: 'op-strawberry', overrides: { elite: 1 } },
+      { operatorId: 'op-macaron', overrides: { elite: 1 } },
+    ]);
     const tank = duelEngine.deployOperator('op-pudding', 1, 1, 'LEFT')!;
     duelEngine.deployOperator('op-strawberry', 4, 0, 'LEFT');
     duelEngine.deployOperator('op-macaron', 3, 0, 'LEFT');
@@ -1734,7 +1738,7 @@ describe('BattleEngine core rules & regression simulations', () => {
       { id: 'op-macaron', x: 6, y: 1, dir: 'DOWN', done: false },
       { id: 'op-mint', x: 4, y: 2, dir: 'RIGHT', done: false },
       { id: 'op-blueberry', x: 6, y: 3, dir: 'UP', done: false },
-      { id: 'op-strawberry', x: 6, y: 0, dir: 'DOWN', done: false },
+      { id: 'op-strawberry', x: 8, y: 2, dir: 'LEFT', done: false },
       { id: 'op-pudding', x: 7, y: 2, dir: 'LEFT', done: false },
     ];
 

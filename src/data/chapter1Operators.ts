@@ -7,6 +7,7 @@ import seraSkill1Url from '../assets/characters/sera/skill_s1.webp';
 import seraSkill2Url from '../assets/characters/sera/skill_s2.webp';
 import seraSkill3Url from '../assets/characters/sera/skill_s3.webp';
 import {
+  RANGE_LORD_E0,
   RANGE_LORD_E1,
   RANGE_MELEE_2,
   STANDARD_REDEPLOY_TIME,
@@ -265,9 +266,9 @@ export const CHAPTER1_OPERATORS: OperatorDef[] = [
     projectileSpeed: 9.5,
     damageType: 'physical',
     canTargetAir: true,
-    range: RANGE_LORD_E1,
+    range: RANGE_LORD_E0,
     rangeByElite: {
-      0: RANGE_LORD_E1,
+      0: RANGE_LORD_E0,
       1: RANGE_LORD_E1,
       2: RANGE_LORD_E1,
     },

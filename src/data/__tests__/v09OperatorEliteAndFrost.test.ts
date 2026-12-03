@@ -5,6 +5,8 @@ import {
   ARCHETYPES,
   areRangeTilesEqual,
   RANGE_CASTER_10,
+  RANGE_LORD_E0,
+  RANGE_LORD_E1,
   RANGE_MEDIC_AOE_E0,
   RANGE_MEDIC_AOE_E1,
   RANGE_RANGED_3X3,
@@ -137,7 +139,7 @@ describe('V0.9 M1 — 全职业分支与 22 名干员精英化射程校验', () 
       }
     }
 
-    for (const id of ['op-mint', 'op-basic-sniper', 'op-basic-medic', 'op-basic-supporter']) {
+    for (const id of ['op-strawberry', 'op-macaron', 'op-mint', 'op-basic-sniper', 'op-basic-medic', 'op-basic-supporter']) {
       const op = OPERATOR_MAP[id];
       expect(areRangeTilesEqual(resolveOperatorRange(op, 0), RANGE_RANGED_3X3)).toBe(true);
       expect(areRangeTilesEqual(resolveOperatorRange(op, 1), RANGE_RANGED_3X4)).toBe(true);
@@ -147,6 +149,10 @@ describe('V0.9 M1 — 全职业分支与 22 名干员精英化射程校验', () 
       expect(areRangeTilesEqual(resolveOperatorRange(op, 0), RANGE_RANGED_3X3)).toBe(true);
       expect(areRangeTilesEqual(resolveOperatorRange(op, 1), RANGE_CASTER_10)).toBe(true);
     }
+    const cayenne = OPERATOR_MAP['op-cayenne'];
+    expect(areRangeTilesEqual(resolveOperatorRange(cayenne, 0), RANGE_LORD_E0)).toBe(true);
+    expect(areRangeTilesEqual(resolveOperatorRange(cayenne, 1), RANGE_LORD_E1)).toBe(true);
+    expect(areRangeTilesEqual(resolveOperatorRange(cayenne, 2), RANGE_LORD_E1)).toBe(true);
     const ginger = OPERATOR_MAP['op-ginger'];
     expect(areRangeTilesEqual(resolveOperatorRange(ginger, 0), RANGE_MEDIC_AOE_E0)).toBe(true);
     expect(areRangeTilesEqual(resolveOperatorRange(ginger, 1), RANGE_MEDIC_AOE_E1)).toBe(true);

@@ -145,15 +145,17 @@ const REFERENCE_SOLUTIONS: Record<string, { squad: string[]; plan: Placement[]; 
     ],
   },
   // 13×8 双哨卡 + 检票横巷：两条线在 x3 竖井处分头下沉/上行，最终都汇进 row3 横巷，
-  // 于是 (4,3) 是全图唯一的公共咽喉。整张图只有 (2,2)(2,4) 两块高台够得着它——
-  // 六人上限里，铁厨吃伤害、绯椒烧甲壳、炼味师与食疗师各占一块高台，就是标准答案。
+  // 于是 (4,3) 是全图唯一的公共咽喉。西侧高台 (2,2)/(2,4) 与东侧高台 (9,2)/(9,4) 构成前后交叉火力：
+  // 铁厨顶住 (4,3)、精 0 绯椒在 (5,3) 补刀并触发余火，食疗师在 (2,4) 稳住前排血线，
+  // 西侧高台留给勾芡调味师减速入口，东侧由炼味师与食猎手分别收割南线重甲与北线出口。
   '1-9': {
-    squad: [STARTER.defender, 'op-cayenne', STARTER.caster, STARTER.medic, STARTER.sniper],
+    squad: [STARTER.defender, 'op-cayenne', STARTER.medic, STARTER.supporter, STARTER.caster, STARTER.sniper],
     plan: [
       { op: STARTER.defender, x: 4, y: 3, dir: 'LEFT' },
       { op: 'op-cayenne', x: 5, y: 3, dir: 'LEFT' },
-      { op: STARTER.caster, x: 2, y: 2, dir: 'RIGHT' },
       { op: STARTER.medic, x: 2, y: 4, dir: 'RIGHT' },
+      { op: STARTER.supporter, x: 2, y: 2, dir: 'RIGHT' },
+      { op: STARTER.caster, x: 9, y: 4, dir: 'LEFT' },
       { op: STARTER.sniper, x: 9, y: 2, dir: 'LEFT' },
     ],
   },

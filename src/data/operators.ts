@@ -353,9 +353,9 @@ export const OPERATORS: OperatorDef[] = [
     projectileSpeed: 8.5,
     damageType: 'heal',
     canTargetAir: false,
-    range: RANGE_RANGED_3X4,
+    range: RANGE_RANGED_3X3,
     rangeByElite: {
-      0: RANGE_RANGED_3X4,
+      0: RANGE_RANGED_3X3,
       1: RANGE_RANGED_3X4,
       2: RANGE_RANGED_3X4,
     },
@@ -516,11 +516,11 @@ export const OPERATORS: OperatorDef[] = [
     canTargetAir: true,
     prioritizeAir: true,
     targetPriority: 'air',
-    range: [...EXTENDED_THREE_LANE_RANGE],
+    range: RANGE_RANGED_3X3,
     rangeByElite: {
-      0: [...EXTENDED_THREE_LANE_RANGE],
-      1: [...EXTENDED_THREE_LANE_RANGE],
-      2: [...EXTENDED_THREE_LANE_RANGE],
+      0: RANGE_RANGED_3X3,
+      1: RANGE_RANGED_3X4,
+      2: RANGE_RANGED_3X4,
     },
     skills: [
       {

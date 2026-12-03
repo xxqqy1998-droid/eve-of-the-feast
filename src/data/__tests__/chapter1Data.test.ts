@@ -379,12 +379,12 @@ describe('Chapter 1 BattleEngine smoke simulations', () => {
     const skill = cayenneDef.skills[1];
     const engine = new BattleEngine(
       { ...stage, initialCost: 99, initialLife: 20 },
-      [{ operatorId: cayenneDef.id, equippedSkills: [{ ...skill, effects: { ...skill.effects } }] }],
+      [{ operatorId: cayenneDef.id, equippedSkills: [{ ...skill, effects: { ...skill.effects } }], overrides: { elite: 1 } }],
       { rng: () => 0.99 },
     );
     const control = new BattleEngine(
       { ...stage, initialCost: 99, initialLife: 20 },
-      [{ operatorId: cayenneDef.id, equippedSkills: [{ ...skill, effects: { ...skill.effects, defPenPct: 0 } }] }],
+      [{ operatorId: cayenneDef.id, equippedSkills: [{ ...skill, effects: { ...skill.effects, defPenPct: 0 } }], overrides: { elite: 1 } }],
       { rng: () => 0.99 },
     );
     engine.setInvincibleLife(true);
