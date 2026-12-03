@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BattleEngine } from '../../core/BattleEngine';
+import { CHAPTER1_STAGES } from '../chapter1Stages';
+import { CHAPTER2_STAGES } from '../chapter2Stages';
+import { ENDLESS_STAGES } from '../endlessStages';
 import { ENEMIES } from '../enemies';
 import { MATERIALS, getMaterial, resolveEnemyDrops } from '../materials';
 import { OPERATOR_MAP } from '../operators';
 import {
   canAffordGrowthCost,
   createDefaultOperatorGrowth,
+  getLevelCap,
   getLevelUpGrowthCost,
   getMasteryGrowthCost,
   getModuleGrowthCost,
@@ -24,10 +28,12 @@ import {
   loadSaveData,
   migrateSaveData,
   rollEnemyKillDrops,
+  writeSaveData,
+  type GameSaveData,
 } from '../saveStore';
 import { SHOP_ITEMS, purchaseShopItem, resolveShopItemQuota } from '../shop';
 import { createEmptyStageTemplate } from '../stageEditor';
-import type { StageDef } from '../types';
+import type { GrowthCostSpec, StageDef } from '../types';
 
 let storage: Map<string, string>;
 
@@ -50,6 +56,45 @@ function seqRng(values: number[]): () => number {
     idx += 1;
     return val;
   };
+}
+
+function createSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function countStageEnemies(stage: StageDef): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const spawn of stage.spawns) {
+    counts[spawn.enemyId] = (counts[spawn.enemyId] ?? 0) + spawn.count;
+  }
+  return counts;
+}
+
+const TOKEN_SHOP_ID_OVERRIDES: Record<string, string> = {
+  'elite-badge-2': 'shop-elite-badge-2-token',
+  'module-block-refined': 'shop-module-block-refined-token',
+};
+
+function topUpCostViaShop(initialSave: GameSaveData, cost: GrowthCostSpec): GameSaveData {
+  let save = initialSave;
+  for (const [materialId, needed] of Object.entries(cost.materials)) {
+    const owned = save.materialInventory[materialId] ?? 0;
+    const missing = needed - owned;
+    if (missing <= 0) continue;
+    const shopId = TOKEN_SHOP_ID_OVERRIDES[materialId] ?? materialId;
+    const result = purchaseShopItem(save, shopId, missing);
+    if (!result.ok) {
+      throw new Error(`商店兜底补齐 ${materialId} × ${missing}（shopId=${shopId}）失败：${result.reason}`);
+    }
+    save = result.nextSave;
+  }
+  return save;
 }
 
 describe('V0.9 M3 · 类 RPG 分阶讨伐掉落与引擎击杀明细', () => {
@@ -312,5 +357,142 @@ describe('V0.9 M3 · 三元养成消耗、主线里程碑高门槛商店与 v7�
     expect(migrated.stageProgress['stage-1-5']).toEqual({ stars: 3, clears: 4 });
     expect(migrated.theaterArchive['ch1-1-1-before'].completedCount).toBe(2);
     expect(migrated.shopPurchases['shop-unlock-ticket']).toBe(1);
+  });
+
+  it('全 11 种讨伐掉落接入正式 WebP 图标，且从零开荒第 1–2 章与剿灭可无卡死完成精一→精二→模组养成闭环', () => {
+    const monsterDrops = MATERIALS.filter((m) => m.category === 'monster_drop');
+    expect(monsterDrops).toHaveLength(11);
+    for (const mat of monsterDrops) {
+      expect(mat.iconUrl, `${mat.id} 缺少 iconUrl`).toMatch(/\/ui\/materials\/drop-.*\.webp$/);
+    }
+
+    const croissant = OPERATOR_MAP['op-croissant'];
+    const rng = createSeededRng(0x20260909);
+    const an01 = ENDLESS_STAGES.find((stage) => stage.code === 'AN-01')!;
+    const an02 = ENDLESS_STAGES.find((stage) => stage.code === 'AN-02')!;
+    const an03 = ENDLESS_STAGES.find((stage) => stage.code === 'AN-03')!;
+
+    // 1. 零存档开局：通关第 1 章 1-1 ~ 1-10，并各打 2 轮 AN-01（85 杀）与 AN-02（90 杀）
+    writeSaveData(loadSaveData());
+    for (const stage of CHAPTER1_STAGES) {
+      applyStageRewards(stage, 3, { rng, defeatedByEnemyId: countStageEnemies(stage) });
+    }
+    for (let i = 0; i < 2; i += 1) {
+      applyAnnihilationRewards(
+        an01,
+        {
+          phase: 'victory',
+          defeatedEnemies: 85,
+          leakedEnemies: 0,
+          reachedWave: 6,
+          defeatedByEnemyId: { 'enemy-gingerbread': 35, 'enemy-marshmallow-puff': 25, 'enemy-can-hotpot': 25 },
+        },
+        { rng },
+      );
+      applyAnnihilationRewards(
+        an02,
+        {
+          phase: 'defeat',
+          defeatedEnemies: 90,
+          leakedEnemies: 5,
+          reachedWave: 8,
+          defeatedByEnemyId: {
+            'enemy-knight': 18,
+            'enemy-can-surstromming': 36,
+            'enemy-can-biscuit': 35,
+            'enemy-boss-ringpull': 1,
+          },
+        },
+        { rng },
+      );
+    }
+
+    let save = loadSaveData();
+    const e0Cap = getLevelCap(croissant, 0);
+    const e0LvCost = getLevelUpGrowthCost(save.operatorGrowth[croissant.id], e0Cap - 1);
+    save = topUpCostViaShop(save, e0LvCost);
+    const lvE0Res = performLevelUp(save, croissant, e0Cap - 1);
+    expect(lvE0Res.ok).toBe(true);
+    if (!lvE0Res.ok) return;
+    save = lvE0Res.nextSave;
+
+    const p1Cost = getPromoteGrowthCost(save.operatorGrowth[croissant.id], croissant)!;
+    save = topUpCostViaShop(save, p1Cost);
+    const p1Res = performPromote(save, croissant);
+    expect(p1Res.ok).toBe(true);
+    if (!p1Res.ok) return;
+    save = p1Res.nextSave;
+
+    for (let rank = 1; rank < 5; rank += 1) {
+      const rankCost = getSkillRankGrowthCost(rank, croissant);
+      save = topUpCostViaShop(save, rankCost);
+      const rRes = performSkillRankUp(save, croissant, 0);
+      expect(rRes.ok).toBe(true);
+      if (!rRes.ok) return;
+      save = rRes.nextSave;
+    }
+
+    expect(save.operatorGrowth[croissant.id].elite).toBe(1);
+    expect(save.operatorGrowth[croissant.id].skillLevels[0]).toBe(5);
+    expect(save.progressionTokens).toBeGreaterThanOrEqual(0);
+    writeSaveData(save);
+
+    // 2. 推进第 2 章 2-1 ~ 2-10，并完成 2 轮 AN-03（120 杀，双首领各击杀 1 次）
+    for (const stage of CHAPTER2_STAGES) {
+      applyStageRewards(stage, 3, { rng, defeatedByEnemyId: countStageEnemies(stage) });
+    }
+    for (let i = 0; i < 2; i += 1) {
+      applyAnnihilationRewards(
+        an03,
+        {
+          phase: 'defeat',
+          defeatedEnemies: 120,
+          leakedEnemies: 5,
+          reachedWave: 18,
+          defeatedByEnemyId: {
+            'enemy-can-biscuit': 24,
+            'enemy-gingerbread': 24,
+            'enemy-drone': 26,
+            'enemy-can-hotpot': 12,
+            'enemy-can-surstromming': 18,
+            'enemy-colossus-mille': 7,
+            'enemy-frost-royal': 7,
+            'enemy-boss-ringpull': 1,
+            'enemy-boss-canele': 1,
+          },
+        },
+        { rng },
+      );
+    }
+
+    save = loadSaveData();
+    const bossCoreItem = SHOP_ITEMS.find((item) => item.id === 'drop-boss-core')!;
+    expect(resolveShopItemQuota(bossCoreItem, save).maxQuota).toBe(6);
+
+    const e1Cap = getLevelCap(croissant, 1);
+    const e1LvCost = getLevelUpGrowthCost(save.operatorGrowth[croissant.id], e1Cap - 1);
+    save = topUpCostViaShop(save, e1LvCost);
+    const lvE1Res = performLevelUp(save, croissant, e1Cap - 1);
+    expect(lvE1Res.ok).toBe(true);
+    if (!lvE1Res.ok) return;
+    save = lvE1Res.nextSave;
+
+    const p2Cost = getPromoteGrowthCost(save.operatorGrowth[croissant.id], croissant)!;
+    save = topUpCostViaShop(save, p2Cost);
+    const p2Res = performPromote(save, croissant);
+    expect(p2Res.ok).toBe(true);
+    if (!p2Res.ok) return;
+    save = p2Res.nextSave;
+
+    const modCost = getModuleGrowthCost(save.operatorGrowth[croissant.id].moduleLevel, croissant);
+    save = topUpCostViaShop(save, modCost);
+    const modRes = performModuleUpgrade(save, croissant);
+    expect(modRes.ok).toBe(true);
+    if (!modRes.ok) return;
+    save = modRes.nextSave;
+
+    expect(save.operatorGrowth[croissant.id].elite).toBe(2);
+    expect(save.operatorGrowth[croissant.id].moduleLevel).toBe(1);
+    expect(save.progressionTokens).toBeGreaterThanOrEqual(0);
   });
 });
