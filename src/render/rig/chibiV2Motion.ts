@@ -213,3 +213,20 @@ export const BLUEBERRY_V2_CLIPS = {
     },
   },
 } satisfies Record<string, AnimationClipDef>;
+
+export function jellyImpactTracks(
+  windup: number,
+  hit: number,
+  travel: readonly [back: number, forward: number, down: number],
+  lean: number,
+): Pick<AnimationClipDef['tracks'], 'pelvis' | 'torso' | 'head'> {
+  const [back, forward, down] = travel;
+  return {
+    pelvis: [rest, { time: windup, x: back, y: 2, scaleX: 1.06, scaleY: 0.94 },
+      { time: hit, x: forward, y: down, scaleX: 0.95, scaleY: 1.05, easing: 'easeOutBack' }, settle],
+    torso: [rest, { time: windup, rotation: -lean * 0.55, skewX: -3 },
+      { time: hit, rotation: lean, skewX: 4, easing: 'easeOutBack' }, settle],
+    head: [rest, { time: windup, rotation: lean * 0.5 },
+      { time: hit, rotation: -lean * 0.65, skewX: -2 }, settle],
+  };
+}

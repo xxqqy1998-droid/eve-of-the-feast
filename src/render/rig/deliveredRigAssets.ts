@@ -18,10 +18,16 @@ const CAYENNE_PARTS = [
   'head', 'hairBack', 'torso', 'armFront', 'forearmFront', 'pocketArm',
   'legFront', 'legBack', 'weapon', 'dragonTail',
 ];
-const ANISE_PARTS = [
-  'head', 'hairBack', 'hat', 'torso', 'armFront', 'forearmFront', 'armBack',
+const BATCH_3_PARTS = [
+  'head', 'hairBack', 'torso', 'armFront', 'armBack', 'forearmBack',
   'legFront', 'legBack', 'weapon', 'shield',
 ];
+const PARTS_BY_RIG: Partial<Record<string, string[]>> = {
+  cayenne: CAYENNE_PARTS,
+  sera: BATCH_3_PARTS,
+  merlot: BATCH_3_PARTS,
+  anise: [...BATCH_3_PARTS, 'forearmFront'],
+};
 const CAYENNE_PART_LABELS = {
   armFront: '持刀侧上臂',
   forearmFront: '持刀侧前臂与握手',
@@ -31,18 +37,17 @@ const CAYENNE_PART_LABELS = {
 const MERLOT_PART_LABELS = {
   head: '微醺头部五官',
   hairBack: '银紫果冻后发',
-  hat: '白蕾丝修女头纱',
   torso: '紫绒高开叉束胸',
   armFront: '前手袖臂',
-  armBack: '后手袖臂',
+  armBack: '后手肩袖',
+  forearmBack: '持杯侧前臂与握手',
   legFront: '前白丝吊带腿',
   legBack: '后白丝吊带腿',
-  weapon: '紫晶发酵醒发壶',
+  weapon: '紫晶起泡酒瓶',
   shield: '金色高脚圣杯',
 };
 const CH2_PART_LABELS: Record<string, Record<string, string>> = {
   anise: {
-    hat: '暗红龙角发饰',
     torso: '黑网纱铜甲裙',
     armFront: '铜花肩甲上臂',
     forearmFront: '铜甲前臂护手',
@@ -63,7 +68,7 @@ export function loadDeliveredRigBundle(rigId: string) {
     return importer;
   };
   const isCayenne = rigId === 'cayenne';
-  const parts = isCayenne ? CAYENNE_PARTS : rigId === 'anise' ? ANISE_PARTS : PARTS;
+  const parts = PARTS_BY_RIG[rigId] ?? PARTS;
   const partLabels = isCayenne
     ? CAYENNE_PART_LABELS
     : rigId === 'merlot'

@@ -438,6 +438,50 @@ describe('rigAnimationMath', () => {
     }
   });
 
+  it('keeps the Batch 3 release clips and V2 gear attached through every variant', () => {
+    for (const id of ['sera', 'merlot', 'anise']) {
+      const def = getRigDef(id);
+      const bones = new Map(def.bones.map((bone) => [bone.name, bone]));
+      expect(def.battleScale).toBe(0.62);
+      expect(hasRigLoader(id)).toBe(true);
+      expect(bones.get('hairBack')).toMatchObject({ parent: 'head', zIndex: 10 });
+      expect(bones.get('armBack')).toMatchObject({ parent: 'torso', zIndex: 42 });
+      expect(bones.get('forearmBack')?.parent).toBe('armBack');
+      expect(bones.get('shield')?.parent).toBe('forearmBack');
+      expect(bones.get('weapon')?.parent).toBe(id === 'anise' ? 'forearmFront' : 'armFront');
+      expect(bones.has('hat')).toBe(false);
+
+      const skills = Object.values(def.skillAnimations ?? {});
+      expect(skills).toHaveLength(3);
+      const ids = skills.flatMap(({ attack, activation }) =>
+        [attack, activation].filter((clipId): clipId is string => clipId !== undefined),
+      );
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const clipId of ids) {
+        const clip = def.clips[clipId];
+        expect(clip.hitPoint).toBeGreaterThan(0);
+        expect(clip.hitPoint).toBeLessThan(1);
+        expect(clip.tracks.armFront?.length).toBeGreaterThan(0);
+        expect(clip.tracks.torso?.some((key) => key.skewX)).toBe(true);
+      }
+
+      for (const clip of Object.values(def.clips)) {
+        for (const variant of def.variants) {
+          const tracks = resolveClipTracks(clip.id, def.clips, variant.clipOverrides?.[clip.id]);
+          for (const bone of def.bones) {
+            const sample = (phase: number) => sampleBoneTransform(bone, tracks[bone.name], phase, variant.params);
+            if (clip.loop) expect(sample(0)).toEqual(sample(1));
+            if (bone.partId && bone.name !== 'head') {
+              for (let step = 0; step <= 20; step++) {
+                expect(sample(step / 20)).toMatchObject({ x: bone.restX, y: bone.restY });
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
   it('resolves all built-in rigs and preserves bone parents and inherited animations', () => {
     const rigIds = getRegisteredRigIds();
     const original = ['croissant', 'croissant_v2', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint'];
@@ -452,7 +496,8 @@ describe('rigAnimationMath', () => {
     const projectileStyles = new Set<string>();
 
     const compactCounts: Record<string, readonly [number, number]> = {
-      croissant_v2: [9, 7], souffle: [11, 9], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
+      croissant_v2: [9, 7], souffle: [11, 9], mint: [11, 9], cayenne: [12, 10],
+      sera: [12, 10], merlot: [12, 10], anise: [13, 11],
       macaron: [11, 9], pudding: [11, 9], blueberry: [11, 9],
     };
     for (const rigId of rigIds) {

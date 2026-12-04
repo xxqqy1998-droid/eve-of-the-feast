@@ -1,7 +1,10 @@
 import { CHIBI_V2_MOTION } from './chibiV2Motion';
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
 import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
-import { buildRigDefFromJson } from './rigConfigLoader';
+import aniseConfig from './configs/anise.rig.json';
+import merlotConfig from './configs/merlot.rig.json';
+import seraConfig from './configs/sera.rig.json';
+import { buildRigDefFromJson, type CharacterRigJsonConfig } from './rigConfigLoader';
 import type { BoneName, BoneNodeDef, RigCharacterDef } from './types';
 
 type Point = readonly [x: number, y: number];
@@ -70,26 +73,6 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.23, 0.80], offHandGrip: [0.47, 0.50],
     frontArm: [[0.72, 0.22], [0.20, 0.85]], backArm: [[0.29, 0.20], [0.81, 0.85]], hatX: -2,
   },
-  'sera': {
-    sizes: { head: [80, 66], hairBack: [55, 68], hat: [27, 32], torso: [38, 47], armFront: [23, 32],
-      armBack: [22, 31], legFront: [15, 34], legBack: [14, 34], weapon: [46, 55], shield: [33, 34] },
-    weaponGrip: [0.27, 0.71], offHandGrip: [0.59, 0.46],
-    frontArm: [[0.31, 0.63], [0.82, 0.14]], backArm: [[0.73, 0.14], [0.72, 0.65]], hatX: 15,
-  },
-  'merlot': {
-    sizes: { head: [63, 65], hairBack: [70, 86], hat: [70, 76], torso: [46, 56], armFront: [24, 30],
-      armBack: [23, 30], legFront: [16, 44], legBack: [16, 44], weapon: [28, 44], shield: [32, 39] },
-    weaponGrip: [0.35, 0.72], offHandGrip: [0.48, 0.68],
-    hatX: -2, hatY: -54, hatAnchor: [0.50, 0.14],
-  },
-  'anise': {
-    sizes: { head: [61, 65], hairBack: [38, 80], hat: [41, 35], torso: [46, 60], armFront: [16, 20],
-      armBack: [18, 36], legFront: [14, 42], legBack: [13, 42], weapon: [25, 54], shield: [44, 50] },
-    weaponGrip: [0.40, 0.60], offHandGrip: [0.52, 0.50],
-    frontArm: [[0.55, 0.14], [0.42, 0.72]], backArm: [[0.31, 0.17], [0.81, 0.83]],
-    frontArmPos: [-5.5, -34.5], backArmPos: [9.5, -28], headPos: [0.5, -32.5],
-    hatX: 1.5, hatY: -39, hatAnchor: [0.50, 0.72],
-  },
   'ginger': {
     sizes: { head: [60, 65], hairBack: [62, 80], hat: [58, 40], torso: [54, 54], armFront: [21, 36],
       armBack: [19, 36], legFront: [22, 42], legBack: [13, 42], weapon: [18, 48], shield: [26, 36] },
@@ -143,16 +126,7 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
   const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
   const frontArmPos: Point = fit.frontArmPos ?? [-14, -22];
   const backArmPos: Point = fit.backArmPos ?? [14, -22];
-  const armBones: BoneNodeDef[] = id === 'anise' ? [
-    part('armBack', 'torso', backArmPos, 30, backShoulder),
-    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
-    part('armFront', 'torso', frontArmPos, 76, frontShoulder),
-    {
-      ...makeBone('forearmFront', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75),
-      partId: 'forearmFront', width: 17, height: 23, anchorX: 0.64, anchorY: 0.18,
-    },
-    part('weapon', 'forearmFront', [-6.3, 12.6], 74, fit.weaponGrip),
-  ] : id === 'misha' ? [
+  const armBones: BoneNodeDef[] = id === 'misha' ? [
     part('armBack', 'torso', backArmPos, 30, backShoulder),
     part('shield', 'torso', fit.shieldPos ?? [-11, -14], 15, [0.50, 0.50]),
     part('armFront', 'torso', frontArmPos, 73, frontShoulder),
@@ -239,15 +213,28 @@ const CAYENNE_V2_RIG_DEF: RigCharacterDef = {
   clips: { ...CHIBI_V2_MOTION, ...cayenneMotion.clips },
 };
 
+function buildBatch3Rig(
+  id: 'sera' | 'merlot' | 'anise',
+  config: CharacterRigJsonConfig,
+): RigCharacterDef {
+  const base = buildRigDefFromJson(config);
+  const motion = DELIVERED_COMBAT_MOTIONS[id]!;
+  return {
+    ...base,
+    ...motion,
+    clips: { ...CHIBI_V2_MOTION, ...motion.clips },
+  };
+}
+
 export const DELIVERED_RIG_DEFS = {
   ...Object.fromEntries(Object.entries(STARTER_OPERATOR_PROFILES).map(([role, { name, codename }]) => {
     const id = 'basic-' + role;
     return [id, buildDeliveredRig(id, name, codename)];
   })),
-  sera: buildDeliveredRig('sera', '汐盐·焦浪', 'SERA'),
+  sera: buildBatch3Rig('sera', seraConfig as CharacterRigJsonConfig),
   cayenne: CAYENNE_V2_RIG_DEF,
-  merlot: buildDeliveredRig('merlot', '醉酿·梅洛', 'MERLOT'),
-  anise: buildDeliveredRig('anise', '炙铜·茴香', 'ANISE'),
+  merlot: buildBatch3Rig('merlot', merlotConfig as CharacterRigJsonConfig),
+  anise: buildBatch3Rig('anise', aniseConfig as CharacterRigJsonConfig),
   ginger: buildDeliveredRig('ginger', '蜜珀·姜花', 'GINGER'),
   cassia: buildDeliveredRig('cassia', '琥珀·卡西', 'CASSIA'),
   cumin: buildDeliveredRig('cumin', '炽砂·库敏', 'CUMIN'),
