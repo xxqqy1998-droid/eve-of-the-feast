@@ -6,6 +6,7 @@ export type BoneName =
   | 'hairBack'
   | 'hat'
   | 'armBack'
+  | 'forearmBack'
   | 'shield'
   | 'armFront'
   | 'forearmFront'

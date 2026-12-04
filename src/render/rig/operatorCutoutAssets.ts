@@ -9,6 +9,7 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
         hairBack: () => import('../../assets/characters/souffle_rig/hairBack.png'),
         torso: () => import('../../assets/characters/souffle_rig/torso.png'),
         armBack: () => import('../../assets/characters/souffle_rig/armBack.png'),
+        forearmBack: () => import('../../assets/characters/souffle_rig/forearmBack.png'),
         armFront: () => import('../../assets/characters/souffle_rig/armFront.png'),
         weapon: () => import('../../assets/characters/souffle_rig/weapon.png'),
         legBack: () => import('../../assets/characters/souffle_rig/legBack.png'),
@@ -116,6 +117,7 @@ const OPERATOR_PART_LABELS: Record<string, Record<string, string>> = {
   souffle: {
     head: '舒芙蕾与草莓贝雷帽 (head)',
     hairBack: '舒芙蕾波浪后发 (hairBack)',
+    forearmBack: '副手荷叶袖口与手 (forearmBack)',
     weapon: '草莓裱花魔杖枪 (weapon)',
   },
   macaron: {

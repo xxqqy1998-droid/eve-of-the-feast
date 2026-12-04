@@ -379,7 +379,7 @@ describe('rigAnimationMath', () => {
     const projectileStyles = new Set<string>();
 
     const compactCounts: Record<string, readonly [number, number]> = {
-      croissant_v2: [9, 7], souffle: [10, 8], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
+      croissant_v2: [9, 7], souffle: [11, 9], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
     };
     for (const rigId of rigIds) {
       const def = getRigDef(rigId);
@@ -398,6 +398,12 @@ describe('rigAnimationMath', () => {
       const [expectedBones, expectedParts] = compactCounts[rigId] ?? [12, 10];
       expect(def.bones).toHaveLength(expectedBones);
       expect(def.bones.filter((bone) => bone.partId)).toHaveLength(expectedParts);
+      if (rigId === 'souffle') {
+        const torso = def.bones.find((bone) => bone.name === 'torso')!;
+        expect(def.bones).toContainEqual(expect.objectContaining({ name: 'forearmBack', parent: 'armBack', partId: 'forearmBack' }));
+        expect(def.bones.find((bone) => bone.name === 'armBack')!.zIndex).toBeLessThan(torso.zIndex);
+        expect(def.bones.find((bone) => bone.name === 'forearmBack')!.zIndex).toBeGreaterThan(torso.zIndex);
+      }
       if (rigId === 'anise') {
         expect(def.bones).toContainEqual(expect.objectContaining({ name: 'forearmFront', parent: 'armFront', partId: 'forearmFront' }));
         expect(def.bones).toContainEqual(expect.objectContaining({ name: 'weapon', parent: 'forearmFront' }));
