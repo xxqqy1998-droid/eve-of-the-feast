@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Local configuration and tool state
+.env
+.env.*
+!.env.example
+.workbuddy/
+
 # Python & Rust build artifacts
 __pycache__/
 *.pyc
