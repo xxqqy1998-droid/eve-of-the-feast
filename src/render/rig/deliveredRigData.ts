@@ -2,6 +2,9 @@ import { CHIBI_V2_MOTION } from './chibiV2Motion';
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
 import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import aniseConfig from './configs/anise.rig.json';
+import cassiaConfig from './configs/cassia.rig.json';
+import cuminConfig from './configs/cumin.rig.json';
+import gingerConfig from './configs/ginger.rig.json';
 import merlotConfig from './configs/merlot.rig.json';
 import seraConfig from './configs/sera.rig.json';
 import { buildRigDefFromJson, type CharacterRigJsonConfig } from './rigConfigLoader';
@@ -72,30 +75,6 @@ const RIG_FITS: Record<string, RigFit> = {
       armBack: [23, 31], legFront: [17, 34], legBack: [16, 34], weapon: [44, 48], shield: [28, 27] },
     weaponGrip: [0.23, 0.80], offHandGrip: [0.47, 0.50],
     frontArm: [[0.72, 0.22], [0.20, 0.85]], backArm: [[0.29, 0.20], [0.81, 0.85]], hatX: -2,
-  },
-  'ginger': {
-    sizes: { head: [60, 65], hairBack: [62, 80], hat: [58, 40], torso: [54, 54], armFront: [21, 36],
-      armBack: [19, 36], legFront: [22, 42], legBack: [13, 42], weapon: [18, 48], shield: [26, 36] },
-    weaponGrip: [0.38, 0.24], offHandGrip: [0.46, 0.22],
-    frontArm: [[0.65, 0.17], [0.26, 0.83]], backArm: [[0.35, 0.17], [0.74, 0.83]],
-    frontArmPos: [-0.5, -26.5], backArmPos: [14, -26.5], headPos: [3.5, -31.5],
-    hatX: -1, hatY: -40, hatAnchor: [0.50, 0.54],
-  },
-  'cassia': {
-    sizes: { head: [55, 65], hairBack: [60, 75], hat: [54, 49], torso: [48, 54], armFront: [23, 34],
-      armBack: [20, 34], legFront: [14, 40], legBack: [16, 40], weapon: [24, 44], shield: [24, 46] },
-    weaponGrip: [0.64, 0.66], offHandGrip: [0.34, 0.70],
-    frontArm: [[0.74, 0.17], [0.28, 0.83]], backArm: [[0.28, 0.17], [0.78, 0.83]],
-    frontArmPos: [-8.5, -29.5], backArmPos: [6, -29.5], headPos: [-2.8, -28.5],
-    hatX: 0, hatY: -34, hatAnchor: [0.50, 0.42],
-  },
-  'cumin': {
-    sizes: { head: [64, 63], hairBack: [64, 68], hat: [50, 32], torso: [42, 56], armFront: [18, 35],
-      armBack: [17, 35], legFront: [17, 42], legBack: [14, 42], weapon: [25, 46], shield: [29, 46] },
-    weaponGrip: [0.68, 0.28], offHandGrip: [0.68, 0.28],
-    frontArm: [[0.75, 0.17], [0.23, 0.83]], backArm: [[0.25, 0.17], [0.75, 0.83]],
-    frontArmPos: [-9, -23.5], backArmPos: [3.5, -24], headPos: [-1.5, -31],
-    hatX: 1, hatY: -41, hatAnchor: [0.50, 0.50], hatRestRot: 4,
   },
   'misha': {
     sizes: { head: [64, 64], hairBack: [68, 68], hat: [18, 20], torso: [48, 54], armFront: [21, 34],
@@ -213,8 +192,8 @@ const CAYENNE_V2_RIG_DEF: RigCharacterDef = {
   clips: { ...CHIBI_V2_MOTION, ...cayenneMotion.clips },
 };
 
-function buildBatch3Rig(
-  id: 'sera' | 'merlot' | 'anise',
+function buildChibiV2DeliveredRig(
+  id: 'sera' | 'merlot' | 'anise' | 'ginger' | 'cassia' | 'cumin',
   config: CharacterRigJsonConfig,
 ): RigCharacterDef {
   const base = buildRigDefFromJson(config);
@@ -231,12 +210,12 @@ export const DELIVERED_RIG_DEFS = {
     const id = 'basic-' + role;
     return [id, buildDeliveredRig(id, name, codename)];
   })),
-  sera: buildBatch3Rig('sera', seraConfig as CharacterRigJsonConfig),
+  sera: buildChibiV2DeliveredRig('sera', seraConfig as CharacterRigJsonConfig),
   cayenne: CAYENNE_V2_RIG_DEF,
-  merlot: buildBatch3Rig('merlot', merlotConfig as CharacterRigJsonConfig),
-  anise: buildBatch3Rig('anise', aniseConfig as CharacterRigJsonConfig),
-  ginger: buildDeliveredRig('ginger', '蜜珀·姜花', 'GINGER'),
-  cassia: buildDeliveredRig('cassia', '琥珀·卡西', 'CASSIA'),
-  cumin: buildDeliveredRig('cumin', '炽砂·库敏', 'CUMIN'),
+  merlot: buildChibiV2DeliveredRig('merlot', merlotConfig as CharacterRigJsonConfig),
+  anise: buildChibiV2DeliveredRig('anise', aniseConfig as CharacterRigJsonConfig),
+  ginger: buildChibiV2DeliveredRig('ginger', gingerConfig as CharacterRigJsonConfig),
+  cassia: buildChibiV2DeliveredRig('cassia', cassiaConfig as CharacterRigJsonConfig),
+  cumin: buildChibiV2DeliveredRig('cumin', cuminConfig as CharacterRigJsonConfig),
   misha: buildDeliveredRig('misha', '脆釜·米莎', 'MISHA'),
 };

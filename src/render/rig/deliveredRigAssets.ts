@@ -18,15 +18,18 @@ const CAYENNE_PARTS = [
   'head', 'hairBack', 'torso', 'armFront', 'forearmFront', 'pocketArm',
   'legFront', 'legBack', 'weapon', 'dragonTail',
 ];
-const BATCH_3_PARTS = [
+const CHIBI_V2_PARTS = [
   'head', 'hairBack', 'torso', 'armFront', 'armBack', 'forearmBack',
   'legFront', 'legBack', 'weapon', 'shield',
 ];
 const PARTS_BY_RIG: Partial<Record<string, string[]>> = {
   cayenne: CAYENNE_PARTS,
-  sera: BATCH_3_PARTS,
-  merlot: BATCH_3_PARTS,
-  anise: [...BATCH_3_PARTS, 'forearmFront'],
+  sera: CHIBI_V2_PARTS,
+  merlot: CHIBI_V2_PARTS,
+  anise: [...CHIBI_V2_PARTS, 'forearmFront'],
+  ginger: [...CHIBI_V2_PARTS, 'forearmFront'],
+  cassia: [...CHIBI_V2_PARTS, 'forearmFront'],
+  cumin: [...CHIBI_V2_PARTS, 'forearmFront', 'scarf'],
 };
 const CAYENNE_PART_LABELS = {
   armFront: '持刀侧上臂',
@@ -54,9 +57,9 @@ const CH2_PART_LABELS: Record<string, Record<string, string>> = {
     weapon: '铸铜汤勺长戟',
     shield: '八角铜火锅盖盾',
   },
-  ginger: { hat: '琥珀姜糖发簪', torso: '薄荷花瓣短裙', weapon: '铜蜂巢熏香杖', shield: '冰镇桂蜜葫芦壶' },
-  cassia: { hat: '肉桂双卷发髻', torso: '夜市围裙短裙', weapon: '黄铜手摇铜铃', shield: '漩涡纹木烘铲' },
-  cumin: { hat: '红片护目镜', torso: '轻装裹胸热裤', weapon: '碳钢主手串叉', shield: '副手串叉与辣罐' },
+  ginger: { head: '琥珀姜糖发簪', torso: '薄荷花瓣短裙', weapon: '铜蜂巢熏香杖', shield: '冰镇桂蜜葫芦壶' },
+  cassia: { head: '肉桂双卷发髻', torso: '夜市围裙短裙', weapon: '黄铜手摇铜铃', shield: '漩涡纹木烘铲' },
+  cumin: { head: '红片护目镜', torso: '轻装裹胸热裤', weapon: '碳钢主手串叉', shield: '副手串叉', scarf: '红围巾飘带' },
   misha: { hat: '焦脆锅巴发卡', torso: '防火围裙工装', weapon: '铸铁平底锅铲', shield: '手摇铁皮鼓风箱' },
 };
 const EXPRESSIONS = ['happy', 'focus', 'hurt', 'blink'] as const satisfies readonly ExpressionMood[];

@@ -713,35 +713,37 @@ export class DessertRigPlayer {
     progress: number,
   ): void {
     const { color, arcs, reach, thickness } = flash;
+    const direction = this.def.authoredFacing === 'left' ? -1 : 1;
+    const atX = (offset: number) => x + offset * direction;
     const alpha = 0.86 * (1 - progress / 0.7);
 
     g.clear();
     g.visible = true;
     if (flash.style === 'tide') {
       for (let crest = 0; crest < arcs; crest++) {
-        const front = x + reach * (0.68 + progress * 0.5) + crest * 6;
+        const front = reach * (0.68 + progress * 0.5) + crest * 6;
         const floor = y + 12 - crest * 5;
-        g.moveTo(x - 9, floor + 3)
-          .quadraticCurveTo(front - 23, floor + 12, front, floor - thickness)
-          .quadraticCurveTo(front - 3, floor - thickness * 1.9, front - 13, floor - thickness)
-          .quadraticCurveTo(front - 23, floor + 4, x - 9, floor + 3)
+        g.moveTo(atX(-9), floor + 3)
+          .quadraticCurveTo(atX(front - 23), floor + 12, atX(front), floor - thickness)
+          .quadraticCurveTo(atX(front - 3), floor - thickness * 1.9, atX(front - 13), floor - thickness)
+          .quadraticCurveTo(atX(front - 23), floor + 4, atX(-9), floor + 3)
           .closePath()
           .fill({ color, alpha: alpha * (1 - crest * 0.19) });
-        g.moveTo(front - 17, floor - thickness * 0.7)
-          .quadraticCurveTo(front - 5, floor - thickness * 1.85, front, floor - thickness)
+        g.moveTo(atX(front - 17), floor - thickness * 0.7)
+          .quadraticCurveTo(atX(front - 5), floor - thickness * 1.85, atX(front), floor - thickness)
           .stroke({ color: 0xdbfaff, width: 1.8, alpha });
       }
       return;
     }
     for (let arc = 0; arc < arcs; arc++) {
-      const left = x - reach * 0.74 + arc * 8;
-      const right = x + reach + progress * 6 - arc * 3;
+      const left = -reach * 0.74 + arc * 8;
+      const right = reach + progress * 6 - arc * 3;
       const startY = y - 2 - arc * 6;
       const endY = y - 15 - arc * 6;
       const width = thickness - arc;
-      g.moveTo(left, startY)
-        .bezierCurveTo(left + 11, startY + 22, right - 5, endY + 31, right, endY)
-        .bezierCurveTo(right - 12, endY + 31 - width, left + 16, startY + 22 - width, left, startY)
+      g.moveTo(atX(left), startY)
+        .bezierCurveTo(atX(left + 11), startY + 22, atX(right - 5), endY + 31, atX(right), endY)
+        .bezierCurveTo(atX(right - 12), endY + 31 - width, atX(left + 16), startY + 22 - width, atX(left), startY)
         .closePath()
         .fill({ color, alpha: alpha * (1 - arc * 0.19) });
     }

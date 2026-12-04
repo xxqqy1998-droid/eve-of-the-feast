@@ -380,8 +380,8 @@ describe('rigAnimationMath', () => {
     }
   });
 
-  it('mirrors the Batch 2 projectile muzzles to match battlefield facing', () => {
-    for (const id of ['macaron', 'blueberry']) {
+  it('mirrors authored projectile muzzles to match battlefield facing', () => {
+    for (const id of ['macaron', 'blueberry', 'ginger', 'cumin']) {
       const def = getRigDef(id);
       const weapon = def.bones.find((bone) => bone.name === 'weapon')!;
       const rig = new DessertRigPlayer(def, {});
@@ -498,6 +498,7 @@ describe('rigAnimationMath', () => {
     const compactCounts: Record<string, readonly [number, number]> = {
       croissant_v2: [9, 7], souffle: [11, 9], mint: [11, 9], cayenne: [12, 10],
       sera: [12, 10], merlot: [12, 10], anise: [13, 11],
+      ginger: [13, 11], cassia: [13, 11], cumin: [14, 12],
       macaron: [11, 9], pudding: [11, 9], blueberry: [11, 9],
     };
     for (const rigId of rigIds) {

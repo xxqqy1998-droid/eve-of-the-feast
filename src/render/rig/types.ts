@@ -12,6 +12,7 @@ export type BoneName =
   | 'forearmFront'
   | 'pocketArm'
   | 'dragonTail'
+  | 'scarf'
   | 'weapon'
   | 'legBack'
   | 'legFront'
