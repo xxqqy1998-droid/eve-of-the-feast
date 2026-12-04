@@ -212,7 +212,7 @@ export class DessertBoardRenderer {
       const rigDef = getRigDef(rigId);
       const previewRig = new DessertRigPlayer(rigDef, bundle.parts);
       previewRig.setExpressionHeadTextures(bundle.expressionHeads);
-      previewRig.setScale(0.5);
+      previewRig.setScale(rigDef.battleScale ?? 0.5);
       previewRig.view.alpha = 0.78;
       previewRig.view.visible = false;
       this.overlayLayer.addChild(previewRig.view);
@@ -922,12 +922,14 @@ export class DessertBoardRenderer {
     const body = new Container();
     body.label = 'body';
 
+    let battleScale = 0.5;
     const rigBundle = op.def.visual.rigId ? this.rigBundles[op.def.visual.rigId] : undefined;
     if (rigBundle) {
       const rigDef = getRigDef(op.def.visual.rigId);
+      battleScale = rigDef.battleScale ?? 0.5;
       const rig = new DessertRigPlayer(rigDef, rigBundle.parts);
       rig.setExpressionHeadTextures(rigBundle.expressionHeads);
-      rig.setScale(0.5);
+      rig.setScale(battleScale);
       rig.view.position.set(0, 21);
       rig.setFacing(op.direction === 'LEFT' ? 'left' : 'right');
       body.addChild(rig.view);
@@ -1029,10 +1031,11 @@ export class DessertBoardRenderer {
     // Facing indicator arrow
     const dirGfx = new Graphics();
     dirGfx.label = 'dirArrow';
+    const arrowOffset = battleScale > 0.55 ? 2 : 0;
     dirGfx.poly([
-      { x: 24, y: -5 },
-      { x: 32, y: 0 },
-      { x: 24, y: 5 },
+      { x: 24 + arrowOffset, y: -5 },
+      { x: 32 + arrowOffset, y: 0 },
+      { x: 24 + arrowOffset, y: 5 },
     ])
       .fill({ color: 0xf59e0b })
       .stroke({ width: 1.8, color: 0x5c3d2e });
@@ -1244,7 +1247,9 @@ export class DessertBoardRenderer {
     }
 
     // Draw HP bar, primary SP bar, buff rings, camouflage/reveal/taunt badges, block dots, selection highlight
-    const barYOffset = rig ? -13 : 0;
+    const battleScale =
+      rig && op.def.visual.rigId ? (getRigDef(op.def.visual.rigId).battleScale ?? 0.5) : 0.5;
+    const barYOffset = rig ? -13 - Math.round(Math.max(0, (battleScale - 0.5) * 105)) : 0;
     hud.clear();
     if (isSelected) {
       hud.circle(0, 2, 28).stroke({ width: 3, color: 0xf59e0b, alpha: 0.9 });

@@ -5,6 +5,7 @@ export const CROISSANT_V2_RIG_DEF: RigCharacterDef = {
   name: '泡芙·可颂 · V2 蜡笔试点',
   codename: 'CROISSANT_V2',
   defaultClip: 'idle',
+  battleScale: 0.62,
   projectileStyle: 'butter_spark',
   skillFx: {
     style: 'butter_whirlwind',

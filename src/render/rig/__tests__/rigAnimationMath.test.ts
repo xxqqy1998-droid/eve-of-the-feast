@@ -130,6 +130,7 @@ describe('rigAnimationMath', () => {
   it('registers all V2 parts, attachments and clip markers with seamless loops', () => {
     const def = getRigDef('croissant_v2');
     expect(def).toBe(CROISSANT_V2_RIG_DEF);
+    expect(def.battleScale).toBeCloseTo(0.62);
     expect(hasRigLoader('croissant_v2')).toBe(true);
     expect(Object.fromEntries(def.bones.map((bone) => [bone.name, bone.parent]))).toEqual({
       root: null, pelvis: 'root', legBack: 'pelvis', legFront: 'pelvis', torso: 'pelvis',

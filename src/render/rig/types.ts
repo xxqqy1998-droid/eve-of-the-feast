@@ -144,4 +144,6 @@ export interface RigCharacterDef {
   projectileStyle?: ProjectileVisualStyle;
   /** Normalized point on the drawn weapon texture where the projectile leaves. */
   projectileMuzzle?: readonly [x: number, y: number];
+  /** Battlefield render scale multiplier (defaults to 0.5 when omitted). */
+  battleScale?: number;
 }
