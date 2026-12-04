@@ -258,13 +258,13 @@ describe('rigAnimationMath', () => {
   it('holds Cayenne’s cutting edge down at idle and sweeps the blade below her head', () => {
     const def = getRigDef('cayenne');
     const rig = new DessertRigPlayer(def, {});
-    // The V2 cleaver is drawn upright, with the cutting corner left of the grip.
-    const bladeCorners = [[0.57, 0.03], [0.035, 0.23]] as const;
+    const bladeTip = [[0.528, 0.008], [0.0135, 0.243]] as const;
+    const cuttingEdge = [bladeTip[1], [0.332, 0.595]] as const;
     const weapon = def.bones.find((bone) => bone.name === 'weapon')!;
     try {
       for (const variant of def.variants) {
         rig.setVariantConfig(variant.params, variant.clipOverrides);
-        for (const clipId of ['idle', 'attack', 'skill', 'attack_molten_edge', 'attack_ring_of_fire']) {
+        for (const clipId of ['idle', 'move', 'attack', 'skill', 'attack_molten_edge', 'attack_ring_of_fire']) {
           const clip = def.clips[clipId];
           rig.play(clipId, { blendDuration: 0 });
           for (let step = 0; step <= 60; step++) {
@@ -274,9 +274,17 @@ describe('rigAnimationMath', () => {
             const hand = rig.getBonePoint('forearmFront', [0.21, 0.575])!;
             expect(grip.x).toBeCloseTo(hand.x);
             expect(grip.y).toBeCloseTo(hand.y);
-            for (const corner of bladeCorners) {
-              const edge = rig.getBonePoint('weapon', corner)!;
-              expect(edge.y, clipId + ' / ' + variant.id).toBeGreaterThan(clipId === 'idle' ? grip.y : chin.y);
+            if (clipId === 'idle' || clipId === 'move') {
+              const [tip, heel] = cuttingEdge.map((point) => rig.getBonePoint('weapon', point)!);
+              expect(tip.y).toBeGreaterThan(grip.y);
+              expect(heel.y).toBeGreaterThan(grip.y);
+              expect(tip.x).toBeLessThan(heel.x);
+              expect(Math.abs(tip.y - heel.y)).toBeLessThan((heel.x - tip.x) * 0.3);
+            } else {
+              for (const corner of bladeTip) {
+                const point = rig.getBonePoint('weapon', corner)!;
+                expect(point.y, clipId + ' / ' + variant.id).toBeGreaterThan(chin.y);
+              }
             }
           }
         }
@@ -371,7 +379,7 @@ describe('rigAnimationMath', () => {
     const projectileStyles = new Set<string>();
 
     const compactCounts: Record<string, readonly [number, number]> = {
-      croissant_v2: [9, 7], souffle: [9, 7], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
+      croissant_v2: [9, 7], souffle: [10, 8], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
     };
     for (const rigId of rigIds) {
       const def = getRigDef(rigId);

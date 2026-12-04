@@ -6,6 +6,7 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
     case 'souffle':
       return {
         head: () => import('../../assets/characters/souffle_rig/head.png'),
+        hairBack: () => import('../../assets/characters/souffle_rig/hairBack.png'),
         torso: () => import('../../assets/characters/souffle_rig/torso.png'),
         armBack: () => import('../../assets/characters/souffle_rig/armBack.png'),
         armFront: () => import('../../assets/characters/souffle_rig/armFront.png'),
@@ -114,6 +115,7 @@ function makeStandardExprUrls(assetId: string): Partial<Record<ExpressionMood, R
 const OPERATOR_PART_LABELS: Record<string, Record<string, string>> = {
   souffle: {
     head: '舒芙蕾与草莓贝雷帽 (head)',
+    hairBack: '舒芙蕾波浪后发 (hairBack)',
     weapon: '草莓裱花魔杖枪 (weapon)',
   },
   macaron: {

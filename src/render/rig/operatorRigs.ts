@@ -10,7 +10,7 @@ import type { RigCharacterDef } from './types';
 export const SOUFFLE_RIG_DEF: RigCharacterDef = {
   ...buildRigDefFromJson(souffleRigJson as unknown as CharacterRigJsonConfig),
   battleScale: 0.62,
-  projectileMuzzle: [0.28, 0.12],
+  projectileMuzzle: [0.21, 0.08],
   clips: SOUFFLE_V2_CLIPS,
 };
 export const MACARON_RIG_DEF: RigCharacterDef = buildRigDefFromJson(

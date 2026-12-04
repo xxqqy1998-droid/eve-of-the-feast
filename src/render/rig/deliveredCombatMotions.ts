@@ -73,12 +73,21 @@ const oatBrace: AnimationClipDef = {
 
 const cayenneIdle: AnimationClipDef = {
   ...CHIBI_V2_MOTION.idle,
-  name: '叉腰垂刃', duration: 2.15,
+  name: '叉腰平刃', duration: 2.15,
   tracks: {
     ...CHIBI_V2_MOTION.idle.tracks,
     forearmFront: rotation([0, 0], [0.43, -4], [0.74, 2], [1, 0]),
+    weapon: rotation([0, 0], [0.43, 3], [0.74, -1], [1, 0]),
     hairBack: rotation([0, 0], [0.5, 3], [1, 0]),
     dragonTail: rotation([0, 0], [0.55, -5], [1, 0]),
+  },
+};
+
+const cayenneMove: AnimationClipDef = {
+  ...CHIBI_V2_MOTION.move,
+  tracks: {
+    ...CHIBI_V2_MOTION.move.tracks,
+    weapon: rotation([0, 0], [0.25, 5], [0.75, -5], [1, 0]),
   },
 };
 
@@ -100,6 +109,9 @@ function blade(...keys: readonly [time: number, rotation: number, length?: numbe
   }));
 }
 
+// Combat clips lower the cleaver into guard before and after the sweep.
+const cayenneGuardAngle = -11;
+
 const cayenneAttack: AnimationClipDef = {
   id: 'attack', name: '半月划斩', loop: false, duration: 0.56, hitPoint: 0.49,
   bladeFlash: { color: 0xffbc72, arcs: 1, reach: 32, thickness: 4 },
@@ -110,7 +122,7 @@ const cayenneAttack: AnimationClipDef = {
     head: rotation([0, 0], [0.28, 16], [0.49, -10], [0.64, -7], [1, 0]),
     armFront: rotation([0, 0], [0.28, 18], [0.41, -80], [0.49, -110], [0.64, -115], [0.8, -76], [1, 0]),
     forearmFront: rotation([0, 0], [0.28, 12], [0.41, -16], [0.49, -15], [0.64, 8], [0.8, -13], [1, 0]),
-    weapon: blade([0, 0], [0.28, -44], [0.41, 35, 0.46], [0.49, 25], [0.64, -3], [0.8, 6, 0.47], [1, 0]),
+    weapon: blade([0, cayenneGuardAngle], [0.28, -77], [0.41, 0, 0.43], [0.49, -12], [0.64, -39], [0.8, -28, 0.44], [1, cayenneGuardAngle]),
     hairBack: rotation([0, 0], [0.42, 12], [0.64, -8], [1, 0]),
   },
 };
@@ -126,7 +138,7 @@ const flashCut: AnimationClipDef = {
     head: rotation([0, 0], [0.53, -6], [1, 0]),
     armFront: rotation([0, 0], [0.36, -22], [0.45, -78], [0.53, -102], [0.65, -104], [0.81, -73], [1, 0]),
     forearmFront: rotation([0, 0], [0.36, 8], [0.45, -10], [0.53, -13], [0.65, 4], [0.81, -11], [1, 0]),
-    weapon: blade([0, 0], [0.36, -1, 0.77], [0.45, 38, 0.48], [0.53, 16], [0.65, -9], [0.81, 4, 0.49], [1, 0]),
+    weapon: blade([0, cayenneGuardAngle], [0.36, -37, 0.77], [0.45, 3, 0.45], [0.53, -20], [0.65, -45], [0.81, -31, 0.46], [1, cayenneGuardAngle]),
     hairBack: rotation([0, 0], [0.55, -12], [1, 0]),
   },
 };
@@ -142,7 +154,7 @@ const moltenEdge: AnimationClipDef = {
     head: rotation([0, 0], [0.25, 20], [0.38, -14], [0.57, -12], [1, 0]),
     armFront: rotation([0, 0], [0.25, 26], [0.33, -81], [0.38, -117], [0.57, -113], [0.78, -77], [1, 0]),
     forearmFront: rotation([0, 0], [0.25, 6], [0.33, -13], [0.38, -17], [0.57, 4], [0.78, -15], [1, 0]),
-    weapon: blade([0, 0], [0.25, -45], [0.33, 38, 0.45], [0.38, 23], [0.57, -4], [0.78, 11, 0.46], [1, 0]),
+    weapon: blade([0, cayenneGuardAngle], [0.25, -77], [0.33, 3, 0.42], [0.38, -13], [0.57, -40], [0.78, -24, 0.43], [1, cayenneGuardAngle]),
     hairBack: rotation([0, 0], [0.25, 14], [0.52, -12], [1, 0]),
   },
 };
@@ -158,7 +170,7 @@ const ringOfFire: AnimationClipDef = {
     head: rotation([0, 0], [0.27, 24], [0.4, -10], [0.59, -16], [1, 0]),
     armFront: rotation([0, 0], [0.27, 32], [0.34, -81], [0.4, -117], [0.59, -124], [0.78, -83], [1, 0]),
     forearmFront: rotation([0, 0], [0.27, 8], [0.34, -17], [0.4, -17], [0.59, 12], [0.78, -10], [1, 0]),
-    weapon: blade([0, 0], [0.27, -52], [0.34, 36, 0.45], [0.4, 22], [0.59, -1], [0.78, 5, 0.46], [1, 0]),
+    weapon: blade([0, cayenneGuardAngle], [0.27, -85], [0.34, 1, 0.42], [0.4, -12], [0.59, -32], [0.78, -30, 0.43], [1, cayenneGuardAngle]),
     hairBack: rotation([0, 0], [0.31, 10], [0.56, -12], [1, 0]),
   },
 };
@@ -266,7 +278,7 @@ export const DELIVERED_COMBAT_MOTIONS: Partial<Record<string, CombatMotion>> = {
   },
   cayenne: {
     clips: {
-      idle: cayenneIdle, attack: cayenneAttack,
+      idle: cayenneIdle, move: cayenneMove, attack: cayenneAttack,
       [flashCut.id]: flashCut,
       [moltenEdge.id]: moltenEdge,
       [ringOfFire.id]: ringOfFire,
