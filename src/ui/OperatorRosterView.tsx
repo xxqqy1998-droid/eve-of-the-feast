@@ -20,6 +20,7 @@ import {
   Volume2,
   Wrench,
 } from 'lucide-react';
+import { hasRigLoader } from '../assets/characterAssets';
 import { UI_ICONS, UI_MATERIAL_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
@@ -699,6 +700,21 @@ export function OperatorRosterView({
             })}
           </div>
 
+          {/* Interactive Live Q-Chibi Rig in Bottom-Right Corner of Standing Portrait */}
+          {hasRigLoader(selected.visual.rigId) && (
+            <div className="absolute right-3 bottom-2 z-20 flex flex-col items-center">
+              <RigModelPreview
+                key={selected.id}
+                visual={selected.visual}
+                name={selected.name}
+                width={216}
+                height={216}
+                rigScale={1.24}
+                interactive
+              />
+            </div>
+          )}
+
           {/* Left Translucent Editorial Showcase Column */}
           <div
             className="dessert-scroll-subtle relative z-10 flex h-full w-[51%] max-w-[37rem] flex-col gap-3.5 overflow-y-auto py-5 pr-8 pl-6"
@@ -710,15 +726,13 @@ export function OperatorRosterView({
             {/* 1. Identity Header + Contextual Level/Promotion Interactive Entry beside Name */}
             <div className="border-b border-[#EEDCC5] pb-3.5">
               <div className="flex items-start gap-3">
-                {/* Chibi Rig / Trickcal Q-Avatar Pedestal */}
+                {/* Q-Chibi Avatar matching left roster card */}
                 <div className="flex h-22 w-22 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF4E4] to-[#FDEBD2]/80 shadow-inner ring-1 ring-[#E59856]/45">
-                  <RigModelPreview
-                    key={selected.id}
+                  <OperatorAvatar
                     visual={selected.visual}
                     name={selected.name}
-                    width={84}
-                    height={84}
-                    rigScale={0.58}
+                    size={74}
+                    className="drop-shadow-[0_4px_8px_rgba(92,61,46,0.16)]"
                   />
                 </div>
 
