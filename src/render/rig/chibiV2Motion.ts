@@ -108,3 +108,108 @@ export const MINT_V2_CLIPS = {
     },
   },
 } satisfies Record<string, AnimationClipDef>;
+
+const citrusRecoil: AnimationClipDef = {
+  id: 'attack', name: '跳跳糖狙击点射', duration: 0.46, hitPoint: 0.38, loop: false,
+  tracks: {
+    pelvis: [rest, { time: 0.26, y: 2, scaleX: 1.05, scaleY: 0.95 },
+      { time: 0.38, x: 3, y: -2, scaleX: 0.96, scaleY: 1.04, easing: 'easeOutBack' }, settle],
+    torso: [rest, { time: 0.26, skewX: 2 },
+      { time: 0.38, skewX: -5, easing: 'easeOutBack' }, settle],
+    armFront: [rest, { time: 0.26, rotation: -3 },
+      { time: 0.38, rotation: 9, easing: 'easeOutBack' }, settle],
+    weapon: [rest, { time: 0.26, rotation: 2 },
+      { time: 0.38, rotation: 4, scaleX: 1.04, scaleY: 1.04, easing: 'easeOutBack' }, settle],
+  },
+};
+
+export const MACARON_V2_CLIPS = {
+  ...CHIBI_V2_MOTION,
+  attack: citrusRecoil,
+  skill: {
+    id: 'skill', name: '连珠跳跳糖', duration: 1.05, hitPoint: 0.25, loop: false,
+    tracks: {
+      pelvis: [rest, { time: 0.14, y: 4, scaleX: 1.1, scaleY: 0.9 },
+        { time: 0.25, x: 2, y: -11, scaleX: 0.96, scaleY: 1.05, easing: 'easeOutBack' },
+        { time: 0.45, x: 4, y: -13 }, { time: 0.65, x: 6, y: -9 },
+        { time: 0.86, y: 3, scaleX: 1.06, scaleY: 0.94 }, settle],
+      torso: [rest, { time: 0.14, skewX: 3 }, { time: 0.25, skewX: -5, easing: 'easeOutBack' },
+        { time: 0.65, skewX: -3 }, settle],
+      armFront: [rest, { time: 0.14, rotation: -4 }, { time: 0.25, rotation: 10, easing: 'easeOutBack' },
+        { time: 0.35, rotation: -3 }, { time: 0.45, rotation: 9, easing: 'easeOutBack' },
+        { time: 0.55, rotation: -3 }, { time: 0.65, rotation: 11, easing: 'easeOutBack' }, settle],
+      weapon: [rest, { time: 0.25, rotation: 3 }, { time: 0.35, rotation: 0 },
+        { time: 0.45, rotation: 4 }, { time: 0.55, rotation: 0 }, { time: 0.65, rotation: 5 }, settle],
+      armBack: [rest, { time: 0.3, rotation: 8 }, { time: 0.68, rotation: 5 }, settle],
+      legBack: [rest, { time: 0.35, rotation: 8 }, { time: 0.65, rotation: 6 }, settle],
+      legFront: [rest, { time: 0.35, rotation: -8 }, { time: 0.65, rotation: -6 }, settle],
+    },
+  },
+} satisfies Record<string, AnimationClipDef>;
+
+export const PUDDING_V2_CLIPS = {
+  ...CHIBI_V2_MOTION,
+  idle: {
+    ...CHIBI_V2_MOTION.idle, duration: 2.6,
+    tracks: {
+      ...CHIBI_V2_MOTION.idle.tracks,
+      pelvis: [rest, { time: 0.5, y: 0.8, scaleX: 1.025, scaleY: 0.98 }, settle],
+      weapon: [rest, { time: 0.48, rotation: -1.5 }, end],
+    },
+  },
+  attack: {
+    id: 'attack', name: '焦糖重锤敲击', duration: 0.68, hitPoint: 0.5, loop: false,
+    tracks: {
+      pelvis: [rest, { time: 0.32, x: 2, y: -2, scaleX: 0.98, scaleY: 1.03 },
+        { time: 0.5, x: -4, y: 3, scaleX: 1.08, scaleY: 0.92, easing: 'easeOutBack' }, settle],
+      torso: [rest, { time: 0.32, skewX: 4 },
+        { time: 0.5, skewX: -4, easing: 'easeOutBack' }, settle],
+      armFront: [rest, { time: 0.32, rotation: 22 },
+        { time: 0.5, rotation: -27, easing: 'easeOutBack' }, settle],
+      weapon: [rest, { time: 0.32, rotation: 8 },
+        { time: 0.5, rotation: -9, scaleX: 1.08, scaleY: 1.08, easing: 'easeOutBack' }, settle],
+      armBack: [rest, { time: 0.5, rotation: -3 }, settle],
+    },
+  },
+  skill: {
+    id: 'skill', name: '焦糖铁壁', duration: 1.2, hitPoint: 0.38, loop: false,
+    tracks: {
+      pelvis: [rest, { time: 0.2, x: -2, y: -3, scaleX: 0.98, scaleY: 1.04 },
+        { time: 0.38, x: 4, y: 5, scaleX: 1.1, scaleY: 0.9, easing: 'easeOutBack' },
+        { time: 0.7, x: 2, y: 3, scaleX: 1.04, scaleY: 0.96 }, settle],
+      torso: [rest, { time: 0.2, skewX: -3 },
+        { time: 0.38, skewX: 5, easing: 'easeOutBack' }, { time: 0.7, skewX: 2 }, settle],
+      armBack: [rest, { time: 0.2, rotation: -10 },
+        { time: 0.38, rotation: 11, easing: 'easeOutBack' }, { time: 0.7, rotation: 7 }, settle],
+      shield: [rest, { time: 0.2, rotation: 4 },
+        { time: 0.38, rotation: -8, scaleX: 1.08, scaleY: 1.08, easing: 'easeOutBack' }, settle],
+      armFront: [rest, { time: 0.2, rotation: 12 }, { time: 0.38, rotation: -8 }, settle],
+    },
+  },
+} satisfies Record<string, AnimationClipDef>;
+
+const tartCast = cast('skill', '蓝莓流星暴雨', 1.25, 0.52, 0.26, -14, -8, 8);
+
+export const BLUEBERRY_V2_CLIPS = {
+  ...CHIBI_V2_MOTION,
+  idle: {
+    ...CHIBI_V2_MOTION.idle, duration: 2.8,
+    tracks: {
+      ...CHIBI_V2_MOTION.idle.tracks,
+      pelvis: [rest, { time: 0.47, y: -2, scaleX: 0.98, scaleY: 1.025, easing: 'easeOutElastic' }, settle],
+      hairBack: [rest, { time: 0.35, rotation: -1.5 }, { time: 0.68, rotation: 2.5 }, settle],
+    },
+  },
+  attack: cast('attack', '蓝莓挞权杖挥扫', 0.68, 0.46, 0.24, -11, -6, 3),
+  skill: {
+    ...tartCast,
+    tracks: {
+      ...tartCast.tracks,
+      head: [rest, { time: 0.2, rotation: 2 }, { time: 0.52, rotation: -3, skewX: -2 }, settle],
+      armBack: [rest, { time: 0.2, rotation: -4 }, { time: 0.52, rotation: 5, easing: 'easeOutBack' }, settle],
+      hairBack: [rest, { time: 0.62, rotation: 5 }, settle],
+      legBack: [rest, { time: 0.54, rotation: 5 }, settle],
+      legFront: [rest, { time: 0.54, rotation: -4 }, settle],
+    },
+  },
+} satisfies Record<string, AnimationClipDef>;

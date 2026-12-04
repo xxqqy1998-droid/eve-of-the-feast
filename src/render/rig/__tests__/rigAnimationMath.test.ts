@@ -328,6 +328,79 @@ describe('rigAnimationMath', () => {
     }
   });
 
+
+  it('keeps Batch 2 gear registered and V2 joints fixed throughout each personality variant', () => {
+    const rigs = [
+      { id: 'macaron', style: 'citrus_star', fx: 'citrus_burst_ring', release: [0.38, 0.25] },
+      { id: 'pudding', style: 'caramel_bolt', fx: 'caramel_fortress_shield', release: [0.5, 0.38] },
+      { id: 'blueberry', style: 'blueberry_meteor', fx: 'blueberry_meteor_aura', release: [0.46, 0.52] },
+    ] as const;
+    for (const { id, style, fx, release } of rigs) {
+      const def = getRigDef(id);
+      const bones = new Map(def.bones.map((bone) => [bone.name, bone]));
+      const torso = bones.get('torso')!;
+      expect(hasRigLoader(id)).toBe(true);
+      expect(def.battleScale).toBe(0.62);
+      expect(def.projectileStyle).toBe(style);
+      expect(def.skillFx?.style).toBe(fx);
+      expect([def.clips.attack.hitPoint, def.clips.skill.hitPoint]).toEqual(release);
+      expect(Object.keys(def.clips)).toEqual(['idle', 'move', 'hit', 'retreat', 'attack', 'skill']);
+      expect(bones.has('hat')).toBe(false);
+      expect(bones.get('hairBack')).toMatchObject({ parent: 'head', zIndex: 10 });
+      expect(bones.get('armBack')).toMatchObject({ parent: 'torso', zIndex: 42 });
+      expect(bones.get('weapon')?.parent).toBe('armFront');
+      if (id === 'pudding') {
+        expect(bones.get('shield')?.parent).toBe('armBack');
+        expect(def.projectileMuzzle).toBeUndefined();
+      } else {
+        expect(bones.has('shield')).toBe(false);
+        expect(bones.get('forearmBack')?.parent).toBe('armBack');
+        expect(bones.get('forearmBack')!.zIndex).toBeGreaterThan(torso.zIndex);
+        const [u, v] = def.projectileMuzzle!;
+        expect(u).toBeGreaterThan(0);
+        expect(u).toBeLessThan(id === 'macaron' ? 0.03 : 0.4);
+        expect(v).toBeGreaterThan(id === 'macaron' ? 0.35 : 0.15);
+        expect(v).toBeLessThan(id === 'macaron' ? 0.45 : 0.3);
+      }
+
+      for (const clip of Object.values(def.clips)) {
+        for (const variant of def.variants) {
+          const tracks = resolveClipTracks(clip.id, def.clips, variant.clipOverrides?.[clip.id]);
+          for (const bone of def.bones) {
+            const sample = (phase: number) => sampleBoneTransform(bone, tracks[bone.name], phase, variant.params);
+            if (clip.loop) expect(sample(0)).toEqual(sample(1));
+            if (bone.partId && bone.name !== 'head') {
+              for (let step = 0; step <= 20; step++) {
+                expect(sample(step / 20)).toMatchObject({ x: bone.restX, y: bone.restY });
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('mirrors the Batch 2 projectile muzzles to match battlefield facing', () => {
+    for (const id of ['macaron', 'blueberry']) {
+      const def = getRigDef(id);
+      const weapon = def.bones.find((bone) => bone.name === 'weapon')!;
+      const rig = new DessertRigPlayer(def, {});
+      try {
+        const grip = [weapon.anchorX!, weapon.anchorY!] as const;
+        rig.setFacing('left');
+        const left = rig.getProjectileMuzzle()!;
+        expect(left.x).toBeLessThan(rig.getBonePoint('weapon', grip)!.x);
+        rig.setFacing('right');
+        const right = rig.getProjectileMuzzle()!;
+        expect(right.x).toBeGreaterThan(rig.getBonePoint('weapon', grip)!.x);
+        expect(right.x).toBeCloseTo(-left.x);
+        expect(right.y).toBeCloseTo(left.y);
+      } finally {
+        rig.destroy();
+      }
+    }
+  });
+
   it('waits for the battle windup to end when elapsed rig time crosses the release marker', () => {
     const rig = new DessertRigPlayer(getRigDef('basic-supporter'), {});
     let releaseCount = 0;
@@ -380,6 +453,7 @@ describe('rigAnimationMath', () => {
 
     const compactCounts: Record<string, readonly [number, number]> = {
       croissant_v2: [9, 7], souffle: [11, 9], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
+      macaron: [11, 9], pudding: [11, 9], blueberry: [11, 9],
     };
     for (const rigId of rigIds) {
       const def = getRigDef(rigId);

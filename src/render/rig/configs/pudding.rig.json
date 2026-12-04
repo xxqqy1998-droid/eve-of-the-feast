@@ -9,116 +9,25 @@
     "secondaryColor": "#FEF3C7",
     "accentColor": "#34D399"
   },
+  "battleScale": 0.62,
+  "authoredFacing": "left",
   "bones": [
-    { "name": "root", "label": "根节点 (Root)", "parent": null, "restX": 0, "restY": 0, "restRotation": 0, "zIndex": 0 },
-    { "name": "pelvis", "label": "骨盆重心 (Pelvis)", "parent": "root", "restX": 0, "restY": -28, "restRotation": 0, "zIndex": 5 },
-    { "name": "legBack", "label": "后腿靴 (Leg Back)", "parent": "pelvis", "restX": 10, "restY": -3, "restRotation": -8, "zIndex": 20, "partId": "legBack", "anchorX": 0.5, "anchorY": 0.22, "width": 16, "height": 35 },
-    { "name": "legFront", "label": "前腿靴 (Leg Front)", "parent": "pelvis", "restX": -10, "restY": -1, "restRotation": 7, "zIndex": 40, "partId": "legFront", "anchorX": 0.5, "anchorY": 0.22, "width": 16, "height": 35 },
-    { "name": "torso", "label": "躯干裙装 (Torso)", "parent": "pelvis", "restX": 0, "restY": 2, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.5, "anchorY": 0.72, "width": 56, "height": 55 },
-    { "name": "armBack", "label": "副手左臂 (Arm Back)", "parent": "torso", "restX": 13, "restY": -26, "restRotation": -14, "zIndex": 30, "partId": "armBack", "anchorX": 0.3, "anchorY": 0.18, "width": 23, "height": 34 },
-    { "name": "shield", "label": "千层焦糖塔盾 (Shield)", "parent": "armBack", "restX": 11, "restY": 16, "restRotation": 14, "zIndex": 76, "partId": "shield", "anchorX": 0.5, "anchorY": 0.5, "width": 44, "height": 64 },
-    { "name": "head", "label": "头部五官 (Head)", "parent": "torso", "restX": 1, "restY": -36, "restRotation": 0, "zIndex": 60, "partId": "head", "anchorX": 0.52, "anchorY": 0.85, "width": 72, "height": 78 },
-    { "name": "hairBack", "label": "后发卷尾 (Hair Back)", "parent": "head", "restX": -4, "restY": -24, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.5, "anchorY": 0.35, "width": 68, "height": 74 },
-    { "name": "hat", "label": "焦糖布丁皇冠 (Hat)", "parent": "head", "restX": -2, "restY": -42, "restRotation": 4, "zIndex": 68, "partId": "hat", "anchorX": 0.5, "anchorY": 0.76, "width": 48, "height": 58 },
-    { "name": "armFront", "label": "主手右臂 (Arm Front)", "parent": "torso", "restX": -13, "restY": -25, "restRotation": 22, "zIndex": 74, "partId": "armFront", "anchorX": 0.72, "anchorY": 0.18, "width": 24, "height": 33 },
-    { "name": "weapon", "label": "布丁雕花铜锤 (Weapon)", "parent": "armFront", "restX": -12, "restY": 21, "restRotation": -82, "zIndex": 70, "partId": "weapon", "anchorX": 0.24, "anchorY": 0.78, "width": 44, "height": 52 }
+    {"name": "root", "label": "根节点", "parent": null, "restX": 0, "restY": 0, "restRotation": 0, "zIndex": 0},
+    {"name": "pelvis", "label": "骨盆", "parent": "root", "restX": 0.0, "restY": -25.1512, "restRotation": 0, "zIndex": 5},
+    {"name": "head", "label": "头部与发饰", "parent": "torso", "restX": 8.88425, "restY": -38.54015, "restRotation": 0, "zIndex": 80, "partId": "head", "anchorX": 0.6047431, "anchorY": 0.9225941, "width": 63.31595, "height": 59.8123},
+    {"name": "hairBack", "label": "波浪后发", "parent": "head", "restX": 0.25026, "restY": -6.50678, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.5815324, "anchorY": 0.6792453, "width": 63.69135, "height": 53.05527},
+    {"name": "torso", "label": "裙装躯干", "parent": "pelvis", "restX": 0.0, "restY": -1.12617, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.5201669, "anchorY": 0.7666667, "width": 89.96872, "height": 52.55474},
+    {"name": "armFront", "label": "主手袖臂", "parent": "torso", "restX": -11.88738, "restY": -29.15537, "restRotation": 0, "zIndex": 55, "partId": "armFront", "anchorX": 0.8628571, "anchorY": 0.1276596, "width": 21.89781, "height": 11.76225},
+    {"name": "armBack", "label": "副手泡泡袖", "parent": "torso", "restX": 18.39416, "restY": -34.78624, "restRotation": 0, "zIndex": 42, "partId": "armBack", "anchorX": 0.1958042, "anchorY": 0.2339181, "width": 17.89364, "height": 21.39729},
+    {"name": "weapon", "label": "主手武器", "parent": "armFront", "restX": -14.38999, "restY": 7.0073, "restRotation": 0, "zIndex": 54, "partId": "weapon", "anchorX": 0.738806, "anchorY": 0.8039773, "width": 33.53493, "height": 44.04588},
+    {"name": "shield", "label": "千层焦糖塔盾", "parent": "armBack", "restX": 10.51095, "restY": 12.51303, "restRotation": 0, "zIndex": 85, "partId": "shield", "anchorX": 0.3442623, "anchorY": 0.4878893, "width": 45.79771, "height": 72.32534},
+    {"name": "legFront", "label": "前腿", "parent": "torso", "restX": -8.88425, "restY": 1.12617, "restRotation": 0, "zIndex": 30, "partId": "legFront", "anchorX": 0.5098039, "anchorY": 0.192, "width": 19.14494, "height": 31.28259},
+    {"name": "legBack", "label": "后腿", "parent": "torso", "restX": 6.50678, "restY": 2.00209, "restRotation": 0, "zIndex": 20, "partId": "legBack", "anchorX": 0.5, "anchorY": 0.1261261, "width": 17.01773, "height": 27.77894}
   ],
-  "clipOverrides": {
-    "idle": {
-      "overrides": {
-        "pelvis": [
-          { "time": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
-          { "time": 0.5, "y": 2.4, "scaleX": 1.04, "scaleY": 0.95 },
-          { "time": 1.0, "y": 0, "scaleX": 1, "scaleY": 1 }
-        ],
-        "shield": [
-          { "time": 0, "y": 0 },
-          { "time": 0.5, "y": 1.5 },
-          { "time": 1.0, "y": 0 }
-        ]
-      }
-    },
-    "attack": {
-      "name": "焦糖重锤敲击 (Attack)",
-      "duration": 0.68,
-      "hitPoint": 0.5,
-      "overrides": {
-        "torso": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.32, "rotation": -18 },
-          { "time": 0.5, "rotation": 22, "easing": "easeOutBack" },
-          { "time": 1.0, "rotation": 0 }
-        ],
-        "armFront": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.32, "rotation": -36 },
-          { "time": 0.5, "rotation": 72, "easing": "easeOutBack" },
-          { "time": 1.0, "rotation": 0 }
-        ],
-        "weapon": [
-          { "time": 0, "rotation": 0, "scaleX": 1, "scaleY": 1 },
-          { "time": 0.32, "rotation": -18, "scaleX": 1.08, "scaleY": 1.08 },
-          { "time": 0.5, "rotation": 84, "scaleX": 1.24, "scaleY": 1.24, "easing": "easeOutBack" },
-          { "time": 1.0, "rotation": 0, "scaleX": 1, "scaleY": 1 }
-        ]
-      }
-    },
-    "skill": {
-      "name": "焦糖铁壁 (Skill)",
-      "duration": 1.2,
-      "hitPoint": 0.38,
-      "overrides": {
-        "pelvis": [
-          { "time": 0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1 },
-          { "time": 0.2, "x": -4, "y": -5, "scaleX": 0.98, "scaleY": 1.04 },
-          { "time": 0.38, "x": 6, "y": 8, "scaleX": 1.14, "scaleY": 0.88, "easing": "easeOutBack" },
-          { "time": 0.78, "x": 4, "y": 6, "scaleX": 1.1, "scaleY": 0.91 },
-          { "time": 1.0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1 }
-        ],
-        "legFront": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.38, "rotation": 14, "y": 2 },
-          { "time": 0.78, "rotation": 12, "y": 2 },
-          { "time": 1.0, "rotation": 0 }
-        ],
-        "torso": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.2, "rotation": -10 },
-          { "time": 0.38, "rotation": 12 },
-          { "time": 0.78, "rotation": 10 },
-          { "time": 1.0, "rotation": 0 }
-        ],
-        "armBack": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.38, "rotation": -18, "x": 4 },
-          { "time": 0.78, "rotation": -16, "x": 4 },
-          { "time": 1.0, "rotation": 0 }
-        ],
-        "shield": [
-          { "time": 0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotation": 0 },
-          { "time": 0.2, "x": -2, "y": -4, "scaleX": 1.08, "scaleY": 1.08, "rotation": -6 },
-          { "time": 0.38, "x": 10, "y": -4, "scaleX": 1.44, "scaleY": 1.44, "rotation": 6, "easing": "easeOutBack" },
-          { "time": 0.78, "x": 8, "y": -3, "scaleX": 1.38, "scaleY": 1.38, "rotation": 4 },
-          { "time": 1.0, "x": 0, "y": 0, "scaleX": 1, "scaleY": 1, "rotation": 0 }
-        ],
-        "armFront": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.2, "rotation": -45 },
-          { "time": 0.38, "rotation": 55, "easing": "easeOutBack" },
-          { "time": 1.0, "rotation": 0 }
-        ],
-        "weapon": [
-          { "time": 0, "rotation": 0 },
-          { "time": 0.38, "rotation": 65, "scaleX": 1.18, "scaleY": 1.18 },
-          { "time": 1.0, "rotation": 0, "scaleX": 1, "scaleY": 1 }
-        ]
-      }
-    }
-  },
   "defaultVariant": {
     "id": "standard",
     "label": "厚实铁壁（布丁基准）",
-    "description": "宽步扎马重装站姿与超大千层焦糖塔盾，释放焦糖铁壁时向前重踏架盾震地。",
+    "description": "架稳千层塔盾，挥动焦糖布丁锤后重踏落盾。",
     "params": {
       "tempoMultiplier": 0.9,
       "bounceAmplitude": 1.2,

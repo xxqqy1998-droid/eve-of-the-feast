@@ -16,6 +16,9 @@ export interface CharacterRigJsonConfig {
   name: string;
   codename: string;
   projectileStyle?: ProjectileVisualStyle;
+  projectileMuzzle?: readonly [x: number, y: number];
+  battleScale?: number;
+  authoredFacing?: RigCharacterDef['authoredFacing'];
   skillFx?: RigSkillFxConfig;
   bones: BoneNodeDef[];
   clipOverrides?: Record<
@@ -82,5 +85,8 @@ export function buildRigDefFromJson(config: CharacterRigJsonConfig): RigCharacte
     variants: [config.defaultVariant, ...BASE_TEMPLATE.extraVariants],
     skillFx: config.skillFx,
     projectileStyle: config.projectileStyle,
+    projectileMuzzle: config.projectileMuzzle,
+    battleScale: config.battleScale,
+    authoredFacing: config.authoredFacing,
   };
 }

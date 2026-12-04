@@ -118,6 +118,7 @@ export class DessertRigPlayer {
     );
     this.view.addChild(this.facingRoot, this.gizmoLayer);
 
+    this.setFacing('right');
     this.buildSkeletonAndSlots();
     this.rebuildTrackCache();
     this.play(def.defaultClip, { blendDuration: 0, forceRestart: true });
@@ -327,7 +328,7 @@ export class DessertRigPlayer {
   }
 
   setFacing(facing: 'left' | 'right'): void {
-    this.facingRoot.scale.x = facing === 'left' ? -1 : 1;
+    this.facingRoot.scale.x = facing === (this.def.authoredFacing ?? 'right') ? 1 : -1;
     if (this.showBones) {
       this.drawBoneGizmos();
     }
