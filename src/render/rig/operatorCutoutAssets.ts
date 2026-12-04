@@ -6,11 +6,8 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
     case 'souffle':
       return {
         head: () => import('../../assets/characters/souffle_rig/head.png'),
-        hairBack: () => import('../../assets/characters/souffle_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/souffle_rig/hat.png'),
         torso: () => import('../../assets/characters/souffle_rig/torso.png'),
         armBack: () => import('../../assets/characters/souffle_rig/armBack.png'),
-        shield: () => import('../../assets/characters/souffle_rig/shield.png'),
         armFront: () => import('../../assets/characters/souffle_rig/armFront.png'),
         weapon: () => import('../../assets/characters/souffle_rig/weapon.png'),
         legBack: () => import('../../assets/characters/souffle_rig/legBack.png'),
@@ -59,7 +56,6 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
       return {
         head: () => import('../../assets/characters/mint_rig/head.png'),
         hairBack: () => import('../../assets/characters/mint_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/mint_rig/hat.png'),
         torso: () => import('../../assets/characters/mint_rig/torso.png'),
         armBack: () => import('../../assets/characters/mint_rig/armBack.png'),
         shield: () => import('../../assets/characters/mint_rig/shield.png'),
@@ -117,8 +113,7 @@ function makeStandardExprUrls(assetId: string): Partial<Record<ExpressionMood, R
 
 const OPERATOR_PART_LABELS: Record<string, Record<string, string>> = {
   souffle: {
-    hat: '舒芙蕾贝雷帽 (hat)',
-    shield: '草莓治愈盒盾 (shield)',
+    head: '舒芙蕾与草莓贝雷帽 (head)',
     weapon: '草莓裱花魔杖枪 (weapon)',
   },
   macaron: {
@@ -137,8 +132,8 @@ const OPERATOR_PART_LABELS: Record<string, Record<string, string>> = {
     weapon: '蓝莓挞短法杖 (weapon)',
   },
   mint: {
-    hat: '薄荷冰圣代发饰 (hat)',
-    shield: '薄荷冰晶糖浆皿 (shield)',
+    head: '薄荷与冰圣代发饰 (head)',
+    shield: '薄荷勺与冰球 (shield)',
     weapon: '圣代冰晶长权杖 (weapon)',
   },
 };

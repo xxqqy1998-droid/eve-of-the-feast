@@ -15,17 +15,18 @@ const cutouts = import.meta.glob<{ default: string }>([
 
 const PARTS = ['head', 'hairBack', 'hat', 'torso', 'armFront', 'armBack', 'legFront', 'legBack', 'weapon', 'shield'];
 const CAYENNE_PARTS = [
-  'head', 'hairBack', 'hat', 'torso', 'sabreSleeve', 'sabreForearm', 'pocketSleeve',
-  'legFront', 'legBack', 'weapon',
+  'head', 'hairBack', 'torso', 'armFront', 'forearmFront', 'pocketArm',
+  'legFront', 'legBack', 'weapon', 'dragonTail',
 ];
 const ANISE_PARTS = [
   'head', 'hairBack', 'hat', 'torso', 'armFront', 'forearmFront', 'armBack',
   'legFront', 'legBack', 'weapon', 'shield',
 ];
 const CAYENNE_PART_LABELS = {
-  sabreSleeve: '持刀侧上臂',
-  sabreForearm: '持刀侧前臂与握手',
-  pocketSleeve: '插兜侧手臂',
+  armFront: '持刀侧上臂',
+  forearmFront: '持刀侧前臂与握手',
+  pocketArm: '叉腰侧手臂',
+  dragonTail: '蜡笔龙尾',
 };
 const MERLOT_PART_LABELS = {
   head: '微醺头部五官',

@@ -1,3 +1,4 @@
+import { CHIBI_V2_MOTION } from './chibiV2Motion';
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
 import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import { buildRigDefFromJson } from './rigConfigLoader';
@@ -75,12 +76,6 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.27, 0.71], offHandGrip: [0.59, 0.46],
     frontArm: [[0.31, 0.63], [0.82, 0.14]], backArm: [[0.73, 0.14], [0.72, 0.65]], hatX: 15,
   },
-  'cayenne': {
-    sizes: { head: [65, 66], hairBack: [65, 68], hat: [37, 35], torso: [49, 47], armFront: [22, 32],
-      armBack: [22, 31], legFront: [19, 34], legBack: [19, 34], weapon: [48, 59], shield: [27, 30] },
-    weaponGrip: [0.25, 0.80], offHandGrip: [0.46, 0.43],
-    hatX: -1,
-  },
   'merlot': {
     sizes: { head: [63, 65], hairBack: [70, 86], hat: [70, 76], torso: [46, 56], armFront: [24, 30],
       armBack: [23, 30], legFront: [16, 44], legBack: [16, 44], weapon: [28, 44], shield: [32, 39] },
@@ -148,28 +143,7 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
   const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
   const frontArmPos: Point = fit.frontArmPos ?? [-14, -22];
   const backArmPos: Point = fit.backArmPos ?? [14, -22];
-  const armBones: BoneNodeDef[] = id === 'cayenne' ? [
-    {
-      ...makeBone('pocketArm', 'torso', [10, -23], 55),
-      partId: 'pocketSleeve', width: 27, height: 31, anchorX: 9 / 27, anchorY: 6 / 31,
-    },
-    {
-      ...makeBone('armFront', 'torso', [-11.5, -23], 73),
-      partId: 'sabreSleeve', width: 20, height: 27, anchorX: 0.5, anchorY: 6 / 27,
-      restRotation: 48,
-    },
-    {
-      ...makeBone('forearmFront', 'armFront', [0, 15], 72),
-      partId: 'sabreForearm', width: 15, height: 22, anchorX: 0.5, anchorY: 5 / 22,
-      restRotation: -8,
-    },
-    {
-      ...part('weapon', 'forearmFront', [0, 13], 75, fit.weaponGrip),
-      // Reflect the cutting edge around the grip while preserving the grip-to-tip direction.
-      restRotation: 63,
-      restScaleY: -1,
-    },
-  ] : id === 'anise' ? [
+  const armBones: BoneNodeDef[] = id === 'anise' ? [
     part('armBack', 'torso', backArmPos, 30, backShoulder),
     part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
     part('armFront', 'torso', frontArmPos, 76, frontShoulder),
@@ -223,13 +197,55 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
   return { ...base, ...motion, clips: { ...base.clips, ...motion.clips } };
 }
 
+const cayenneBase = buildRigDefFromJson({
+  id: 'rig-cayenne',
+  name: '绯椒·炙刃',
+  codename: 'CAYENNE',
+  bones: [
+    {name: 'root', label: '根节点', parent: null, restX: 0, restY: 0, restRotation: 0, zIndex: 0},
+    {name: 'pelvis', label: '骨盆', parent: 'root', restX: 0, restY: -33.6449, restRotation: 0, zIndex: 5},
+    {name: 'head', label: '头部与发饰', parent: 'torso', restX: 2.9159, restY: -33.757, restRotation: 0, zIndex: 80,
+      partId: 'head', anchorX: 0.48663, anchorY: 0.94606, width: 62.9159, height: 54.0561},
+    {name: 'hairBack', label: '波浪后发', parent: 'head', restX: -0.6729, restY: -9.757, restRotation: 0, zIndex: 10,
+      partId: 'hairBack', anchorX: 0.52252, anchorY: 0.42878, width: 87.1402, height: 76.3738},
+    {name: 'torso', label: '裙装躯干', parent: 'pelvis', restX: 0.0, restY: -1.4579, restRotation: 0, zIndex: 50,
+      partId: 'torso', anchorX: 0.48711, anchorY: 0.8843, width: 39.1402, height: 40.7103},
+    {name: 'armFront', label: '主手袖臂', parent: 'torso', restX: -11.4393, restY: -26.4673, restRotation: 0, zIndex: 65,
+      partId: 'armFront', anchorX: 0.82, anchorY: 0.19, width: 23.5514, height: 40.1495},
+    {name: 'forearmFront', label: '持刀侧前臂与握手', parent: 'armFront', restX: -5.4953, restY: 1.6822, restRotation: 30, zIndex: 70,
+      partId: 'forearmFront', anchorX: 0.62, anchorY: 0.57, width: 20.2991, height: 17.6075},
+    {name: 'pocketArm', label: '叉腰侧袖臂', parent: 'torso', restX: 16.486, restY: -24.0, restRotation: 0, zIndex: 64,
+      partId: 'pocketArm', anchorX: 0.37, anchorY: 0.14, width: 23.215, height: 36.0},
+    {name: 'weapon', label: '主手道具', parent: 'forearmFront', restX: -8.3226, restY: 0.088, restRotation: -139, zIndex: 68,
+      partId: 'weapon', anchorX: 0.69, anchorY: 0.69, width: 28.1495, height: 54.8411},
+    {name: 'dragonTail', label: '龙尾', parent: 'torso', restX: 14.3551, restY: -0.1121, restRotation: 0, zIndex: 12,
+      partId: 'dragonTail', anchorX: 0.23009, anchorY: 0.13455, width: 25.3458, height: 30.8411},
+    {name: 'legFront', label: '前腿', parent: 'torso', restX: -7.7383, restY: 1.2336, restRotation: 0, zIndex: 30,
+      partId: 'legFront', anchorX: 0.56548, anchorY: 0.1547, width: 18.8411, height: 40.5981},
+    {name: 'legBack', label: '后腿', parent: 'torso', restX: 7.9626, restY: 1.2336, restRotation: 0, zIndex: 20,
+      partId: 'legBack', anchorX: 0.46541, anchorY: 0.15235, width: 17.8318, height: 40.486},
+  ],
+  defaultVariant: {
+    id: 'standard', label: '标准动作', description: '垂刃待机，快速扫斩。',
+    params: { tempoMultiplier: 1, bounceAmplitude: 1, swingAmplitude: 1 },
+  },
+});
+
+const cayenneMotion = DELIVERED_COMBAT_MOTIONS.cayenne!;
+const CAYENNE_V2_RIG_DEF: RigCharacterDef = {
+  ...cayenneBase,
+  ...cayenneMotion,
+  battleScale: 0.62,
+  clips: { ...CHIBI_V2_MOTION, ...cayenneMotion.clips },
+};
+
 export const DELIVERED_RIG_DEFS = {
   ...Object.fromEntries(Object.entries(STARTER_OPERATOR_PROFILES).map(([role, { name, codename }]) => {
     const id = 'basic-' + role;
     return [id, buildDeliveredRig(id, name, codename)];
   })),
   sera: buildDeliveredRig('sera', '汐盐·焦浪', 'SERA'),
-  cayenne: buildDeliveredRig('cayenne', '绯椒·炙刃', 'CAYENNE'),
+  cayenne: CAYENNE_V2_RIG_DEF,
   merlot: buildDeliveredRig('merlot', '醉酿·梅洛', 'MERLOT'),
   anise: buildDeliveredRig('anise', '炙铜·茴香', 'ANISE'),
   ginger: buildDeliveredRig('ginger', '蜜珀·姜花', 'GINGER'),

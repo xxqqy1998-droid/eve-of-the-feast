@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AssetLifecycleManager } from '../AssetLifecycleManager';
 import { hasPortraitLoader, hasRigLoader, preloadBattleRigs } from '../characterAssets';
+import { loadDeliveredRigBundle } from '../../render/rig/deliveredRigAssets';
+import { loadOperatorRigBundle } from '../../render/rig/operatorCutoutAssets';
+import { getRigDef } from '../../render/rig/rigRegistry';
 import type { LoadedRigBundle } from '../../render/rig/rigCutoutLoader';
 
 describe('preloadBattleRigs', () => {
@@ -17,6 +20,35 @@ describe('preloadBattleRigs', () => {
     }
     expect(hasPortraitLoader('enemy-boss-ringpull')).toBe(true);
     expect(hasPortraitLoader('enemy-boss-canele')).toBe(true);
+  });
+
+  it('loads every Batch 1 cutout and expression through the existing rig bundles', async () => {
+    // Supply image decoding in the Node test environment; Vite still resolves the real PNG imports.
+    vi.stubGlobal('Image', class {
+      width = 8;
+      height = 8;
+      onload?: () => void;
+      set src(url: string) {
+        expect(url).toMatch(/\.png$/);
+        queueMicrotask(() => this.onload?.());
+      }
+    });
+    try {
+      for (const id of ['souffle', 'mint', 'cayenne'] as const) {
+        const bundle = await (id === 'cayenne' ? loadDeliveredRigBundle(id) : loadOperatorRigBundle(id));
+        try {
+          expect(bundle.rigId).toBe(id);
+          expect(Object.keys(bundle.parts).sort()).toEqual(
+            getRigDef(id).bones.flatMap((bone) => bone.partId ? [bone.partId] : []).sort(),
+          );
+          expect(Object.keys(bundle.expressionHeads).sort()).toEqual(['blink', 'focus', 'happy', 'hurt']);
+        } finally {
+          bundle.dispose();
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('only loads rig bundles for operators present in squadIds and disposes on scope exit', async () => {

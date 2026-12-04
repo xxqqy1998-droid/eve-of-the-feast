@@ -257,29 +257,65 @@ describe('rigAnimationMath', () => {
 
   it('holds Cayenne’s cutting edge down at idle and sweeps the blade below her head', () => {
     const def = getRigDef('cayenne');
-    const params = def.variants[0].params;
-    const bones = new Map(def.bones.map((bone) => [bone.name, bone]));
-    const weapon = bones.get('weapon')!;
-    expect(weapon.restScaleY).toBe(-1);
-
-    for (const clipId of ['attack', 'skill', 'attack_molten_edge', 'attack_ring_of_fire']) {
-      const tracks = resolveClipTracks(clipId, def.clips);
-      for (let step = 0; step <= 60; step++) {
-        const phase = step / 60;
-        const pointFromTorso = (start: BoneNodeDef, x: number, y: number) => {
-          for (let bone: BoneNodeDef | undefined = start; bone; bone = bone.parent ? bones.get(bone.parent) : undefined) {
-            const pose = sampleBoneTransform(bone, tracks[bone.name], phase, params);
-            const c = Math.cos(pose.rotation);
-            const s = Math.sin(pose.rotation);
-            [x, y] = [pose.x + x * pose.scaleX * c - y * pose.scaleY * s,
-              pose.y + x * pose.scaleX * s + y * pose.scaleY * c];
+    const rig = new DessertRigPlayer(def, {});
+    // The V2 cleaver is drawn upright, with the cutting corner left of the grip.
+    const bladeCorners = [[0.57, 0.03], [0.035, 0.23]] as const;
+    const weapon = def.bones.find((bone) => bone.name === 'weapon')!;
+    try {
+      for (const variant of def.variants) {
+        rig.setVariantConfig(variant.params, variant.clipOverrides);
+        for (const clipId of ['idle', 'attack', 'skill', 'attack_molten_edge', 'attack_ring_of_fire']) {
+          const clip = def.clips[clipId];
+          rig.play(clipId, { blendDuration: 0 });
+          for (let step = 0; step <= 60; step++) {
+            rig.update(step ? clip.duration / (60 * variant.params.tempoMultiplier) : 0);
+            const chin = rig.getBonePoint('head', [0.49, 0.93])!;
+            const grip = rig.getBonePoint('weapon', [weapon.anchorX!, weapon.anchorY!])!;
+            const hand = rig.getBonePoint('forearmFront', [0.21, 0.575])!;
+            expect(grip.x).toBeCloseTo(hand.x);
+            expect(grip.y).toBeCloseTo(hand.y);
+            for (const corner of bladeCorners) {
+              const edge = rig.getBonePoint('weapon', corner)!;
+              expect(edge.y, clipId + ' / ' + variant.id).toBeGreaterThan(clipId === 'idle' ? grip.y : chin.y);
+            }
           }
-          return { x, y };
-        };
-        // Tip and grip are measured relative to the same pivot in the weapon cutout.
-        const tip = pointFromTorso(weapon, 34.5, -45.7);
-        const chin = pointFromTorso(bones.get('head')!, 0, 0);
-        expect(tip.y, clipId).toBeGreaterThan(chin.y);
+        }
+      }
+    } finally {
+      rig.destroy();
+    }
+  });
+
+  it('keeps the Batch 1 release markers, seamless loops and fixed prop pivots', () => {
+    expect(getRigDef('cayenne').skillAnimations).toEqual({
+      'sk-cayenne-flash-cut': { attack: 'skill' },
+      'sk-cayenne-molten-edge': { attack: 'attack_molten_edge' },
+      'sk-cayenne-ring-of-fire': { attack: 'attack_ring_of_fire' },
+    });
+    for (const [id, hitPoints] of [
+      ['souffle', { attack: 0.45, skill: 0.42 }],
+      ['mint', { attack: 0.45, skill: 0.48 }],
+      ['cayenne', { attack: 0.49, skill: 0.53, attack_molten_edge: 0.38, attack_ring_of_fire: 0.4 }],
+    ] as const) {
+      const def = getRigDef(id);
+      expect(def.battleScale).toBe(0.62);
+      expect(hasRigLoader(id)).toBe(true);
+      for (const [clipId, marker] of Object.entries(hitPoints)) {
+        expect(def.clips[clipId].hitPoint).toBe(marker);
+      }
+      for (const clip of Object.values(def.clips)) {
+        for (const variant of def.variants) {
+          const tracks = resolveClipTracks(clip.id, def.clips, variant.clipOverrides?.[clip.id]);
+          for (const bone of def.bones) {
+            const sample = (phase: number) => sampleBoneTransform(bone, tracks[bone.name], phase, variant.params);
+            if (clip.loop) expect(sample(0)).toEqual(sample(1));
+            if (bone.name === 'weapon' || bone.name === 'shield') {
+              for (let step = 0; step <= 20; step++) {
+                expect(sample(step / 20)).toMatchObject({ x: bone.restX, y: bone.restY });
+              }
+            }
+          }
+        }
       }
     }
   });
@@ -334,6 +370,9 @@ describe('rigAnimationMath', () => {
     const skillFxStyles = new Set<string>();
     const projectileStyles = new Set<string>();
 
+    const compactCounts: Record<string, readonly [number, number]> = {
+      croissant_v2: [9, 7], souffle: [9, 7], mint: [11, 9], cayenne: [12, 10], anise: [13, 11],
+    };
     for (const rigId of rigIds) {
       const def = getRigDef(rigId);
       const boneNames = new Set(def.bones.map((b) => b.name));
@@ -348,7 +387,7 @@ describe('rigAnimationMath', () => {
       expect(attackTracks.weapon?.length).toBeGreaterThan(0);
       expect(skillTracks.pelvis?.length).toBeGreaterThan(0);
 
-      const [expectedBones, expectedParts] = rigId === 'croissant_v2' ? [9, 7] : rigId === 'anise' ? [13, 11] : [12, 10];
+      const [expectedBones, expectedParts] = compactCounts[rigId] ?? [12, 10];
       expect(def.bones).toHaveLength(expectedBones);
       expect(def.bones.filter((bone) => bone.partId)).toHaveLength(expectedParts);
       if (rigId === 'anise') {
