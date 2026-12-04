@@ -7,9 +7,9 @@
   "bones": [
     {"name": "root", "label": "根节点", "parent": null, "restX": 0, "restY": 0, "restRotation": 0, "zIndex": 0},
     {"name": "pelvis", "label": "pelvis", "parent": "root", "restX": 0.51724, "restY": -36.72414, "restRotation": 0, "zIndex": 5},
-    {"name": "torso", "label": "服装躯干", "parent": "pelvis", "restX": 0.0, "restY": -0.64655, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.5280665, "anchorY": 0.7282322, "width": 62.19828, "height": 49.00862},
-    {"name": "head", "label": "头部与发饰", "parent": "torso", "restX": 1.93966, "restY": -34.52586, "restRotation": 0, "zIndex": 80, "partId": "head", "anchorX": 0.5072, "anchorY": 0.8985507, "width": 80.81897, "height": 53.53448},
-    {"name": "hairBack", "label": "波浪后发", "parent": "head", "restX": -0.77586, "restY": -3.75, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.507622, "anchorY": 0.3567251, "width": 84.82759, "height": 66.33621},
+    {"name": "torso", "label": "服装躯干", "parent": "pelvis", "restX": 0.0, "restY": -0.64655, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.5280665, "anchorY": 0.74816627, "width": 62.19828, "height": 52.88793029},
+    {"name": "head", "label": "头部与发饰", "parent": "torso", "restX": -1.42240919, "restY": -33.23275647, "restRotation": 0, "zIndex": 80, "partId": "head", "anchorX": 0.5312, "anchorY": 0.93236713, "width": 80.81897, "height": 53.53448},
+    {"name": "hairBack", "label": "波浪后发", "parent": "head", "restX": -2.7155153, "restY": -5.56034495, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.507622, "anchorY": 0.3567251, "width": 84.82759, "height": 66.33621},
     {"name": "armFront", "label": "主手袖臂", "parent": "torso", "restX": 13.18966, "restY": -17.32759, "restRotation": 0, "zIndex": 83, "partId": "armFront", "anchorX": 0.1478873, "anchorY": 0.2720588, "width": 18.36207, "height": 17.58621},
     {"name": "weapon", "label": "主手武器", "parent": "armFront", "restX": 12.15517, "restY": -0.90517, "restRotation": 23, "zIndex": 82, "partId": "weapon", "anchorX": 0.4327485, "anchorY": 0.8972332, "width": 22.11207, "height": 32.71552},
     {"name": "armBack", "label": "副手肩袖", "parent": "torso", "restX": -12.67241, "restY": -22.5, "restRotation": 0, "zIndex": 42, "partId": "armBack", "anchorX": 0.7168142, "anchorY": 0.242236, "width": 14.61207, "height": 20.81897},
