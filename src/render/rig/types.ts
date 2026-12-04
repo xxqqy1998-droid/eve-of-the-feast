@@ -19,7 +19,7 @@ export type BoneName =
   | 'footBack'
   | 'footFront';
 
-export type EasingType = 'linear' | 'easeInOut' | 'easeOutBack' | 'easeInQuad' | 'step';
+export type EasingType = 'linear' | 'easeInOut' | 'easeOutBack' | 'easeOutElastic' | 'easeInQuad' | 'step';
 
 export type ExpressionMood = 'normal' | 'blink' | 'focus' | 'happy' | 'hurt';
 
@@ -27,6 +27,7 @@ export interface BoneTransform {
   x: number;
   y: number;
   rotation: number; // radians
+  skewX?: number; // radians, default 0
   scaleX: number;
   scaleY: number;
   alpha: number;
@@ -59,6 +60,8 @@ export interface Keyframe {
   y?: number;
   /** Delta rotation in degrees relative to restRotation */
   rotation?: number;
+  /** Horizontal shear angle in degrees relative to 0 */
+  skewX?: number;
   /** Multiplier relative to restScale (default 1) */
   scaleX?: number;
   scaleY?: number;

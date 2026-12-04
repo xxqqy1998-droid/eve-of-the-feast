@@ -24,6 +24,14 @@ export function applyEasing(t: number, easing: EasingType = 'easeInOut'): number
       const c3 = c1 + 1;
       return 1 + c3 * Math.pow(clamped - 1, 3) + c1 * Math.pow(clamped - 1, 2);
     }
+    case 'easeOutElastic': {
+      if (clamped === 0 || clamped === 1) return clamped;
+      const damping = 13.4;
+      const frequency = 14;
+      const phase = clamped * frequency;
+      return 1 - Math.exp(-damping * clamped)
+        * (Math.cos(phase) + damping / frequency * Math.sin(phase));
+    }
     case 'easeInOut':
     default:
       return clamped < 0.5
@@ -115,6 +123,7 @@ export function sampleBoneTransform(
       x: bone.restX,
       y: bone.restY,
       rotation: bone.restRotation * DEG_TO_RAD,
+      skewX: 0,
       scaleX: restScaleX,
       scaleY: restScaleY,
       alpha: restAlpha,
@@ -148,6 +157,7 @@ export function sampleBoneTransform(
   const dx = lerp(prev.x ?? 0, next.x ?? 0, eased);
   const dy = lerp(prev.y ?? 0, next.y ?? 0, eased);
   const dRot = lerp(prev.rotation ?? 0, next.rotation ?? 0, eased);
+  const skewX = lerp(prev.skewX ?? 0, next.skewX ?? 0, eased);
   const sx = lerp(prev.scaleX ?? 1, next.scaleX ?? 1, eased);
   const sy = lerp(prev.scaleY ?? 1, next.scaleY ?? 1, eased);
   const alpha = lerp(prev.alpha ?? restAlpha, next.alpha ?? restAlpha, eased);
@@ -162,6 +172,7 @@ export function sampleBoneTransform(
     bone.name === 'shield';
 
   const posScale = isBounceBone ? params.bounceAmplitude : 1;
+  const skewScale = isBounceBone || bone.name === 'head' ? params.bounceAmplitude : 1;
   const rotScale = isSwingBone ? params.swingAmplitude : isBounceBone ? params.bounceAmplitude : 1;
 
   const finalSx = restScaleX * (1 + (sx - 1) * params.bounceAmplitude);
@@ -171,6 +182,7 @@ export function sampleBoneTransform(
     x: bone.restX + dx * posScale,
     y: bone.restY + dy * posScale,
     rotation: (bone.restRotation + dRot * rotScale) * DEG_TO_RAD,
+    skewX: skewX * skewScale * DEG_TO_RAD,
     scaleX: finalSx,
     scaleY: finalSy,
     alpha,
@@ -182,6 +194,7 @@ export function lerpTransform(a: BoneTransform, b: BoneTransform, t: number): Bo
     x: lerp(a.x, b.x, t),
     y: lerp(a.y, b.y, t),
     rotation: lerp(a.rotation, b.rotation, t),
+    skewX: lerp(a.skewX ?? 0, b.skewX ?? 0, t),
     scaleX: lerp(a.scaleX, b.scaleX, t),
     scaleY: lerp(a.scaleY, b.scaleY, t),
     alpha: lerp(a.alpha, b.alpha, t),

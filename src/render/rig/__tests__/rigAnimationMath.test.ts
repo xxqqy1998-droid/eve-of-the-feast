@@ -1,8 +1,13 @@
+import { Sprite, Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
+import { hasRigLoader } from '../../../assets/characterAssets';
 import { DessertRigPlayer } from '../DessertRigPlayer';
 import { CROISSANT_RIG_DEF } from '../croissantRigData';
+import { CROISSANT_V2_RIG_DEF } from '../croissantV2RigData';
 import { getRegisteredRigIds, getRigDef } from '../rigRegistry';
 import {
+  applyEasing,
+  lerpTransform,
   mergeTrackKeyframes,
   resolveClipTracks,
   sampleBoneTransform,
@@ -10,6 +15,31 @@ import {
 import type { AnimationClipDef, BoneNodeDef } from '../types';
 
 describe('rigAnimationMath', () => {
+  it('eases out with a soft elastic overshoot and exact endpoints', () => {
+    expect(applyEasing(0, 'easeOutElastic')).toBe(0);
+    expect(applyEasing(1, 'easeOutElastic')).toBe(1);
+    const peak = applyEasing(Math.PI / 14, 'easeOutElastic');
+    expect(peak).toBeGreaterThan(1.04);
+    expect(peak).toBeLessThan(1.06);
+    expect(applyEasing(0.45, 'easeOutElastic')).toBeLessThan(1);
+  });
+
+  it('samples skew in radians and scales shear for bounce bones and the head', () => {
+    const params = { tempoMultiplier: 1, bounceAmplitude: 1.5, swingAmplitude: 2 };
+    const track = [{ time: 0 }, { time: 1, skewX: 8, easing: 'linear' as const }];
+    const bones = new Map(CROISSANT_V2_RIG_DEF.bones.map((bone) => [bone.name, bone]));
+    for (const name of ['root', 'pelvis', 'torso', 'head', 'armFront'] as const) {
+      const bone = bones.get(name)!;
+      const adjustedDegrees = name === 'armFront' ? 4 : 6;
+      expect(sampleBoneTransform(bone, track, 0.5, params).skewX).toBeCloseTo(adjustedDegrees * Math.PI / 180);
+      expect(sampleBoneTransform(bone, undefined, 0.5, params).skewX).toBe(0);
+    }
+    const unskewed = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, alpha: 1 };
+    const skewed = sampleBoneTransform(bones.get('head')!, track, 1, params);
+    expect(lerpTransform(unskewed, skewed, 0.25).skewX).toBeCloseTo(3 * Math.PI / 180);
+    expect(lerpTransform(skewed, unskewed, 0.25).skewX).toBeCloseTo(9 * Math.PI / 180);
+  });
+
   it('merges override keyframes by replacing close timestamps and inserting new ones', () => {
     const base = [
       { time: 0, rotation: 0 },
@@ -95,6 +125,91 @@ describe('rigAnimationMath', () => {
       swingAmplitude: 1,
     });
     expect(softPelvis.y - pelvisBone.restY).toBeGreaterThan(flatPelvis.y - pelvisBone.restY);
+  });
+
+  it('registers all V2 parts, attachments and clip markers with seamless loops', () => {
+    const def = getRigDef('croissant_v2');
+    expect(def).toBe(CROISSANT_V2_RIG_DEF);
+    expect(hasRigLoader('croissant_v2')).toBe(true);
+    expect(Object.fromEntries(def.bones.map((bone) => [bone.name, bone.parent]))).toEqual({
+      root: null, pelvis: 'root', legBack: 'pelvis', legFront: 'pelvis', torso: 'pelvis',
+      shield: 'torso', armFront: 'torso', weapon: 'armFront', head: 'torso',
+    });
+    expect(def.bones.flatMap((bone) => bone.partId ? [bone.partId] : []).sort())
+      .toEqual(['armFront', 'head', 'legBack', 'legFront', 'shield', 'torso', 'weapon']);
+    expect(Object.keys(def.clips)).toEqual(['idle', 'move', 'attack', 'skill_charge', 'skill', 'hit', 'retreat']);
+    expect(def.clips.attack.hitPoint).toBe(0.45);
+    expect(def.clips.skill.hitPoint).toBe(0.28);
+    expect(def.clips.retreat.tracks.root?.at(-1)?.alpha).toBe(0.28);
+
+    for (const clipId of ['idle', 'move']) {
+      expect(def.clips[clipId].loop).toBe(true);
+      const tracks = resolveClipTracks(clipId, def.clips);
+      for (const { params } of def.variants) {
+        for (const bone of def.bones) {
+          const track = tracks[bone.name];
+          expect(sampleBoneTransform(bone, track, 0, params)).toEqual(sampleBoneTransform(bone, track, 1, params));
+          if (clipId === 'move' && (bone.name === 'legFront' || bone.name === 'legBack')) {
+            for (let step = 0; step <= 40; step++) {
+              const { rotation } = sampleBoneTransform(bone, track, step / 40, params);
+              expect(Math.abs(rotation)).toBeLessThanOrEqual(12 * (Math.PI / 180));
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('renders the inherited V2 weapon shear at the bone point and keeps V1 sprite skew at zero', () => {
+    const texture = Texture.WHITE;
+    for (const def of [CROISSANT_RIG_DEF, CROISSANT_V2_RIG_DEF]) {
+      const rig = new DessertRigPlayer(def, {
+        weapon: { partId: 'weapon', label: 'Sword', imageUrl: '', texture },
+      });
+      try {
+        rig.play('attack', { blendDuration: 0 });
+        rig.update(def.clips.attack.duration * def.clips.attack.hitPoint!);
+        const sprite = rig.view.children[0].children
+          .flatMap((child) => child.children)
+          .find((child) => child instanceof Sprite)!;
+        if (def === CROISSANT_RIG_DEF) {
+          expect(sprite.skew.x).toBe(0);
+        } else {
+          expect(Math.abs(sprite.skew.x)).toBeGreaterThan(0.01);
+          for (const uv of [[0, 0], [1, 0], [0, 1]] as const) {
+            const position = sprite.toGlobal({
+              x: (uv[0] - sprite.anchor.x) * texture.width,
+              y: (uv[1] - sprite.anchor.y) * texture.height,
+            });
+            const bonePoint = rig.getBonePoint('weapon', uv)!;
+            expect(position.x).toBeCloseTo(bonePoint.x);
+            expect(position.y).toBeCloseTo(bonePoint.y);
+          }
+        }
+      } finally {
+        rig.destroy();
+      }
+    }
+  });
+
+  it('uses hurt during retreat in auto mode and respects a forced expression', () => {
+    const rig = new DessertRigPlayer(CROISSANT_V2_RIG_DEF, {
+      head: { partId: 'head', label: 'Head', imageUrl: '', texture: Texture.WHITE },
+    });
+    const hurt = new Texture({ source: Texture.WHITE.source });
+    try {
+      rig.setExpressionHeadTextures({ hurt, happy: Texture.EMPTY });
+      rig.play('retreat', { blendDuration: 0 });
+      const head = rig.view.children[0].children
+        .flatMap((child) => child.children)
+        .find((child) => child instanceof Sprite)!;
+      expect(head.texture).toBe(hurt);
+      rig.setExpression('happy');
+      expect(head.texture).toBe(Texture.EMPTY);
+    } finally {
+      rig.destroy();
+      hurt.destroy();
+    }
   });
 
   it('retreat clip kneels without squashing and fades root alpha to zero', () => {
@@ -207,7 +322,7 @@ describe('rigAnimationMath', () => {
 
   it('resolves all built-in rigs and preserves bone parents and inherited animations', () => {
     const rigIds = getRegisteredRigIds();
-    const original = ['croissant', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint'];
+    const original = ['croissant', 'croissant_v2', 'souffle', 'macaron', 'pudding', 'blueberry', 'mint'];
     expect(rigIds).toEqual([
       ...original,
       'basic-vanguard', 'basic-guard', 'basic-defender', 'basic-sniper', 'basic-caster',
@@ -232,8 +347,7 @@ describe('rigAnimationMath', () => {
       expect(attackTracks.weapon?.length).toBeGreaterThan(0);
       expect(skillTracks.pelvis?.length).toBeGreaterThan(0);
 
-      const expectedBones = rigId === 'anise' ? 13 : 12;
-      const expectedParts = rigId === 'anise' ? 11 : 10;
+      const [expectedBones, expectedParts] = rigId === 'croissant_v2' ? [9, 7] : rigId === 'anise' ? [13, 11] : [12, 10];
       expect(def.bones).toHaveLength(expectedBones);
       expect(def.bones.filter((bone) => bone.partId)).toHaveLength(expectedParts);
       if (rigId === 'anise') {

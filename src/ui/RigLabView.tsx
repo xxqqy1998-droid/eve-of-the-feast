@@ -40,7 +40,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   const playerRef = useRef<DessertRigPlayer | null>(null);
 
   const registeredRigIds = useMemo(() => getRegisteredRigIds(), []);
-  const [selectedRigId, setSelectedRigId] = useState<string>(registeredRigIds[0] ?? 'croissant');
+  const [selectedRigId, setSelectedRigId] = useState<string>(
+    registeredRigIds.includes('croissant_v2') ? 'croissant_v2' : registeredRigIds[0] ?? 'croissant',
+  );
   const rigDef = useMemo(() => getRigDef(selectedRigId), [selectedRigId]);
 
   const [activeClip, setActiveClip] = useState<string>('idle');
@@ -333,7 +335,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
               </span>
             </div>
             <p className="text-[11px] font-semibold text-[#8C6D56]">
-              已接入 GPT 精绘 10 部件透明切片 · 实机验证 Trickcal 甜品动骨基调与关键帧差分
+              Trickcal 甜品动骨 · 预览透明切片与关键帧动画
             </p>
           </div>
         </div>
@@ -613,7 +615,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
           </div>
         </section>
 
-        {/* Right: 10-Part Breakdown Atlas */}
+        {/* Right: Part Breakdown Atlas */}
         <section className="col-span-3 flex min-h-0 flex-col gap-3 rounded-3xl border-3 border-[#E5C199] bg-[#FFFDF9]/95 p-4 shadow-md">
           <div>
             <h2 className="flex items-center gap-1.5 text-sm font-black text-[#4A3728]">

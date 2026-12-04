@@ -72,6 +72,7 @@ export class DessertRigPlayer {
   private params: RigModParameters = { ...DEFAULT_PARAMS };
   private clipOverrides: Record<string, Partial<Record<BoneName, Keyframe[]>>> = {};
   private resolvedTracksCache = new Map<string, Partial<Record<BoneName, Keyframe[]>>>();
+  private hasSkewTracks = false;
   private poseOffsets: Partial<Record<BoneName, Omit<Keyframe, 'time'>>> = {};
 
   private currentClipId: string;
@@ -159,8 +160,8 @@ export class DessertRigPlayer {
       }
     }
 
-    // Expression overlay sits directly above head sprite (zIndex 65) and below hat (68)
-    this.expressionLayer.zIndex = 65;
+    // Keep procedural expressions above the head sprite.
+    this.expressionLayer.zIndex = Math.max(65, (this.boneMap.get('head')?.zIndex ?? 0) + 1);
     this.expressionLayer.addChild(this.expressionGfx);
     this.entityContainer.addChild(this.expressionLayer);
   }
@@ -287,11 +288,11 @@ export class DessertRigPlayer {
 
   private rebuildTrackCache(): void {
     this.resolvedTracksCache.clear();
+    this.hasSkewTracks = false;
     for (const clipId of Object.keys(this.def.clips)) {
-      this.resolvedTracksCache.set(
-        clipId,
-        resolveClipTracks(clipId, this.def.clips, this.clipOverrides[clipId]),
-      );
+      const tracks = resolveClipTracks(clipId, this.def.clips, this.clipOverrides[clipId]);
+      this.resolvedTracksCache.set(clipId, tracks);
+      this.hasSkewTracks ||= Object.values(tracks).some((frames) => frames?.some((frame) => frame.skewX));
     }
   }
 
@@ -552,6 +553,10 @@ export class DessertRigPlayer {
 
   private applyPose(normTime: number): void {
     const tracks = this.resolvedTracksCache.get(this.currentClipId) ?? {};
+    // Keep the legacy rotation/scale approximation for rigs without authored shear.
+    const preserveSkew = this.hasSkewTracks
+      || Object.values(this.poseOffsets).some((offset) => offset.skewX)
+      || (this.isBlending && [...this.blendFromTransforms.values()].some((transform) => transform.skewX));
     const blendT =
       this.isBlending && this.blendDuration > 0 ? Math.min(1, this.blendElapsed / this.blendDuration) : 1;
 
@@ -562,6 +567,7 @@ export class DessertRigPlayer {
         targetTf.x += offset.x ?? 0;
         targetTf.y += offset.y ?? 0;
         targetTf.rotation += (offset.rotation ?? 0) * Math.PI / 180;
+        targetTf.skewX = (targetTf.skewX ?? 0) + (offset.skewX ?? 0) * Math.PI / 180;
         targetTf.alpha = offset.alpha ?? targetTf.alpha;
       }
       const fromTf = this.blendFromTransforms.get(bone.name);
@@ -570,7 +576,7 @@ export class DessertRigPlayer {
       this.lastTransforms.set(bone.name, finalTf);
 
       const localMat = this.localMatrices.get(bone.name)!;
-      localMat.setTransform(finalTf.x, finalTf.y, 0, 0, finalTf.scaleX, finalTf.scaleY, finalTf.rotation, 0, 0);
+      localMat.setTransform(finalTf.x, finalTf.y, 0, 0, finalTf.scaleX, finalTf.scaleY, finalTf.rotation, finalTf.skewX ?? 0, 0);
 
       const worldMat = this.worldMatrices.get(bone.name)!;
       let worldAlpha = finalTf.alpha;
@@ -588,43 +594,37 @@ export class DessertRigPlayer {
       }
 
       const sprite = this.partSprites.get(bone.name);
-      if (sprite) {
-        // Decompose affine matrix onto sprite transform preserving horizontal flips
-        const posX = worldMat.tx;
-        const posY = worldMat.ty;
-        const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
-        let worldScaleX = Math.hypot(worldMat.a, worldMat.b);
-        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
-        if (det < 0) {
-          worldScaleX = -worldScaleX;
-        }
-        const rot =
-          worldScaleX < 0
-            ? Math.atan2(-worldMat.b, -worldMat.a)
-            : Math.atan2(worldMat.b, worldMat.a);
+      const isHead = bone.name === 'head';
+      if (!sprite && !isHead) continue;
 
+      const { a, b, c, d } = worldMat;
+      const det = a * d - b * c;
+      const flipX = det < 0 ? -1 : 1;
+      const worldScaleX = Math.hypot(a, b) * flipX;
+      const worldScaleY = Math.hypot(c, d);
+      const rot = preserveSkew && worldScaleX === 0 && worldScaleY !== 0
+        ? Math.atan2(-c, d)
+        : Math.atan2(b * flipX, a * flipX);
+      // Pixi's Y basis angle is rotation - skewX + π/2. The dot product and
+      // determinant give the signed skew directly, even across the angle wrap.
+      const worldSkewX = preserveSkew && worldScaleX !== 0 && worldScaleY !== 0
+        ? Math.atan2((a * c + b * d) * flipX, Math.abs(det))
+        : 0;
+
+      if (sprite) {
         const baseScaleX =
           bone.width && sprite.texture.width > 0 ? bone.width / sprite.texture.width : 1;
         const baseScaleY =
           bone.height && sprite.texture.height > 0 ? bone.height / sprite.texture.height : 1;
 
-        sprite.position.set(posX, posY);
+        sprite.position.set(worldMat.tx, worldMat.ty);
         sprite.rotation = rot;
         sprite.scale.set(worldScaleX * baseScaleX, worldScaleY * baseScaleY);
+        sprite.skew.set(worldSkewX, 0);
         sprite.alpha = worldAlpha;
       }
 
-      if (bone.name === 'head') {
-        const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
-        let worldScaleX = Math.hypot(worldMat.a, worldMat.b);
-        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
-        if (det < 0) {
-          worldScaleX = -worldScaleX;
-        }
-        const rot =
-          worldScaleX < 0
-            ? Math.atan2(-worldMat.b, -worldMat.a)
-            : Math.atan2(worldMat.b, worldMat.a);
+      if (isHead) {
         // Eye region center in 3/4 head local space (pivot is at chin/neck bottom)
         const lx = 8;
         const ly = -14;
@@ -633,6 +633,7 @@ export class DessertRigPlayer {
         this.expressionLayer.position.set(ox, oy);
         this.expressionLayer.rotation = rot;
         this.expressionLayer.scale.set(worldScaleX, worldScaleY);
+        this.expressionLayer.skew.set(worldSkewX, 0);
         this.expressionLayer.alpha = worldAlpha;
       }
     }
@@ -749,14 +750,12 @@ export class DessertRigPlayer {
     this.expressionGfx.clear();
     let effectiveMood: ExpressionMood = this.expressionMood;
 
-    if (this.currentClipId === 'retreat') {
-      effectiveMood = 'blink';
-    } else if (this.expressionMood === 'normal') {
+    if (this.expressionMood === 'normal') {
       if (this.currentClipId === 'skill_charge') {
         effectiveMood = 'happy';
       } else if (this.isPlayingAttack() || this.currentClipId === 'skill') {
         effectiveMood = 'focus';
-      } else if (this.currentClipId === 'hit') {
+      } else if (this.currentClipId === 'hit' || this.currentClipId === 'retreat') {
         effectiveMood = 'hurt';
       } else if (this.isBlinking) {
         effectiveMood = 'blink';

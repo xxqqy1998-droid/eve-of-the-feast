@@ -146,6 +146,10 @@ const RIG_LOADERS: Record<string, RigBundleLoader> = {
     const mod = await import('../render/rig/croissantCutoutAssets');
     return mod.loadCroissantRigBundle();
   },
+  croissant_v2: async () => {
+    const mod = await import('../render/rig/croissantV2CutoutAssets');
+    return mod.loadCroissantV2RigBundle();
+  },
   souffle: async () => {
     const mod = await import('../render/rig/operatorCutoutAssets');
     return mod.loadOperatorRigBundle('souffle');
