@@ -1,0 +1,35 @@
+{
+  "id": "rig-basic-medic",
+  "name": "鲜奶·泡花",
+  "codename": "CREAM",
+  "battleScale": 0.62,
+  "authoredFacing": "left",
+  "projectileMuzzle": [
+    0.4379562,
+    0.95575221
+  ],
+  "bones": [
+    {"name":"root","label":"根节点","parent":null,"restX":0,"restY":0,"restRotation":0,"zIndex":0},
+    {"name":"pelvis","label":"骨盆","parent":"root","restX":-2.43,"restY":-33.696,"restRotation":0,"zIndex":5},
+    {"name":"head","label":"头部","parent":"torso","restX":2.916,"restY":-36.45,"restRotation":0,"zIndex":82,"partId":"head","anchorX":0.47519582,"anchorY":0.78431373,"width":62.046,"height":66.096},
+    {"name":"torso","label":"躯干","parent":"pelvis","restX":1.944,"restY":-11.988,"restRotation":0,"zIndex":50,"partId":"torso","anchorX":0.52199413,"anchorY":0.67055394,"width":55.242,"height":55.566},
+    {"name":"armFront","label":"主手肩袖","parent":"torso","restX":-6.156,"restY":-26.568,"restRotation":0,"zIndex":57,"partId":"armFront","anchorX":0.67857143,"anchorY":0.375,"width":18.144,"height":16.848},
+    {"name":"forearmFront","label":"主手前臂与握手","parent":"armFront","restX":-8.1,"restY":3.24,"restRotation":0,"zIndex":68,"partId":"forearmFront","anchorX":0.70769231,"anchorY":0.74390244,"width":10.53,"height":13.284},
+    {"name":"weapon","label":"主手武器","parent":"forearmFront","restX":-5.022,"restY":-5.184,"restRotation":0,"zIndex":64,"partId":"weapon","anchorX":0.93430657,"anchorY":0.59734513,"width":22.194,"height":36.612},
+    {"name":"armBack","label":"副手肩袖","parent":"torso","restX":14.742,"restY":-21.06,"restRotation":0,"zIndex":48,"partId":"armBack","anchorX":0.35802469,"anchorY":0.35135135,"width":13.122,"height":17.982},
+    {"name":"forearmBack","label":"副手前臂与握手","parent":"armBack","restX":4.698,"restY":5.994,"restRotation":0,"zIndex":69,"partId":"forearmBack","anchorX":0.24509804,"anchorY":0.52542373,"width":16.524,"height":9.558},
+    {"name":"shield","label":"副手道具","parent":"forearmBack","restX":6.642,"restY":-0.324,"restRotation":0,"zIndex":63,"partId":"shield","anchorX":0.53921569,"anchorY":0.35106383,"width":16.524,"height":30.456},
+    {"name":"legFront","label":"前腿","parent":"pelvis","restX":-7.452,"restY":2.592,"restRotation":0,"zIndex":34,"partId":"legFront","anchorX":0.36220472,"anchorY":0.09389671,"width":20.574,"height":34.506},
+    {"name":"legBack","label":"后腿","parent":"pelvis","restX":7.29,"restY":2.754,"restRotation":0,"zIndex":28,"partId":"legBack","anchorX":0.47222222,"anchorY":0.10900474,"width":23.328,"height":34.182}
+  ],
+  "defaultVariant": {
+    "id": "standard",
+    "label": "标准动作",
+    "description": "沿用定妆姿态与专属战斗动作。",
+    "params": {
+      "tempoMultiplier": 1,
+      "bounceAmplitude": 1,
+      "swingAmplitude": 1
+    }
+  }
+}

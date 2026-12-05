@@ -70,11 +70,11 @@ function starterMotion(
 }
 
 function starterChibiMotion(
-  role: 'vanguard' | 'guard' | 'sniper' | 'caster',
+  role: string,
   idleName: string,
   attack: Action,
   skill: Action,
-  skillKind: 'activation' | 'attack',
+  skillKind: 'activation' | 'instant' | 'attack',
   presentation?: Pick<CombatMotion, 'skillFx' | 'projectileStyle'>,
 ): CombatMotion {
   const stance = { armFront: 0, forearmFront: 0, weapon: 0, armBack: 0, shield: 0 };
@@ -160,57 +160,51 @@ export const STARTER_COMBAT_MOTIONS: Record<string, CombatMotion> = {
     },
     'attack', { projectileStyle: 'vanilla_mist' },
   ),
-  'basic-medic': starterMotion(
+  'basic-medic': starterChibiMotion(
     'medic', '抱袋待援',
-    { pelvis: [0, 0, 1], torso: -5, head: 4, armFront: -25, weapon: 12, armBack: -37, shield: 29, legFront: 4, legBack: -5 },
-    { pelvis: [0, 0, -1], torso: -2, head: 8, armBack: -41 },
     {
       name: '送袋挤花', duration: 0.52, hit: 0.42,
-      load: [0.25, { torso: -10, armFront: -20, weapon: -36, head: 9 }],
-      release: { pelvis: [0, 4, 2], torso: 12, armFront: -54, weapon: -79, head: -7 },
-      follow: [0.67, { pelvis: [0, 3, 2], torso: 7, armFront: -49, weapon: -68, armBack: -45 }],
+      load: [0.25, { armFront: 5, forearmFront: 2, weapon: -5 }],
+      release: { armFront: -11, forearmFront: -9, weapon: 6, armBack: -4, shield: -4 },
+      follow: [0.67, { armFront: -7, forearmFront: -4, weapon: 4 }],
     },
     {
       name: '紧急治疗', duration: 0.59, hit: 0.41,
-      load: [0.22, { pelvis: [0, -2, -2], torso: -8, armFront: -56, weapon: -34, armBack: -99, shield: 91 }],
-      release: { pelvis: [0, 6, 1], torso: 15, armFront: -69, weapon: -71, armBack: -58, shield: 57, head: -10 },
-      follow: [0.65, { pelvis: [0, 5, 1], torso: 10, armFront: -64, weapon: -62, armBack: -49 }],
+      load: [0.22, { armFront: 7, forearmFront: 5, weapon: -6, armBack: 6 }],
+      release: { armFront: -13, forearmFront: -10, weapon: 9, armBack: -7, shield: 3 },
+      follow: [0.65, { armFront: -8, forearmFront: -6, weapon: 3, armBack: -3 }],
     },
-    'attack', { projectileStyle: 'cream_puff', projectileMuzzle: [0.13, 0.89] },
+    'attack', { projectileStyle: 'cream_puff' },
   ),
-  'basic-supporter': starterMotion(
+  'basic-supporter': starterChibiMotion(
     'supporter', '平托糖勺',
-    { pelvis: [0, -1, 1], torso: 3, head: -3, armFront: -39, weapon: 74, armBack: 8, shield: -12, legBack: -8 },
-    { pelvis: [0, -1, -1], armFront: -43, weapon: 77, hairBack: -5 },
     {
       name: '倾勺滴糖', duration: 0.56, hit: 0.37,
-      load: [0.24, { torso: -7, armFront: -56, weapon: 103, head: 6 }],
-      release: { pelvis: [0, 3, 1], torso: 9, armFront: -65, weapon: 135, head: -6 },
-      follow: [0.73, { torso: 8, armFront: -64, weapon: 122 }],
+      load: [0.24, { armFront: 9, forearmFront: -8, weapon: 5 }],
+      release: { armFront: -12, forearmFront: 5, weapon: -11, armBack: -4, shield: 3 },
+      follow: [0.73, { armFront: -7, forearmFront: 2, weapon: -5 }],
     },
     {
       name: '强化减速', duration: 0.69, hit: 0.34,
-      load: [0.23, { torso: -11, armFront: -71, weapon: 112, armBack: -46, shield: 28, head: 11 }],
-      release: { pelvis: [0, 5, 2], torso: 15, armFront: -67, weapon: 146, armBack: -31, shield: 10, head: -11 },
-      follow: [0.78, { pelvis: [0, 4, 2], torso: 12, armFront: -64, weapon: 138 }],
+      load: [0.23, { armFront: 11, forearmFront: -7, weapon: 5, armBack: 7 }],
+      release: { armFront: -14, forearmFront: 4, weapon: -17, armBack: -5, shield: 4 },
+      follow: [0.78, { armFront: -8, forearmFront: 2, weapon: -6 }],
     },
-    'attack', { projectileStyle: 'maple_drop', projectileMuzzle: [0.77, 0.4] },
+    'attack', { projectileStyle: 'maple_drop' },
   ),
-  'basic-specialist': starterMotion(
+  'basic-specialist': starterChibiMotion(
     'specialist', '宽铲备料',
-    { pelvis: [0, 2, 2], torso: 10, head: -8, armFront: -34, weapon: 63, armBack: 15, shield: -17, legFront: 12, legBack: -14 },
-    { pelvis: [0, 1, 0], torso: 6, armFront: -40, weapon: 62 },
     {
       name: '颠勺短挑', duration: 0.49, hit: 0.48,
-      load: [0.31, { pelvis: [0, -4, 6], torso: 9, armFront: -8, weapon: 41 }],
-      release: { pelvis: [0, 7, -2], torso: 12, armFront: -99, weapon: 103, head: -9 },
-      follow: [0.63, { torso: 9, armFront: -115, weapon: 111 }],
+      load: [0.31, { armFront: -8, forearmFront: 3, weapon: -16 }],
+      release: { armFront: -23, forearmFront: 7, weapon: 123 },
+      follow: [0.63, { armFront: -15, forearmFront: 5, weapon: 118 }],
     },
     {
       name: '基础推击', duration: 0.57, hit: 0.38,
-      load: [0.24, { pelvis: [0, -6, 7], torso: -7, armFront: -23, weapon: 52, legFront: 17 }],
-      release: { pelvis: [0, 13, 4], torso: 24, armFront: -125, weapon: 144, legBack: -27, head: -19 },
-      follow: [0.63, { pelvis: [0, 9, 5], torso: 21, armFront: -105, weapon: 121 }],
+      load: [0.24, { armFront: -10, forearmFront: 3, weapon: -20, armBack: -4 }],
+      release: { armFront: -27, forearmFront: 7, weapon: 142, armBack: 4 },
+      follow: [0.63, { armFront: -19, forearmFront: 6, weapon: 131 }],
     },
     'instant',
   ),

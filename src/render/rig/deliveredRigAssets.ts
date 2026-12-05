@@ -30,6 +30,9 @@ const PARTS_BY_RIG: Partial<Record<string, string[]>> = {
   'basic-defender': [...CHIBI_V2_CORE_PARTS, 'forearmFront', 'forearmBack'],
   'basic-sniper': [...CHIBI_V2_PARTS, 'forearmFront'],
   'basic-caster': [...CHIBI_V2_PARTS, 'forearmFront'],
+  'basic-medic': [...CHIBI_V2_CORE_PARTS, 'forearmFront', 'forearmBack'],
+  'basic-supporter': [...CHIBI_V2_CORE_PARTS, 'forearmFront', 'forearmBack'],
+  'basic-specialist': [...CHIBI_V2_CORE_PARTS, 'forearmFront', 'forearmBack'],
   cayenne: CAYENNE_PARTS,
   sera: CHIBI_V2_PARTS,
   merlot: CHIBI_V2_PARTS,
@@ -73,6 +76,9 @@ const CH2_PART_LABELS: Record<string, Record<string, string>> = {
   'basic-defender': { weapon: '短柄木擀杖', shield: '麦穗纹铸铁锅盖' },
   'basic-sniper': { weapon: '白桃果签弩', shield: '果签竹筒' },
   'basic-caster': { weapon: '香草喷雾瓶', shield: '随身香料瓶组' },
+  'basic-medic': { weapon: '蓝缎裱花袋', shield: '奶油打蛋器' },
+  'basic-supporter': { weapon: '铜芯枫糖勺', shield: '枫叶形玻璃糖浆瓶' },
+  'basic-specialist': { weapon: '铁板宽翻铲', shield: '绿纹厨房巾' },
 };
 const EXPRESSIONS = ['happy', 'focus', 'hurt', 'blink'] as const satisfies readonly ExpressionMood[];
 

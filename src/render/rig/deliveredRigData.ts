@@ -1,11 +1,13 @@
 import { CHIBI_V2_MOTION } from './chibiV2Motion';
-import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
 import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import aniseConfig from './configs/anise.rig.json';
 import basicCasterConfig from './configs/basic-caster.rig.json';
 import basicDefenderConfig from './configs/basic-defender.rig.json';
 import basicGuardConfig from './configs/basic-guard.rig.json';
+import basicMedicConfig from './configs/basic-medic.rig.json';
 import basicSniperConfig from './configs/basic-sniper.rig.json';
+import basicSpecialistConfig from './configs/basic-specialist.rig.json';
+import basicSupporterConfig from './configs/basic-supporter.rig.json';
 import basicVanguardConfig from './configs/basic-vanguard.rig.json';
 import cassiaConfig from './configs/cassia.rig.json';
 import cuminConfig from './configs/cumin.rig.json';
@@ -14,100 +16,7 @@ import merlotConfig from './configs/merlot.rig.json';
 import mishaConfig from './configs/misha.rig.json';
 import seraConfig from './configs/sera.rig.json';
 import { buildRigDefFromJson, type CharacterRigJsonConfig } from './rigConfigLoader';
-import type { BoneName, BoneNodeDef, RigCharacterDef } from './types';
-
-type Point = readonly [x: number, y: number];
-type Part = 'head' | 'hairBack' | 'hat' | 'torso' | 'armFront' | 'armBack' | 'legFront' | 'legBack' | 'weapon' | 'shield';
-
-interface RigFit {
-  sizes: Record<Part, Point>;
-  weaponGrip: Point;
-  offHandGrip: Point;
-  frontArm?: readonly [shoulder: Point, hand: Point];
-  backArm?: readonly [shoulder: Point, hand: Point];
-  hatX?: number;
-  hatY?: number;
-  hatAnchor?: Point;
-}
-
-// Display sizes preserve the proportions of each trimmed source piece. Grip coordinates are normalized.
-const RIG_FITS: Record<string, RigFit> = {
-  'basic-medic': {
-    sizes: { head: [66, 66], hairBack: [78, 68], hat: [29, 25], torso: [44, 47], armFront: [19, 32],
-      armBack: [19, 31], legFront: [17, 34], legBack: [16, 34], weapon: [38, 48], shield: [18, 34] },
-    weaponGrip: [0.73, 0.31], offHandGrip: [0.63, 0.20],
-    hatX: -1,
-  },
-  'basic-supporter': {
-    sizes: { head: [59, 66], hairBack: [73, 68], hat: [23, 25], torso: [46, 47], armFront: [22, 32],
-      armBack: [20, 31], legFront: [19, 34], legBack: [17, 34], weapon: [46, 46], shield: [26, 30] },
-    weaponGrip: [0.23, 0.76], offHandGrip: [0.54, 0.30],
-  },
-  'basic-specialist': {
-    sizes: { head: [68, 66], hairBack: [79, 68], hat: [32, 20], torso: [43, 47], armFront: [25, 32],
-      armBack: [23, 31], legFront: [17, 34], legBack: [16, 34], weapon: [44, 48], shield: [28, 27] },
-    weaponGrip: [0.23, 0.80], offHandGrip: [0.47, 0.50],
-    frontArm: [[0.72, 0.22], [0.20, 0.85]], backArm: [[0.29, 0.20], [0.81, 0.85]], hatX: -2,
-  },
-};
-
-function buildDeliveredRig(id: string, name: string, codename: string): RigCharacterDef {
-  const fit = RIG_FITS[id];
-  const makeBone = (name: BoneName, parent: BoneName | null, [restX, restY]: Point, zIndex: number): BoneNodeDef =>
-    ({ name, label: name, parent, restX, restY, restRotation: 0, zIndex });
-  const part = (name: Part, parent: BoneName, offset: Point, zIndex: number, anchor: Point): BoneNodeDef => ({
-    ...makeBone(name, parent, offset, zIndex),
-    partId: name,
-    anchorX: anchor[0],
-    anchorY: anchor[1],
-    width: fit.sizes[name][0],
-    height: fit.sizes[name][1],
-  });
-  const gripOffset = (arm: 'armFront' | 'armBack', shoulder: Point, hand: Point): Point =>
-    [(hand[0] - shoulder[0]) * fit.sizes[arm][0], (hand[1] - shoulder[1]) * fit.sizes[arm][1]];
-
-  const [frontShoulder, frontHand] = fit.frontArm ?? [[0.29, 0.18], [0.73, 0.83]];
-  const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
-  const frontArmPos: Point = [-14, -22];
-  const backArmPos: Point = [14, -22];
-  const armBones: BoneNodeDef[] = [
-    part('armBack', 'torso', backArmPos, 30, backShoulder),
-    part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
-    part('armFront', 'torso', frontArmPos, 73, frontShoulder),
-    part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
-  ];
-
-  const bones: BoneNodeDef[] = [
-    makeBone('root', null, [0, 0], 0),
-    makeBone('pelvis', 'root', [0, -29], 5),
-    part('legBack', 'pelvis', [8, 0], 20, [0.49, 0.16]),
-    part('legFront', 'pelvis', [-7, 1], 40, [0.49, 0.16]),
-    part('torso', 'pelvis', [0, 0], 50, [0.50, 0.73]),
-    part('hairBack', 'head', [-1, -44], 10, [0.52, 0.24]),
-    part('head', 'torso', [0, -31], 60, [0.51, 0.87]),
-    {
-      ...part('hat', 'head', [fit.hatX ?? -13, fit.hatY ?? -45], 68, fit.hatAnchor ?? [0.50, 0.72]),
-    },
-    ...armBones,
-  ];
-
-  const base = buildRigDefFromJson({
-    id: 'rig-' + id,
-    name,
-    codename,
-    bones,
-    defaultVariant: {
-      id: 'standard',
-      label: '标准动作',
-      description: '实验室和战斗共用的动作。',
-      params: { tempoMultiplier: 1, bounceAmplitude: 1, swingAmplitude: 1 },
-    },
-  });
-  const motion = DELIVERED_COMBAT_MOTIONS[id];
-  if (!motion) return base;
-
-  return { ...base, ...motion, clips: { ...base.clips, ...motion.clips } };
-}
+import type { RigCharacterDef } from './types';
 
 const cayenneBase = buildRigDefFromJson({
   id: 'rig-cayenne',
@@ -164,22 +73,15 @@ function buildChibiV2DeliveredRig(
   };
 }
 
-const STARTER_V2_CONFIGS: Readonly<Partial<Record<string, CharacterRigJsonConfig>>> = {
-  vanguard: basicVanguardConfig as unknown as CharacterRigJsonConfig,
-  guard: basicGuardConfig as unknown as CharacterRigJsonConfig,
-  defender: basicDefenderConfig as unknown as CharacterRigJsonConfig,
-  sniper: basicSniperConfig as unknown as CharacterRigJsonConfig,
-  caster: basicCasterConfig as unknown as CharacterRigJsonConfig,
-};
-
 export const DELIVERED_RIG_DEFS = {
-  ...Object.fromEntries(Object.entries(STARTER_OPERATOR_PROFILES).map(([role, { name, codename }]) => {
-    const id = 'basic-' + role;
-    const config = STARTER_V2_CONFIGS[role];
-    return [id, config
-      ? buildChibiV2DeliveredRig(id, config)
-      : buildDeliveredRig(id, name, codename)];
-  })),
+  'basic-vanguard': buildChibiV2DeliveredRig('basic-vanguard', basicVanguardConfig as unknown as CharacterRigJsonConfig),
+  'basic-guard': buildChibiV2DeliveredRig('basic-guard', basicGuardConfig as unknown as CharacterRigJsonConfig),
+  'basic-defender': buildChibiV2DeliveredRig('basic-defender', basicDefenderConfig as unknown as CharacterRigJsonConfig),
+  'basic-sniper': buildChibiV2DeliveredRig('basic-sniper', basicSniperConfig as unknown as CharacterRigJsonConfig),
+  'basic-caster': buildChibiV2DeliveredRig('basic-caster', basicCasterConfig as unknown as CharacterRigJsonConfig),
+  'basic-medic': buildChibiV2DeliveredRig('basic-medic', basicMedicConfig as unknown as CharacterRigJsonConfig),
+  'basic-supporter': buildChibiV2DeliveredRig('basic-supporter', basicSupporterConfig as unknown as CharacterRigJsonConfig),
+  'basic-specialist': buildChibiV2DeliveredRig('basic-specialist', basicSpecialistConfig as CharacterRigJsonConfig),
   sera: buildChibiV2DeliveredRig('sera', seraConfig as CharacterRigJsonConfig),
   cayenne: CAYENNE_V2_RIG_DEF,
   merlot: buildChibiV2DeliveredRig('merlot', merlotConfig as CharacterRigJsonConfig),
