@@ -1,0 +1,31 @@
+{
+  "id": "rig-sera",
+  "name": "汐盐·焦浪",
+  "codename": "SERA",
+  "battleScale": 0.62,
+  "authoredFacing": "right",
+  "bones": [
+    {"name": "root", "label": "根节点", "parent": null, "restX": 0, "restY": 0, "restRotation": 0, "zIndex": 0},
+    {"name": "pelvis", "label": "pelvis", "parent": "root", "restX": 0.13777, "restY": -32.65212, "restRotation": 0, "zIndex": 5},
+    {"name": "torso", "label": "服装躯干", "parent": "pelvis", "restX": 0.0, "restY": -0.96441, "restRotation": 0, "zIndex": 50, "partId": "torso", "anchorX": 0.6759099, "anchorY": 0.67228919, "width": 79.49483, "height": 57.17566291},
+    {"name": "head", "label": "头部与发饰", "parent": "torso", "restX": 6.33754, "restY": -35.2698, "restRotation": 0, "zIndex": 80, "partId": "head", "anchorX": 0.6699346, "anchorY": 0.9512821, "width": 84.31688, "height": 53.73134},
+    {"name": "hairBack", "label": "波浪后发", "parent": "head", "restX": -17.49713, "restY": -9.91963, "restRotation": 0, "zIndex": 10, "partId": "hairBack", "anchorX": 0.6975806, "anchorY": 0.228169, "width": 68.33525, "height": 48.9093},
+    {"name": "armFront", "label": "主手袖臂", "parent": "torso", "restX": 9.093, "restY": -31.96326, "restRotation": 0, "zIndex": 63, "partId": "armFront", "anchorX": 0.1525424, "anchorY": 0.2556818, "width": 32.51435, "height": 24.24799},
+    {"name": "weapon", "label": "主手武器", "parent": "armFront", "restX": 21.63031, "restY": -0.41332, "restRotation": 0, "zIndex": 62, "partId": "weapon", "anchorX": 0.2057143, "anchorY": 0.5390476, "width": 48.22044, "height": 72.33065},
+    {"name": "armBack", "label": "副手肩袖", "parent": "torso", "restX": -10.74627, "restY": -24.52354, "restRotation": 0, "zIndex": 42, "partId": "armBack", "anchorX": 0.8282828, "anchorY": 0.2344828, "width": 27.27899, "height": 19.97704},
+    {"name": "forearmBack", "label": "副手前臂与握手", "parent": "armBack", "restX": -12.26177, "restY": 1.23995, "restRotation": 0, "zIndex": 51, "partId": "forearmBack", "anchorX": 0.815, "anchorY": 0.3229167, "width": 27.55454, "height": 13.22618},
+    {"name": "shield", "label": "副手道具", "parent": "forearmBack", "restX": -18.04822, "restY": 1.23995, "restRotation": 0, "zIndex": 53, "partId": "shield", "anchorX": 0.0873786, "anchorY": 0.5086957, "width": 28.38117, "height": 31.68772},
+    {"name": "legBack", "label": "后腿", "parent": "torso", "restX": -16.25718, "restY": 6.47532, "restRotation": 0, "zIndex": 20, "partId": "legBack", "anchorX": 0.61888112, "anchorY": 0.35616434, "width": 39.40298648, "height": 30.17221102},
+    {"name": "legFront", "label": "前腿", "parent": "torso", "restX": 0.82664, "restY": -1.5155, "restRotation": 0, "zIndex": 30, "partId": "legFront", "anchorX": 0.4751381, "anchorY": 0.1237113, "width": 24.93685, "height": 40.09185}
+  ],
+  "defaultVariant": {
+    "id": "standard",
+    "label": "标准动作",
+    "description": "保留定妆姿态与专属战斗动作。",
+    "params": {
+      "tempoMultiplier": 1.04,
+      "bounceAmplitude": 1.08,
+      "swingAmplitude": 1.02
+    }
+  }
+}

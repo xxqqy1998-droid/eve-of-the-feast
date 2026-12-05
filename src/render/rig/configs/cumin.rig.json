@@ -1,0 +1,33 @@
+{
+  "id": "rig-cumin",
+  "name": "炽砂·库敏",
+  "codename": "CUMIN",
+  "battleScale": 0.62,
+  "authoredFacing": "left",
+  "bones": [
+    {"name":"root","label":"根节点","parent":null,"restX":0,"restY":0,"restRotation":0,"zIndex":0},
+    {"name":"pelvis","label":"骨盆","parent":"root","restX":-3.06976744,"restY":-40.55324357,"restRotation":0,"zIndex":5},
+    {"name":"torso","label":"服装躯干","parent":"pelvis","restX":0,"restY":-0.96940024,"restRotation":0,"zIndex":50,"partId":"torso","anchorX":0.4512987,"anchorY":0.71180556,"width":49.7625459,"height":46.53121175},
+    {"name":"head","label":"头部与发饰","parent":"torso","restX":15.67197062,"restY":-29.24357405,"restRotation":0,"zIndex":80,"partId":"head","anchorX":0.49462366,"anchorY":0.92892157,"width":75.12851897,"height":65.91921665},
+    {"name":"hairBack","label":"波浪后发","parent":"head","restX":-19.06487148,"restY":-7.43206854,"restRotation":0,"zIndex":10,"partId":"hairBack","anchorX":0.16254417,"anchorY":0.32653061,"width":45.72337821,"height":15.83353733},
+    {"name":"scarf","label":"红围巾飘带","parent":"torso","restX":-2.74663403,"restY":-17.93390453,"restRotation":0,"zIndex":14,"partId":"scarf","anchorX":0.86510264,"anchorY":0.14555256,"width":55.09424725,"height":59.94124847},
+    {"name":"armFront","label":"主手袖臂","parent":"torso","restX":2.58506732,"restY":-29.56670747,"restRotation":0,"zIndex":59,"partId":"armFront","anchorX":0.71794872,"anchorY":0.57333333,"width":25.20440636,"height":12.11750306},
+    {"name":"forearmFront","label":"主手前臂与握手","parent":"armFront","restX":-14.86413709,"restY":-1.29253366,"restRotation":0,"zIndex":65,"partId":"forearmFront","anchorX":0.83425414,"anchorY":0.63095238,"width":29.24357405,"height":13.57160343},
+    {"name":"weapon","label":"主手武器","parent":"forearmFront","restX":-16.80293758,"restY":-0.64626683,"restRotation":0,"zIndex":61,"partId":"weapon","anchorX":0.73667712,"anchorY":0.2601626,"width":51.53977968,"height":19.87270502},
+    {"name":"armBack","label":"副手肩袖","parent":"torso","restX":23.10403917,"restY":-24.55813953,"restRotation":0,"zIndex":42,"partId":"armBack","anchorX":0.35,"anchorY":0.21142857,"width":12.9253366,"height":28.27417381},
+    {"name":"forearmBack","label":"副手前臂与握手","parent":"armBack","restX":0.64626683,"restY":13.24847001,"restRotation":0,"zIndex":51,"partId":"forearmBack","anchorX":0.21582734,"anchorY":0.31967213,"width":22.45777234,"height":19.71113831},
+    {"name":"shield","label":"副手道具","parent":"forearmBack","restX":12.27906977,"restY":6.13953488,"restRotation":0,"zIndex":46,"partId":"shield","anchorX":0.25,"anchorY":0.32993197,"width":21.32680539,"height":47.500612},
+    {"name":"legBack","label":"后腿","parent":"torso","restX":7.75520196,"restY":6.78580171,"restRotation":0,"zIndex":20,"partId":"legBack","anchorX":0.55474453,"anchorY":0.18503937,"width":22.13463892,"height":41.0379437},
+    {"name":"legFront","label":"前腿","parent":"torso","restX":-6.94736842,"restY":4.03916769,"restRotation":0,"zIndex":30,"partId":"legFront","anchorX":0.45714286,"anchorY":0.15942029,"width":22.61933905,"height":44.59241126}
+  ],
+  "defaultVariant": {
+    "id": "standard",
+    "label": "标准动作",
+    "description": "保留定妆姿态与专属战斗动作。",
+    "params": {
+      "tempoMultiplier": 1.08,
+      "bounceAmplitude": 1.08,
+      "swingAmplitude": 1.02
+    }
+  }
+}

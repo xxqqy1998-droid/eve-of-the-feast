@@ -368,6 +368,9 @@ describe('save storage fixture', () => {
     expect(rosterHtml).toContain('需精英 1 解锁');
     expect(rosterHtml).toContain('汐盐·焦浪');
     expect(rosterHtml).toContain('绯椒·炙刃');
+    expect(rosterHtml).toContain('切换Q版动作');
+    expect(rosterHtml).toContain('切换Q版表情');
+    expect(rosterHtml).toContain('avatar.webp');
 
     const croissant = OPERATORS[0];
     const levelModalHtml = renderToStaticMarkup(

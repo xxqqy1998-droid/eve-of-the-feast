@@ -304,7 +304,7 @@ export const OPERATORS: OperatorDef[] = [
         hurt: 'croissant:expr_surprised',
       },
       portraitE2Id: 'croissant:e2',
-      rigId: 'croissant',
+      rigId: 'croissant_v2',
     },
   },
   {

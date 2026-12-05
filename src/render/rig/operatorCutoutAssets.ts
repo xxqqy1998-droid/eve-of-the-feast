@@ -7,10 +7,9 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
       return {
         head: () => import('../../assets/characters/souffle_rig/head.png'),
         hairBack: () => import('../../assets/characters/souffle_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/souffle_rig/hat.png'),
         torso: () => import('../../assets/characters/souffle_rig/torso.png'),
         armBack: () => import('../../assets/characters/souffle_rig/armBack.png'),
-        shield: () => import('../../assets/characters/souffle_rig/shield.png'),
+        forearmBack: () => import('../../assets/characters/souffle_rig/forearmBack.png'),
         armFront: () => import('../../assets/characters/souffle_rig/armFront.png'),
         weapon: () => import('../../assets/characters/souffle_rig/weapon.png'),
         legBack: () => import('../../assets/characters/souffle_rig/legBack.png'),
@@ -20,10 +19,9 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
       return {
         head: () => import('../../assets/characters/macaron_rig/head.png'),
         hairBack: () => import('../../assets/characters/macaron_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/macaron_rig/hat.png'),
         torso: () => import('../../assets/characters/macaron_rig/torso.png'),
         armBack: () => import('../../assets/characters/macaron_rig/armBack.png'),
-        shield: () => import('../../assets/characters/macaron_rig/shield.png'),
+        forearmBack: () => import('../../assets/characters/macaron_rig/forearmBack.png'),
         armFront: () => import('../../assets/characters/macaron_rig/armFront.png'),
         weapon: () => import('../../assets/characters/macaron_rig/weapon.png'),
         legBack: () => import('../../assets/characters/macaron_rig/legBack.png'),
@@ -33,7 +31,6 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
       return {
         head: () => import('../../assets/characters/pudding_rig/head.png'),
         hairBack: () => import('../../assets/characters/pudding_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/pudding_rig/hat.png'),
         torso: () => import('../../assets/characters/pudding_rig/torso.png'),
         armBack: () => import('../../assets/characters/pudding_rig/armBack.png'),
         shield: () => import('../../assets/characters/pudding_rig/shield.png'),
@@ -46,10 +43,9 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
       return {
         head: () => import('../../assets/characters/blueberry_rig/head.png'),
         hairBack: () => import('../../assets/characters/blueberry_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/blueberry_rig/hat.png'),
         torso: () => import('../../assets/characters/blueberry_rig/torso.png'),
         armBack: () => import('../../assets/characters/blueberry_rig/armBack.png'),
-        shield: () => import('../../assets/characters/blueberry_rig/shield.png'),
+        forearmBack: () => import('../../assets/characters/blueberry_rig/forearmBack.png'),
         armFront: () => import('../../assets/characters/blueberry_rig/armFront.png'),
         weapon: () => import('../../assets/characters/blueberry_rig/weapon.png'),
         legBack: () => import('../../assets/characters/blueberry_rig/legBack.png'),
@@ -59,7 +55,6 @@ function makeStandardPartUrls(assetId: string): Record<string, RigAssetImporter>
       return {
         head: () => import('../../assets/characters/mint_rig/head.png'),
         hairBack: () => import('../../assets/characters/mint_rig/hairBack.png'),
-        hat: () => import('../../assets/characters/mint_rig/hat.png'),
         torso: () => import('../../assets/characters/mint_rig/torso.png'),
         armBack: () => import('../../assets/characters/mint_rig/armBack.png'),
         shield: () => import('../../assets/characters/mint_rig/shield.png'),
@@ -117,28 +112,29 @@ function makeStandardExprUrls(assetId: string): Partial<Record<ExpressionMood, R
 
 const OPERATOR_PART_LABELS: Record<string, Record<string, string>> = {
   souffle: {
-    hat: '舒芙蕾贝雷帽 (hat)',
-    shield: '草莓治愈盒盾 (shield)',
+    head: '舒芙蕾与草莓贝雷帽 (head)',
+    hairBack: '舒芙蕾波浪后发 (hairBack)',
+    forearmBack: '副手荷叶袖口与手 (forearmBack)',
     weapon: '草莓裱花魔杖枪 (weapon)',
   },
   macaron: {
-    hat: '马卡龙护目镜帽 (hat)',
-    shield: '柠檬狙击靶徽 (shield)',
-    weapon: '柠檬苏打长铳 (weapon)',
+    head: '马卡龙与护目镜帽 (head)',
+    forearmBack: '副手荷叶袖口与手 (forearmBack)',
+    weapon: '柠檬马卡龙弩 (weapon)',
   },
   pudding: {
-    hat: '焦糖布丁皇冠 (hat)',
+    head: '布丁与焦糖布丁皇冠 (head)',
     shield: '千层焦糖塔盾 (shield)',
-    weapon: '布丁雕花铜锤 (weapon)',
+    weapon: '焦糖布丁锤 (weapon)',
   },
   blueberry: {
-    hat: '黑巧蓝莓魔女帽 (hat)',
-    shield: '黑巧魔导法典 (shield)',
-    weapon: '蓝莓挞短法杖 (weapon)',
+    head: '蓝莓与黑巧魔女帽 (head)',
+    forearmBack: '托腮手与荷叶袖口 (forearmBack)',
+    weapon: '蓝莓挞权杖 (weapon)',
   },
   mint: {
-    hat: '薄荷冰圣代发饰 (hat)',
-    shield: '薄荷冰晶糖浆皿 (shield)',
+    head: '薄荷与冰圣代发饰 (head)',
+    shield: '薄荷勺与冰球 (shield)',
     weapon: '圣代冰晶长权杖 (weapon)',
   },
 };

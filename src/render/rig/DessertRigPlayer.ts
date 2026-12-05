@@ -72,6 +72,7 @@ export class DessertRigPlayer {
   private params: RigModParameters = { ...DEFAULT_PARAMS };
   private clipOverrides: Record<string, Partial<Record<BoneName, Keyframe[]>>> = {};
   private resolvedTracksCache = new Map<string, Partial<Record<BoneName, Keyframe[]>>>();
+  private hasSkewTracks = false;
   private poseOffsets: Partial<Record<BoneName, Omit<Keyframe, 'time'>>> = {};
 
   private currentClipId: string;
@@ -117,6 +118,7 @@ export class DessertRigPlayer {
     );
     this.view.addChild(this.facingRoot, this.gizmoLayer);
 
+    this.setFacing('right');
     this.buildSkeletonAndSlots();
     this.rebuildTrackCache();
     this.play(def.defaultClip, { blendDuration: 0, forceRestart: true });
@@ -159,8 +161,8 @@ export class DessertRigPlayer {
       }
     }
 
-    // Expression overlay sits directly above head sprite (zIndex 65) and below hat (68)
-    this.expressionLayer.zIndex = 65;
+    // Keep procedural expressions above the head sprite.
+    this.expressionLayer.zIndex = Math.max(65, (this.boneMap.get('head')?.zIndex ?? 0) + 1);
     this.expressionLayer.addChild(this.expressionGfx);
     this.entityContainer.addChild(this.expressionLayer);
   }
@@ -287,11 +289,11 @@ export class DessertRigPlayer {
 
   private rebuildTrackCache(): void {
     this.resolvedTracksCache.clear();
+    this.hasSkewTracks = false;
     for (const clipId of Object.keys(this.def.clips)) {
-      this.resolvedTracksCache.set(
-        clipId,
-        resolveClipTracks(clipId, this.def.clips, this.clipOverrides[clipId]),
-      );
+      const tracks = resolveClipTracks(clipId, this.def.clips, this.clipOverrides[clipId]);
+      this.resolvedTracksCache.set(clipId, tracks);
+      this.hasSkewTracks ||= Object.values(tracks).some((frames) => frames?.some((frame) => frame.skewX));
     }
   }
 
@@ -326,7 +328,7 @@ export class DessertRigPlayer {
   }
 
   setFacing(facing: 'left' | 'right'): void {
-    this.facingRoot.scale.x = facing === 'left' ? -1 : 1;
+    this.facingRoot.scale.x = facing === (this.def.authoredFacing ?? 'right') ? 1 : -1;
     if (this.showBones) {
       this.drawBoneGizmos();
     }
@@ -552,6 +554,10 @@ export class DessertRigPlayer {
 
   private applyPose(normTime: number): void {
     const tracks = this.resolvedTracksCache.get(this.currentClipId) ?? {};
+    // Keep the legacy rotation/scale approximation for rigs without authored shear.
+    const preserveSkew = this.hasSkewTracks
+      || Object.values(this.poseOffsets).some((offset) => offset.skewX)
+      || (this.isBlending && [...this.blendFromTransforms.values()].some((transform) => transform.skewX));
     const blendT =
       this.isBlending && this.blendDuration > 0 ? Math.min(1, this.blendElapsed / this.blendDuration) : 1;
 
@@ -562,6 +568,7 @@ export class DessertRigPlayer {
         targetTf.x += offset.x ?? 0;
         targetTf.y += offset.y ?? 0;
         targetTf.rotation += (offset.rotation ?? 0) * Math.PI / 180;
+        targetTf.skewX = (targetTf.skewX ?? 0) + (offset.skewX ?? 0) * Math.PI / 180;
         targetTf.alpha = offset.alpha ?? targetTf.alpha;
       }
       const fromTf = this.blendFromTransforms.get(bone.name);
@@ -570,7 +577,7 @@ export class DessertRigPlayer {
       this.lastTransforms.set(bone.name, finalTf);
 
       const localMat = this.localMatrices.get(bone.name)!;
-      localMat.setTransform(finalTf.x, finalTf.y, 0, 0, finalTf.scaleX, finalTf.scaleY, finalTf.rotation, 0, 0);
+      localMat.setTransform(finalTf.x, finalTf.y, 0, 0, finalTf.scaleX, finalTf.scaleY, finalTf.rotation, finalTf.skewX ?? 0, 0);
 
       const worldMat = this.worldMatrices.get(bone.name)!;
       let worldAlpha = finalTf.alpha;
@@ -588,43 +595,37 @@ export class DessertRigPlayer {
       }
 
       const sprite = this.partSprites.get(bone.name);
-      if (sprite) {
-        // Decompose affine matrix onto sprite transform preserving horizontal flips
-        const posX = worldMat.tx;
-        const posY = worldMat.ty;
-        const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
-        let worldScaleX = Math.hypot(worldMat.a, worldMat.b);
-        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
-        if (det < 0) {
-          worldScaleX = -worldScaleX;
-        }
-        const rot =
-          worldScaleX < 0
-            ? Math.atan2(-worldMat.b, -worldMat.a)
-            : Math.atan2(worldMat.b, worldMat.a);
+      const isHead = bone.name === 'head';
+      if (!sprite && !isHead) continue;
 
+      const { a, b, c, d } = worldMat;
+      const det = a * d - b * c;
+      const flipX = det < 0 ? -1 : 1;
+      const worldScaleX = Math.hypot(a, b) * flipX;
+      const worldScaleY = Math.hypot(c, d);
+      const rot = preserveSkew && worldScaleX === 0 && worldScaleY !== 0
+        ? Math.atan2(-c, d)
+        : Math.atan2(b * flipX, a * flipX);
+      // Pixi's Y basis angle is rotation - skewX + π/2. The dot product and
+      // determinant give the signed skew directly, even across the angle wrap.
+      const worldSkewX = preserveSkew && worldScaleX !== 0 && worldScaleY !== 0
+        ? Math.atan2((a * c + b * d) * flipX, Math.abs(det))
+        : 0;
+
+      if (sprite) {
         const baseScaleX =
           bone.width && sprite.texture.width > 0 ? bone.width / sprite.texture.width : 1;
         const baseScaleY =
           bone.height && sprite.texture.height > 0 ? bone.height / sprite.texture.height : 1;
 
-        sprite.position.set(posX, posY);
+        sprite.position.set(worldMat.tx, worldMat.ty);
         sprite.rotation = rot;
         sprite.scale.set(worldScaleX * baseScaleX, worldScaleY * baseScaleY);
+        sprite.skew.set(worldSkewX, 0);
         sprite.alpha = worldAlpha;
       }
 
-      if (bone.name === 'head') {
-        const det = worldMat.a * worldMat.d - worldMat.b * worldMat.c;
-        let worldScaleX = Math.hypot(worldMat.a, worldMat.b);
-        const worldScaleY = Math.hypot(worldMat.c, worldMat.d);
-        if (det < 0) {
-          worldScaleX = -worldScaleX;
-        }
-        const rot =
-          worldScaleX < 0
-            ? Math.atan2(-worldMat.b, -worldMat.a)
-            : Math.atan2(worldMat.b, worldMat.a);
+      if (isHead) {
         // Eye region center in 3/4 head local space (pivot is at chin/neck bottom)
         const lx = 8;
         const ly = -14;
@@ -633,6 +634,7 @@ export class DessertRigPlayer {
         this.expressionLayer.position.set(ox, oy);
         this.expressionLayer.rotation = rot;
         this.expressionLayer.scale.set(worldScaleX, worldScaleY);
+        this.expressionLayer.skew.set(worldSkewX, 0);
         this.expressionLayer.alpha = worldAlpha;
       }
     }
@@ -711,35 +713,37 @@ export class DessertRigPlayer {
     progress: number,
   ): void {
     const { color, arcs, reach, thickness } = flash;
+    const direction = this.def.authoredFacing === 'left' ? -1 : 1;
+    const atX = (offset: number) => x + offset * direction;
     const alpha = 0.86 * (1 - progress / 0.7);
 
     g.clear();
     g.visible = true;
     if (flash.style === 'tide') {
       for (let crest = 0; crest < arcs; crest++) {
-        const front = x + reach * (0.68 + progress * 0.5) + crest * 6;
+        const front = reach * (0.68 + progress * 0.5) + crest * 6;
         const floor = y + 12 - crest * 5;
-        g.moveTo(x - 9, floor + 3)
-          .quadraticCurveTo(front - 23, floor + 12, front, floor - thickness)
-          .quadraticCurveTo(front - 3, floor - thickness * 1.9, front - 13, floor - thickness)
-          .quadraticCurveTo(front - 23, floor + 4, x - 9, floor + 3)
+        g.moveTo(atX(-9), floor + 3)
+          .quadraticCurveTo(atX(front - 23), floor + 12, atX(front), floor - thickness)
+          .quadraticCurveTo(atX(front - 3), floor - thickness * 1.9, atX(front - 13), floor - thickness)
+          .quadraticCurveTo(atX(front - 23), floor + 4, atX(-9), floor + 3)
           .closePath()
           .fill({ color, alpha: alpha * (1 - crest * 0.19) });
-        g.moveTo(front - 17, floor - thickness * 0.7)
-          .quadraticCurveTo(front - 5, floor - thickness * 1.85, front, floor - thickness)
+        g.moveTo(atX(front - 17), floor - thickness * 0.7)
+          .quadraticCurveTo(atX(front - 5), floor - thickness * 1.85, atX(front), floor - thickness)
           .stroke({ color: 0xdbfaff, width: 1.8, alpha });
       }
       return;
     }
     for (let arc = 0; arc < arcs; arc++) {
-      const left = x - reach * 0.74 + arc * 8;
-      const right = x + reach + progress * 6 - arc * 3;
+      const left = -reach * 0.74 + arc * 8;
+      const right = reach + progress * 6 - arc * 3;
       const startY = y - 2 - arc * 6;
       const endY = y - 15 - arc * 6;
       const width = thickness - arc;
-      g.moveTo(left, startY)
-        .bezierCurveTo(left + 11, startY + 22, right - 5, endY + 31, right, endY)
-        .bezierCurveTo(right - 12, endY + 31 - width, left + 16, startY + 22 - width, left, startY)
+      g.moveTo(atX(left), startY)
+        .bezierCurveTo(atX(left + 11), startY + 22, atX(right - 5), endY + 31, atX(right), endY)
+        .bezierCurveTo(atX(right - 12), endY + 31 - width, atX(left + 16), startY + 22 - width, atX(left), startY)
         .closePath()
         .fill({ color, alpha: alpha * (1 - arc * 0.19) });
     }
@@ -749,14 +753,12 @@ export class DessertRigPlayer {
     this.expressionGfx.clear();
     let effectiveMood: ExpressionMood = this.expressionMood;
 
-    if (this.currentClipId === 'retreat') {
-      effectiveMood = 'blink';
-    } else if (this.expressionMood === 'normal') {
+    if (this.expressionMood === 'normal') {
       if (this.currentClipId === 'skill_charge') {
         effectiveMood = 'happy';
       } else if (this.isPlayingAttack() || this.currentClipId === 'skill') {
         effectiveMood = 'focus';
-      } else if (this.currentClipId === 'hit') {
+      } else if (this.currentClipId === 'hit' || this.currentClipId === 'retreat') {
         effectiveMood = 'hurt';
       } else if (this.isBlinking) {
         effectiveMood = 'blink';
