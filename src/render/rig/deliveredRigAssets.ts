@@ -22,11 +22,14 @@ const CHIBI_V2_PARTS = [
   'head', 'hairBack', 'torso', 'armFront', 'armBack', 'forearmBack',
   'legFront', 'legBack', 'weapon', 'shield',
 ];
-const BATCH_5_CORE_PARTS = CHIBI_V2_PARTS.filter((part) => part !== 'hairBack' && part !== 'forearmBack');
+const CHIBI_V2_CORE_PARTS = CHIBI_V2_PARTS.filter((part) => part !== 'hairBack' && part !== 'forearmBack');
 const PARTS_BY_RIG: Partial<Record<string, string[]>> = {
-  misha: [...BATCH_5_CORE_PARTS, 'forearmFront'],
-  'basic-vanguard': [...BATCH_5_CORE_PARTS, 'forearmFront', 'forearmBack'],
+  misha: [...CHIBI_V2_CORE_PARTS, 'forearmFront'],
+  'basic-vanguard': [...CHIBI_V2_CORE_PARTS, 'forearmFront', 'forearmBack'],
   'basic-guard': [...CHIBI_V2_PARTS, 'forearmFront'],
+  'basic-defender': [...CHIBI_V2_CORE_PARTS, 'forearmFront', 'forearmBack'],
+  'basic-sniper': [...CHIBI_V2_PARTS, 'forearmFront'],
+  'basic-caster': [...CHIBI_V2_PARTS, 'forearmFront'],
   cayenne: CAYENNE_PARTS,
   sera: CHIBI_V2_PARTS,
   merlot: CHIBI_V2_PARTS,
@@ -67,6 +70,9 @@ const CH2_PART_LABELS: Record<string, Record<string, string>> = {
   misha: { head: '焦脆锅巴发卡', torso: '防火围裙工装', weapon: '铸铁平底锅铲', shield: '手摇铁皮鼓风箱' },
   'basic-vanguard': { weapon: '前厅手铃', shield: '双司康托盘' },
   'basic-guard': { weapon: '剔骨主厨刀', shield: '可颂纹砧板' },
+  'basic-defender': { weapon: '短柄木擀杖', shield: '麦穗纹铸铁锅盖' },
+  'basic-sniper': { weapon: '白桃果签弩', shield: '果签竹筒' },
+  'basic-caster': { weapon: '香草喷雾瓶', shield: '随身香料瓶组' },
 };
 const EXPRESSIONS = ['happy', 'focus', 'hurt', 'blink'] as const satisfies readonly ExpressionMood[];
 

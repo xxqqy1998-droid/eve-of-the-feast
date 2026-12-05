@@ -2,7 +2,10 @@ import { CHIBI_V2_MOTION } from './chibiV2Motion';
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
 import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import aniseConfig from './configs/anise.rig.json';
+import basicCasterConfig from './configs/basic-caster.rig.json';
+import basicDefenderConfig from './configs/basic-defender.rig.json';
 import basicGuardConfig from './configs/basic-guard.rig.json';
+import basicSniperConfig from './configs/basic-sniper.rig.json';
 import basicVanguardConfig from './configs/basic-vanguard.rig.json';
 import cassiaConfig from './configs/cassia.rig.json';
 import cuminConfig from './configs/cumin.rig.json';
@@ -29,24 +32,6 @@ interface RigFit {
 
 // Display sizes preserve the proportions of each trimmed source piece. Grip coordinates are normalized.
 const RIG_FITS: Record<string, RigFit> = {
-  'basic-defender': {
-    sizes: { head: [71, 66], hairBack: [52, 68], hat: [24, 22], torso: [43, 47], armFront: [21, 32],
-      armBack: [18, 31], legFront: [19, 34], legBack: [18, 34], weapon: [38, 46], shield: [37, 42] },
-    weaponGrip: [0.49, 0.55], offHandGrip: [0.53, 0.35],
-    frontArm: [[0.74, 0.15], [0.26, 0.84]], backArm: [[0.69, 0.17], [0.27, 0.86]], hatX: -12,
-  },
-  'basic-sniper': {
-    sizes: { head: [64, 66], hairBack: [66, 68], hat: [21, 27], torso: [45, 47], armFront: [20, 32],
-      armBack: [20, 31], legFront: [17, 34], legBack: [18, 34], weapon: [45, 39], shield: [21, 34] },
-    weaponGrip: [0.28, 0.74], offHandGrip: [0.49, 0.43],
-    frontArm: [[0.53, 0.18], [0.77, 0.88]], hatX: -18,
-  },
-  'basic-caster': {
-    sizes: { head: [63, 66], hairBack: [62, 68], hat: [27, 31], torso: [48, 47], armFront: [21, 32],
-      armBack: [19, 31], legFront: [17, 34], legBack: [17, 34], weapon: [34, 42], shield: [30, 31] },
-    weaponGrip: [0.36, 0.23], offHandGrip: [0.44, 0.22],
-    hatX: -17,
-  },
   'basic-medic': {
     sizes: { head: [66, 66], hairBack: [78, 68], hat: [29, 25], torso: [44, 47], armFront: [19, 32],
       armBack: [19, 31], legFront: [17, 34], legBack: [16, 34], weapon: [38, 48], shield: [18, 34] },
@@ -167,7 +152,7 @@ const CAYENNE_V2_RIG_DEF: RigCharacterDef = {
 };
 
 function buildChibiV2DeliveredRig(
-  id: 'sera' | 'merlot' | 'anise' | 'ginger' | 'cassia' | 'cumin' | 'basic-vanguard' | 'basic-guard' | 'misha',
+  id: string,
   config: CharacterRigJsonConfig,
 ): RigCharacterDef {
   const base = buildRigDefFromJson(config);
@@ -179,16 +164,21 @@ function buildChibiV2DeliveredRig(
   };
 }
 
+const STARTER_V2_CONFIGS: Readonly<Partial<Record<string, CharacterRigJsonConfig>>> = {
+  vanguard: basicVanguardConfig as unknown as CharacterRigJsonConfig,
+  guard: basicGuardConfig as unknown as CharacterRigJsonConfig,
+  defender: basicDefenderConfig as unknown as CharacterRigJsonConfig,
+  sniper: basicSniperConfig as unknown as CharacterRigJsonConfig,
+  caster: basicCasterConfig as unknown as CharacterRigJsonConfig,
+};
+
 export const DELIVERED_RIG_DEFS = {
   ...Object.fromEntries(Object.entries(STARTER_OPERATOR_PROFILES).map(([role, { name, codename }]) => {
     const id = 'basic-' + role;
-    if (role === 'vanguard') {
-      return [id, buildChibiV2DeliveredRig('basic-vanguard', basicVanguardConfig as unknown as CharacterRigJsonConfig)];
-    }
-    if (role === 'guard') {
-      return [id, buildChibiV2DeliveredRig('basic-guard', basicGuardConfig as unknown as CharacterRigJsonConfig)];
-    }
-    return [id, buildDeliveredRig(id, name, codename)];
+    const config = STARTER_V2_CONFIGS[role];
+    return [id, config
+      ? buildChibiV2DeliveredRig(id, config)
+      : buildDeliveredRig(id, name, codename)];
   })),
   sera: buildChibiV2DeliveredRig('sera', seraConfig as CharacterRigJsonConfig),
   cayenne: CAYENNE_V2_RIG_DEF,

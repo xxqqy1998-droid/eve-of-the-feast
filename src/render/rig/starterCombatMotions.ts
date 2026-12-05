@@ -70,12 +70,12 @@ function starterMotion(
 }
 
 function starterChibiMotion(
-  role: 'vanguard' | 'guard',
+  role: 'vanguard' | 'guard' | 'sniper' | 'caster',
   idleName: string,
   attack: Action,
   skill: Action,
   skillKind: 'activation' | 'attack',
-  presentation?: Pick<CombatMotion, 'skillFx'>,
+  presentation?: Pick<CombatMotion, 'skillFx' | 'projectileStyle'>,
 ): CombatMotion {
   const stance = { armFront: 0, forearmFront: 0, weapon: 0, armBack: 0, shield: 0 };
   const motion = starterMotion(role, idleName, stance, {}, attack, skill, skillKind, presentation);
@@ -128,41 +128,37 @@ export const STARTER_COMBAT_MOTIONS: Record<string, CombatMotion> = {
     },
     'attack',
   ),
-  'basic-sniper': starterMotion(
+  'basic-sniper': starterChibiMotion(
     'sniper', '端弩找点',
-    { pelvis: [0, 1, 0], torso: 2, head: 1, armFront: -57, weapon: 58, armBack: 15, shield: -14, legFront: 6, legBack: -10 },
-    { pelvis: [0, 1, -1], armFront: -60, weapon: 62 },
     {
       name: '瞄准放签', duration: 0.37, hit: 0.49,
-      load: [0.37, { torso: 8, armFront: -82, weapon: 78, head: -8 }],
-      release: { pelvis: [0, -1, 0], torso: -6, armFront: -91, weapon: 99, head: 2 },
-      follow: [0.66, { pelvis: [0, -5, 1], torso: -13, armFront: -68, weapon: 92 }],
+      load: [0.37, { armFront: 1, forearmFront: 2, weapon: -2, armBack: 1 }],
+      release: { armFront: -8, forearmFront: 4, weapon: -4, armBack: -3, shield: 5 },
+      follow: [0.66, { armFront: -4, forearmFront: 2, weapon: 2, shield: -3 }],
     },
     {
       name: '快速射击', duration: 0.27, hit: 0.62,
-      load: [0.46, { torso: 4, armFront: -82, weapon: 85, head: -4 }],
-      release: { pelvis: [0, -2, 0], torso: -5, armFront: -86, weapon: 96, head: 5 },
-      follow: [0.75, { pelvis: [0, -4, 0], torso: -10, armFront: -83, weapon: 83 }],
+      load: [0.46, { armFront: -3, forearmFront: 3, weapon: 1, armBack: -1 }],
+      release: { armFront: -10, forearmFront: 5, weapon: -5, armBack: -4, shield: 6 },
+      follow: [0.75, { armFront: -4, forearmFront: 4, weapon: 1, shield: -2 }],
     },
-    'attack', { projectileStyle: 'fruit_skewer', projectileMuzzle: [0.91, 0.35] },
+    'attack', { projectileStyle: 'fruit_skewer' },
   ),
-  'basic-caster': starterMotion(
+  'basic-caster': starterChibiMotion(
     'caster', '护瓶闻香',
-    { pelvis: [0, -1, 0], torso: -7, head: 10, armFront: -24, weapon: 29, armBack: -12, shield: 9, legBack: -5 },
-    { pelvis: [0, -1, -2], head: 14, armFront: -34, weapon: 30, hairBack: 7 },
     {
       name: '香雾点喷', duration: 0.47, hit: 0.47,
-      load: [0.34, { torso: -13, armFront: -31, weapon: -24, head: 16 }],
-      release: { pelvis: [0, 3, -1], torso: 6, armFront: -75, weapon: 92, head: -4 },
-      follow: [0.59, { torso: 8, armFront: -67, weapon: 73 }],
+      load: [0.34, { armFront: 8, forearmFront: -3, weapon: 5 }],
+      release: { armFront: -13, forearmFront: -7, weapon: -9, armBack: 4, shield: 3 },
+      follow: [0.59, { armFront: -7, forearmFront: -2, weapon: -3 }],
     },
     {
       name: '强化法术', duration: 0.56, hit: 0.43,
-      load: [0.29, { pelvis: [0, -3, -2], torso: -12, armFront: -119, weapon: 123, armBack: -30, head: 9 }],
-      release: { pelvis: [0, 6, 2], torso: 13, armFront: -80, weapon: 97, head: -12 },
-      follow: [0.69, { torso: 9, armFront: -69, weapon: 69, hairBack: -13 }],
+      load: [0.29, { armFront: 9, forearmFront: 5, weapon: -3 }],
+      release: { armFront: -17, forearmFront: -8, weapon: -10, armBack: -5, shield: 6 },
+      follow: [0.69, { armFront: -8, forearmFront: -3, weapon: -2, shield: -3 }],
     },
-    'attack', { projectileStyle: 'vanilla_mist', projectileMuzzle: [0.74, 0.19] },
+    'attack', { projectileStyle: 'vanilla_mist' },
   ),
   'basic-medic': starterMotion(
     'medic', '抱袋待援',

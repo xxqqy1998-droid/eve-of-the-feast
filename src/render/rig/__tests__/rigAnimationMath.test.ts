@@ -381,7 +381,7 @@ describe('rigAnimationMath', () => {
   });
 
   it('mirrors authored projectile muzzles to match battlefield facing', () => {
-    for (const id of ['macaron', 'blueberry', 'ginger', 'cumin']) {
+    for (const id of ['macaron', 'blueberry', 'ginger', 'cumin', 'basic-sniper', 'basic-caster']) {
       const def = getRigDef(id);
       const weapon = def.bones.find((bone) => bone.name === 'weapon')!;
       const rig = new DessertRigPlayer(def, {});
@@ -500,6 +500,7 @@ describe('rigAnimationMath', () => {
       sera: [12, 10], merlot: [12, 10], anise: [13, 11],
       ginger: [13, 11], cassia: [13, 11], cumin: [14, 12],
       misha: [11, 9], 'basic-vanguard': [12, 10], 'basic-guard': [13, 11],
+      'basic-defender': [12, 10], 'basic-sniper': [13, 11], 'basic-caster': [13, 11],
       macaron: [11, 9], pudding: [11, 9], blueberry: [11, 9],
     };
     for (const rigId of rigIds) {

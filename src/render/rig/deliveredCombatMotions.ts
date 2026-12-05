@@ -15,62 +15,34 @@ function shift(...keys: readonly [time: number, x: number, y: number][]): Keyfra
 }
 
 const oatIdle: AnimationClipDef = {
-  id: 'idle', name: '架锅待机', loop: true, duration: 2.4,
+  ...CHIBI_V2_MOTION.idle,
+  name: '架锅待机', duration: 2.4,
   tracks: {
-    pelvis: shift([0, 0, 3], [0.48, 0, 1.5], [1, 0, 3]),
-    torso: rotation([0, 6], [0.48, 4], [1, 6]),
-    head: rotation([0, -5], [0.48, -3], [1, -5]),
-    legFront: rotation([0, 13]),
-    legBack: rotation([0, -12]),
-    armFront: rotation([0, -13], [0.48, -9], [1, -13]),
-    armBack: rotation([0, -39], [0.48, -42], [1, -39]),
-    shield: rotation([0, 33]),
-    weapon: rotation([0, 28]),
-    hairBack: rotation([0, 0], [0.58, -3], [1, 0]),
+    ...CHIBI_V2_MOTION.idle.tracks,
+    armBack: rotation([0, 0], [0.5, 2], [1, 0]),
   },
 };
 
 const oatAttack: AnimationClipDef = {
   id: 'attack', name: '擀杖短砸', loop: false, duration: 0.65, hitPoint: 0.4,
   tracks: {
-    ...oatIdle.tracks,
-    // Keep the off-hand in front while the loaded main hand passes above it.
-    pelvis: shift([0, 0, 3], [0.27, -5, 5], [0.4, 9, 5], [0.54, 7, 6], [1, 0, 3]),
-    torso: rotation([0, 6], [0.27, -13], [0.4, 20], [0.55, 15], [1, 6]),
-    head: rotation([0, -5], [0.27, 8], [0.4, -13], [1, -5]),
-    armFront: [
-      { time: 0, rotation: -13 },
-      { time: 0.27, rotation: -113, x: -2, y: -4 },
-      { time: 0.4, rotation: -69, x: 14, y: -2, easing: 'easeInQuad' },
-      { time: 0.55, rotation: -53, x: 11, y: 1 },
-      { time: 1, rotation: -13 },
-    ],
-    weapon: rotation([0, 28], [0.27, 48], [0.4, 83], [0.55, 91], [1, 28]),
-    armBack: rotation([0, -39], [0.27, -43], [0.4, -34], [1, -39]),
-    shield: rotation([0, 33], [0.27, 51], [0.4, 17], [1, 33]),
+    ...jellyImpactTracks(0.27, 0.4, [3, -5, 4], -9),
+    armFront: rotation([0, 0], [0.27, 14], [0.4, -27], [0.65, -11], [1, 0]),
+    forearmFront: rotation([0, 0], [0.27, 8], [0.4, -9], [1, 0]),
+    weapon: rotation([0, 0], [0.27, 4], [0.4, -5], [1, 0]),
   },
 };
 
 const oatBrace: AnimationClipDef = {
   id: 'skill', name: '举盾防御', loop: false, duration: 0.63, hitPoint: 0.29,
   tracks: {
-    ...oatIdle.tracks,
-    pelvis: shift([0, 0, 3], [0.18, -3, 2], [0.29, 5, 7], [0.72, 3, 6], [1, 0, 3]),
-    torso: rotation([0, 6], [0.18, -9], [0.29, 15], [0.72, 12], [1, 6]),
-    head: rotation([0, -5], [0.29, -14], [0.72, -12], [1, -5]),
-    armBack: [
-      { time: 0, rotation: -39 },
-      { time: 0.18, rotation: -58, y: -4 },
-      { time: 0.29, rotation: -76, x: 5, y: -9 },
-      { time: 0.72, rotation: -68, x: 3, y: -7 },
-      { time: 1, rotation: -39 },
-    ],
-    shield: rotation([0, 33], [0.18, 56], [0.29, 69], [0.72, 63], [1, 33]),
-    armFront: rotation([0, -13], [0.29, 15], [0.72, 8], [1, -13]),
-    weapon: rotation([0, 28], [0.29, 62], [0.72, 56], [1, 28]),
+    ...jellyImpactTracks(0.18, 0.29, [2, -3, 4], -7),
+    armBack: rotation([0, 0], [0.18, -4], [0.29, -19], [0.68, -12], [1, 0]),
+    forearmBack: rotation([0, 0], [0.29, -7], [0.68, -6], [1, 0]),
+    shield: rotation([0, 0], [0.29, -5], [0.68, -4], [1, 0]),
+    armFront: rotation([0, 0], [0.29, 12], [0.68, 6], [1, 0]),
   },
 };
-
 const cayenneIdle: AnimationClipDef = {
   ...CHIBI_V2_MOTION.idle,
   name: '叉腰平刃', duration: 2.15,
