@@ -12,7 +12,7 @@
     {"name":"root","label":"根节点","parent":null,"restX":0,"restY":0,"restRotation":0,"zIndex":0},
     {"name":"pelvis","label":"骨盆","parent":"root","restX":-0.972,"restY":-36.612,"restRotation":0,"zIndex":5},
     {"name":"head","label":"头部","parent":"torso","restX":5.994,"restY":-44.064,"restRotation":0,"zIndex":80,"partId":"head","anchorX":0.63636364,"anchorY":0.64303178,"width":60.588,"height":66.258},
-    {"name":"torso","label":"躯干","parent":"pelvis","restX":0,"restY":-10.368,"restRotation":0,"zIndex":50,"partId":"torso","anchorX":0.52173913,"anchorY":0.73369565,"width":52.164,"height":59.616},
+    {"name":"torso","label":"躯干","parent":"pelvis","restX":0,"restY":-10.368,"restRotation":0,"zIndex":50,"partId":"torso","anchorX":0.51533742,"anchorY":0.73369565,"width":52.812,"height":59.616},
     {"name":"armFront","label":"主手肩袖","parent":"torso","restX":-12.474,"restY":-30.456,"restRotation":0,"zIndex":57,"partId":"armFront","anchorX":0.6875,"anchorY":0.18548387,"width":18.144,"height":20.088},
     {"name":"forearmFront","label":"主手前臂与握手","parent":"armFront","restX":-5.67,"restY":9.072,"restRotation":0,"zIndex":67,"partId":"forearmFront","anchorX":0.71875,"anchorY":0.73451327,"width":15.552,"height":18.306},
     {"name":"weapon","label":"主手武器","parent":"forearmFront","restX":-5.832,"restY":-8.424,"restRotation":0,"zIndex":64,"partId":"weapon","anchorX":0.675,"anchorY":0.71666667,"width":19.44,"height":29.16},
