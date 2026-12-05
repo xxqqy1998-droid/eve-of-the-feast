@@ -1,3 +1,4 @@
+import { CHIBI_V2_MOTION, jellyImpactTracks } from './chibiV2Motion';
 import type { AnimationClipDef, BoneName, Keyframe, RigCharacterDef } from './types';
 
 type CombatMotion = Pick<RigCharacterDef, 'clips' | 'skillAnimations' | 'skillFx' | 'projectileStyle' | 'projectileMuzzle'>;
@@ -68,41 +69,62 @@ function starterMotion(
   };
 }
 
+function starterChibiMotion(
+  role: 'vanguard' | 'guard',
+  idleName: string,
+  attack: Action,
+  skill: Action,
+  skillKind: 'activation' | 'attack',
+  presentation?: Pick<CombatMotion, 'skillFx'>,
+): CombatMotion {
+  const stance = { armFront: 0, forearmFront: 0, weapon: 0, armBack: 0, shield: 0 };
+  const motion = starterMotion(role, idleName, stance, {}, attack, skill, skillKind, presentation);
+  const { clips } = motion;
+  const impact = (clip: AnimationClipDef, action: Action, travel: readonly [number, number, number], lean: number): AnimationClipDef => ({
+    ...clip,
+    tracks: { ...clip.tracks, ...jellyImpactTracks(action.load[0], action.hit, travel, lean) },
+  });
+  return {
+    ...motion,
+    clips: {
+      idle: { ...CHIBI_V2_MOTION.idle, name: idleName },
+      attack: impact(clips.attack, attack, [3, -5, 1], -6),
+      skill: impact(clips.skill, skill, [4, -8, 2], -9),
+    },
+  };
+}
+
 export const STARTER_COMBAT_MOTIONS: Record<string, CombatMotion> = {
-  'basic-vanguard': starterMotion(
+  'basic-vanguard': starterChibiMotion(
     'vanguard', '托盘轻摆',
-    { pelvis: [0, 0, -1], torso: -6, head: 8, armFront: -15, armBack: -28, shield: 26, weapon: 10, legFront: 5, legBack: -9 },
-    { pelvis: [0, 0, -3], armFront: -22, weapon: -3, hairBack: 6 },
     {
       name: '侧铃轻敲', duration: 0.46, hit: 0.52,
-      load: [0.33, { pelvis: [0, -5, 2], torso: -14, armFront: 22, weapon: 23 }],
-      release: { pelvis: [0, 5, -3], torso: 12, armFront: -76, weapon: 53, head: -9 },
-      follow: [0.68, { torso: 6, armFront: -52, weapon: 77 }],
+      load: [0.33, { armFront: 9, forearmFront: -6, weapon: 8, armBack: 3 }],
+      release: { armFront: -19, forearmFront: -7, weapon: -14, armBack: -3, shield: 2 },
+      follow: [0.68, { armFront: -9, forearmFront: 3, weapon: 11 }],
     },
     {
       name: '快速回费', duration: 0.57, hit: 0.36,
-      load: [0.22, { pelvis: [0, -1, 3], armFront: -58, weapon: 0 }],
-      release: { pelvis: [0, 0, -6], torso: -9, armFront: -139, weapon: 105, head: -4 },
-      follow: [0.62, { torso: 5, armFront: -114, weapon: 56, head: 3 }],
+      load: [0.22, { armFront: -8, forearmFront: 14, weapon: 12 }],
+      release: { armFront: 20, forearmFront: -10, weapon: -15, armBack: -5, shield: 5 },
+      follow: [0.62, { armFront: 11, forearmFront: 6, weapon: 13 }],
     },
     'activation',
     { skillFx: { style: 'citrus_burst_ring', primaryColor: '#FBBF24', secondaryColor: '#FDE68A' } },
   ),
-  'basic-guard': starterMotion(
+  'basic-guard': starterChibiMotion(
     'guard', '抱板候刀',
-    { pelvis: [0, -2, 1], torso: 5, head: -5, armFront: 7, weapon: 51, armBack: -49, shield: 25, legFront: 10, legBack: -13 },
-    { pelvis: [0, -2, -1], armBack: -44, head: -8 },
     {
       name: '翻刃短切', duration: 0.58, hit: 0.5,
-      load: [0.35, { pelvis: [0, -5, 2], torso: -14, armFront: -114, weapon: 98, head: 12 }],
-      release: { pelvis: [0, 7, 3], torso: 19, armFront: -72, weapon: 133, head: -15 },
-      follow: [0.68, { pelvis: [0, 6, 4], torso: 13, armFront: -47, weapon: 127 }],
+      load: [0.35, { armFront: 43, forearmFront: 8, weapon: 8, armBack: -5 }],
+      release: { armFront: -20, forearmFront: -14, weapon: -6, armBack: 4, shield: -4 },
+      follow: [0.68, { armFront: -12, forearmFront: -7, weapon: -2 }],
     },
     {
       name: '集中斩击', duration: 0.67, hit: 0.43,
-      load: [0.29, { pelvis: [0, -9, 4], torso: -24, armFront: -131, weapon: 108, armBack: -52, head: 22 }],
-      release: { pelvis: [0, 12, 5], torso: 26, armFront: -77, weapon: 142, head: -21 },
-      follow: [0.65, { pelvis: [0, 9, 5], torso: 22, armFront: -52, weapon: 131, hairBack: -10 }],
+      load: [0.29, { armFront: 55, forearmFront: 12, weapon: 7, armBack: -6 }],
+      release: { armFront: -26, forearmFront: -12, weapon: -9, armBack: 5, shield: -5 },
+      follow: [0.65, { armFront: -18, forearmFront: -8, weapon: -3 }],
     },
     'attack',
   ),

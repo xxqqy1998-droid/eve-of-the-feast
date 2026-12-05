@@ -7,10 +7,6 @@ function rotation(...keys: readonly [time: number, rotation: number][]): Keyfram
   return keys.map(([time, rotation]) => ({ time, rotation }));
 }
 
-function shift(...keys: readonly [time: number, x: number, y: number][]): Keyframe[] {
-  return keys.map(([time, x, y]) => ({ time, x, y }));
-}
-
 /* ─────────────────────────────── 炙铜·茴香 (Anise) ─────────────────────────────── */
 
 const aniseIdle: AnimationClipDef = {
@@ -274,33 +270,11 @@ const cuminSkill2: AnimationClipDef = {
 /* ─────────────────────────────── 脆釜·米莎 (Misha) ─────────────────────────────── */
 
 const mishaIdle: AnimationClipDef = {
-  id: 'idle', name: '风箱鼓劲', loop: true, duration: 1.9,
+  ...CHIBI_V2_MOTION.idle,
+  name: '风箱鼓劲', duration: 1.9,
   tracks: {
-    pelvis: shift([0, 0, 2], [0.35, 0, 0], [0.7, 0, 2.5], [1, 0, 2]),
-    torso: rotation([0, 2], [0.5, 0], [1, 2]),
-    head: rotation([0, -1], [0.5, 1], [1, -1]),
-    legFront: rotation([0, 6]),
-    legBack: rotation([0, -6]),
-    armFront: rotation([0, -26], [0.5, -18], [1, -26]),
-    armBack: rotation([0, -8], [0.5, -20], [1, -8]),
-    weapon: rotation([0, -108], [0.5, -114], [1, -108]),
-    shield: rotation([0, 0], [0.5, -4], [1, 0]),
-    hairBack: rotation([0, -2], [0.5, 4], [1, -2]),
-  },
-};
-
-const mishaMove: AnimationClipDef = {
-  id: 'move', name: '小跑赶火', loop: true, duration: 0.72,
-  tracks: {
-    pelvis: shift([0, 0, 2], [0.25, 0, -2], [0.5, 0, 2], [0.75, 0, -2], [1, 0, 2]),
-    torso: rotation([0, 6], [0.5, 2], [1, 6]),
-    head: rotation([0, -4], [0.5, 0], [1, -4]),
-    legFront: rotation([0, 22], [0.5, -18], [1, 22]),
-    legBack: rotation([0, -20], [0.5, 20], [1, -20]),
-    armFront: rotation([0, -34], [0.5, -14], [1, -34]),
-    armBack: rotation([0, -22], [0.5, 4], [1, -22]),
-    weapon: rotation([0, -104], [0.5, -94], [1, -104]),
-    hairBack: rotation([0, -4], [0.5, 6], [1, -4]),
+    ...CHIBI_V2_MOTION.idle.tracks,
+    shield: rotation([0, 0], [0.5, -2], [1, 0]),
   },
 };
 
@@ -308,11 +282,10 @@ const mishaAttack: AnimationClipDef = {
   id: 'attack', name: '小铲平拍', loop: false, duration: 0.56, hitPoint: 0.44,
   bladeFlash: { color: 0xfbbf24, arcs: 1, reach: 30, thickness: 4 },
   tracks: {
-    ...mishaIdle.tracks,
-    pelvis: shift([0, 0, 2], [0.22, -4, 3], [0.44, 8, 4], [1, 0, 2]),
-    torso: rotation([0, 5], [0.22, -16], [0.44, 20], [1, 5]),
-    armFront: rotation([0, -26], [0.22, -112], [0.44, -84], [1, -26]),
-    weapon: rotation([0, -108], [0.22, -48], [0.44, -44], [1, -108]),
+    ...jellyImpactTracks(0.22, 0.44, [4, -8, 2], -11),
+    armFront: rotation([0, 0], [0.22, 10], [0.44, -35], [0.7, -17], [1, 0]),
+    forearmFront: rotation([0, 0], [0.22, 2], [0.44, -12], [1, 0]),
+    weapon: rotation([0, 0], [0.22, -4], [0.44, -6], [1, 0]),
   },
 };
 
@@ -320,19 +293,13 @@ const mishaSkill1: AnimationClipDef = {
   id: 'skill_misha_bellows_slam', name: '鼓风急火重铲', loop: false, duration: 0.7, hitPoint: 0.45,
   bladeFlash: { color: 0xf97316, arcs: 2, reach: 38, thickness: 5 },
   tracks: {
-    ...mishaIdle.tracks,
-    // 后手用力拉转小鼓风箱鼓风，随后跳起将大号平底铸铁饼铲全力下砸！
-    pelvis: shift([0, 0, 2], [0.22, -5, -6], [0.45, 9, 5], [0.75, 4, 3], [1, 0, 2]),
-    torso: rotation([0, 5], [0.22, -24], [0.45, 28], [1, 5]),
-    head: rotation([0, -4], [0.22, 12], [0.45, -14], [1, -4]),
-    legFront: rotation([0, 12], [0.22, -18], [0.45, 24], [1, 12]),
-    legBack: rotation([0, -12], [0.22, 16], [0.45, -24], [1, -12]),
-    armBack: rotation([0, -8], [0.18, -56], [0.36, 18], [0.56, -42], [1, -8]),
-    armFront: rotation([0, -26], [0.24, -144], [0.45, -52], [1, -26]),
-    weapon: rotation([0, -108], [0.24, -42], [0.45, -72], [1, -108]),
+    ...jellyImpactTracks(0.24, 0.45, [5, -10, 4], -14),
+    armFront: rotation([0, 0], [0.24, 13], [0.45, -49], [0.72, -24], [1, 0]),
+    forearmFront: rotation([0, 0], [0.24, 2], [0.45, -14], [1, 0]),
+    weapon: rotation([0, 0], [0.24, -5], [0.45, -8], [1, 0]),
+    shield: rotation([0, 0], [0.18, -5], [0.36, 4], [0.56, -3], [1, 0]),
   },
 };
-
 export const CH2_COMBAT_MOTIONS: Record<string, CombatMotion> = {
   anise: {
     clips: {
@@ -422,8 +389,8 @@ export const CH2_COMBAT_MOTIONS: Record<string, CombatMotion> = {
   misha: {
     clips: {
       idle: mishaIdle,
-      move: mishaMove,
       attack: mishaAttack,
+      skill: { ...mishaSkill1, id: 'skill' },
       [mishaSkill1.id]: mishaSkill1,
     },
     skillAnimations: {

@@ -1,0 +1,36 @@
+{
+  "id": "rig-basic-guard",
+  "name": "肉桂·刃卷",
+  "codename": "CINNA",
+  "battleScale": 0.62,
+  "authoredFacing": "left",
+  "projectileMuzzle": [
+    0.00434783,
+    0.98623853
+  ],
+  "bones": [
+    {"name":"root","label":"根节点","parent":null,"restX":0,"restY":0,"restRotation":0,"zIndex":0},
+    {"name":"pelvis","label":"骨盆","parent":"root","restX":-0.972,"restY":-32.076,"restRotation":0,"zIndex":5},
+    {"name":"head","label":"头部","parent":"torso","restX":3.888,"restY":-25.758,"restRotation":0,"zIndex":80,"partId":"head","anchorX":0.50707547,"anchorY":0.91066282,"width":68.688,"height":56.214},
+    {"name":"hairBack","label":"后发","parent":"head","restX":16.038,"restY":-27.054,"restRotation":0,"zIndex":10,"partId":"hairBack","anchorX":0.47851003,"anchorY":0.53785901,"width":56.538,"height":62.046},
+    {"name":"torso","label":"躯干","parent":"pelvis","restX":1.458,"restY":-14.904,"restRotation":0,"zIndex":50,"partId":"torso","anchorX":0.44277108,"anchorY":0.5532646,"width":53.784,"height":47.142},
+    {"name":"armFront","label":"主手肩袖","parent":"torso","restX":-12.312,"restY":-17.982,"restRotation":0,"zIndex":59,"partId":"armFront","anchorX":0.67307692,"anchorY":0.21649485,"width":16.848,"height":15.714},
+    {"name":"forearmFront","label":"主手前臂与握手","parent":"armFront","restX":-5.346,"restY":8.262,"restRotation":0,"zIndex":65,"partId":"forearmFront","anchorX":0.63392857,"anchorY":0.29166667,"width":18.144,"height":15.552},
+    {"name":"weapon","label":"主手武器","parent":"forearmFront","restX":-5.832,"restY":9.072,"restRotation":0,"zIndex":63,"partId":"weapon","anchorX":0.74782609,"anchorY":0.1559633,"width":37.26,"height":35.316},
+    {"name":"armBack","label":"副手肩袖","parent":"torso","restX":11.016,"restY":-16.848,"restRotation":0,"zIndex":52,"partId":"armBack","anchorX":0.38043478,"anchorY":0.28037383,"width":14.904,"height":17.334},
+    {"name":"forearmBack","label":"副手前臂与握手","parent":"armBack","restX":0.486,"restY":4.698,"restRotation":0,"zIndex":65,"partId":"forearmBack","anchorX":0.3559322,"anchorY":0.34328358,"width":9.558,"height":10.854},
+    {"name":"shield","label":"副手道具","parent":"forearmBack","restX":2.592,"restY":1.782,"restRotation":0,"zIndex":61,"partId":"shield","anchorX":0.09356725,"anchorY":0.54464286,"width":27.702,"height":36.288},
+    {"name":"legFront","label":"前腿","parent":"pelvis","restX":-8.91,"restY":2.43,"restRotation":0,"zIndex":34,"partId":"legFront","anchorX":0.50625,"anchorY":0.16438356,"width":25.92,"height":35.478},
+    {"name":"legBack","label":"后腿","parent":"pelvis","restX":9.882,"restY":2.106,"restRotation":0,"zIndex":27,"partId":"legBack","anchorX":0.5060241,"anchorY":0.15525114,"width":26.892,"height":35.478}
+  ],
+  "defaultVariant": {
+    "id": "standard",
+    "label": "标准动作",
+    "description": "沿用定妆姿态与专属战斗动作。",
+    "params": {
+      "tempoMultiplier": 1,
+      "bounceAmplitude": 1,
+      "swingAmplitude": 1
+    }
+  }
+}

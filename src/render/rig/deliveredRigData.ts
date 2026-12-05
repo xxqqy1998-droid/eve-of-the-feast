@@ -2,10 +2,13 @@ import { CHIBI_V2_MOTION } from './chibiV2Motion';
 import { STARTER_OPERATOR_PROFILES } from '../../data/starterOperatorProfiles';
 import { DELIVERED_COMBAT_MOTIONS } from './deliveredCombatMotions';
 import aniseConfig from './configs/anise.rig.json';
+import basicGuardConfig from './configs/basic-guard.rig.json';
+import basicVanguardConfig from './configs/basic-vanguard.rig.json';
 import cassiaConfig from './configs/cassia.rig.json';
 import cuminConfig from './configs/cumin.rig.json';
 import gingerConfig from './configs/ginger.rig.json';
 import merlotConfig from './configs/merlot.rig.json';
+import mishaConfig from './configs/misha.rig.json';
 import seraConfig from './configs/sera.rig.json';
 import { buildRigDefFromJson, type CharacterRigJsonConfig } from './rigConfigLoader';
 import type { BoneName, BoneNodeDef, RigCharacterDef } from './types';
@@ -19,28 +22,13 @@ interface RigFit {
   offHandGrip: Point;
   frontArm?: readonly [shoulder: Point, hand: Point];
   backArm?: readonly [shoulder: Point, hand: Point];
-  frontArmPos?: Point;
-  backArmPos?: Point;
-  headPos?: Point;
-  shieldPos?: Point;
   hatX?: number;
   hatY?: number;
   hatAnchor?: Point;
-  hatRestRot?: number;
 }
 
 // Display sizes preserve the proportions of each trimmed source piece. Grip coordinates are normalized.
 const RIG_FITS: Record<string, RigFit> = {
-  'basic-vanguard': {
-    sizes: { head: [63, 66], hairBack: [72, 68], hat: [26, 22], torso: [42, 47], armFront: [23, 32],
-      armBack: [22, 31], legFront: [18, 34], legBack: [17, 34], weapon: [36, 37], shield: [35, 24] },
-    weaponGrip: [0.63, 0.24], offHandGrip: [0.49, 0.46],
-  },
-  'basic-guard': {
-    sizes: { head: [70, 66], hairBack: [49, 68], hat: [24, 25], torso: [42, 47], armFront: [21, 32],
-      armBack: [20, 31], legFront: [17, 34], legBack: [17, 34], weapon: [39, 52], shield: [24, 30] },
-    weaponGrip: [0.24, 0.80], offHandGrip: [0.53, 0.22],
-  },
   'basic-defender': {
     sizes: { head: [71, 66], hairBack: [52, 68], hat: [24, 22], torso: [43, 47], armFront: [21, 32],
       armBack: [18, 31], legFront: [19, 34], legBack: [18, 34], weapon: [38, 46], shield: [37, 42] },
@@ -76,14 +64,6 @@ const RIG_FITS: Record<string, RigFit> = {
     weaponGrip: [0.23, 0.80], offHandGrip: [0.47, 0.50],
     frontArm: [[0.72, 0.22], [0.20, 0.85]], backArm: [[0.29, 0.20], [0.81, 0.85]], hatX: -2,
   },
-  'misha': {
-    sizes: { head: [64, 64], hairBack: [68, 68], hat: [18, 20], torso: [48, 54], armFront: [21, 34],
-      armBack: [24, 34], legFront: [22, 38], legBack: [18, 38], weapon: [27, 46], shield: [42, 40] },
-    weaponGrip: [0.68, 0.76], offHandGrip: [0.50, 0.50],
-    frontArm: [[0.77, 0.17], [0.32, 0.83]], backArm: [[0.24, 0.17], [0.69, 0.83]],
-    frontArmPos: [-11.5, -27.5], backArmPos: [7.5, -27.5], headPos: [-0.5, -32], shieldPos: [-15, -18],
-    hatX: -15, hatY: -36, hatAnchor: [0.50, 0.50], hatRestRot: -14,
-  },
 };
 
 function buildDeliveredRig(id: string, name: string, codename: string): RigCharacterDef {
@@ -103,14 +83,9 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
 
   const [frontShoulder, frontHand] = fit.frontArm ?? [[0.29, 0.18], [0.73, 0.83]];
   const [backShoulder, backHand] = fit.backArm ?? [[0.70, 0.18], [0.27, 0.83]];
-  const frontArmPos: Point = fit.frontArmPos ?? [-14, -22];
-  const backArmPos: Point = fit.backArmPos ?? [14, -22];
-  const armBones: BoneNodeDef[] = id === 'misha' ? [
-    part('armBack', 'torso', backArmPos, 30, backShoulder),
-    part('shield', 'torso', fit.shieldPos ?? [-11, -14], 15, [0.50, 0.50]),
-    part('armFront', 'torso', frontArmPos, 73, frontShoulder),
-    part('weapon', 'armFront', gripOffset('armFront', frontShoulder, frontHand), 75, fit.weaponGrip),
-  ] : [
+  const frontArmPos: Point = [-14, -22];
+  const backArmPos: Point = [14, -22];
+  const armBones: BoneNodeDef[] = [
     part('armBack', 'torso', backArmPos, 30, backShoulder),
     part('shield', 'armBack', gripOffset('armBack', backShoulder, backHand), 65, fit.offHandGrip),
     part('armFront', 'torso', frontArmPos, 73, frontShoulder),
@@ -124,10 +99,9 @@ function buildDeliveredRig(id: string, name: string, codename: string): RigChara
     part('legFront', 'pelvis', [-7, 1], 40, [0.49, 0.16]),
     part('torso', 'pelvis', [0, 0], 50, [0.50, 0.73]),
     part('hairBack', 'head', [-1, -44], 10, [0.52, 0.24]),
-    part('head', 'torso', fit.headPos ?? [0, -31], 60, [0.51, 0.87]),
+    part('head', 'torso', [0, -31], 60, [0.51, 0.87]),
     {
       ...part('hat', 'head', [fit.hatX ?? -13, fit.hatY ?? -45], 68, fit.hatAnchor ?? [0.50, 0.72]),
-      restRotation: fit.hatRestRot ?? 0,
     },
     ...armBones,
   ];
@@ -193,7 +167,7 @@ const CAYENNE_V2_RIG_DEF: RigCharacterDef = {
 };
 
 function buildChibiV2DeliveredRig(
-  id: 'sera' | 'merlot' | 'anise' | 'ginger' | 'cassia' | 'cumin',
+  id: 'sera' | 'merlot' | 'anise' | 'ginger' | 'cassia' | 'cumin' | 'basic-vanguard' | 'basic-guard' | 'misha',
   config: CharacterRigJsonConfig,
 ): RigCharacterDef {
   const base = buildRigDefFromJson(config);
@@ -208,6 +182,12 @@ function buildChibiV2DeliveredRig(
 export const DELIVERED_RIG_DEFS = {
   ...Object.fromEntries(Object.entries(STARTER_OPERATOR_PROFILES).map(([role, { name, codename }]) => {
     const id = 'basic-' + role;
+    if (role === 'vanguard') {
+      return [id, buildChibiV2DeliveredRig('basic-vanguard', basicVanguardConfig as unknown as CharacterRigJsonConfig)];
+    }
+    if (role === 'guard') {
+      return [id, buildChibiV2DeliveredRig('basic-guard', basicGuardConfig as unknown as CharacterRigJsonConfig)];
+    }
     return [id, buildDeliveredRig(id, name, codename)];
   })),
   sera: buildChibiV2DeliveredRig('sera', seraConfig as CharacterRigJsonConfig),
@@ -217,5 +197,5 @@ export const DELIVERED_RIG_DEFS = {
   ginger: buildChibiV2DeliveredRig('ginger', gingerConfig as CharacterRigJsonConfig),
   cassia: buildChibiV2DeliveredRig('cassia', cassiaConfig as CharacterRigJsonConfig),
   cumin: buildChibiV2DeliveredRig('cumin', cuminConfig as CharacterRigJsonConfig),
-  misha: buildDeliveredRig('misha', '脆釜·米莎', 'MISHA'),
+  misha: buildChibiV2DeliveredRig('misha', mishaConfig as unknown as CharacterRigJsonConfig),
 };

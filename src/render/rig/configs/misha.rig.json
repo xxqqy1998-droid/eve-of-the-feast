@@ -1,0 +1,34 @@
+{
+  "id": "rig-misha",
+  "name": "脆釜·米莎",
+  "codename": "MISHA",
+  "battleScale": 0.62,
+  "authoredFacing": "left",
+  "projectileMuzzle": [
+    0.32972973,
+    0.11074919
+  ],
+  "bones": [
+    {"name":"root","label":"根节点","parent":null,"restX":0,"restY":0,"restRotation":0,"zIndex":0},
+    {"name":"pelvis","label":"骨盆","parent":"root","restX":-0.162,"restY":-35.154,"restRotation":0,"zIndex":5},
+    {"name":"head","label":"头部","parent":"torso","restX":1.296,"restY":-33.048,"restRotation":0,"zIndex":80,"partId":"head","anchorX":0.43457944,"anchorY":0.94505495,"width":69.336,"height":58.968},
+    {"name":"torso","label":"躯干","parent":"pelvis","restX":0.324,"restY":-9.234,"restRotation":0,"zIndex":50,"partId":"torso","anchorX":0.57458564,"anchorY":0.65465465,"width":58.644,"height":53.946},
+    {"name":"armFront","label":"主手肩袖","parent":"torso","restX":-14.904,"restY":-26.082,"restRotation":0,"zIndex":59,"partId":"armFront","anchorX":0.7037037,"anchorY":0.28301887,"width":17.496,"height":17.172},
+    {"name":"forearmFront","label":"主手前臂与握手","parent":"armFront","restX":-7.452,"restY":6.156,"restRotation":0,"zIndex":67,"partId":"forearmFront","anchorX":0.79661017,"anchorY":0.76923077,"width":19.116,"height":21.06},
+    {"name":"weapon","label":"主手武器","parent":"forearmFront","restX":-8.586,"restY":-8.1,"restRotation":0,"zIndex":65,"partId":"weapon","anchorX":0.71891892,"anchorY":0.72638436,"width":29.97,"height":49.734},
+    {"name":"armBack","label":"副手肩袖","parent":"torso","restX":10.692,"restY":-25.92,"restRotation":0,"zIndex":52,"partId":"armBack","anchorX":0.40425532,"anchorY":0.22516556,"width":15.228,"height":24.462},
+    {"name":"shield","label":"副手道具","parent":"torso","restX":22.518,"restY":-17.82,"restRotation":0,"zIndex":57,"partId":"shield","anchorX":0.28225806,"anchorY":0.38257576,"width":40.176,"height":42.768},
+    {"name":"legFront","label":"前腿","parent":"pelvis","restX":-9.558,"restY":0.324,"restRotation":0,"zIndex":34,"partId":"legFront","anchorX":0.46451613,"anchorY":0.11522634,"width":25.11,"height":39.366},
+    {"name":"legBack","label":"后腿","parent":"pelvis","restX":9.396,"restY":-0.324,"restRotation":0,"zIndex":28,"partId":"legBack","anchorX":0.49056604,"anchorY":0.09166667,"width":25.758,"height":38.88}
+  ],
+  "defaultVariant": {
+    "id": "standard",
+    "label": "标准动作",
+    "description": "沿用定妆姿态与专属战斗动作。",
+    "params": {
+      "tempoMultiplier": 1,
+      "bounceAmplitude": 1,
+      "swingAmplitude": 1
+    }
+  }
+}

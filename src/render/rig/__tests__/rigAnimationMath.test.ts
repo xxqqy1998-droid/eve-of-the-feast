@@ -499,6 +499,7 @@ describe('rigAnimationMath', () => {
       croissant_v2: [9, 7], souffle: [11, 9], mint: [11, 9], cayenne: [12, 10],
       sera: [12, 10], merlot: [12, 10], anise: [13, 11],
       ginger: [13, 11], cassia: [13, 11], cumin: [14, 12],
+      misha: [11, 9], 'basic-vanguard': [12, 10], 'basic-guard': [13, 11],
       macaron: [11, 9], pudding: [11, 9], blueberry: [11, 9],
     };
     for (const rigId of rigIds) {
