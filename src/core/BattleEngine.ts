@@ -135,6 +135,19 @@ interface ScheduledSpawn {
   spawned: boolean;
   waveIndex: number;
   waveModifiers?: StatModifier[];
+  waypointWaitSec?: Record<number, number>;
+}
+
+function movementReachedCheckpoint(previous: GridPos, current: GridPos, checkpoint: GridPos): boolean {
+  const dx = current.x - previous.x;
+  const dy = current.y - previous.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return Math.hypot(current.x - checkpoint.x, current.y - checkpoint.y) <= 0.16;
+  const projection = ((checkpoint.x - previous.x) * dx + (checkpoint.y - previous.y) * dy) / lengthSquared;
+  if (projection < 0 || projection > 1) return false;
+  const closestX = previous.x + projection * dx;
+  const closestY = previous.y + projection * dy;
+  return Math.hypot(closestX - checkpoint.x, closestY - checkpoint.y) <= 0.16;
 }
 
 interface OperatorTalentRuntime {
@@ -742,6 +755,7 @@ export class BattleEngine {
           spawnTime,
           spawned: false,
           waveIndex: 1,
+          waypointWaitSec: wave.waypointWaitSec,
         });
         latestSpawnTime = Math.max(latestSpawnTime, spawnTime);
       }
@@ -1528,7 +1542,7 @@ export class BattleEngine {
       if (!item.spawned && this.elapsedTime >= item.spawnTime) {
         item.spawned = true;
         this.currentWave = Math.max(this.currentWave, item.waveIndex);
-        this.spawnEnemy(item.enemyId, item.routeId, item.waveIndex, item.waveModifiers);
+        this.spawnEnemy(item.enemyId, item.routeId, item.waveIndex, item.waveModifiers, item.waypointWaitSec);
       }
     }
     const rule = this.stage.annihilationRule;
@@ -1968,7 +1982,7 @@ export class BattleEngine {
     }
   }
 
-  private spawnEnemy(enemyId: string, routeId: string, waveIndex = 1, waveModifiers?: StatModifier[]): void {
+  private spawnEnemy(enemyId: string, routeId: string, waveIndex = 1, waveModifiers?: StatModifier[], waypointWaitSec?: Record<number, number>): void {
     const def = ENEMY_MAP[enemyId];
     const baseRoute = this.stage.routes.find((r) => r.id === routeId);
     const activeRoute = this.dynamicRoutes.find((r) => r.id === routeId) ?? baseRoute;
@@ -1995,6 +2009,10 @@ export class BattleEngine {
       waypoints: activeRoute.waypoints,
       nextWaypointIndex: nextIdx,
       remainingCheckpoints: checkpoints.slice(1).map((p) => ({ ...p })),
+      remainingCheckpointWaits: checkpoints.slice(1).map((_, index) =>
+        index === checkpoints.length - 2 ? 0 : Math.max(0, waypointWaitSec?.[index + 1] ?? 0),
+      ),
+      waypointWaitRemaining: 0,
       x: start.x,
       y: start.y,
       hp: initialStats.maxHp.final,
@@ -2934,6 +2952,10 @@ export class BattleEngine {
         continue;
       }
 
+      if (enemy.waypointWaitRemaining > 0 && canUnitMove(enemy.buffs)) {
+        enemy.waypointWaitRemaining = Math.max(0, enemy.waypointWaitRemaining - dt);
+      }
+
       // 正在预警/施放主动技能：站定不动，普攻与移动全部让位给技能
       if (castingSkill) {
         this.clearEnemyWindup(enemy);
@@ -3072,7 +3094,8 @@ export class BattleEngine {
       }
 
       // Case 3: Move along route waypoints (respecting slow & bind/control states)
-      if (canUnitMove(enemy.buffs) && enemy.nextWaypointIndex < enemy.waypoints.length) {
+      if (canUnitMove(enemy.buffs) && enemy.waypointWaitRemaining <= 0 && enemy.nextWaypointIndex < enemy.waypoints.length) {
+        const previous = { x: enemy.x, y: enemy.y };
         const targetWp = enemy.waypoints[enemy.nextWaypointIndex];
         const dx = targetWp.x - enemy.x;
         const dy = targetWp.y - enemy.y;
@@ -3095,12 +3118,16 @@ export class BattleEngine {
 
         while (
           enemy.remainingCheckpoints.length > 0 &&
-          Math.hypot(
-            enemy.x - enemy.remainingCheckpoints[0].x,
-            enemy.y - enemy.remainingCheckpoints[0].y,
-          ) <= 0.16
+          movementReachedCheckpoint(previous, enemy, enemy.remainingCheckpoints[0])
         ) {
-          enemy.remainingCheckpoints.shift();
+          const checkpoint = enemy.remainingCheckpoints.shift()!;
+          const waitSec = enemy.remainingCheckpointWaits.shift() ?? 0;
+          if (waitSec > 0) {
+            enemy.x = checkpoint.x;
+            enemy.y = checkpoint.y;
+            enemy.waypointWaitRemaining = waitSec;
+            break;
+          }
         }
 
         enemy.remainingDistance = computeRemainingRouteDistance(

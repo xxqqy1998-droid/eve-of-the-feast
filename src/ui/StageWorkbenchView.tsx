@@ -1,4 +1,4 @@
-import { type ChangeEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type MouseEvent, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -26,6 +26,7 @@ import {
   createEmptyStageTemplate,
   exportStageJson,
   importStageJson,
+  normalizeStageWaypointWaits,
   validateStageDef,
 } from '../data/stageEditor';
 import {
@@ -35,6 +36,7 @@ import {
   createInitialStageWorkbenchSession,
   getRouteControlPoints,
   previewWorkbenchStroke,
+  reconcileStageWaypointWaits,
   redoWorkbenchHistory,
   resetWorkbenchHistory,
   resizeStageDraft,
@@ -64,6 +66,21 @@ import {
   RouteEditorSection,
   WaveTimelineSection,
 } from './StageWorkbenchInspectorSections';
+import groundArt from '../assets/maps/eve/ground.webp?no-inline';
+import highArt from '../assets/maps/eve/high.webp?no-inline';
+import wallArt from '../assets/maps/eve/wall.webp?no-inline';
+import spawnArt from '../assets/maps/eve/spawn.webp?no-inline';
+import goalArt from '../assets/maps/eve/goal.webp?no-inline';
+import pitArt from '../assets/maps/eve/pit.webp?no-inline';
+import noDeployGroundArt from '../assets/maps/eve/no_deploy_ground.webp?no-inline';
+import atkIcingArt from '../assets/maps/traits/atk_icing/atk_icing.webp?no-inline';
+import healCreamArt from '../assets/maps/traits/heal_cream/heal_cream.webp?no-inline';
+import burnCaramelArt from '../assets/maps/traits/burn_caramel/burn_caramel.webp?no-inline';
+import hasteBeltArt from '../assets/maps/traits/haste_belt/haste_belt.webp?no-inline';
+import aaRuneArt from '../assets/maps/traits/aa_rune/aa_rune.webp?no-inline';
+import tauntUpArt from '../assets/maps/traits/taunt_up/taunt_up.webp?no-inline';
+import tauntDownArt from '../assets/maps/traits/taunt_down/taunt_down.webp?no-inline';
+import boilingOilArt from '../assets/maps/traits/boiling_oil/boiling_oil.webp?no-inline';
 
 export interface StageWorkbenchViewProps {
   saveData: GameSaveData;
@@ -76,6 +93,95 @@ export interface StageWorkbenchViewProps {
 }
 
 const KNOWN_ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
+
+const TILE_ART: Record<TileType, string> = {
+  ground: groundArt,
+  high: highArt,
+  wall: wallArt,
+  spawn: spawnArt,
+  goal: goalArt,
+  pit: pitArt,
+  no_deploy_ground: noDeployGroundArt,
+};
+
+const TRAIT_ART: Record<TerrainTraitType, string> = {
+  atk_icing: atkIcingArt,
+  heal_cream: healCreamArt,
+  burn_caramel: burnCaramelArt,
+  haste_belt: hasteBeltArt,
+  aa_rune: aaRuneArt,
+  taunt_up: tauntUpArt,
+  taunt_down: tauntDownArt,
+  boiling_oil: boilingOilArt,
+};
+
+interface WorkbenchDevicePart {
+  asset: string;
+  pivot: [number, number];
+  pivotUV: [number, number];
+  fittedSize: [number, number];
+  drawOrder: number;
+  planarScaleY: number | null;
+}
+
+interface WorkbenchDeviceArtDef {
+  canvas: [number, number];
+  floorAnchor: [number, number];
+  shadow: string;
+  parts: WorkbenchDevicePart[];
+}
+
+const DEVICE_ART_DEFS = import.meta.glob<WorkbenchDeviceArtDef>(
+  '../assets/maps/devices/*/device.json',
+  { eager: true, import: 'default' },
+);
+const DEVICE_ART_IMAGES = import.meta.glob<{ default: string }>(
+  ['../assets/maps/devices/*/shadow.png', '../assets/maps/devices/*/parts/*.png'],
+  { eager: true, query: '?no-inline' },
+);
+
+function WorkbenchDeviceArt({ type, scale = 0.35 }: { type: BattlefieldDeviceType; scale?: number }) {
+  const prefix = `../assets/maps/devices/${type}/`;
+  const def = DEVICE_ART_DEFS[`${prefix}device.json`];
+  if (!def) return null;
+  const imageUrl = (asset: string) => DEVICE_ART_IMAGES[`${prefix}${asset}`]?.default;
+  return (
+    <span
+      aria-hidden="true"
+      data-workbench-device-art={type}
+      className="pointer-events-none absolute"
+      style={{
+        width: def.canvas[0] * scale,
+        height: def.canvas[1] * scale,
+        left: `calc(50% - ${def.floorAnchor[0] * scale}px)`,
+        top: `calc(50% + ${scale === 0.35 ? 17 : 4}px - ${def.floorAnchor[1] * scale}px)`,
+      }}
+    >
+      <img
+        src={imageUrl(def.shadow)}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full"
+      />
+      {[...def.parts].sort((a, b) => a.drawOrder - b.drawOrder).map((part) => (
+        <img
+          key={part.asset}
+          src={imageUrl(part.asset)}
+          alt=""
+          draggable={false}
+          className="absolute"
+          style={{
+            width: part.fittedSize[0] * scale,
+            height: part.fittedSize[1] * scale,
+            left: (part.pivot[0] - def.floorAnchor[0]) * scale,
+            top: (part.pivot[1] - def.floorAnchor[1]) * scale,
+            transform: `translate(-${part.pivotUV[0] * 100}%, -${part.pivotUV[1] * 100}%) scaleY(${part.planarScaleY ?? 1})`,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
 
 const BASE_TILES: { type: TileType; label: string; hint: string; className: string }[] = [
   { type: 'ground', label: '地面', hint: '可部署地面干员', className: 'bg-[#FFFBF4] border-[#E6CDB2]' },
@@ -130,13 +236,19 @@ const TRAIT_BADGE = Object.fromEntries(
   TERRAIN_TRAITS.filter((entry) => entry.type !== 'clear').map((entry) => [entry.type, entry.badge]),
 ) as Record<TerrainTraitType, string>;
 
-const DEVICE_BADGE = Object.fromEntries(
-  DEVICES.filter((entry) => entry.type !== 'remove').map((entry) => [entry.type, entry.badge]),
-) as Record<BattlefieldDeviceType, string>;
-
 type CanvasDragState =
   | { kind: 'paint'; beforeStage: StageDef; lastCellKey: string; brushMode: StageWorkbenchBrushMode; tool: string }
-  | { kind: 'waypoint'; beforeStage: StageDef; routeIndex: number; pointIndex: number; lastCellKey: string };
+  | { kind: 'waypoint'; beforeStage: StageDef; routeIndex: number; pointIndex: number; lastCellKey: string }
+  | { kind: 'resize'; beforeStage: StageDef };
+
+interface ResizeGesture {
+  axis: 'cols' | 'rows';
+  pointerId: number;
+  startX: number;
+  startY: number;
+  cellSize: number;
+  initialSize: number;
+}
 
 function isEditableElementFocused(target: EventTarget | null): boolean {
   const el = (target instanceof HTMLElement ? target : document.activeElement) as HTMLElement | null;
@@ -286,9 +398,12 @@ export function StageWorkbenchView({
   const [copiedJson, setCopiedJson] = useState(false);
   const [importIssues, setImportIssues] = useState<StageValidationIssue[] | null>(null);
   const [focusedTarget, setFocusedTarget] = useState<WorkbenchIssueTarget | null>(null);
+  const [waitNotice, setWaitNotice] = useState('');
 
   const dragStateRef = useRef<CanvasDragState | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [resizeGesture, setResizeGesture] = useState<ResizeGesture | null>(null);
 
   const { history, brushMode, selectedTool, inspectorTab, activeRouteIndex, showAllRoutes } =
     resolvedSession;
@@ -314,9 +429,15 @@ export function StageWorkbenchView({
 
   const commitDraft = useCallback(
     (nextStage: StageDef, coalesceKey?: string) => {
+      const previous = sessionRef.current.history.present;
+      const reconciled = reconcileStageWaypointWaits(nextStage, previous);
+      if (reconciled.removedWaitCount > 0) {
+        setWaitNotice(`已清理 ${reconciled.removedWaitCount} 项失效航点驻留；请重新配置受影响波次。`);
+      }
+      const normalized = normalizeStageWaypointWaits(reconciled.stage);
       updateSession((prev) => ({
         ...prev,
-        history: commitWorkbenchChange(prev.history, nextStage, { coalesceKey }),
+        history: commitWorkbenchChange(prev.history, normalized, { coalesceKey }),
       }));
     },
     [updateSession],
@@ -346,6 +467,7 @@ export function StageWorkbenchView({
       const drag = dragStateRef.current;
       if (!drag) return;
       dragStateRef.current = null;
+      if (drag.kind === 'resize') setResizeGesture(null);
       const rawAfter = sessionRef.current.history.present;
       const after =
         drag.kind === 'paint' &&
@@ -354,14 +476,51 @@ export function StageWorkbenchView({
           drag.tool === 'remove')
           ? syncGroundRouteWaypoints(rawAfter)
           : rawAfter;
+      const reconciled = reconcileStageWaypointWaits(after, drag.beforeStage);
+      if (reconciled.removedWaitCount > 0) {
+        setWaitNotice(`已清理 ${reconciled.removedWaitCount} 项失效航点驻留；请重新配置受影响波次。`);
+      }
       updateSession((prev) => ({
         ...prev,
-        history: commitWorkbenchStroke(prev.history, drag.beforeStage, after),
+        history: commitWorkbenchStroke(prev.history, drag.beforeStage, reconciled.stage),
       }));
     };
     window.addEventListener('mouseup', finishDrag);
-    return () => window.removeEventListener('mouseup', finishDrag);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+    return () => {
+      window.removeEventListener('mouseup', finishDrag);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+    };
   }, [updateSession]);
+
+  useEffect(() => {
+    if (!resizeGesture) return;
+    const handlePointerMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerId !== resizeGesture.pointerId) return;
+      const delta = resizeGesture.axis === 'cols'
+        ? (event.clientX - resizeGesture.startX) / resizeGesture.cellSize
+        : (event.clientY - resizeGesture.startY) / resizeGesture.cellSize;
+      const current = sessionRef.current.history.present;
+      const nextSize = Math.round(resizeGesture.initialSize + delta);
+      const nextStage = resizeGesture.axis === 'cols'
+        ? resizeStageDraft(current, nextSize, current.rows)
+        : resizeStageDraft(current, current.cols, nextSize);
+      updateSession((prev) => ({ ...prev, history: previewWorkbenchStroke(prev.history, nextStage) }));
+    };
+    const stopResize = () => setResizeGesture(null);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', stopResize);
+    window.addEventListener('pointercancel', stopResize);
+    window.addEventListener('blur', stopResize);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', stopResize);
+      window.removeEventListener('pointercancel', stopResize);
+      window.removeEventListener('blur', stopResize);
+    };
+  }, [resizeGesture, updateSession]);
 
   // 工作台全局快捷键：Ctrl/Cmd+Z 撤销，Ctrl+Y / Ctrl+Shift+Z 重做。
   useEffect(() => {
@@ -494,7 +653,7 @@ export function StageWorkbenchView({
 
   const handleCellMouseEnter = (x: number, y: number) => {
     const drag = dragStateRef.current;
-    if (!drag) return;
+    if (!drag || drag.kind === 'resize') return;
     const cellKey = `${x},${y}`;
     if (drag.lastCellKey === cellKey) return;
     drag.lastCellKey = cellKey;
@@ -517,6 +676,25 @@ export function StageWorkbenchView({
         history: previewWorkbenchStroke(prev.history, nextStage),
       }));
     }
+  };
+
+  const startResize = (event: PointerEvent, axis: 'cols' | 'rows') => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const cellSize = gridRef.current?.getBoundingClientRect().width
+      ? gridRef.current.getBoundingClientRect().width / draft.cols
+      : 40;
+    dragStateRef.current = { kind: 'resize', beforeStage: structuredClone(draft) };
+    setResizeGesture({
+      axis,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      cellSize,
+      initialSize: axis === 'cols' ? draft.cols : draft.rows,
+    });
+    setFocusedTarget(null);
   };
 
   const loadStage = (stageId: string) => {
@@ -591,7 +769,7 @@ export function StageWorkbenchView({
 
   const saveCurrentStage = () => {
     soundManager.playUiClick();
-    const prepared = syncGroundRouteWaypoints(draft);
+    const prepared = normalizeStageWaypointWaits(syncGroundRouteWaypoints(draft));
     updateSession((prev) => ({
       ...prev,
       history: { ...prev.history, present: structuredClone(prepared) },
@@ -601,7 +779,7 @@ export function StageWorkbenchView({
 
   const playtestCurrentStage = (asChallenge: boolean) => {
     soundManager.playUiClick();
-    const prepared = syncGroundRouteWaypoints(draft);
+    const prepared = normalizeStageWaypointWaits(syncGroundRouteWaypoints(draft));
     onPlaytestStage(asChallenge ? applyChallengeModifier(prepared) : prepared);
   };
 
@@ -839,6 +1017,11 @@ export function StageWorkbenchView({
             <RotateCcw className="h-3 w-3" /> 还原已保存
           </button>
         )}
+        {waitNotice && (
+          <span role="status" className="rounded-full bg-[#FEF3C7] px-3 py-1 text-[10px] font-black text-[#92400E]">
+            {waitNotice}
+          </span>
+        )}
         <span className="ml-auto rounded-full bg-[#FFF8EC] px-3 py-1 text-[11px] font-black text-[#9A5B25]">
           {draft.cols} × {draft.rows} 格 · 路线 {draft.routes.length} · 波次 {draft.spawns.length}
         </span>
@@ -881,7 +1064,7 @@ export function StageWorkbenchView({
                   selectedTool === tile.type ? 'ring-2 ring-[#D97706]' : ''
                 }`}
               >
-                <span className="h-3 w-3 shrink-0 rounded-sm border border-[#8C6D56]/40" />
+                <img src={TILE_ART[tile.type]} alt="" draggable={false} className="h-6 w-6 shrink-0 rounded-md border border-[#8C6D56]/40 object-cover" />
                 {tile.label}
               </button>
             ))}
@@ -902,7 +1085,12 @@ export function StageWorkbenchView({
                       : 'border-[#E6CDB2] bg-[#FFF8EE]'
                   }`}
                 >
-                  <span>{trait.label}</span>
+                  <span className="flex items-center gap-1.5">
+                    {trait.type !== 'clear' && (
+                      <img src={TRAIT_ART[trait.type]} alt="" draggable={false} className="h-6 w-6 rounded-md border border-[#C4B5FD] object-cover" />
+                    )}
+                    {trait.label}
+                  </span>
                   <span
                     className={`rounded border px-1.5 text-[10px] ${
                       meta ? meta.uiBadgeClass : 'border-[#E6CDB2] bg-[#FDEBD2] text-[#9A5B25]'
@@ -934,9 +1122,13 @@ export function StageWorkbenchView({
                 }`}
               >
                 <span>{device.label}</span>
-                <span className="rounded bg-[#FDEBD2] px-1.5 text-[10px] text-[#9A5B25]">
-                  {device.badge}
-                </span>
+                {device.type === 'remove' ? (
+                  <span className="rounded bg-[#FDEBD2] px-1.5 text-[10px] text-[#9A5B25]">{device.badge}</span>
+                ) : (
+                  <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-[#FFF3E4]">
+                    <WorkbenchDeviceArt type={device.type} scale={0.14} />
+                  </span>
+                )}
               </button>
             ))}
             {selectedDeviceMeta && (
@@ -1051,9 +1243,10 @@ export function StageWorkbenchView({
           </div>
 
           <div className="mx-auto w-full max-w-3xl select-none">
-            <div className="rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2 shadow-inner">
+            <div className="relative rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2 shadow-inner">
               <div className="relative">
                 <div
+                  ref={gridRef}
                   className="grid gap-0"
                   style={{ gridTemplateColumns: `repeat(${draft.cols}, minmax(0, 1fr))` }}
                 >
@@ -1125,26 +1318,31 @@ export function StageWorkbenchView({
                               isFocusedCell ? 'z-20 ring-4 ring-[#E11D48] animate-pulse' : ''
                             }`}
                           >
-                            {TILE_BADGE[tile] && <span className="leading-none">{TILE_BADGE[tile]}</span>}
+                            <img src={TILE_ART[tile]} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full rounded-[10px] object-cover" />
+                            {TILE_BADGE[tile] && <span className="relative leading-none drop-shadow-[0_1px_1px_white]">{TILE_BADGE[tile]}</span>}
                             {trait && (
-                              <span
-                                className={`absolute right-0.5 top-0.5 rounded border px-1 text-[8px] font-black ${traitBadgeClass}`}
-                              >
-                                {TRAIT_BADGE[trait.trait]}
-                              </span>
+                              <>
+                                <img src={TRAIT_ART[trait.trait]} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full rounded-[10px] object-cover" />
+                                <span
+                                  className={`absolute right-0.5 top-0.5 rounded border px-1 text-[8px] font-black ${traitBadgeClass}`}
+                                >
+                                  {TRAIT_BADGE[trait.trait]}
+                                </span>
+                              </>
                             )}
-                            {device && (
-                              <span className="absolute bottom-0.5 right-0.5 rounded bg-[#CCFBF1] px-1 text-[8px] font-black text-[#0F766E]">
-                                {DEVICE_BADGE[device.type]}
-                              </span>
-                            )}
-                            {handlesHere.map((handle) => {
+                            {handlesHere.map((handle, handleIndex) => {
                               const interactive = showInteractiveHandles || handle.isActiveRoute;
+                              const handleCount = handlesHere.length;
                               return (
                                 <span
                                   key={`${handle.routeIndex}-${handle.pointIndex}`}
                                   data-testid={`waypoint-handle-${handle.routeIndex}-${handle.pointIndex}`}
-                                  style={{ backgroundColor: handle.color }}
+                                  style={{
+                                    backgroundColor: handle.color,
+                                    ...(handleCount > 1
+                                      ? { left: `${(handleIndex / handleCount) * 100}%`, width: `${100 / handleCount}%` }
+                                      : {}),
+                                  }}
                                   title={`拖动调整路线 ${handle.routeIndex + 1} 航点 ${handle.pointIndex + 1}`}
                                   onMouseDown={
                                     interactive
@@ -1158,8 +1356,9 @@ export function StageWorkbenchView({
                                           )
                                       : undefined
                                   }
-                                  className={`absolute left-0.5 top-0.5 z-20 rounded px-1 text-[8px] font-black text-white shadow ${
+                                  className={`absolute ${handleCount === 1 ? 'inset-0' : 'top-0 bottom-0'} z-20 flex items-center justify-center rounded text-[8px] font-black text-white shadow ${
                                     interactive ? 'cursor-grab ring-1 ring-white active:cursor-grabbing' : ''
+                                  } ${handleCount > 1 ? 'ring-1 ring-inset ring-white/70' : ''
                                   }`}
                                 >
                                   {handle.label}
@@ -1172,6 +1371,34 @@ export function StageWorkbenchView({
                     }),
                   )}
                 </div>
+                <button
+                  type="button"
+                  data-testid="workbench-resize-cols"
+                  aria-label={`拖拽调整地图列数，当前 ${draft.cols} 列`}
+                  title="左右拖拽调整地图宽度"
+                  onPointerDown={(event) => startResize(event, 'cols')}
+                  className={`absolute -right-3 top-0 bottom-0 z-30 w-4 cursor-col-resize touch-none rounded-r-xl border-2 border-[#E59856] bg-[#FDEBD2] ${resizeGesture?.axis === 'cols' ? 'opacity-100' : 'opacity-60 hover:opacity-100'}`}
+                >
+                  <span className="mx-auto flex h-full w-1.5 flex-col items-center justify-center gap-0.5 rounded-full bg-[#D97706]">
+                    <span className="h-1 w-1 rounded-full bg-white" />
+                    <span className="h-1 w-1 rounded-full bg-white" />
+                    <span className="h-1 w-1 rounded-full bg-white" />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="workbench-resize-rows"
+                  aria-label={`拖拽调整地图行数，当前 ${draft.rows} 行`}
+                  title="上下拖拽调整地图高度"
+                  onPointerDown={(event) => startResize(event, 'rows')}
+                  className={`absolute -bottom-3 left-0 right-0 z-30 h-4 cursor-row-resize touch-none rounded-b-xl border-2 border-[#E59856] bg-[#FDEBD2] ${resizeGesture?.axis === 'rows' ? 'opacity-100' : 'opacity-60 hover:opacity-100'}`}
+                >
+                  <span className="my-auto flex h-1.5 w-full flex-row items-center justify-center gap-0.5 rounded-full bg-[#D97706]">
+                    <span className="h-1 w-1 rounded-full bg-white" />
+                    <span className="h-1 w-1 rounded-full bg-white" />
+                    <span className="h-1 w-1 rounded-full bg-white" />
+                  </span>
+                </button>
 
                 <svg
                   data-testid="workbench-route-overlay"
@@ -1262,6 +1489,23 @@ export function StageWorkbenchView({
                     );
                   })}
                 </svg>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10">
+                  {(draft.initialDevices ?? []).map((device) => (
+                    <span
+                      key={`${device.id}-${device.gridX}-${device.gridY}`}
+                      className="absolute"
+                      style={{
+                        left: `${((device.gridX + 0.5) / draft.cols) * 100}%`,
+                        top: `${((device.gridY + 0.5) / draft.rows) * 100}%`,
+                        width: `${100 / draft.cols}%`,
+                        height: `${100 / draft.rows}%`,
+                        transform: draft.tiles[device.gridY]?.[device.gridX] === 'high' ? 'translateY(-6px)' : undefined,
+                      }}
+                    >
+                      <WorkbenchDeviceArt type={device.type} />
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

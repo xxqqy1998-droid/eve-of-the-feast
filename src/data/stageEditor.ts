@@ -2,7 +2,7 @@ import { computeRemainingRouteDistance } from '../core/gridUtils';
 import { computeCheckpointPath, gridKey, isGroundTilePassable, resolveRouteCheckpoints } from '../core/Pathfinding';
 import { MATERIAL_MAP } from './materials';
 import { getStageCostRegen } from './stageRules';
-import type { GridPos, OperatorRole, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
+import type { EnemyRoute, GridPos, OperatorRole, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
 
 const TILE_TYPES = new Set<TileType>(['ground', 'high', 'wall', 'spawn', 'goal', 'pit', 'no_deploy_ground']);
 const TERRAIN_TRAITS = new Set(['atk_icing', 'heal_cream', 'burn_caramel', 'haste_belt', 'aa_rune', 'taunt_up', 'taunt_down', 'boiling_oil']);
@@ -205,6 +205,14 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
     }
   }
 
+  const routeMap = new Map<string, EnemyRoute>();
+  for (const route of Array.isArray(stage.routes) ? stage.routes : []) {
+    if (isObject(route) && isNonEmptyString(route.id) && Array.isArray(route.waypoints) &&
+        (route.checkpoints === undefined || Array.isArray(route.checkpoints))) {
+      routeMap.set(route.id, route as unknown as EnemyRoute);
+    }
+  }
+
   function validateSpawns(value: SpawnWaveItem[], path: string, allowEmpty = false): void {
     if (!Array.isArray(value) || (!allowEmpty && value.length === 0)) {
       error('MISSING_SPAWNS', 'Provide an array of enemy spawns.', path);
@@ -220,6 +228,21 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
       if (!routeIds.has(spawn.routeId)) error('UNKNOWN_SPAWN_ROUTE', 'Spawn references an unknown route.', `${spawnPath}.routeId`);
       if (!isNonEmptyString(spawn.enemyId) || (knownEnemyIds && !knownEnemyIds.has(spawn.enemyId))) {
         error('UNKNOWN_SPAWN_ENEMY', 'Spawn references an unknown enemy.', `${spawnPath}.enemyId`);
+      }
+      if (spawn.waypointWaitSec !== undefined) {
+        const waits = spawn.waypointWaitSec;
+        const route = routeMap.get(spawn.routeId);
+        const interiorCount = route ? Math.max(0, resolveRouteCheckpoints(route).length - 2) : 0;
+        if (!isObject(waits)) {
+          error('INVALID_SPAWN_WAYPOINT_WAIT', 'Waypoint waits must be an object.', `${spawnPath}.waypointWaitSec`);
+        } else {
+          for (const [key, waitSec] of Object.entries(waits)) {
+            const index = Number(key);
+            if (!/^[1-9]\d*$/.test(key) || !Number.isSafeInteger(index) || index > interiorCount || !isNonNegativeNumber(waitSec)) {
+              error('INVALID_SPAWN_WAYPOINT_WAIT', 'Waypoint waits need an interior waypoint index and a finite non-negative duration.', `${spawnPath}.waypointWaitSec`);
+            }
+          }
+        }
       }
     }
   }
@@ -350,8 +373,32 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
   return { valid: issues.every(({ severity }) => severity !== 'error'), issues };
 }
 
+export function normalizeStageWaypointWaits(stage: StageDef): StageDef {
+  const normalizeSpawn = (spawn: SpawnWaveItem): SpawnWaveItem => {
+    if (!isObject(spawn) || !isObject(spawn.waypointWaitSec)) return spawn;
+    const entries = Object.entries(spawn.waypointWaitSec).filter(([, waitSec]) => waitSec > 0);
+    if (entries.length === 0) {
+      const { waypointWaitSec: _waits, ...rest } = spawn;
+      return rest;
+    }
+    return { ...spawn, waypointWaitSec: Object.fromEntries(entries) };
+  };
+  if (!isObject(stage) || !Array.isArray(stage.spawns)) return stage;
+  const spawns = stage.spawns.map(normalizeSpawn);
+  const extraSpawns = Array.isArray(stage.challengeRule?.extraSpawns)
+    ? stage.challengeRule.extraSpawns.map(normalizeSpawn)
+    : undefined;
+  return {
+    ...stage,
+    spawns,
+    ...(stage.challengeRule && extraSpawns
+      ? { challengeRule: { ...stage.challengeRule, extraSpawns } }
+      : {}),
+  };
+}
+
 export function exportStageJson(stage: StageDef): string {
-  return JSON.stringify(stage, null, 2);
+  return JSON.stringify(normalizeStageWaypointWaits(stage), null, 2);
 }
 
 export function importStageJson(jsonText: string, knownEnemyIds?: ReadonlySet<string>): {
@@ -363,8 +410,9 @@ export function importStageJson(jsonText: string, knownEnemyIds?: ReadonlySet<st
   } catch {
     return { ok: false, issues: [{ severity: 'error', code: 'INVALID_JSON', message: 'Stage data must be valid JSON.' }] };
   }
-  const validation = validateStageDef(stage, knownEnemyIds);
-  return validation.valid ? { ok: true, stage, validation } : { ok: false, issues: validation.issues };
+  const normalized = normalizeStageWaypointWaits(stage);
+  const validation = validateStageDef(normalized, knownEnemyIds);
+  return validation.valid ? { ok: true, stage: normalized, validation } : { ok: false, issues: validation.issues };
 }
 
 export function applyChallengeModifier(stage: StageDef): StageDef {

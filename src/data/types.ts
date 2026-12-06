@@ -803,6 +803,7 @@ export interface SpawnWaveItem {
   startTime: number; // seconds from wave/stage start
   count: number;
   interval: number; // seconds between spawns
+  waypointWaitSec?: Record<number, number>;
 }
 
 export interface EnemyRoute {
