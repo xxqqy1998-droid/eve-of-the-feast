@@ -1,45 +1,79 @@
-import { useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  Copy,
   Download,
+  Eye,
+  Flame,
+  FolderOpen,
   Plus,
+  Redo2,
+  RotateCcw,
   Save,
   Trash2,
+  Undo2,
   Upload,
+  X,
   XCircle,
 } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
+import { TERRAIN_TRAIT_META } from '../core/TerrainAndDevices';
 import { ENEMIES } from '../data/enemies';
 import type { GameSaveData } from '../data/saveStore';
 import {
+  applyChallengeModifier,
   createEmptyStageTemplate,
   exportStageJson,
   importStageJson,
   validateStageDef,
 } from '../data/stageEditor';
-import { DEFAULT_COST_REGEN_PER_SEC } from '../data/stageRules';
+import {
+  commitWorkbenchChange,
+  commitWorkbenchStroke,
+  createDefaultWorkbenchDevice,
+  createInitialStageWorkbenchSession,
+  getRouteControlPoints,
+  previewWorkbenchStroke,
+  redoWorkbenchHistory,
+  resetWorkbenchHistory,
+  resizeStageDraft,
+  resolveValidationIssueTarget,
+  resolveWorkbenchRoutePreview,
+  snapRouteToSpawnAndGoal,
+  syncGroundRouteWaypoints,
+  undoWorkbenchHistory,
+  updateRouteControlPoints,
+  WORKBENCH_DEVICE_DEFAULTS,
+  WORKBENCH_ROUTE_COLORS,
+  type StageWorkbenchBrushMode,
+  type StageWorkbenchInspectorTab,
+  type StageWorkbenchSession,
+  type WorkbenchIssueTarget,
+} from '../data/stageWorkbenchHelpers';
 import type {
   BattlefieldDeviceType,
-  EnemyRoute,
-  GridPos,
-  SpawnWaveItem,
   StageDef,
   StageValidationIssue,
   TerrainTraitType,
   TileType,
 } from '../data/types';
+import {
+  BasicInspectorSection,
+  ChallengeInspectorSection,
+  RouteEditorSection,
+  WaveTimelineSection,
+} from './StageWorkbenchInspectorSections';
 
 export interface StageWorkbenchViewProps {
   saveData: GameSaveData;
+  session?: StageWorkbenchSession | null;
+  onSessionChange?: (session: StageWorkbenchSession) => void;
   onSaveCustomStage: (stage: StageDef) => void;
   onDeleteCustomStage: (stageId: string) => void;
   onPlaytestStage: (stage: StageDef) => void;
   onBack: () => void;
 }
-
-type BrushMode = 'base' | 'terrain' | 'device';
-type InspectorTab = 'basic' | 'routes' | 'spawns';
 
 const KNOWN_ENEMY_IDS = new Set(ENEMIES.map(({ id }) => id));
 
@@ -74,14 +108,6 @@ const DEVICES: { type: BattlefieldDeviceType | 'remove'; label: string; badge: s
   { type: 'remove', label: '移除装置', badge: '×' },
 ];
 
-const DEVICE_DEFS: Record<BattlefieldDeviceType, { name: string; description: string }> = {
-  preset_crate: { name: '预设路障箱', description: '改道或阻隔敌人行进的障碍物，需保持路线连通。' },
-  candy_bomb: { name: '糖果炸弹', description: '消耗费用主动引爆，对半径内敌人造成真实伤害并眩晕。' },
-  gramophone: { name: '留声机', description: '相邻干员持续充能接管后，可自动向敌人发射法术音波。' },
-  supply_station: { name: '甜点补给站', description: '周期性为周围干员回血并回复技能 SP。' },
-  geothermal_valve: { name: '地热泄压阀门', description: '消耗费用喷出冷冽白汽：范围真实伤害、熄灭灼烧，并强行打断高压领域、将其打入过热虚弱。' },
-};
-
 const TILE_CELL_CLASS: Record<TileType, string> = {
   ground: 'bg-[#FFFBF4] border-[#E6CDB2]',
   high: 'bg-[#F5D3A2] border-[#C88A55]',
@@ -108,16 +134,68 @@ const DEVICE_BADGE = Object.fromEntries(
   DEVICES.filter((entry) => entry.type !== 'remove').map((entry) => [entry.type, entry.badge]),
 ) as Record<BattlefieldDeviceType, string>;
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, Math.round(value)));
+type CanvasDragState =
+  | { kind: 'paint'; beforeStage: StageDef; lastCellKey: string; brushMode: StageWorkbenchBrushMode; tool: string }
+  | { kind: 'waypoint'; beforeStage: StageDef; routeIndex: number; pointIndex: number; lastCellKey: string };
+
+function isEditableElementFocused(target: EventTarget | null): boolean {
+  const el = (target instanceof HTMLElement ? target : document.activeElement) as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
 }
 
-function fieldClass(): string {
-  return 'w-full rounded-xl border-2 border-[#E6CDB2] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-bold text-[#4A3728] outline-none focus:border-[#E59856]';
+function applyPaintToStage(
+  stage: StageDef,
+  x: number,
+  y: number,
+  brushMode: StageWorkbenchBrushMode,
+  selectedTool: string,
+): StageDef {
+  if (x < 0 || y < 0 || x >= stage.cols || y >= stage.rows) return stage;
+  if (brushMode === 'base') {
+    const targetTile = selectedTool as TileType;
+    if (stage.tiles[y]?.[x] === targetTile) return stage;
+    const tiles = stage.tiles.map((row, rowY) =>
+      row.map((tile, colX) => (rowY === y && colX === x ? targetTile : tile)),
+    );
+    return { ...stage, tiles };
+  }
+  if (brushMode === 'terrain') {
+    const trait = selectedTool as TerrainTraitType | 'clear';
+    const existing = stage.terrainTraits?.find((entry) => entry.x === x && entry.y === y);
+    if (trait === 'clear' && !existing) return stage;
+    if (existing && existing.trait === trait) return stage;
+    const others = (stage.terrainTraits ?? []).filter((entry) => !(entry.x === x && entry.y === y));
+    return {
+      ...stage,
+      terrainTraits: trait === 'clear' ? others : [...others, { x, y, trait }],
+    };
+  }
+  if (brushMode === 'device') {
+    const device = selectedTool as BattlefieldDeviceType | 'remove';
+    const existing = stage.initialDevices?.find((entry) => entry.gridX === x && entry.gridY === y);
+    if (device === 'remove' && !existing) return stage;
+    if (existing && existing.type === device) return stage;
+    const others = (stage.initialDevices ?? []).filter(
+      (entry) => !(entry.gridX === x && entry.gridY === y),
+    );
+    if (device === 'remove') return { ...stage, initialDevices: others };
+    return {
+      ...stage,
+      initialDevices: [...others, createDefaultWorkbenchDevice(device, x, y)],
+    };
+  }
+  return stage;
 }
 
-function IssueList({ issues }: { issues: StageValidationIssue[] }) {
+function IssueList({
+  issues,
+  onSelectIssue,
+}: {
+  issues: StageValidationIssue[];
+  onSelectIssue?: (issue: StageValidationIssue) => void;
+}) {
   if (issues.length === 0) {
     return (
       <p className="rounded-xl bg-[#ECFDF5] px-3 py-2 text-[11px] font-black text-[#047857]">
@@ -127,169 +205,410 @@ function IssueList({ issues }: { issues: StageValidationIssue[] }) {
   }
   return (
     <div className="flex flex-col gap-1.5">
-      {issues.map((issue, index) => (
-        <div
-          key={`${issue.code}-${index}`}
-          className={`rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
-            issue.severity === 'error'
-              ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]'
-              : 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]'
-          }`}
-        >
-          <span className="mr-1 font-black">[{issue.severity === 'error' ? '错误' : '警告'}]</span>
-          <span className="font-black">{issue.code}</span>
-          <span className="ml-1">{issue.message}</span>
-          {issue.coords && (
-            <span className="ml-1 font-bold opacity-80">
-              (x:{issue.coords.x}, y:{issue.coords.y})
+      {issues.map((issue, index) => {
+        const cls = `flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-[11px] font-semibold ${
+          issue.severity === 'error'
+            ? 'border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]'
+            : 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]'
+        }`;
+        const body = (
+          <span>
+            <span className="mr-1 font-black">[{issue.severity === 'error' ? '错误' : '警告'}]</span>
+            <span className="font-black">{issue.code}</span>
+            <span className="ml-1">{issue.message}</span>
+            {issue.coords && (
+              <span className="ml-1 font-bold opacity-80">
+                (x:{issue.coords.x}, y:{issue.coords.y})
+              </span>
+            )}
+          </span>
+        );
+        if (!onSelectIssue) {
+          return (
+            <div key={`${issue.code}-${index}`} className={cls}>
+              {body}
+            </div>
+          );
+        }
+        return (
+          <button
+            key={`${issue.code}-${index}`}
+            type="button"
+            data-issue-code={issue.code}
+            onClick={() => onSelectIssue(issue)}
+            className={`${cls} cursor-pointer transition hover:brightness-95`}
+          >
+            {body}
+            <span className="shrink-0 rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-black">
+              定位 →
             </span>
-          )}
-        </div>
-      ))}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
+/** 甜品工坊 · 工作台 1：可视化关卡设计台。 */
 export function StageWorkbenchView({
   saveData,
+  session,
+  onSessionChange,
   onSaveCustomStage,
   onDeleteCustomStage,
   onPlaytestStage,
   onBack,
 }: StageWorkbenchViewProps) {
-  const [draft, setDraft] = useState<StageDef>(() => {
-    const existing = saveData.customStages[0];
-    return existing ? structuredClone(existing) : createEmptyStageTemplate();
-  });
-  const [brushMode, setBrushMode] = useState<BrushMode>('base');
-  const [selectedTool, setSelectedTool] = useState<string>('ground');
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('basic');
+  const [internalSession, setInternalSession] = useState<StageWorkbenchSession>(
+    () => session ?? createInitialStageWorkbenchSession(saveData),
+  );
+  const resolvedSession = session ?? internalSession;
+  const sessionRef = useRef<StageWorkbenchSession>(resolvedSession);
+  useEffect(() => {
+    sessionRef.current = resolvedSession;
+  }, [resolvedSession]);
+
+  const updateSession = useCallback(
+    (updater: (prev: StageWorkbenchSession) => StageWorkbenchSession) => {
+      const next = updater(sessionRef.current);
+      if (next === sessionRef.current) return;
+      sessionRef.current = next;
+      if (session === undefined || session === null) {
+        setInternalSession(next);
+      }
+      onSessionChange?.(next);
+    },
+    [onSessionChange, session],
+  );
+
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
+  const [copiedJson, setCopiedJson] = useState(false);
   const [importIssues, setImportIssues] = useState<StageValidationIssue[] | null>(null);
-  const paintingRef = useRef(false);
+  const [focusedTarget, setFocusedTarget] = useState<WorkbenchIssueTarget | null>(null);
+
+  const dragStateRef = useRef<CanvasDragState | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const { history, brushMode, selectedTool, inspectorTab, activeRouteIndex, showAllRoutes } =
+    resolvedSession;
+  const draft = history.present;
 
   const validation = useMemo(() => validateStageDef(draft, KNOWN_ENEMY_IDS), [draft]);
   const errorCount = validation.issues.filter(({ severity }) => severity === 'error').length;
 
-  const patchDraft = (updates: Partial<StageDef>) => setDraft((prev) => ({ ...prev, ...updates }));
-  const patchNumber = (
-    key: 'initialCost' | 'maxCost' | 'costRegenPerSec' | 'initialLife' | 'deploymentLimit' | 'initialCrateStock',
-    value: number | undefined,
-  ) => setDraft((prev) => ({ ...prev, [key]: value }));
+  const savedMatch = saveData.customStages.find(({ id }) => id === draft.id);
+  const isSavedStage = Boolean(savedMatch);
+  const isDirty = useMemo(() => {
+    if (!savedMatch) return true;
+    return (
+      exportStageJson(syncGroundRouteWaypoints(draft)) !==
+      exportStageJson(syncGroundRouteWaypoints(savedMatch))
+    );
+  }, [draft, savedMatch]);
 
-  const selectMode = (mode: BrushMode) => {
+  const routePreviews = useMemo(
+    () => draft.routes.map((route) => resolveWorkbenchRoutePreview(draft, route)),
+    [draft],
+  );
+
+  const commitDraft = useCallback(
+    (nextStage: StageDef, coalesceKey?: string) => {
+      updateSession((prev) => ({
+        ...prev,
+        history: commitWorkbenchChange(prev.history, nextStage, { coalesceKey }),
+      }));
+    },
+    [updateSession],
+  );
+
+  const handleUndo = useCallback(() => {
+    if (sessionRef.current.history.past.length === 0) return;
     soundManager.playUiClick();
-    setBrushMode(mode);
-    setSelectedTool(mode === 'base' ? 'ground' : mode === 'terrain' ? 'atk_icing' : 'preset_crate');
+    updateSession((prev) => ({
+      ...prev,
+      history: undoWorkbenchHistory(prev.history),
+    }));
+  }, [updateSession]);
+
+  const handleRedo = useCallback(() => {
+    if (sessionRef.current.history.future.length === 0) return;
+    soundManager.playUiClick();
+    updateSession((prev) => ({
+      ...prev,
+      history: redoWorkbenchHistory(prev.history),
+    }));
+  }, [updateSession]);
+
+  // 全局 mouseup 结束拖拽连涂 / 航点拖拽，避免指针拖出画布后卡住。
+  useEffect(() => {
+    const finishDrag = () => {
+      const drag = dragStateRef.current;
+      if (!drag) return;
+      dragStateRef.current = null;
+      const rawAfter = sessionRef.current.history.present;
+      const after =
+        drag.kind === 'paint' &&
+        (drag.brushMode === 'base' ||
+          drag.tool === 'preset_crate' ||
+          drag.tool === 'remove')
+          ? syncGroundRouteWaypoints(rawAfter)
+          : rawAfter;
+      updateSession((prev) => ({
+        ...prev,
+        history: commitWorkbenchStroke(prev.history, drag.beforeStage, after),
+      }));
+    };
+    window.addEventListener('mouseup', finishDrag);
+    return () => window.removeEventListener('mouseup', finishDrag);
+  }, [updateSession]);
+
+  // 工作台全局快捷键：Ctrl/Cmd+Z 撤销，Ctrl+Y / Ctrl+Shift+Z 重做。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (jsonOpen || isEditableElementFocused(event.target)) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault();
+        handleUndo();
+      } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleRedo, handleUndo, jsonOpen]);
+
+  const selectMode = (mode: StageWorkbenchBrushMode) => {
+    soundManager.playUiClick();
+    const defaultTool =
+      mode === 'base'
+        ? 'ground'
+        : mode === 'terrain'
+          ? 'atk_icing'
+          : mode === 'device'
+            ? 'preset_crate'
+            : 'add_waypoint';
+    updateSession((prev) => ({
+      ...prev,
+      brushMode: mode,
+      selectedTool: defaultTool,
+      inspectorTab: mode === 'route' ? 'routes' : prev.inspectorTab,
+    }));
   };
 
-  const resizeDraft = (cols: number, rows: number) => {
-    const nextCols = clamp(cols, 4, 16);
-    const nextRows = clamp(rows, 3, 10);
-    setDraft((prev) => {
-      const tiles = Array.from({ length: nextRows }, (_, y) =>
-        Array.from({ length: nextCols }, (_, x) => prev.tiles[y]?.[x] ?? 'ground'),
-      );
-      return {
-        ...prev,
-        cols: nextCols,
-        rows: nextRows,
-        tiles,
-        terrainTraits: prev.terrainTraits?.filter((trait) => trait.x < nextCols && trait.y < nextRows),
-        initialDevices: prev.initialDevices?.filter(
-          (device) => device.gridX < nextCols && device.gridY < nextRows,
-        ),
-      };
+  const setSelectedTool = (tool: string) => {
+    updateSession((prev) => ({ ...prev, selectedTool: tool }));
+  };
+
+  const setInspectorTab = (tab: StageWorkbenchInspectorTab) => {
+    updateSession((prev) => ({ ...prev, inspectorTab: tab }));
+  };
+
+  const setActiveRouteIndex = (routeIndex: number) => {
+    updateSession((prev) => ({ ...prev, activeRouteIndex: routeIndex }));
+  };
+
+  const scrollToAnchor = (anchorId?: string) => {
+    if (!anchorId || typeof document === 'undefined') return;
+    requestAnimationFrame(() => {
+      const target = document.querySelector(`[data-issue-anchor="${anchorId}"]`);
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
     });
   };
 
-  const paintCell = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= draft.cols || y >= draft.rows) return;
-    setDraft((prev) => {
-      if (brushMode === 'base') {
-        const tiles = prev.tiles.map((row, rowY) =>
-          row.map((tile, colX) => (rowY === y && colX === x ? (selectedTool as TileType) : tile)),
-        );
-        return { ...prev, tiles };
-      }
-      if (brushMode === 'terrain') {
-        const trait = selectedTool as TerrainTraitType | 'clear';
-        const others = (prev.terrainTraits ?? []).filter((entry) => !(entry.x === x && entry.y === y));
-        return {
-          ...prev,
-          terrainTraits: trait === 'clear' ? others : [...others, { x, y, trait }],
-        };
-      }
-      const device = selectedTool as BattlefieldDeviceType | 'remove';
-      const others = (prev.initialDevices ?? []).filter(
-        (entry) => !(entry.gridX === x && entry.gridY === y),
-      );
-      if (device === 'remove') return { ...prev, initialDevices: others };
-      const meta = DEVICE_DEFS[device];
-      return {
+  const handleFocusTarget = (target: WorkbenchIssueTarget) => {
+    soundManager.playUiClick();
+    setFocusedTarget(target);
+    updateSession((prev) => ({
+      ...prev,
+      inspectorTab: target.tab ?? prev.inspectorTab,
+      activeRouteIndex: target.routeIndex ?? prev.activeRouteIndex,
+      brushMode: target.brushMode ?? prev.brushMode,
+      selectedTool: target.suggestedTool ?? prev.selectedTool,
+    }));
+    scrollToAnchor(target.anchorId);
+  };
+
+  const handleCellMouseDown = (event: MouseEvent, x: number, y: number) => {
+    if (event.button !== 0) return;
+    if (brushMode === 'route') {
+      const safeRouteIdx = Math.min(activeRouteIndex, Math.max(0, draft.routes.length - 1));
+      const route = draft.routes[safeRouteIdx];
+      if (!route) return;
+      const pts = getRouteControlPoints(route);
+      const last = pts[pts.length - 1];
+      const nextPts =
+        last &&
+        pts.length >= 2 &&
+        draft.tiles[last.y]?.[last.x] === 'goal' &&
+        draft.tiles[y]?.[x] !== 'goal'
+          ? [...pts.slice(0, -1), { x, y }, last]
+          : [...pts, { x, y }];
+      commitDraft(updateRouteControlPoints(draft, safeRouteIdx, nextPts));
+      setFocusedTarget(null);
+      return;
+    }
+    const beforeStage = structuredClone(draft);
+    const nextStage = applyPaintToStage(beforeStage, x, y, brushMode, selectedTool);
+    dragStateRef.current = {
+      kind: 'paint',
+      beforeStage,
+      lastCellKey: `${x},${y}`,
+      brushMode,
+      tool: selectedTool,
+    };
+    setFocusedTarget(null);
+    updateSession((prev) => ({
+      ...prev,
+      history: previewWorkbenchStroke(prev.history, nextStage),
+    }));
+  };
+
+  const handleWaypointMouseDown = (
+    event: MouseEvent,
+    routeIndex: number,
+    pointIndex: number,
+    x: number,
+    y: number,
+  ) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const beforeStage = structuredClone(draft);
+    dragStateRef.current = {
+      kind: 'waypoint',
+      beforeStage,
+      routeIndex,
+      pointIndex,
+      lastCellKey: `${x},${y}`,
+    };
+    updateSession((prev) => ({
+      ...prev,
+      activeRouteIndex: routeIndex,
+    }));
+  };
+
+  const handleCellMouseEnter = (x: number, y: number) => {
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    const cellKey = `${x},${y}`;
+    if (drag.lastCellKey === cellKey) return;
+    drag.lastCellKey = cellKey;
+    const current = sessionRef.current.history.present;
+    if (drag.kind === 'paint') {
+      const nextStage = applyPaintToStage(current, x, y, drag.brushMode, drag.tool);
+      updateSession((prev) => ({
         ...prev,
-        initialDevices: [
-          ...others,
-          {
-            id: `${device}-${x}-${y}`,
-            type: device,
-            name: meta.name,
-            description: meta.description,
-            gridX: x,
-            gridY: y,
-          },
-        ],
-      };
-    });
-  };
-
-  const startPaint = (x: number, y: number) => {
-    paintingRef.current = true;
-    paintCell(x, y);
-  };
-
-  const continuePaint = (x: number, y: number) => {
-    if (paintingRef.current) paintCell(x, y);
-  };
-
-  const stopPaint = () => {
-    paintingRef.current = false;
+        history: previewWorkbenchStroke(prev.history, nextStage),
+      }));
+    } else {
+      const route = current.routes[drag.routeIndex];
+      if (!route) return;
+      const pts = getRouteControlPoints(route);
+      if (drag.pointIndex < 0 || drag.pointIndex >= pts.length) return;
+      const nextPts = pts.map((pt, idx) => (idx === drag.pointIndex ? { x, y } : pt));
+      const nextStage = updateRouteControlPoints(current, drag.routeIndex, nextPts);
+      updateSession((prev) => ({
+        ...prev,
+        history: previewWorkbenchStroke(prev.history, nextStage),
+      }));
+    }
   };
 
   const loadStage = (stageId: string) => {
     const stage = saveData.customStages.find((entry) => entry.id === stageId);
     if (!stage) return;
     soundManager.playUiClick();
-    setDraft(structuredClone(stage));
+    setFocusedTarget(null);
     setImportIssues(null);
+    updateSession((prev) => ({
+      ...prev,
+      history: resetWorkbenchHistory(structuredClone(stage)),
+      activeRouteIndex: 0,
+    }));
   };
 
   const createBlankStage = () => {
     soundManager.playUiClick();
-    setDraft(
-      createEmptyStageTemplate(
-        `custom-${Date.now()}`,
-        `CUSTOM-${String(saveData.customStages.length + 1).padStart(2, '0')}`,
-      ),
-    );
+    setFocusedTarget(null);
     setImportIssues(null);
+    updateSession((prev) => ({
+      ...prev,
+      history: resetWorkbenchHistory(
+        createEmptyStageTemplate(
+          `custom-${Date.now()}`,
+          `CUSTOM-${String(saveData.customStages.length + 1).padStart(2, '0')}`,
+        ),
+      ),
+      activeRouteIndex: 0,
+    }));
   };
 
-  const isSavedStage = saveData.customStages.some(({ id }) => id === draft.id);
+  const duplicateStage = () => {
+    soundManager.playUiClick();
+    const copy: StageDef = {
+      ...syncGroundRouteWaypoints(structuredClone(draft)),
+      id: `custom-${Date.now()}`,
+      code: `${draft.code}-COPY`,
+      name: `${draft.name}（副本）`,
+    };
+    setFocusedTarget(null);
+    updateSession((prev) => ({
+      ...prev,
+      history: resetWorkbenchHistory(copy),
+    }));
+  };
+
+  const revertToSaved = () => {
+    if (!savedMatch) return;
+    soundManager.playUiClick();
+    setFocusedTarget(null);
+    updateSession((prev) => ({
+      ...prev,
+      history: resetWorkbenchHistory(structuredClone(savedMatch)),
+    }));
+  };
 
   const deleteStage = () => {
     if (!isSavedStage) return;
     soundManager.playUiClick();
     onDeleteCustomStage(draft.id);
     const remaining = saveData.customStages.filter(({ id }) => id !== draft.id);
-    setDraft(remaining[0] ? structuredClone(remaining[0]) : createEmptyStageTemplate());
+    setFocusedTarget(null);
     setImportIssues(null);
+    updateSession((prev) => ({
+      ...prev,
+      history: resetWorkbenchHistory(
+        remaining[0] ? structuredClone(remaining[0]) : createEmptyStageTemplate(),
+      ),
+      activeRouteIndex: 0,
+    }));
+  };
+
+  const saveCurrentStage = () => {
+    soundManager.playUiClick();
+    const prepared = syncGroundRouteWaypoints(draft);
+    updateSession((prev) => ({
+      ...prev,
+      history: { ...prev.history, present: structuredClone(prepared) },
+    }));
+    onSaveCustomStage(prepared);
+  };
+
+  const playtestCurrentStage = (asChallenge: boolean) => {
+    soundManager.playUiClick();
+    const prepared = syncGroundRouteWaypoints(draft);
+    onPlaytestStage(asChallenge ? applyChallengeModifier(prepared) : prepared);
   };
 
   const openJson = () => {
     soundManager.playUiClick();
-    setJsonText(exportStageJson(draft));
+    setJsonText(exportStageJson(syncGroundRouteWaypoints(draft)));
+    setCopiedJson(false);
     setImportIssues(null);
     setJsonOpen(true);
   };
@@ -298,7 +617,7 @@ export function StageWorkbenchView({
     soundManager.playUiClick();
     const result = importStageJson(jsonText, KNOWN_ENEMY_IDS);
     if (result.ok) {
-      setDraft(structuredClone(result.stage));
+      commitDraft(syncGroundRouteWaypoints(structuredClone(result.stage)));
       setImportIssues(null);
       setJsonOpen(false);
     } else {
@@ -308,105 +627,47 @@ export function StageWorkbenchView({
 
   const copyJson = () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(jsonText).catch(() => undefined);
+    void navigator.clipboard
+      .writeText(jsonText)
+      .then(() => {
+        setCopiedJson(true);
+        setTimeout(() => setCopiedJson(false), 1500);
+      })
+      .catch(() => undefined);
   };
 
-  const updateRoute = (index: number, updates: Partial<EnemyRoute>) => {
-    setDraft((prev) => ({
-      ...prev,
-      routes: prev.routes.map((route, routeIdx) => (routeIdx === index ? { ...route, ...updates } : route)),
-    }));
+  const downloadJsonFile = () => {
+    soundManager.playUiClick();
+    try {
+      const blob = new Blob([jsonText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `${draft.code || draft.id || 'custom-stage'}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      // Download is best-effort in restricted embedded environments.
+    }
   };
 
-  const updateWaypoint = (routeIdx: number, pointIdx: number, axis: 'x' | 'y', value: number) => {
-    setDraft((prev) => ({
-      ...prev,
-      routes: prev.routes.map((route, index) => {
-        if (index !== routeIdx) return route;
-        const limit = axis === 'x' ? prev.cols - 1 : prev.rows - 1;
-        return {
-          ...route,
-          waypoints: route.waypoints.map((point, pointIndex) =>
-            pointIndex === pointIdx ? ({ ...point, [axis]: clamp(value, 0, limit) } as GridPos) : point,
-          ),
-        };
-      }),
-    }));
-  };
-
-  const addRoute = () => {
-    setDraft((prev) => {
-      const index = prev.routes.length + 1;
-      const mid = Math.floor(prev.rows / 2);
-      return {
-        ...prev,
-        routes: [
-          ...prev.routes,
-          {
-            id: `route-${index}`,
-            label: `路线 ${index}`,
-            isAirRoute: false,
-            waypoints: [
-              { x: 0, y: mid },
-              { x: Math.max(1, prev.cols - 1), y: mid },
-            ],
-          },
-        ],
-      };
+  const handleReadJsonFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    void file.text().then((text) => {
+      setJsonText(text);
+      const result = importStageJson(text, KNOWN_ENEMY_IDS);
+      if (result.ok) {
+        commitDraft(syncGroundRouteWaypoints(structuredClone(result.stage)));
+        setImportIssues(null);
+        setJsonOpen(false);
+      } else {
+        setImportIssues(result.issues);
+      }
     });
-  };
-
-  const removeRoute = (index: number) => {
-    setDraft((prev) => ({ ...prev, routes: prev.routes.filter((_, routeIdx) => routeIdx !== index) }));
-  };
-
-  const addWaypoint = (routeIdx: number) => {
-    setDraft((prev) => ({
-      ...prev,
-      routes: prev.routes.map((route, index) => {
-        if (index !== routeIdx) return route;
-        const last = route.waypoints[route.waypoints.length - 1] ?? { x: 0, y: 0 };
-        return { ...route, waypoints: [...route.waypoints, { ...last }] };
-      }),
-    }));
-  };
-
-  const removeWaypoint = (routeIdx: number, pointIdx: number) => {
-    setDraft((prev) => ({
-      ...prev,
-      routes: prev.routes.map((route, index) => {
-        if (index !== routeIdx || route.waypoints.length <= 2) return route;
-        return { ...route, waypoints: route.waypoints.filter((_, ptIdx) => ptIdx !== pointIdx) };
-      }),
-    }));
-  };
-
-  const updateSpawn = (index: number, updates: Partial<SpawnWaveItem>) => {
-    setDraft((prev) => ({
-      ...prev,
-      spawns: prev.spawns.map((spawn, spawnIdx) => (spawnIdx === index ? { ...spawn, ...updates } : spawn)),
-    }));
-  };
-
-  const addSpawn = () => {
-    setDraft((prev) => ({
-      ...prev,
-      spawns: [
-        ...prev.spawns,
-        {
-          id: `wave-${prev.spawns.length + 1}`,
-          enemyId: ENEMIES[0].id,
-          routeId: prev.routes[0]?.id ?? '',
-          startTime: 0,
-          count: 1,
-          interval: 1,
-        },
-      ],
-    }));
-  };
-
-  const removeSpawn = (index: number) => {
-    setDraft((prev) => ({ ...prev, spawns: prev.spawns.filter((_, spawnIdx) => spawnIdx !== index) }));
   };
 
   const traitAt = (x: number, y: number) =>
@@ -414,26 +675,24 @@ export function StageWorkbenchView({
   const deviceAt = (x: number, y: number) =>
     draft.initialDevices?.find((entry) => entry.gridX === x && entry.gridY === y);
 
-  const routeMarkers = (x: number, y: number) => {
-    const markers: { key: string; label: string; className: string }[] = [];
-    draft.routes.forEach((route, index) => {
-      const first = route.waypoints[0];
-      const last = route.waypoints[route.waypoints.length - 1];
-      if (first && first.x === x && first.y === y) {
-        markers.push({ key: `s-${route.id}`, label: `起${index + 1}`, className: 'bg-[#FB7185] text-white' });
-      }
-      if (last && last.x === x && last.y === y) {
-        markers.push({ key: `e-${route.id}`, label: `终${index + 1}`, className: 'bg-[#38BDF8] text-white' });
-      }
-    });
-    return markers;
-  };
+  const selectedBaseOption = brushMode === 'base' ? BASE_TILES.find((entry) => entry.type === selectedTool) : undefined;
+  const selectedTraitMeta =
+    brushMode === 'terrain' && selectedTool !== 'clear'
+      ? TERRAIN_TRAIT_META[selectedTool as TerrainTraitType]
+      : undefined;
+  const selectedDeviceMeta =
+    brushMode === 'device' && selectedTool !== 'remove'
+      ? WORKBENCH_DEVICE_DEFAULTS[selectedTool as BattlefieldDeviceType]
+      : undefined;
 
-  const selectedOption = BASE_TILES.find((entry) => entry.type === selectedTool);
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
+  const safeActiveRouteIndex = Math.min(activeRouteIndex, Math.max(0, draft.routes.length - 1));
+  const showInteractiveHandles = brushMode === 'route' || inspectorTab === 'routes';
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
-      <header className="dessert-topbar flex flex-wrap items-center justify-between gap-3 px-5 py-3 backdrop-blur-md">
+      <header className="dessert-topbar flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -441,27 +700,53 @@ export function StageWorkbenchView({
               soundManager.playUiClick();
               onBack();
             }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
           >
             <ArrowLeft className="h-4 w-4" />
             返回大厅
           </button>
           <div>
-            <h1 className="text-lg font-black text-[#4A3728]">甜品工坊 · 关卡设计台</h1>
-            <p className="text-[11px] font-medium text-[#8C6D56]">绘制地形、编辑路线与波次，一键保存试玩</p>
+            <h1 className="text-base font-black text-[#4A3728]">甜品工坊 · 关卡设计台</h1>
+            <p className="text-[11px] font-medium text-[#8C6D56]">
+              绘制地形、编辑路线与波次，一键保存试玩（Ctrl+Z / Ctrl+Y 撤销重做）
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {validation.valid ? (
-            <span className="flex items-center gap-1 rounded-full border border-[#86EFAC] bg-[#ECFDF5] px-3 py-1 text-xs font-black text-[#047857]">
+            <span className="flex items-center gap-1 rounded-full border border-[#86EFAC] bg-[#ECFDF5] px-2.5 py-1 text-xs font-black text-[#047857]">
               <CheckCircle2 className="h-3.5 w-3.5" /> 校验通过 ✓
             </span>
           ) : (
-            <span className="flex items-center gap-1 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-1 text-xs font-black text-[#B91C1C]">
+            <span className="flex items-center gap-1 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1 text-xs font-black text-[#B91C1C]">
               <XCircle className="h-3.5 w-3.5" /> 错误 ×{errorCount}
             </span>
           )}
+
+          <button
+            type="button"
+            data-testid="workbench-undo"
+            disabled={!canUndo}
+            onClick={handleUndo}
+            title="撤销 (Ctrl+Z)"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            撤销{canUndo ? `(${history.past.length})` : ''}
+          </button>
+          <button
+            type="button"
+            data-testid="workbench-redo"
+            disabled={!canRedo}
+            onClick={handleRedo}
+            title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+            重做{canRedo ? `(${history.future.length})` : ''}
+          </button>
+
           <button
             type="button"
             onClick={openJson}
@@ -472,10 +757,7 @@ export function StageWorkbenchView({
           <button
             type="button"
             disabled={!validation.valid}
-            onClick={() => {
-              soundManager.playUiClick();
-              onSaveCustomStage(draft);
-            }}
+            onClick={saveCurrentStage}
             className="dessert-btn-jelly flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-[#FDEBD2] px-3 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Save className="h-3.5 w-3.5" /> 保存到工坊
@@ -483,19 +765,26 @@ export function StageWorkbenchView({
           <button
             type="button"
             disabled={!validation.valid}
-            onClick={() => {
-              soundManager.playUiClick();
-              onPlaytestStage(draft);
-            }}
+            onClick={() => playtestCurrentStage(false)}
             className="dessert-btn-jelly dessert-btn-shine flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-3 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Upload className="h-3.5 w-3.5" /> 一键实机试玩
           </button>
+          {draft.challengeRule && (
+            <button
+              type="button"
+              disabled={!validation.valid}
+              onClick={() => playtestCurrentStage(true)}
+              className="dessert-btn-jelly flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E11D48] bg-[#FFE4E6] px-2.5 py-1.5 text-xs font-black text-[#9F1239] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Flame className="h-3.5 w-3.5" /> 试玩突袭
+            </button>
+          )}
           {isSavedStage && (
             <button
               type="button"
               onClick={deleteStage}
-              className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#FCA5A5] bg-[#FFF5F5] px-3 py-1.5 text-xs font-black text-[#B91C1C]"
+              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#FCA5A5] bg-[#FFF5F5] px-2.5 py-1.5 text-xs font-black text-[#B91C1C]"
             >
               <Trash2 className="h-3.5 w-3.5" /> 删除关卡
             </button>
@@ -517,6 +806,16 @@ export function StageWorkbenchView({
             </option>
           ))}
         </select>
+        <span
+          data-testid="workbench-dirty-badge"
+          className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+            isDirty
+              ? 'border border-[#FCD34D] bg-[#FEF3C7] text-[#92400E]'
+              : 'border border-[#86EFAC] bg-[#ECFDF5] text-[#047857]'
+          }`}
+        >
+          {isDirty ? '未保存草稿' : '已保存'}
+        </span>
         <button
           type="button"
           onClick={createBlankStage}
@@ -524,6 +823,22 @@ export function StageWorkbenchView({
         >
           <Plus className="h-3 w-3" /> 新建空白模板
         </button>
+        <button
+          type="button"
+          onClick={duplicateStage}
+          className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#E6CDB2] bg-[#FFF8EC] px-2.5 py-1 text-[11px] font-black text-[#5C3D2E]"
+        >
+          <Copy className="h-3 w-3" /> 复制为新关
+        </button>
+        {savedMatch && isDirty && (
+          <button
+            type="button"
+            onClick={revertToSaved}
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#FCA5A5] bg-[#FFF5F5] px-2.5 py-1 text-[11px] font-black text-[#B91C1C]"
+          >
+            <RotateCcw className="h-3 w-3" /> 还原已保存
+          </button>
+        )}
         <span className="ml-auto rounded-full bg-[#FFF8EC] px-3 py-1 text-[11px] font-black text-[#9A5B25]">
           {draft.cols} × {draft.rows} 格 · 路线 {draft.routes.length} · 波次 {draft.spawns.length}
         </span>
@@ -531,17 +846,20 @@ export function StageWorkbenchView({
 
       <div className="dessert-scroll mx-auto flex w-full max-w-[1500px] flex-1 gap-4 overflow-hidden px-5 pb-5">
         <aside className="dessert-scroll flex w-64 shrink-0 flex-col gap-3 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-sm">
-          <div className="flex flex-col gap-1.5">
-            {([
-              { id: 'base', label: '基础地块' },
-              { id: 'terrain', label: '地形特性' },
-              { id: 'device', label: '战场装置' },
-            ] as const).map((mode) => (
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                { id: 'base', label: '基础地块' },
+                { id: 'terrain', label: '地形特性' },
+                { id: 'device', label: '战场装置' },
+                { id: 'route', label: '路线航点' },
+              ] as const
+            ).map((mode) => (
               <button
                 key={mode.id}
                 type="button"
                 onClick={() => selectMode(mode.id)}
-                className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-3 py-1.5 text-xs font-black ${
+                className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-2 py-1.5 text-xs font-black ${
                   brushMode === mode.id
                     ? 'border-[#D97706] bg-[#FDEBD2] text-[#5C3D2E]'
                     : 'border-[#E6CDB2] bg-[#FFF8EE] text-[#8C6D56]'
@@ -570,21 +888,37 @@ export function StageWorkbenchView({
           </div>
 
           <div className={brushMode === 'terrain' ? 'flex flex-col gap-1.5' : 'hidden'}>
-            {TERRAIN_TRAITS.map((trait) => (
-              <button
-                key={trait.type}
-                type="button"
-                onClick={() => setSelectedTool(trait.type)}
-                className={`flex cursor-pointer items-center justify-between rounded-xl border-2 px-2.5 py-1.5 text-left text-[11px] font-black text-[#4A3728] ${
-                  selectedTool === trait.type
-                    ? 'border-[#7E22CE] bg-[#F3E8FF]'
-                    : 'border-[#E6CDB2] bg-[#FFF8EE]'
-                }`}
-              >
-                <span>{trait.label}</span>
-                <span className="rounded bg-[#FDEBD2] px-1.5 text-[10px] text-[#9A5B25]">{trait.badge}</span>
-              </button>
-            ))}
+            {TERRAIN_TRAITS.map((trait) => {
+              const meta = trait.type === 'clear' ? undefined : TERRAIN_TRAIT_META[trait.type];
+              return (
+                <button
+                  key={trait.type}
+                  type="button"
+                  title={meta?.description}
+                  onClick={() => setSelectedTool(trait.type)}
+                  className={`flex cursor-pointer items-center justify-between rounded-xl border-2 px-2.5 py-1.5 text-left text-[11px] font-black text-[#4A3728] ${
+                    selectedTool === trait.type
+                      ? 'border-[#7E22CE] bg-[#F3E8FF]'
+                      : 'border-[#E6CDB2] bg-[#FFF8EE]'
+                  }`}
+                >
+                  <span>{trait.label}</span>
+                  <span
+                    className={`rounded border px-1.5 text-[10px] ${
+                      meta ? meta.uiBadgeClass : 'border-[#E6CDB2] bg-[#FDEBD2] text-[#9A5B25]'
+                    }`}
+                  >
+                    {trait.badge}
+                  </span>
+                </button>
+              );
+            })}
+            {selectedTraitMeta && (
+              <p className="rounded-xl border border-[#E9D5FF] bg-[#FAF5FF] p-2 text-[10px] font-medium leading-snug text-[#5B21B6]">
+                <span className="font-black">{selectedTraitMeta.label}：</span>
+                {selectedTraitMeta.description}
+              </p>
+            )}
           </div>
 
           <div className={brushMode === 'device' ? 'flex flex-col gap-1.5' : 'hidden'}>
@@ -600,9 +934,59 @@ export function StageWorkbenchView({
                 }`}
               >
                 <span>{device.label}</span>
-                <span className="rounded bg-[#FDEBD2] px-1.5 text-[10px] text-[#9A5B25]">{device.badge}</span>
+                <span className="rounded bg-[#FDEBD2] px-1.5 text-[10px] text-[#9A5B25]">
+                  {device.badge}
+                </span>
               </button>
             ))}
+            {selectedDeviceMeta && (
+              <div className="rounded-xl border border-[#99F6E4] bg-[#F0FDFA] p-2 text-[10px] text-[#115E59]">
+                <p className="font-black">{selectedDeviceMeta.name}</p>
+                <p className="mt-0.5 leading-snug">{selectedDeviceMeta.description}</p>
+                {selectedDeviceMeta.radius !== undefined && (
+                  <p className="tabular-nums mt-1 font-bold">
+                    默认参数：
+                    {selectedDeviceMeta.triggerCost !== undefined ? `${selectedDeviceMeta.triggerCost}费 · ` : ''}
+                    半径 {selectedDeviceMeta.radius} · 数值 {selectedDeviceMeta.power}
+                    {selectedDeviceMeta.cooldown !== undefined ? ` · 周期 ${selectedDeviceMeta.cooldown}s` : ''}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={brushMode === 'route' ? 'flex flex-col gap-2' : 'hidden'}>
+            <label className="flex flex-col gap-1 text-[10px] font-black text-[#8C6D56]">
+              当前编辑路线
+              <select
+                value={safeActiveRouteIndex}
+                onChange={(event) => setActiveRouteIndex(Number(event.target.value))}
+                className="rounded-xl border-2 border-[#E6CDB2] bg-[#FFFDF9] px-2 py-1.5 text-xs font-bold text-[#4A3728]"
+              >
+                {draft.routes.map((route, idx) => (
+                  <option key={`${route.id}-${idx}`} value={idx}>
+                    路线 {idx + 1} · {route.label || route.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="rounded-xl border border-[#E6CDB2] bg-[#FFF8EE] p-2 text-[10px] font-medium leading-relaxed text-[#6B4F3B]">
+              1. 点击画布空格可直接追加路线航点；
+              <br />
+              2. 按住画布上的「起/点/终」圆标并拖动即可移动航点；
+              <br />
+              3. 右侧「路线编辑」可对航点上下排序与删改。
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playUiClick();
+                commitDraft(snapRouteToSpawnAndGoal(draft, safeActiveRouteIndex));
+              }}
+              className="dessert-chip-pill cursor-pointer rounded-xl border-2 border-[#E59856] bg-[#FFF8EC] px-2.5 py-1.5 text-[11px] font-black text-[#5C3D2E]"
+            >
+              首尾对齐红蓝门
+            </button>
           </div>
 
           <div className="mt-1 border-t-2 border-[#F3E1CC] pt-2">
@@ -613,9 +997,11 @@ export function StageWorkbenchView({
                 <input
                   type="number"
                   min={4}
-                  max={16}
+                  max={20}
                   value={draft.cols}
-                  onChange={(event) => resizeDraft(Number(event.target.value), draft.rows)}
+                  onChange={(event) =>
+                    commitDraft(resizeStageDraft(draft, Number(event.target.value), draft.rows), 'resize')
+                  }
                   className="tabular-nums w-14 rounded-lg border-2 border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-1 text-center text-xs font-black text-[#4A3728]"
                 />
               </label>
@@ -624,92 +1010,295 @@ export function StageWorkbenchView({
                 <input
                   type="number"
                   min={3}
-                  max={10}
+                  max={14}
                   value={draft.rows}
-                  onChange={(event) => resizeDraft(draft.cols, Number(event.target.value))}
+                  onChange={(event) =>
+                    commitDraft(resizeStageDraft(draft, draft.cols, Number(event.target.value)), 'resize')
+                  }
                   className="tabular-nums w-14 rounded-lg border-2 border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-1 text-center text-xs font-black text-[#4A3728]"
                 />
               </label>
             </div>
-            {selectedOption && (
-              <p className="mt-1 text-[10px] font-semibold text-[#9A5B25]">当前画笔：{selectedOption.label}</p>
+            {selectedBaseOption && (
+              <p className="mt-1 text-[10px] font-semibold text-[#9A5B25]">
+                当前画笔：{selectedBaseOption.label}
+              </p>
             )}
           </div>
         </aside>
 
         <main className="dessert-scroll flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-sm">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-black text-[#4A3728]">战场画布</h2>
-            <span className="text-[10px] font-bold text-[#9A5B25]">点击或拖动鼠标即可绘制</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  updateSession((prev) => ({ ...prev, showAllRoutes: !prev.showAllRoutes }));
+                }}
+                className="flex cursor-pointer items-center gap-1 rounded-full border border-[#E6CDB2] bg-[#FFF8EE] px-2.5 py-0.5 text-[10px] font-black text-[#5C3D2E] hover:bg-[#FDEBD2]"
+              >
+                <Eye className="h-3 w-3" />
+                {showAllRoutes ? '显示全部路线' : '仅当前路线'}
+              </button>
+              <span className="text-[10px] font-bold text-[#9A5B25]">
+                {brushMode === 'route'
+                  ? '点击加点，拖动圆标调整航点'
+                  : '点击或拖动鼠标即可连续绘制'}
+              </span>
+            </div>
           </div>
-          <div
-            className="mx-auto w-full max-w-3xl select-none"
-            onMouseUp={stopPaint}
-            onMouseLeave={stopPaint}
-          >
-            <div
-              className="grid gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2 shadow-inner"
-              style={{ gridTemplateColumns: `repeat(${draft.cols}, minmax(0, 1fr))` }}
-            >
-              {draft.tiles.map((row, y) =>
-                row.map((tile, x) => {
-                  const trait = traitAt(x, y);
-                  const device = deviceAt(x, y);
-                  const markers = routeMarkers(x, y);
-                  return (
-                    <div
-                      key={`${x}-${y}`}
-                      role="button"
-                      tabIndex={0}
-                      title={`(${x}, ${y}) · ${tile}`}
-                      onMouseDown={() => startPaint(x, y)}
-                      onMouseEnter={() => continuePaint(x, y)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') paintCell(x, y);
-                      }}
-                      className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-md border-2 text-[10px] font-black transition-transform hover:scale-[1.03] ${TILE_CELL_CLASS[tile]}`}
+
+          <div className="mx-auto w-full max-w-3xl select-none">
+            <div className="rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2 shadow-inner">
+              <div className="relative">
+                <div
+                  className="grid gap-0"
+                  style={{ gridTemplateColumns: `repeat(${draft.cols}, minmax(0, 1fr))` }}
+                >
+                  {draft.tiles.map((row, y) =>
+                    row.map((tile, x) => {
+                      const trait = traitAt(x, y);
+                      const device = deviceAt(x, y);
+                      const isFocusedCell =
+                        focusedTarget?.coords?.x === x && focusedTarget?.coords?.y === y;
+                      const handlesHere: {
+                        routeIndex: number;
+                        pointIndex: number;
+                        label: string;
+                        color: string;
+                        isActiveRoute: boolean;
+                      }[] = [];
+
+                      draft.routes.forEach((_route, routeIndex) => {
+                        if (!showAllRoutes && routeIndex !== safeActiveRouteIndex) return;
+                        const pts = routePreviews[routeIndex]?.controlPoints ?? [];
+                        const isActiveRoute = routeIndex === safeActiveRouteIndex;
+                        pts.forEach((pt, pointIndex) => {
+                          if (pt.x !== x || pt.y !== y) return;
+                          const isStart = pointIndex === 0;
+                          const isEnd = pointIndex === pts.length - 1;
+                          if (!isActiveRoute && !isStart && !isEnd) return;
+                          const label = isStart
+                            ? `起${routeIndex + 1}`
+                            : isEnd
+                              ? `终${routeIndex + 1}`
+                              : `${pointIndex + 1}`;
+                          handlesHere.push({
+                            routeIndex,
+                            pointIndex,
+                            label,
+                            color: WORKBENCH_ROUTE_COLORS[routeIndex % WORKBENCH_ROUTE_COLORS.length],
+                            isActiveRoute,
+                          });
+                        });
+                      });
+
+                      const traitBadgeClass = trait
+                        ? TERRAIN_TRAIT_META[trait.trait].uiBadgeClass
+                        : '';
+
+                      return (
+                        <div key={`${x}-${y}`} className="p-[2px]">
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            data-testid={`grid-cell-${x}-${y}`}
+                            data-tile={tile}
+                            data-trait={trait?.trait ?? ''}
+                            data-device={device?.type ?? ''}
+                            title={`(${x}, ${y}) · ${tile}${trait ? ` · ${TERRAIN_TRAIT_META[trait.trait].label}` : ''}${device ? ` · ${device.name}` : ''}`}
+                            onMouseDown={(event) => handleCellMouseDown(event, x, y)}
+                            onMouseEnter={() => handleCellMouseEnter(x, y)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                commitDraft(
+                                  syncGroundRouteWaypoints(
+                                    applyPaintToStage(draft, x, y, brushMode, selectedTool),
+                                  ),
+                                );
+                              }
+                            }}
+                            className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-md border-2 text-[10px] font-black transition-transform hover:scale-[1.03] ${TILE_CELL_CLASS[tile]} ${
+                              isFocusedCell ? 'z-20 ring-4 ring-[#E11D48] animate-pulse' : ''
+                            }`}
+                          >
+                            {TILE_BADGE[tile] && <span className="leading-none">{TILE_BADGE[tile]}</span>}
+                            {trait && (
+                              <span
+                                className={`absolute right-0.5 top-0.5 rounded border px-1 text-[8px] font-black ${traitBadgeClass}`}
+                              >
+                                {TRAIT_BADGE[trait.trait]}
+                              </span>
+                            )}
+                            {device && (
+                              <span className="absolute bottom-0.5 right-0.5 rounded bg-[#CCFBF1] px-1 text-[8px] font-black text-[#0F766E]">
+                                {DEVICE_BADGE[device.type]}
+                              </span>
+                            )}
+                            {handlesHere.map((handle) => {
+                              const interactive = showInteractiveHandles || handle.isActiveRoute;
+                              return (
+                                <span
+                                  key={`${handle.routeIndex}-${handle.pointIndex}`}
+                                  data-testid={`waypoint-handle-${handle.routeIndex}-${handle.pointIndex}`}
+                                  style={{ backgroundColor: handle.color }}
+                                  title={`拖动调整路线 ${handle.routeIndex + 1} 航点 ${handle.pointIndex + 1}`}
+                                  onMouseDown={
+                                    interactive
+                                      ? (event) =>
+                                          handleWaypointMouseDown(
+                                            event,
+                                            handle.routeIndex,
+                                            handle.pointIndex,
+                                            x,
+                                            y,
+                                          )
+                                      : undefined
+                                  }
+                                  className={`absolute left-0.5 top-0.5 z-20 rounded px-1 text-[8px] font-black text-white shadow ${
+                                    interactive ? 'cursor-grab ring-1 ring-white active:cursor-grabbing' : ''
+                                  }`}
+                                >
+                                  {handle.label}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    }),
+                  )}
+                </div>
+
+                <svg
+                  data-testid="workbench-route-overlay"
+                  viewBox={`0 0 ${draft.cols} ${draft.rows}`}
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
+                >
+                  <defs>
+                    {WORKBENCH_ROUTE_COLORS.map((color, idx) => (
+                      <marker
+                        key={color}
+                        id={`wb-arrow-${idx}`}
+                        viewBox="0 0 10 10"
+                        refX="6"
+                        refY="5"
+                        markerWidth="3.2"
+                        markerHeight="3.2"
+                        orient="auto-start-reverse"
+                      >
+                        <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill={color} />
+                      </marker>
+                    ))}
+                    <marker
+                      id="wb-arrow-blocked"
+                      viewBox="0 0 10 10"
+                      refX="6"
+                      refY="5"
+                      markerWidth="3.2"
+                      markerHeight="3.2"
+                      orient="auto-start-reverse"
                     >
-                      {TILE_BADGE[tile] && <span className="leading-none">{TILE_BADGE[tile]}</span>}
-                      {trait && (
-                        <span className="absolute right-0.5 top-0.5 rounded bg-[#F3E8FF] px-1 text-[8px] font-black text-[#6B21A8]">
-                          {TRAIT_BADGE[trait.trait]}
-                        </span>
-                      )}
-                      {device && (
-                        <span className="absolute bottom-0.5 right-0.5 rounded bg-[#CCFBF1] px-1 text-[8px] font-black text-[#0F766E]">
-                          {DEVICE_BADGE[device.type]}
-                        </span>
-                      )}
-                      {markers.map((marker) => (
-                        <span
-                          key={marker.key}
-                          className={`absolute left-0.5 top-0.5 rounded px-0.5 text-[7px] font-black ${marker.className}`}
-                        >
-                          {marker.label}
-                        </span>
-                      ))}
-                    </div>
-                  );
-                }),
-              )}
+                      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#DC2626" />
+                    </marker>
+                  </defs>
+                  {draft.routes.map((route, routeIndex) => {
+                    if (!showAllRoutes && routeIndex !== safeActiveRouteIndex) return null;
+                    const preview = routePreviews[routeIndex];
+                    if (!preview || preview.pathPoints.length < 2) return null;
+                    const isActive = routeIndex === safeActiveRouteIndex;
+                    const colorIndex = routeIndex % WORKBENCH_ROUTE_COLORS.length;
+                    const strokeColor = preview.reachable
+                      ? WORKBENCH_ROUTE_COLORS[colorIndex]
+                      : '#DC2626';
+                    const pointsAttr = preview.pathPoints
+                      .map((pt) => `${pt.x + 0.5},${pt.y + 0.5}`)
+                      .join(' ');
+                    return (
+                      <g key={`${route.id}-${routeIndex}`} opacity={isActive ? 0.95 : 0.6}>
+                        <polyline
+                          points={pointsAttr}
+                          fill="none"
+                          stroke="#FFFDF9"
+                          strokeWidth={isActive ? 0.22 : 0.15}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          opacity={0.75}
+                        />
+                        <polyline
+                          data-route-id={route.id}
+                          data-reachable={String(preview.reachable)}
+                          points={pointsAttr}
+                          fill="none"
+                          stroke={strokeColor}
+                          strokeWidth={isActive ? 0.13 : 0.08}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeDasharray={
+                            !preview.reachable || preview.isAirRoute ? '0.22 0.14' : undefined
+                          }
+                          markerEnd={
+                            preview.reachable
+                              ? `url(#wb-arrow-${colorIndex})`
+                              : 'url(#wb-arrow-blocked)'
+                          }
+                        />
+                        {preview.controlPoints.map((pt, ptIdx) => (
+                          <circle
+                            key={`${route.id}-pt-${ptIdx}`}
+                            cx={pt.x + 0.5}
+                            cy={pt.y + 0.5}
+                            r={isActive ? 0.13 : 0.09}
+                            fill={strokeColor}
+                            stroke="#FFFDF9"
+                            strokeWidth={0.04}
+                          />
+                        ))}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
             </div>
           </div>
 
           <div className="mt-1">
-            <h3 className="mb-1.5 text-[11px] font-black text-[#8C6D56]">
-              实时校验问题（{validation.issues.length}）
-            </h3>
-            <IssueList issues={validation.issues} />
+            <div className="mb-1.5 flex items-center justify-between">
+              <h3 className="text-[11px] font-black text-[#8C6D56]">
+                实时校验问题（{validation.issues.length}）
+              </h3>
+              {focusedTarget && (
+                <button
+                  type="button"
+                  onClick={() => setFocusedTarget(null)}
+                  className="flex cursor-pointer items-center gap-1 rounded-full bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#9F1239]"
+                >
+                  已定位：{focusedTarget.label}
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            <IssueList
+              issues={validation.issues}
+              onSelectIssue={(issue) => handleFocusTarget(resolveValidationIssueTarget(issue, draft))}
+            />
           </div>
         </main>
 
         <aside className="dessert-scroll flex w-88 shrink-0 flex-col gap-3 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-sm">
-          <div className="flex gap-1.5">
-            {([
-              { id: 'basic', label: '基本参数' },
-              { id: 'routes', label: '路线编辑' },
-              { id: 'spawns', label: '波次时间轴' },
-            ] as const).map((tab) => (
+          <div className="grid grid-cols-4 gap-1">
+            {(
+              [
+                { id: 'basic', label: '基本参数' },
+                { id: 'routes', label: '路线编辑' },
+                { id: 'spawns', label: '波次时间轴' },
+                { id: 'challenge', label: '突袭词条' },
+              ] as const
+            ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -717,7 +1306,7 @@ export function StageWorkbenchView({
                   soundManager.playUiClick();
                   setInspectorTab(tab.id);
                 }}
-                className={`dessert-chip-pill flex-1 cursor-pointer rounded-xl border-2 px-2 py-1.5 text-[11px] font-black ${
+                className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-1.5 py-1.5 text-[10px] font-black ${
                   inspectorTab === tab.id
                     ? 'border-[#D97706] bg-[#FDEBD2] text-[#5C3D2E]'
                     : 'border-[#E6CDB2] bg-[#FFF8EE] text-[#8C6D56]'
@@ -728,204 +1317,47 @@ export function StageWorkbenchView({
             ))}
           </div>
 
-          <div className={inspectorTab === 'basic' ? 'flex flex-col gap-2' : 'hidden'}>
-            <label className="flex flex-col gap-0.5 text-[10px] font-black text-[#8C6D56]">
-              关卡代号 code
-              <input value={draft.code} onChange={(event) => patchDraft({ code: event.target.value })} className={fieldClass()} />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[10px] font-black text-[#8C6D56]">
-              关卡名称 name
-              <input value={draft.name} onChange={(event) => patchDraft({ name: event.target.value })} className={fieldClass()} />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[10px] font-black text-[#8C6D56]">
-              副标题 subtitle
-              <input value={draft.subtitle} onChange={(event) => patchDraft({ subtitle: event.target.value })} className={fieldClass()} />
-            </label>
-            <label className="flex flex-col gap-0.5 text-[10px] font-black text-[#8C6D56]">
-              关卡描述 description
-              <textarea
-                value={draft.description}
-                rows={2}
-                onChange={(event) => patchDraft({ description: event.target.value })}
-                className={fieldClass()}
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                ['initialCost', '初始费用'],
-                ['maxCost', '费用上限'],
-                ['costRegenPerSec', '每秒回费'],
-                ['initialLife', '初始生命'],
-                ['deploymentLimit', '部署上限'],
-                ['initialCrateStock', '路障箱库存'],
-              ] as const).map(([key, label]) => (
-                <label key={key} className="flex flex-col gap-0.5 text-[10px] font-black text-[#8C6D56]">
-                  {label}
-                  <input
-                    type="number"
-                    value={draft[key] ?? (key === 'costRegenPerSec' ? '' : 0)}
-                    placeholder={key === 'costRegenPerSec' ? String(DEFAULT_COST_REGEN_PER_SEC) : undefined}
-                    step={key === 'costRegenPerSec' ? 'any' : 1}
-                    onChange={(event) => patchNumber(key, key === 'costRegenPerSec' && !event.target.value
-                      ? undefined : Number(event.target.value))}
-                    className={fieldClass()}
-                  />
-                </label>
-              ))}
-            </div>
+          <div className={inspectorTab === 'basic' ? 'block' : 'hidden'}>
+            <BasicInspectorSection
+              draft={draft}
+              focusedTarget={focusedTarget}
+              onCommitStage={commitDraft}
+              onFocusCoords={(coords, label) => setFocusedTarget({ coords, label })}
+            />
           </div>
 
-          <div className={inspectorTab === 'routes' ? 'flex flex-col gap-2' : 'hidden'}>
-            {draft.routes.map((route, index) => (
-              <div key={`${route.id}-${index}`} className="rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] p-2.5">
-                <div className="mb-1.5 flex items-center gap-2">
-                  <span className="rounded bg-[#FAD6A5] px-1.5 text-[10px] font-black text-[#5C3D2E]">
-                    路线 {index + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeRoute(index)}
-                    className="ml-auto cursor-pointer text-[10px] font-black text-[#B91C1C]"
-                  >
-                    删除
-                  </button>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <input
-                    value={route.id}
-                    onChange={(event) => updateRoute(index, { id: event.target.value })}
-                    className={fieldClass()}
-                  />
-                  <input
-                    value={route.label}
-                    onChange={(event) => updateRoute(index, { label: event.target.value })}
-                    className={fieldClass()}
-                  />
-                  <label className="flex items-center gap-1.5 text-[10px] font-black text-[#8C6D56]">
-                    <input
-                      type="checkbox"
-                      checked={route.isAirRoute}
-                      onChange={(event) => updateRoute(index, { isAirRoute: event.target.checked })}
-                    />
-                    空中路线
-                  </label>
-                  {route.waypoints.map((point, pointIndex) => (
-                    <div key={pointIndex} className="flex items-center gap-1.5">
-                      <span className="w-8 text-[10px] font-bold text-[#8C6D56]">点{pointIndex + 1}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={draft.cols - 1}
-                        value={point.x}
-                        onChange={(event) => updateWaypoint(index, pointIndex, 'x', Number(event.target.value))}
-                        className="tabular-nums w-14 rounded-lg border-2 border-[#E6CDB2] bg-[#FFFDF9] px-1 py-0.5 text-center text-[11px] font-black text-[#4A3728]"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={draft.rows - 1}
-                        value={point.y}
-                        onChange={(event) => updateWaypoint(index, pointIndex, 'y', Number(event.target.value))}
-                        className="tabular-nums w-14 rounded-lg border-2 border-[#E6CDB2] bg-[#FFFDF9] px-1 py-0.5 text-center text-[11px] font-black text-[#4A3728]"
-                      />
-                      <button
-                        type="button"
-                        disabled={route.waypoints.length <= 2}
-                        onClick={() => removeWaypoint(index, pointIndex)}
-                        className="cursor-pointer text-[10px] font-black text-[#B91C1C] disabled:opacity-40"
-                      >
-                        移除
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => addWaypoint(index)}
-                    className="dessert-chip-pill self-start cursor-pointer rounded-lg border-2 border-[#E59856] bg-[#FFFDF9] px-2 py-0.5 text-[10px] font-black text-[#5C3D2E]"
-                  >
-                    + 航点
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={addRoute}
-              className="dessert-chip-pill flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#E59856] px-3 py-1.5 text-[11px] font-black text-[#9A5B25]"
-            >
-              <Plus className="h-3 w-3" /> 添加路线
-            </button>
+          <div className={inspectorTab === 'routes' ? 'block' : 'hidden'}>
+            <RouteEditorSection
+              draft={draft}
+              activeRouteIndex={safeActiveRouteIndex}
+              focusedTarget={focusedTarget}
+              onSelectRoute={setActiveRouteIndex}
+              onCommitStage={commitDraft}
+            />
           </div>
 
-          <div className={inspectorTab === 'spawns' ? 'flex flex-col gap-2' : 'hidden'}>
-            {draft.spawns.map((spawn, index) => (
-              <div key={`${spawn.id}-${index}`} className="rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] p-2.5">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="rounded bg-[#FAD6A5] px-1.5 text-[10px] font-black text-[#5C3D2E]">
-                    波次 {index + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeSpawn(index)}
-                    className="cursor-pointer text-[10px] font-black text-[#B91C1C]"
-                  >
-                    删除
-                  </button>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <select
-                    value={spawn.enemyId}
-                    onChange={(event) => updateSpawn(index, { enemyId: event.target.value })}
-                    className={fieldClass()}
-                  >
-                    {ENEMIES.map((enemy) => (
-                      <option key={enemy.id} value={enemy.id}>
-                        {enemy.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={spawn.routeId}
-                    onChange={(event) => updateSpawn(index, { routeId: event.target.value })}
-                    className={fieldClass()}
-                  >
-                    {draft.routes.map((route) => (
-                      <option key={route.id} value={route.id}>
-                        {route.label || route.id}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {([
-                      ['startTime', '起始'],
-                      ['count', '数量'],
-                      ['interval', '间隔'],
-                    ] as const).map(([key, label]) => (
-                      <label key={key} className="flex flex-col gap-0.5 text-[10px] font-black text-[#8C6D56]">
-                        {label}
-                        <input
-                          type="number"
-                          min={key === 'count' ? 1 : 0}
-                          step={key === 'interval' ? 0.1 : 1}
-                          value={spawn[key]}
-                          onChange={(event) =>
-                            updateSpawn(index, { [key]: Number(event.target.value) } as Partial<SpawnWaveItem>)
-                          }
-                          className={fieldClass()}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={addSpawn}
-              className="dessert-chip-pill flex cursor-pointer items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#E59856] px-3 py-1.5 text-[11px] font-black text-[#9A5B25]"
-            >
-              <Plus className="h-3 w-3" /> 添加波次
-            </button>
+          <div className={inspectorTab === 'spawns' ? 'block' : 'hidden'}>
+            <WaveTimelineSection
+              draft={draft}
+              focusedTarget={focusedTarget}
+              onCommitStage={commitDraft}
+              onSelectWaveAnchor={(anchorId) => {
+                const isChallenge = anchorId.startsWith('challenge-spawn-');
+                handleFocusTarget({
+                  tab: isChallenge ? 'challenge' : 'spawns',
+                  anchorId,
+                  label: anchorId,
+                });
+              }}
+            />
+          </div>
+
+          <div className={inspectorTab === 'challenge' ? 'block' : 'hidden'}>
+            <ChallengeInspectorSection
+              draft={draft}
+              focusedTarget={focusedTarget}
+              onCommitStage={commitDraft}
+            />
           </div>
         </aside>
       </div>
@@ -946,18 +1378,39 @@ export function StageWorkbenchView({
             <textarea
               value={jsonText}
               onChange={(event) => setJsonText(event.target.value)}
-              rows={16}
+              rows={15}
               spellCheck={false}
               className="dessert-scroll w-full resize-none rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE] p-3 font-mono text-[11px] text-[#4A3728] outline-none focus:border-[#E59856]"
             />
             {importIssues && <IssueList issues={importIssues} />}
-            <div className="flex items-center justify-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleReadJsonFile}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="dessert-chip-pill mr-auto flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-black text-[#5C3D2E]"
+              >
+                <FolderOpen className="h-3.5 w-3.5" /> 读取本地 .json
+              </button>
+              <button
+                type="button"
+                onClick={downloadJsonFile}
+                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-black text-[#5C3D2E]"
+              >
+                <Download className="h-3.5 w-3.5" /> 下载 .json
+              </button>
               <button
                 type="button"
                 onClick={copyJson}
                 className="dessert-chip-pill cursor-pointer rounded-xl border-2 border-[#E59856] bg-[#FFF8EC] px-3 py-1.5 text-xs font-black text-[#5C3D2E]"
               >
-                复制 JSON
+                {copiedJson ? '已复制 ✓' : '复制 JSON'}
               </button>
               <button
                 type="button"

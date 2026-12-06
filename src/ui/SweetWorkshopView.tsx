@@ -3,10 +3,13 @@ import { ArrowLeft } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
 import type { DessertModPackage, InstalledModEntry } from '../data/modTypes';
 import type { GameSaveData } from '../data/saveStore';
+import type { StageWorkbenchSession } from '../data/stageWorkbenchHelpers';
 import type { StageDef } from '../data/types';
 import { ModManagerPanel } from './ModManagerPanel';
 import { OperatorWorkbenchView } from './OperatorWorkbenchView';
 import { StageWorkbenchView } from './StageWorkbenchView';
+
+export type WorkshopTab = 'stages' | 'operator' | 'mods';
 
 export interface SweetWorkshopViewProps {
   saveData: GameSaveData;
@@ -16,10 +19,12 @@ export interface SweetWorkshopViewProps {
   onSaveModPackage: (pkg: DessertModPackage, source: 'workbench' | 'zip' | 'directory') => void;
   onUpdateMods: (nextMods: InstalledModEntry[]) => void;
   onBack: () => void;
-  initialTab?: 'stages' | 'operator' | 'mods';
+  initialTab?: WorkshopTab;
+  activeTab?: WorkshopTab;
+  onTabChange?: (tab: WorkshopTab) => void;
+  stageSession?: StageWorkbenchSession | null;
+  onStageSessionChange?: (session: StageWorkbenchSession) => void;
 }
-
-type WorkshopTab = 'stages' | 'operator' | 'mods';
 
 const WORKSHOP_TABS: { id: WorkshopTab; label: string; hint: string }[] = [
   { id: 'stages', label: '工作台 1 · 地图波次', hint: '绘制地形、路线与波次' },
@@ -36,8 +41,22 @@ export function SweetWorkshopView({
   onUpdateMods,
   onBack,
   initialTab = 'stages',
+  activeTab,
+  onTabChange,
+  stageSession,
+  onStageSessionChange,
 }: SweetWorkshopViewProps) {
-  const [tab, setTab] = useState<WorkshopTab>(initialTab);
+  const [internalTab, setInternalTab] = useState<WorkshopTab>(initialTab);
+  const [internalStageSession, setInternalStageSession] = useState<StageWorkbenchSession | null>(null);
+
+  const tab = activeTab ?? internalTab;
+  const setTab = (nextTab: WorkshopTab) => {
+    setInternalTab(nextTab);
+    onTabChange?.(nextTab);
+  };
+
+  const effectiveStageSession = stageSession !== undefined ? stageSession : internalStageSession;
+  const handleStageSessionChange = onStageSessionChange ?? setInternalStageSession;
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
@@ -90,6 +109,8 @@ export function SweetWorkshopView({
         {tab === 'stages' && (
           <StageWorkbenchView
             saveData={saveData}
+            session={effectiveStageSession}
+            onSessionChange={handleStageSessionChange}
             onSaveCustomStage={onSaveCustomStage}
             onDeleteCustomStage={onDeleteCustomStage}
             onPlaytestStage={onPlaytestStage}

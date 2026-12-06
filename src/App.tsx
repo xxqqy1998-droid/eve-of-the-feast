@@ -38,6 +38,7 @@ import {
 import { fileSystemAdapter, storageAdapter } from './platform/desktopBridge';
 import { SANDBOX_STAGE, getNextStageInSequence, isStoryOnlyStage, resolveStoryOnlyScriptId } from './data/stages';
 import { resolveSideStoryStageUnlock } from './data/sideStories';
+import type { StageWorkbenchSession } from './data/stageWorkbenchHelpers';
 import { THEATER_SCRIPT_MAP } from './data/theaterScripts';
 import type { StageDef } from './data/types';
 import type { HomeWallpaperId } from './data/wallpapers';
@@ -68,6 +69,8 @@ export function App() {
   const [activeSquadMembers, setActiveSquadMembers] = useState<BattleSquadMember[]>([]);
   const [battleRewards, setBattleRewards] = useState<StageVictoryRewardSummary | null>(null);
   const [battleReturnScreen, setBattleReturnScreen] = useState<'stages' | 'workbench'>('stages');
+  const [workshopTab, setWorkshopTab] = useState<'stages' | 'operator' | 'mods'>('stages');
+  const [stageWorkbenchSession, setStageWorkbenchSession] = useState<StageWorkbenchSession | null>(null);
   const [activePostScriptId, setActivePostScriptId] = useState<string | null>(null);
   const [pendingPreBattle, setPendingPreBattle] = useState<{
     stage: StageDef;
@@ -438,6 +441,7 @@ export function App() {
     const fresh = clearSaveData();
     setSaveData(fresh);
     setActiveSquadIds(fresh.lastSquadIds);
+    setStageWorkbenchSession(null);
   }, []);
 
   const handleChangeKeybindings = useCallback((next: BattleKeybindings) => {
@@ -667,6 +671,10 @@ export function App() {
     return (
       <SweetWorkshopView
         saveData={saveData}
+        activeTab={workshopTab}
+        onTabChange={setWorkshopTab}
+        stageSession={stageWorkbenchSession}
+        onStageSessionChange={setStageWorkbenchSession}
         onSaveCustomStage={handleSaveCustomStage}
         onDeleteCustomStage={handleDeleteCustomStage}
         onPlaytestStage={handlePlaytestCustomStage}

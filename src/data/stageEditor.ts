@@ -2,12 +2,13 @@ import { computeRemainingRouteDistance } from '../core/gridUtils';
 import { computeCheckpointPath, gridKey, isGroundTilePassable, resolveRouteCheckpoints } from '../core/Pathfinding';
 import { MATERIAL_MAP } from './materials';
 import { getStageCostRegen } from './stageRules';
-import type { GridPos, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
+import type { GridPos, OperatorRole, SpawnWaveItem, StageDef, StageValidationIssue, StageValidationResult, TileType } from './types';
 
 const TILE_TYPES = new Set<TileType>(['ground', 'high', 'wall', 'spawn', 'goal', 'pit', 'no_deploy_ground']);
 const TERRAIN_TRAITS = new Set(['atk_icing', 'heal_cream', 'burn_caramel', 'haste_belt', 'aa_rune', 'taunt_up', 'taunt_down', 'boiling_oil']);
 const DEVICE_TYPES = new Set(['preset_crate', 'candy_bomb', 'gramophone', 'supply_station', 'geothermal_valve']);
 const STAGE_KINDS = new Set(['sandbox', 'main', 'challenge', 'trial', 'endless', 'custom']);
+const OPERATOR_ROLES = new Set<OperatorRole>(['vanguard', 'medic', 'sniper', 'guard', 'defender', 'caster', 'supporter', 'specialist']);
 
 function mapDimension(value: number, min: number, max: number, fallback: number): number {
   return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
@@ -132,7 +133,9 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
       error('TERRAIN_TRAIT_OUT_OF_BOUNDS', 'Terrain trait must be within the map.', path);
       continue;
     }
-    if (!TERRAIN_TRAITS.has(trait.trait)) error('INVALID_TERRAIN_TRAIT', 'Unknown terrain trait.', path);
+    if (!TERRAIN_TRAITS.has(trait.trait)) {
+      error('INVALID_TERRAIN_TRAIT', 'Unknown terrain trait.', path, { x: trait.x, y: trait.y });
+    }
     const tile = tileAt(trait);
     if (tile === 'wall' || tile === 'pit') {
       issues.push({ severity: 'warning', code: 'TERRAIN_TRAIT_ON_OBSTACLE', message: 'Terrain trait is on a wall or pit.',
@@ -251,13 +254,17 @@ export function validateStageDef(stage: StageDef, knownEnemyIds?: ReadonlySet<st
       error('INVALID_CHALLENGE', 'Challenge must have a title and description.', 'challengeRule');
     } else {
       for (const key of ['costRegenMultiplier', 'enemyHpMultiplier', 'enemyAtkMultiplier',
-        'enemyDefMultiplier', 'enemyMoveSpeedMultiplier'] as const) {
+        'enemyDefMultiplier', 'enemyMoveSpeedMultiplier', 'enemySkillCooldownMultiplier'] as const) {
         if (challenge[key] !== undefined && !isPositiveNumber(challenge[key])) {
           error('INVALID_CHALLENGE_SETTING', 'Challenge multiplier must be positive.', `challengeRule.${key}`);
         }
       }
       if (challenge.deploymentLimitOverride !== undefined && !isQuantity(challenge.deploymentLimitOverride)) {
         error('INVALID_CHALLENGE_SETTING', 'Deployment limit must be a non-negative integer.', 'challengeRule.deploymentLimitOverride');
+      }
+      if (challenge.banRoles !== undefined && (!Array.isArray(challenge.banRoles) ||
+          !challenge.banRoles.every((role) => typeof role === 'string' && OPERATOR_ROLES.has(role as OperatorRole)))) {
+        error('INVALID_CHALLENGE_SETTING', 'Challenge banned roles must be valid operator roles.', 'challengeRule.banRoles');
       }
       if (challenge.extraSpawns !== undefined) validateSpawns(challenge.extraSpawns, 'challengeRule.extraSpawns', true);
     }
@@ -368,6 +375,7 @@ export function applyChallengeModifier(stage: StageDef): StageDef {
   const enemyMultipliers = [
     ['HP', rule.enemyHpMultiplier], ['ATK', rule.enemyAtkMultiplier],
     ['DEF', rule.enemyDefMultiplier], ['movement speed', rule.enemyMoveSpeedMultiplier],
+    ['Skill CD', rule.enemySkillCooldownMultiplier],
   ].flatMap(([label, value]) => value === undefined ? [] : [`${label} ×${value}`]);
   const enemyNote = enemyMultipliers.length ? `Enemy stat modifiers: ${enemyMultipliers.join(', ')}.` : '';
   return {
