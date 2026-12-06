@@ -27,6 +27,12 @@ import {
 import { THEATER_SCRIPTS } from '../data/theaterScripts';
 import type { StageDef, TheaterScriptDef } from '../data/types';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
+import {
+  TrickcalAwningHeader,
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalRibbonTab,
+} from './TrickcalUiPrimitives';
 
 interface TheaterArchiveViewProps {
   saveData: GameSaveData;
@@ -126,69 +132,75 @@ export function TheaterArchiveView({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
-      <header className="dessert-topbar flex items-center justify-between gap-4 px-6 py-3.5 backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              onBack();
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回大厅
-          </button>
-          <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-lg font-black text-[#4A3728]">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25] shadow-xs">
-                <img
-                  src={UI_ICONS.guideBook}
-                  alt=""
-                  className="h-6 w-6 object-contain"
-                  draggable={false}
+      <TrickcalAwningHeader
+        showCornerBows
+        showStar
+        left={
+          <>
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="sm"
+              pill
+              onClick={() => {
+                soundManager.playUiClick();
+                onBack();
+              }}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              返回大厅
+            </TrickcalBiscuitButton>
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-2 text-lg font-black text-[#4A3728]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+                  <img
+                    src={UI_ICONS.guideBook}
+                    alt=""
+                    className="h-6 w-6 object-contain"
+                    draggable={false}
+                  />
+                </span>
+                剧情回放图鉴
+              </h1>
+              <p className="truncate text-[11px] font-medium text-[#8C6D56]">
+                已收录 {summary.unlocked} / {summary.total} 段剧场 · 完整观看 {summary.viewed} 段 ·
+                通关后自动解锁，可随时重看
+              </p>
+            </div>
+          </>
+        }
+        right={
+          <>
+            <div className="hidden w-52 flex-col gap-1 sm:flex">
+              <div className="flex items-center justify-between text-[11px] font-black text-[#8C6D56]">
+                <span>图鉴完成度</span>
+                <span className="tabular-nums text-[#B45309]">{summary.completionPct}%</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full border-2 border-[#553328]/75 bg-[#FFFDF9]/95 shadow-inner">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] via-[#FB7185] to-[#F472B6] transition-all duration-500"
+                  style={{ width: `${summary.completionPct}%` }}
                 />
-              </span>
-              剧情回放图鉴
-            </h1>
-            <p className="truncate text-[11px] font-medium text-[#8C6D56]">
-              已收录 {summary.unlocked} / {summary.total} 段剧场 · 完整观看 {summary.viewed} 段 ·
-              通关后自动解锁，可随时重看
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="hidden w-52 flex-col gap-1 sm:flex">
-            <div className="flex items-center justify-between text-[11px] font-black text-[#8C6D56]">
-              <span>图鉴完成度</span>
-              <span className="tabular-nums text-[#B45309]">{summary.completionPct}%</span>
+              </div>
             </div>
-            <div className="h-2 overflow-hidden rounded-full border border-[#E59856]/55 bg-[#FFFDF9]/90 shadow-inner">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] via-[#FB7185] to-[#F472B6] transition-all duration-500"
-                style={{ width: `${summary.completionPct}%` }}
-              />
-            </div>
-          </div>
-          <img
-            src={UI_DECORS.creamDivider}
-            alt=""
-            className="hidden h-6 w-auto object-contain opacity-80 md:block"
-            draggable={false}
-          />
-          <span className="flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
-            第 {summary.chapters.length || 1} 章
-          </span>
-        </div>
-      </header>
+            <img
+              src={UI_DECORS.creamDivider}
+              alt=""
+              className="hidden h-6 w-auto object-contain opacity-80 md:block"
+              draggable={false}
+            />
+            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+              <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
+              第 {summary.chapters.length || 1} 章
+            </span>
+          </>
+        }
+      />
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 overflow-hidden p-4 md:flex-row md:gap-5 md:p-5">
-        <section className="dessert-scroll flex max-h-[46vh] w-full shrink-0 flex-col gap-3 overflow-y-auto pr-1 md:max-h-none md:w-96">
-          <div className="rounded-3xl border-2 border-[#EEDCC5] bg-[#FFFBF5]/95 p-3">
-            <label className="flex items-center gap-2 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFFDF9] px-3 py-1.5 focus-within:border-[#E59856]">
-              <Search className="h-4 w-4 shrink-0 text-[#A18066]" />
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 overflow-hidden px-4 pt-6 pb-4 md:flex-row md:gap-5 md:px-5 md:pt-7 md:pb-5">
+        <section className="dessert-scroll flex max-h-[46vh] w-full shrink-0 flex-col gap-3 overflow-y-auto px-0.5 pt-0.5 pr-1 pb-2 md:max-h-none md:w-96">
+          <div className="rounded-[24px] border-2 border-[#553328]/80 bg-[#FFFDF8] p-3 shadow-[0_4px_0_rgba(85,51,40,0.14)]">
+            <label className="flex items-center gap-2 rounded-2xl border-2 border-[#553328]/65 bg-[#FFFDF9] px-3 py-1.5 focus-within:border-[#553328]">
+              <Search className="h-4 w-4 shrink-0 text-[#8C6D56]" />
               <input
                 type="search"
                 value={query}
@@ -199,56 +211,44 @@ export function TheaterArchiveView({
             </label>
 
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              <button
-                type="button"
+              <TrickcalRibbonTab
+                active={chapterFilter === 'all'}
+                tone="caramel"
                 onClick={() => setChapterFilter('all')}
-                className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-2.5 py-0.5 text-[11px] font-black ${
-                  chapterFilter === 'all'
-                    ? 'border-[#D97706] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] text-[#5C3D2E]'
-                    : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#E59856]'
-                }`}
               >
                 全部章节
-              </button>
+              </TrickcalRibbonTab>
               {summary.chapters.map((chapter) => (
-                <button
+                <TrickcalRibbonTab
                   key={chapter.chapter}
-                  type="button"
+                  active={chapterFilter === chapter.chapter}
+                  tone="caramel"
                   onClick={() => setChapterFilter(chapter.chapter)}
-                  className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-2.5 py-0.5 text-[11px] font-black ${
-                    chapterFilter === chapter.chapter
-                      ? 'border-[#D97706] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] text-[#5C3D2E]'
-                      : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#E59856]'
-                  }`}
                 >
                   第 {chapter.chapter} 章 {chapter.unlocked}/{chapter.total}
-                </button>
+                </TrickcalRibbonTab>
               ))}
               {sideStorySummary.total > 0 && (
-                <button
-                  type="button"
+                <TrickcalRibbonTab
+                  active={chapterFilter === 'side-story'}
+                  tone="lavender"
                   onClick={() => setChapterFilter('side-story')}
-                  className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-2.5 py-0.5 text-[11px] font-black ${
-                    chapterFilter === 'side-story'
-                      ? 'border-[#9333EA] bg-gradient-to-b from-[#F3E8FF] to-[#FCE7F3] text-[#6B21A8]'
-                      : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#C084FC]'
-                  }`}
                 >
                   故事集 {sideStorySummary.unlocked}/{sideStorySummary.total}
-                </button>
+                </TrickcalRibbonTab>
               )}
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t-2 border-dashed border-[#E6CDB2] pt-2.5">
               {TIMING_FILTERS.map((filter) => (
                 <button
                   key={filter.id}
                   type="button"
                   onClick={() => setTimingFilter(filter.id)}
-                  className={`cursor-pointer rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${
+                  className={`cursor-pointer rounded-xl border-2 px-2.5 py-0.5 text-[11px] font-black transition ${
                     timingFilter === filter.id
-                      ? 'border-[#D97706] bg-[#FDEBD2] text-[#92400E]'
-                      : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#9C826C] hover:border-[#E59856]'
+                      ? 'border-[#553328] bg-[#FDE68A] text-[#4A2A1B] shadow-[0_2px_0_#D97706]'
+                      : 'border-[#8D6853]/70 bg-[#FFFDF9] text-[#7B523F] hover:border-[#553328] hover:text-[#4A3728]'
                   }`}
                 >
                   {filter.label}
@@ -257,10 +257,10 @@ export function TheaterArchiveView({
               <button
                 type="button"
                 onClick={() => setOnlyUnlocked((prev) => !prev)}
-                className={`ml-auto flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${
+                className={`ml-auto flex cursor-pointer items-center gap-1 rounded-xl border-2 px-2.5 py-0.5 text-[11px] font-black transition ${
                   onlyUnlocked
-                    ? 'border-[#16A34A]/60 bg-[#F0FDF4] text-[#15803D]'
-                    : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#9C826C] hover:border-[#E59856]'
+                    ? 'border-[#553328] bg-[#ECFDF5] text-[#065F46] shadow-[0_2px_0_#10B981]'
+                    : 'border-[#8D6853]/70 bg-[#FFFDF9] text-[#7B523F] hover:border-[#553328] hover:text-[#4A3728]'
                 }`}
               >
                 {onlyUnlocked && <Check className="h-3 w-3" />}
@@ -270,7 +270,7 @@ export function TheaterArchiveView({
           </div>
 
           {groups.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-3xl border-3 border-dashed border-[#E2C7A8] bg-[#FFFBF5]/85 p-6 text-center">
+            <div className="flex flex-col items-center gap-2 rounded-[24px] border-2 border-dashed border-[#553328]/55 bg-[#FFFBF5]/90 p-6 text-center">
               <Search className="h-6 w-6 text-[#D97706]" />
               <div className="text-sm font-black text-[#4A3728]">没有匹配的剧场记录</div>
               <p className="text-xs font-medium text-[#8C6D56]">
@@ -281,10 +281,10 @@ export function TheaterArchiveView({
             groups.map((group) => (
               <div key={group.groupKey} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-[11px] font-black tracking-wide text-[#9A5B25]">
+                  <span className="text-[11px] font-black tracking-wide text-[#7B523F]">
                     {group.isSideStory ? '故事集 · 剧场档案' : `第 ${group.chapter} 章 · 剧场档案`}
                   </span>
-                  <span className="tabular-nums rounded-full bg-[#FDEBD2] px-2 py-0.2 text-[10px] font-black text-[#9A5B25]">
+                  <span className="tabular-nums rounded-full border border-[#553328]/40 bg-[#FEF08A] px-2 py-0.2 text-[10px] font-black text-[#553328]">
                     {group.unlocked}/{group.total} 已收录
                   </span>
                 </div>
@@ -299,44 +299,44 @@ export function TheaterArchiveView({
                         soundManager.playUiClick();
                         setSelectedScriptId(entry.script.id);
                       }}
-                      className={`dessert-banner-card group relative flex cursor-pointer flex-col gap-1.5 rounded-2xl border-2 p-3 text-left backdrop-blur-sm transition ${
+                      className={`dessert-btn-jelly group relative flex cursor-pointer flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition ${
                         isSelected
-                          ? 'border-[#D97706] bg-gradient-to-r from-[#FEF9C3]/95 to-[#FFF1F2]/90 shadow-sm'
-                          : 'border-[#EEDCC5] bg-[#FFFDF9]/92 hover:border-[#E59856] hover:bg-[#FFF8EE]'
+                          ? 'border-[#553328] bg-[#FFFDF9] shadow-[0_4px_0_#D97706]'
+                          : 'border-[#8D6853]/70 bg-[#FFFBF5]/92 shadow-[0_2px_0_rgba(85,51,40,0.12)] hover:border-[#553328] hover:bg-[#FFFDF9]'
                       }`}
                     >
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`shrink-0 rounded-md border px-1.5 py-0.2 text-[10px] font-black ${
+                          className={`shrink-0 rounded-full border px-2 py-0.2 text-[10px] font-black ${
                             entry.unlocked
-                              ? 'border-[#F59E0B]/60 bg-[#FEF3C7] text-[#92400E]'
-                              : 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
+                              ? 'border-[#553328]/50 bg-[#FEF3C7] text-[#78350F]'
+                              : 'border-[#8D6853]/45 bg-[#F5EFE6] text-[#8C6D56]'
                           }`}
                         >
                           {entry.stageCode ?? `第 ${entry.script.chapter} 章`}
                         </span>
                         <span
-                          className={`shrink-0 rounded-full border px-1.5 py-0.2 text-[10px] font-black ${TIMING_BADGE_CLASS[entry.timing]}`}
+                          className={`shrink-0 rounded-full border px-2 py-0.2 text-[10px] font-black ${TIMING_BADGE_CLASS[entry.timing]}`}
                         >
                           {THEATER_TIMING_LABELS[entry.timing]}
                         </span>
                         {entry.viewed && (
-                          <span className="shrink-0 rounded-full bg-[#F0FDF4] px-1.5 py-0.2 text-[10px] font-black text-[#15803D]">
+                          <span className="shrink-0 rounded-full border border-[#16A34A]/40 bg-[#F0FDF4] px-2 py-0.2 text-[10px] font-black text-[#15803D]">
                             已看 {entry.completedCount} 次
                           </span>
                         )}
                         {!entry.unlocked && (
-                          <Lock className="ml-auto h-3.5 w-3.5 shrink-0 text-[#A18066]" />
+                          <Lock className="ml-auto h-3.5 w-3.5 shrink-0 text-[#8C6D56]" />
                         )}
                       </div>
                       <div
                         className={`line-clamp-1 text-[13px] font-black ${
-                          entry.unlocked ? 'text-[#4A3728]' : 'text-[#9C826C]'
+                          entry.unlocked ? 'text-[#4A3728]' : 'text-[#8C6D56]'
                         }`}
                       >
                         {entry.script.title}
                       </div>
-                      <p className="line-clamp-2 text-[11px] font-semibold leading-relaxed text-[#8C6D56]">
+                      <p className="line-clamp-2 text-[11px] font-semibold leading-relaxed text-[#7B523F]">
                         {entry.unlocked ? entry.script.summary : entry.unlockHint}
                       </p>
                     </button>
@@ -347,29 +347,36 @@ export function TheaterArchiveView({
           )}
         </section>
 
-        <section className="dessert-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pr-1">
-          {selectedEntry ? (
-            <ArchiveDetail
-              entry={selectedEntry}
-              speakers={collectSpeakers(selectedEntry)}
-              record={saveData.theaterArchive[selectedEntry.script.id]}
-              onReplay={() => handleReplay(selectedEntry)}
-            />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-3 rounded-3xl border-3 border-dashed border-[#E2C7A8] bg-[#FFFBF5]/85 p-8 text-center">
-              <img
-                src={UI_ICONS.guideBook}
-                alt=""
-                className="h-14 w-14 object-contain opacity-70"
-                draggable={false}
+        <TrickcalJournalCard
+          as="section"
+          washi="both"
+          berryCorner
+          className="flex min-h-0 min-w-0 flex-1 flex-col p-6"
+        >
+          <div className="dessert-scroll relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+            {selectedEntry ? (
+              <ArchiveDetail
+                entry={selectedEntry}
+                speakers={collectSpeakers(selectedEntry)}
+                record={saveData.theaterArchive[selectedEntry.script.id]}
+                onReplay={() => handleReplay(selectedEntry)}
               />
-              <div className="text-sm font-black text-[#4A3728]">剧场档案还是空的</div>
-              <p className="max-w-sm text-xs font-medium text-[#8C6D56]">
-                推进主线、在战前或战后观看剧情，或通关关卡后回来查看。
-              </p>
-            </div>
-          )}
-        </section>
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#E2C7A8] bg-[#FFFBF5]/85 p-8 text-center">
+                <img
+                  src={UI_ICONS.guideBook}
+                  alt=""
+                  className="h-14 w-14 object-contain opacity-70"
+                  draggable={false}
+                />
+                <div className="text-sm font-black text-[#4A3728]">剧场档案还是空的</div>
+                <p className="max-w-sm text-xs font-medium text-[#8C6D56]">
+                  推进主线、在战前或战后观看剧情，或通关关卡后回来查看。
+                </p>
+              </div>
+            )}
+          </div>
+        </TrickcalJournalCard>
       </main>
 
       {activeScript && (
@@ -399,16 +406,16 @@ function ArchiveDetail({
   const firstLine = entry.script.lines[0];
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="relative overflow-hidden rounded-3xl border-3 border-[#E59856]/80 bg-gradient-to-br from-[#FEF3C7]/95 via-[#FFFBF4]/95 to-[#FDEBD2]/92 p-5 backdrop-blur-md">
+    <div className="flex h-full flex-col gap-4">
+      <div className="relative overflow-hidden rounded-[22px] border-2 border-[#553328]/80 bg-gradient-to-br from-[#FEF3C7]/90 via-[#FFFDF8] to-[#FDEBD2]/90 p-5 shadow-[0_3px_0_rgba(85,51,40,0.12)]">
         <img
           src={UI_DECORS.sparkles}
           alt=""
-          className="pointer-events-none absolute top-2 right-3 h-12 w-12 object-contain opacity-70"
+          className="pointer-events-none absolute top-1.5 right-22 h-10 w-10 object-contain opacity-65"
           draggable={false}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-[#F59E0B]/60 bg-white/90 px-2.5 py-0.5 text-[11px] font-black text-[#92400E]">
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-[#553328]/45 bg-[#FFFDF9] px-2.5 py-0.5 text-[11px] font-black text-[#553328]">
             第 {entry.script.chapter} 章
           </span>
           <span
@@ -417,32 +424,34 @@ function ArchiveDetail({
             {THEATER_TIMING_LABELS[entry.timing]}
           </span>
           {entry.stageCode && (
-            <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-black text-[#5C3D2E]">
+            <span className="rounded-full border border-[#553328]/35 bg-white/90 px-2.5 py-0.5 text-[11px] font-black text-[#553328]">
               {entry.stageCode}
               {entry.stageName ? ` · ${entry.stageName}` : ''}
             </span>
           )}
           <span
-            className={`ml-auto rounded-full px-2.5 py-0.5 text-[11px] font-black ${
+            className={`ml-auto rounded-full border px-2.5 py-0.5 text-[11px] font-black ${
               entry.unlocked
-                ? 'bg-[#F0FDF4] text-[#15803D]'
-                : 'bg-[#F5EFE6] text-[#9C826C]'
+                ? 'border-[#16A34A]/45 bg-[#F0FDF4] text-[#15803D]'
+                : 'border-[#8D6853]/40 bg-[#F5EFE6] text-[#8C6D56]'
             }`}
           >
             {entry.unlocked ? '已收录' : '未收录'}
           </span>
         </div>
 
-        <h2 className="mt-2.5 text-xl font-black text-[#3F2E22]">{entry.script.title}</h2>
-        <p className="mt-2 rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9]/92 px-4 py-3 text-[13px] font-semibold leading-relaxed text-[#6B4F3B]">
+        <h2 className="mt-2.5 border-b-2 border-dashed border-[#E6CDB2] pb-2 text-xl font-black text-[#3F2E22]">
+          {entry.script.title}
+        </h2>
+        <p className="mt-3 rounded-2xl border border-[#E6CDB2] bg-[#FFFDF9]/95 px-4 py-3 text-[13px] font-semibold leading-relaxed text-[#6B4F3B]">
           {entry.unlocked ? entry.script.summary : `该剧情尚未收录，${entry.unlockHint}。`}
         </p>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-3xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/92 p-4">
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#9A5B25]">
-            <Users className="h-3.5 w-3.5" />
+        <div className="rounded-[20px] border-2 border-[#553328]/70 bg-[#FFFDF9]/95 p-4 shadow-[0_3px_0_rgba(85,51,40,0.1)]">
+          <div className="mb-2.5 flex items-center gap-1.5 border-b-2 border-dashed border-[#E6CDB2] pb-1.5 text-[11px] font-black tracking-wide text-[#7B523F]">
+            <Users className="h-3.5 w-3.5 text-[#D97706]" />
             出场角色 · {speakers.length} 位
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -452,9 +461,9 @@ function ArchiveDetail({
             {speakers.map((name) => (
               <span
                 key={name}
-                className={`rounded-full border px-2 py-0.5 text-[11px] font-extrabold ${
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
                   entry.unlocked
-                    ? 'border-[#E6CDB2] bg-[#FFF4E4] text-[#785A43]'
+                    ? 'border-[#553328]/45 bg-[#FFF4E4] text-[#553328]'
                     : 'border-[#E2D5C5] bg-[#F5EFE6] text-[#A18066]'
                 }`}
               >
@@ -463,7 +472,7 @@ function ArchiveDetail({
             ))}
           </div>
           {firstLine && (
-            <p className="mt-3 border-l-3 border-[#F59E0B]/60 pl-3 text-[12px] font-semibold leading-relaxed text-[#7A5C46]">
+            <p className="mt-3 border-l-3 border-[#F59E0B]/70 pl-3 text-[12px] font-semibold leading-relaxed text-[#7A5C46]">
               {entry.unlocked
                 ? `“${firstLine.text}”`
                 : '“……”（剧情未收录，台词暂不可查看）'}
@@ -471,9 +480,9 @@ function ArchiveDetail({
           )}
         </div>
 
-        <div className="rounded-3xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/92 p-4">
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#9A5B25]">
-            <Clock3 className="h-3.5 w-3.5" />
+        <div className="rounded-[20px] border-2 border-[#553328]/70 bg-[#FFFDF9]/95 p-4 shadow-[0_3px_0_rgba(85,51,40,0.1)]">
+          <div className="mb-2.5 flex items-center gap-1.5 border-b-2 border-dashed border-[#E6CDB2] pb-1.5 text-[11px] font-black tracking-wide text-[#7B523F]">
+            <Clock3 className="h-3.5 w-3.5 text-[#D97706]" />
             观看档案
           </div>
           <dl className="space-y-1.5 text-[12px] font-bold text-[#6B4F3B]">
@@ -497,25 +506,23 @@ function ArchiveDetail({
         </div>
       </div>
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-[#EEDCC5] bg-[#FFFBF5]/95 px-4 py-3">
-        <p className="text-[11px] font-bold text-[#8C6D56]">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 rounded-[20px] border-2 border-[#553328]/75 bg-[#FFFBF5] px-4 py-3 shadow-[0_3px_0_rgba(85,51,40,0.12)]">
+        <p className="text-[11px] font-bold text-[#7B523F]">
           {entry.unlocked
             ? '回放不会重复结算奖励，只看剧情。'
             : `解锁条件：${entry.unlockHint}`}
         </p>
-        <button
-          type="button"
+        <TrickcalBiscuitButton
+          tone="lavender"
+          size="md"
+          pill
+          shine
           disabled={!entry.unlocked}
           onClick={onReplay}
-          className={`flex items-center gap-1.5 rounded-2xl border-2 px-5 py-2 text-xs font-black shadow-sm transition ${
-            entry.unlocked
-              ? 'dessert-btn-jelly dessert-btn-shine cursor-pointer border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#F59E0B] text-[#4A3728]'
-              : 'cursor-not-allowed border-[#E2D5C5] bg-[#F5EFE6] text-[#A18066]'
-          }`}
         >
           {entry.unlocked ? <Play className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
           {entry.unlocked ? '回放该剧情' : '尚未解锁'}
-        </button>
+        </TrickcalBiscuitButton>
       </div>
     </div>
   );

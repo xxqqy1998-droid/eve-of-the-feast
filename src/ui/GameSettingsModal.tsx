@@ -22,6 +22,11 @@ import {
 } from '../data/keybindings';
 import { CURRENT_SAVE_VERSION } from '../data/saveStore';
 import type { VoiceLanguage } from '../data/types';
+import {
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalMacaronButton,
+} from './TrickcalUiPrimitives';
 
 interface GameSettingsModalProps {
   isOpen: boolean;
@@ -146,282 +151,310 @@ function GameSettingsModalContent({
         }
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="游戏设置与快捷键菜单"
-        className="animate-dessert-pop w-full max-w-2xl overflow-hidden rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] shadow-[0_24px_60px_rgba(74,55,40,0.34)]"
+      <TrickcalJournalCard
+        washi="pink"
+        berryCorner
+        className="animate-dessert-pop flex max-h-[88vh] w-full max-w-2xl flex-col"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25] shadow-xs">
-              <Settings className="h-5 w-5" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="游戏设置与快捷键菜单"
+          className="relative z-10 flex min-h-0 flex-1 flex-col"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between rounded-t-[21px] border-b-2 border-dashed border-[#DFC09C] bg-gradient-to-r from-[#FFF7EA]/90 via-[#FFEFD6]/85 to-[#FFF7EA]/90 px-6 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+                <Settings className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-black text-[#4A3728]">游戏设置 · 操作菜单</h2>
+                <p className="text-xs font-semibold text-[#8C6D56]">
+                  点击任意键位即可改键 · 按键冲突时会自动与原功能互换
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg font-black text-[#4A3728]">游戏设置 · 操作菜单</h2>
-              <p className="text-xs font-semibold text-[#8C6D56]">
-                点击任意键位即可改键 · 按键冲突时会自动与原功能互换
-              </p>
-            </div>
+            <TrickcalMacaronButton
+              tone="cream"
+              size="sm"
+              onClick={() => {
+                soundManager.playUiClick();
+                onClose();
+              }}
+              title="关闭菜单"
+              aria-label="关闭菜单"
+            >
+              <X className="h-4.5 w-4.5" />
+            </TrickcalMacaronButton>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              onClose();
-            }}
-            className="dessert-chip-pill flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#E59856] hover:text-[#4A3728]"
-            title="关闭菜单"
-          >
-            <X className="h-4.5 w-4.5" />
-          </button>
-        </div>
 
-        {/* Body */}
-        <div className="dessert-scroll-subtle max-h-[78vh] space-y-5 overflow-y-auto px-6 py-5">
-          {/* Section 1: PC Battle Hotkeys */}
-          <section className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/90 p-4 shadow-2xs">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Keyboard className="h-4.5 w-4.5 text-[#D97706]" />
-                <h3 className="text-sm font-black text-[#4A3728]">PC 战斗快捷键自定义</h3>
+          {/* Body */}
+          <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            {/* Section 1: PC Battle Hotkeys */}
+            <section>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Keyboard className="h-4.5 w-4.5 text-[#D97706]" />
+                  <h3 className="text-sm font-black text-[#4A3728]">PC 战斗快捷键自定义</h3>
+                </div>
+                <TrickcalBiscuitButton
+                  size="sm"
+                  pill
+                  tone="cream"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setListeningAction(null);
+                    onResetKeybindings();
+                    setSwapNotice('已恢复全部默认战斗快捷键');
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  恢复默认键位
+                </TrickcalBiscuitButton>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playUiClick();
-                  setListeningAction(null);
-                  onResetKeybindings();
-                  setSwapNotice('已恢复全部默认战斗快捷键');
-                }}
-                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border border-[#E6CDB2] bg-[#FFF8EE] px-2.5 py-1 text-[11px] font-extrabold text-[#9A5B25] hover:border-[#F59E0B] hover:bg-[#FEF9C3]"
-              >
-                <RotateCcw className="h-3 w-3" />
-                恢复默认键位
-              </button>
-            </div>
 
-            {swapNotice && (
-              <div className="mb-3 rounded-xl border border-[#FCD34D] bg-[#FEF9C3]/85 px-3 py-1.5 text-xs font-bold text-[#92400E]">
-                {swapNotice}
+              {swapNotice && (
+                <div className="mb-3 rounded-2xl border border-dashed border-[#D97706] bg-[#FEF9C3]/85 px-3 py-1.5 text-xs font-bold text-[#92400E]">
+                  {swapNotice}
+                </div>
+              )}
+
+              <div className="trickcal-stat-ledger grid grid-cols-1 overflow-hidden sm:grid-cols-2">
+                {BATTLE_HOTKEY_META.map((item) => {
+                  const isListening = listeningAction === item.action;
+                  const keyLabel = formatKeyCodeLabel(keybindings[item.action]);
+                  return (
+                    <div
+                      key={item.action}
+                      className={`trickcal-stat-cell flex items-center justify-between gap-3 border-b border-dashed border-[#DFC09C] px-3.5 py-2.5 transition ${
+                        isListening ? '!bg-[#FEF9C3]' : ''
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-[#4A3728]">{item.label}</div>
+                        <div className="truncate text-[10px] font-medium text-[#8C6D56]" title={item.description}>
+                          {item.description}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playUiClick();
+                          setSwapNotice(null);
+                          setListeningAction((prev) => (prev === item.action ? null : item.action));
+                        }}
+                        className={`dessert-chip-pill min-w-18 shrink-0 cursor-pointer rounded-full border-2 border-[#553328] px-3 py-1 text-center text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.4)] transition ${
+                          isListening
+                            ? 'animate-pulse bg-[#F59E0B] text-white'
+                            : 'bg-gradient-to-b from-[#FFFDF9] to-[#FCEBD2] text-[#553328] hover:from-[#FEF9C3] hover:to-[#FDE68A]'
+                        }`}
+                      >
+                        {isListening ? '按任意键…' : keyLabel}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-            )}
+              {listeningAction && (
+                <p className="mt-2.5 text-[11px] font-bold text-[#B45309]">
+                  正在等待输入新按键……按 Esc 可取消本次录入。
+                </p>
+              )}
+            </section>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {BATTLE_HOTKEY_META.map((item) => {
-                const isListening = listeningAction === item.action;
-                const keyLabel = formatKeyCodeLabel(keybindings[item.action]);
-                return (
-                  <div
-                    key={item.action}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-3.5 py-2.5 transition ${
-                      isListening
-                        ? 'border-[#F59E0B] bg-[#FEF9C3] shadow-sm'
-                        : 'border-[#F1E1CE] bg-[#FFF9F1] hover:border-[#E59856]'
+            {/* Section 2: Audio & Voice Settings */}
+            <section className="border-t-2 border-dashed border-[#DFC09C] pt-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-black text-[#4A3728]">
+                {soundMuted ? (
+                  <VolumeX className="h-4.5 w-4.5 text-[#9C826C]" />
+                ) : (
+                  <Volume2 className="h-4.5 w-4.5 text-[#10B981]" />
+                )}
+                声音与语音设置
+              </h3>
+
+              <div className="trickcal-stat-ledger overflow-hidden">
+                <div className="trickcal-stat-cell flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#DFC09C] px-3.5 py-2.5">
+                  <div>
+                    <div className="text-xs font-black text-[#4A3728]">操作与战斗音效</div>
+                    <div className="text-[10px] font-medium text-[#8C6D56]">界面点击、干员部署与攻击反馈</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      onToggleMute();
+                    }}
+                    className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#553328] px-3.5 py-1.5 text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.35)] ${
+                      soundMuted
+                        ? 'bg-[#F5EFE6] text-[#785A43]'
+                        : 'bg-[#D1FAE5] text-[#065F46]'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-[#4A3728]">{item.label}</div>
-                      <div className="truncate text-[10px] font-medium text-[#8C6D56]" title={item.description}>
-                        {item.description}
-                      </div>
-                    </div>
+                    {soundMuted ? '战斗与点击音效：已关闭' : '战斗与点击音效：已开启'}
+                  </button>
+                </div>
 
+                {onToggleBgmMute !== undefined && (
+                  <div className="trickcal-stat-cell flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#DFC09C] px-3.5 py-2.5">
+                    <div>
+                      <div className="text-xs font-black text-[#4A3728]">甜品屋背景音乐</div>
+                      <div className="text-[10px] font-medium text-[#8C6D56]">大厅、备战与战局 BGM 旋律</div>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
                         soundManager.playUiClick();
-                        setSwapNotice(null);
-                        setListeningAction((prev) => (prev === item.action ? null : item.action));
+                        onToggleBgmMute();
                       }}
-                      className={`dessert-chip-pill min-w-18 shrink-0 cursor-pointer rounded-xl border-2 px-3 py-1.5 text-center text-xs font-black shadow-2xs transition ${
-                        isListening
-                          ? 'animate-pulse border-[#D97706] bg-[#F59E0B] text-white'
-                          : 'border-[#DEC0A1] bg-gradient-to-b from-[#FFFFFF] to-[#FCEBD6] text-[#5C3D2E] hover:border-[#F59E0B]'
+                      className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#553328] px-3.5 py-1.5 text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.35)] ${
+                        bgmMuted || soundMuted
+                          ? 'bg-[#F5EFE6] text-[#785A43]'
+                          : 'bg-[#FEF08A] text-[#553328]'
                       }`}
                     >
-                      {isListening ? '按任意键…' : keyLabel}
+                      {bgmMuted || soundMuted ? '背景音乐 BGM：已关闭' : '背景音乐 BGM：已开启'}
                     </button>
                   </div>
-                );
-              })}
-            </div>
-            {listeningAction && (
-              <p className="mt-2.5 text-[11px] font-bold text-[#B45309]">
-                正在等待输入新按键……按 Esc 可取消本次录入。
-              </p>
-            )}
-          </section>
-
-          {/* Section 2: Audio & Voice Settings */}
-          <section className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/90 p-4 shadow-2xs">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-black text-[#4A3728]">
-              {soundMuted ? (
-                <VolumeX className="h-4.5 w-4.5 text-[#9C826C]" />
-              ) : (
-                <Volume2 className="h-4.5 w-4.5 text-[#10B981]" />
-              )}
-              声音与语音设置
-            </h3>
-
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playUiClick();
-                  onToggleMute();
-                }}
-                className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-4 py-2 text-xs font-extrabold ${
-                  soundMuted
-                    ? 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
-                    : 'border-[#34D399] bg-[#ECFDF5] text-[#065F46]'
-                }`}
-              >
-                {soundMuted ? '战斗与点击音效：已关闭' : '战斗与点击音效：已开启'}
-              </button>
-
-              {onToggleBgmMute !== undefined && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundManager.playUiClick();
-                    onToggleBgmMute();
-                  }}
-                  className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-4 py-2 text-xs font-extrabold ${
-                    bgmMuted || soundMuted
-                      ? 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
-                      : 'border-[#F59E0B] bg-[#FEF9C3] text-[#92400E]'
-                  }`}
-                >
-                  {bgmMuted || soundMuted ? '背景音乐 BGM：已关闭' : '背景音乐 BGM：已开启'}
-                </button>
-              )}
-
-              {onToggleVoiceLanguage && voiceLanguage && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundManager.playUiClick();
-                    onToggleVoiceLanguage();
-                  }}
-                  className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE] px-4 py-2 text-xs font-extrabold text-[#5C3D2E] hover:border-[#E59856]"
-                >
-                  角色语音：{voiceLanguage === 'ja' ? '日本語配音' : '中文配音'}
-                </button>
-              )}
-            </div>
-          </section>
-
-          {/* Section 3: Save Backup & Restore */}
-          <section className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/90 p-4 shadow-2xs">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-sm font-black text-[#4A3728]">
-                <HardDrive className="h-4.5 w-4.5 text-[#0284C7]" />
-                {`存档备份与恢复（Save v${CURRENT_SAVE_VERSION}）`}
-              </h3>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
-                  isDesktopRuntime
-                    ? 'border-[#7DD3FC] bg-[#E0F2FE] text-[#0369A1]'
-                    : 'border-[#E2D5C5] bg-[#F5EFE6] text-[#8C6D56]'
-                }`}
-              >
-                {isDesktopRuntime ? '桌面原生存储' : '浏览器本地存储'}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playUiClick();
-                  onExportSave?.();
-                }}
-                disabled={!onExportSave}
-                className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#38BDF8] bg-[#E0F2FE] px-4 py-2 text-xs font-extrabold text-[#0369A1] hover:bg-[#BAE6FD] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                导出存档 (.json)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playUiClick();
-                  setImportNotice(null);
-                  importInputRef.current?.click();
-                }}
-                disabled={!onImportSaveJson}
-                className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#34D399] bg-[#ECFDF5] px-4 py-2 text-xs font-extrabold text-[#065F46] hover:bg-[#D1FAE5] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                导入恢复存档
-              </button>
-
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => {
-                  void handleImportFile(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-
-            {importNotice && (
-              <div
-                className={`mt-3 rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                  importNotice.ok
-                    ? 'border-[#6EE7B7] bg-[#ECFDF5] text-[#065F46]'
-                    : 'border-[#FDA4AF] bg-[#FFF1F2] text-[#9F1239]'
-                }`}
-              >
-                {importNotice.message}
-              </div>
-            )}
-          </section>
-
-          {/* Section 4: In-Battle Menu Quick Actions */}
-          {inBattle && (onRestartBattle || onExitBattle) && (
-            <section className="rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9]/90 p-4 shadow-2xs">
-              <h3 className="mb-3 text-sm font-black text-[#4A3728]">战局控制</h3>
-              <div className="flex flex-wrap gap-2.5">
-                {onRestartBattle && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playUiClick();
-                      onClose();
-                      onRestartBattle();
-                    }}
-                    className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#F59E0B] bg-[#FFFBEB] px-4 py-2 text-xs font-black text-[#92400E] hover:bg-[#FEF3C7]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    重新开始本关
-                  </button>
                 )}
-                {onExitBattle && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playUiClick();
-                      onClose();
-                      onExitBattle();
-                    }}
-                    className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#FB7185] bg-[#FFF1F2] px-4 py-2 text-xs font-black text-[#9F1239] hover:bg-[#FFE4E6]"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    撤退并返回备战
-                  </button>
+
+                {onToggleVoiceLanguage && voiceLanguage && (
+                  <div className="trickcal-stat-cell flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#DFC09C] px-3.5 py-2.5">
+                    <div>
+                      <div className="text-xs font-black text-[#4A3728]">干员语音语种</div>
+                      <div className="text-[10px] font-medium text-[#8C6D56]">看板互动与战斗语音播报语言</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playUiClick();
+                        onToggleVoiceLanguage();
+                      }}
+                      className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.35)] hover:bg-[#FFF2DB]"
+                    >
+                      角色语音：{voiceLanguage === 'ja' ? '日本語配音' : '中文配音'}
+                    </button>
+                  </div>
                 )}
               </div>
             </section>
-          )}
+
+            {/* Section 3: Save Backup & Restore */}
+            <section className="border-t-2 border-dashed border-[#DFC09C] pt-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-black text-[#4A3728]">
+                  <HardDrive className="h-4.5 w-4.5 text-[#0284C7]" />
+                  {`存档备份与恢复（Save v${CURRENT_SAVE_VERSION}）`}
+                </h3>
+                <span
+                  className={`rounded-full border-2 border-[#553328] px-3 py-0.5 text-[10px] font-black shadow-[0_2px_0_rgba(85,51,40,0.3)] ${
+                    isDesktopRuntime
+                      ? 'bg-[#E0F2FE] text-[#0369A1]'
+                      : 'bg-[#FFFDF9] text-[#553328]'
+                  }`}
+                >
+                  {isDesktopRuntime ? '桌面原生存储' : '浏览器本地存储'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                <TrickcalBiscuitButton
+                  size="sm"
+                  pill
+                  tone="caramel"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    onExportSave?.();
+                  }}
+                  disabled={!onExportSave}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  导出存档 (.json)
+                </TrickcalBiscuitButton>
+
+                <TrickcalBiscuitButton
+                  size="sm"
+                  pill
+                  tone="mint"
+                  onClick={() => {
+                    soundManager.playUiClick();
+                    setImportNotice(null);
+                    importInputRef.current?.click();
+                  }}
+                  disabled={!onImportSaveJson}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  导入恢复存档
+                </TrickcalBiscuitButton>
+
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImportFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+
+              {importNotice && (
+                <div
+                  className={`mt-3 rounded-2xl border border-dashed px-3 py-1.5 text-xs font-bold ${
+                    importNotice.ok
+                      ? 'border-[#10B981] bg-[#ECFDF5] text-[#065F46]'
+                      : 'border-[#FB7185] bg-[#FFF1F2] text-[#9F1239]'
+                  }`}
+                >
+                  {importNotice.message}
+                </div>
+              )}
+            </section>
+
+            {/* Section 4: In-Battle Menu Quick Actions */}
+            {inBattle && (onRestartBattle || onExitBattle) && (
+              <section className="border-t-2 border-dashed border-[#DFC09C] pt-4 pb-2">
+                <h3 className="mb-3 text-sm font-black text-[#4A3728]">战局控制</h3>
+                <div className="flex flex-wrap gap-2.5">
+                  {onRestartBattle && (
+                    <TrickcalBiscuitButton
+                      size="sm"
+                      pill
+                      tone="caramel"
+                      onClick={() => {
+                        soundManager.playUiClick();
+                        onClose();
+                        onRestartBattle();
+                      }}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      重新开始本关
+                    </TrickcalBiscuitButton>
+                  )}
+                  {onExitBattle && (
+                    <TrickcalBiscuitButton
+                      size="sm"
+                      pill
+                      tone="berry"
+                      onClick={() => {
+                        soundManager.playUiClick();
+                        onClose();
+                        onExitBattle();
+                      }}
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      撤退并返回备战
+                    </TrickcalBiscuitButton>
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
-      </div>
+      </TrickcalJournalCard>
     </div>
   );
 }

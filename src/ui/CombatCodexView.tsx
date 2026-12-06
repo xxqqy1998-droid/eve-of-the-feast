@@ -33,28 +33,43 @@ import { AttackRangeGrid } from './AttackRangeGrid';
 import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
+import {
+  TrickcalAwningHeader,
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalRibbonTab,
+} from './TrickcalUiPrimitives';
 
 type Kind = CombatCodexEntry['kind'] | 'profession';
 type Stat = readonly [label: string, value: string | number, base?: string | number];
-const control = 'rounded-xl border border-[#D8C9AE] bg-white px-2.5 py-1.5 text-sm text-[#422B20]';
-const card = 'rounded-2xl border border-[#E3D6BF] bg-[#FFFDF8] p-4 sm:p-5';
-const action = `${control} font-bold hover:border-[#98653E] hover:bg-[#FFF1DA]`;
+const control = 'rounded-xl border-2 border-[#553328]/70 bg-[#FFFDF9] px-2.5 py-1.5 text-sm font-bold text-[#422B20] outline-none focus:border-[#553328]';
+const card = 'rounded-[22px] border-2 border-[#553328]/85 bg-[#FFFDF8] p-5 shadow-[0_4px_0_rgba(85,51,40,0.16)]';
+const action = `${control} cursor-pointer transition hover:border-[#553328] hover:bg-[#FFF1DA]`;
 const deployLabels = { ground: '地面', high: '高台', all: '地面 / 高台' };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className={card}><h3 className="mb-3 text-lg font-black">{title}</h3>{children}</section>;
+  return (
+    <section className={card}>
+      <h3 className="mb-3 border-b-2 border-dashed border-[#E6CDB2] pb-2 text-lg font-black text-[#422B20]">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
 }
 
 const formatValue = (value: string | number) => typeof value === 'number' ? numberText(value) : value;
 
 function Stats({ rows }: { rows: readonly Stat[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+    <dl className="trickcal-stat-ledger grid grid-cols-2 overflow-hidden sm:grid-cols-3 lg:grid-cols-4">
       {rows.map(([label, value, base]) => (
-        <div key={label} className="rounded-xl bg-[#F7F0E3] px-3 py-2">
-          <dt className="text-xs font-semibold text-[#6B5140]">{label}</dt>
+        <div key={label} className="trickcal-stat-cell">
+          <dt className="text-xs font-bold text-[#6B5140]">{label}</dt>
           <dd className="text-lg font-black tabular-nums text-[#422B20]">{formatValue(value)}</dd>
-          {base !== undefined && base !== value && <dd className="text-xs text-[#6B5140]">基础 {formatValue(base)}</dd>}
+          {base !== undefined && base !== value && (
+            <dd className="text-xs font-semibold text-[#8C6D56]">基础 {formatValue(base)}</dd>
+          )}
         </div>
       ))}
     </dl>
@@ -69,23 +84,23 @@ function ReviewNote({ reference }: { reference: string }) {
 
   return (
     <div className="mt-4">
-      <button type="button" className={`${action} inline-flex items-center gap-2`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Clipboard size={16} aria-hidden="true" /> 整理修改意见
-      </button>
+      <TrickcalBiscuitButton tone="cream" size="sm" pill aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Clipboard size={15} aria-hidden="true" /> 整理修改意见
+      </TrickcalBiscuitButton>
       {open && (
-        <div className="mt-3 space-y-2 border-t border-[#E3D6BF] pt-3">
+        <div className="mt-3 space-y-2 border-t-2 border-dashed border-[#E6CDB2] pt-3">
           <label className="block text-sm font-bold" htmlFor="combat-review-note">想改哪里，为什么？</label>
           <textarea id="combat-review-note" className={`${control} block w-full`} rows={3} value={note} onChange={(event) => { setNote(event.target.value); setStatus(''); }} />
           <label htmlFor="combat-review-draft" className="block text-xs font-semibold text-[#6B5140]">带当前数值的意见稿</label>
           <textarea id="combat-review-draft" className={`${control} block w-full`} rows={4} readOnly value={draft} />
-          <button type="button" className={action} onClick={async () => {
+          <TrickcalBiscuitButton tone="caramel" size="sm" pill onClick={async () => {
             try {
               await navigator.clipboard.writeText(draft);
               setStatus('已复制，可以粘贴到聊天里。');
             } catch {
               setStatus('可选中上方意见稿，手动复制。');
             }
-          }}>复制意见稿</button>
+          }}>复制意见稿</TrickcalBiscuitButton>
           <p role="status" className="text-sm text-[#6B5140]">{status}</p>
         </div>
       )}
@@ -130,7 +145,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
             [evasion, immunity, buff && `${buff.label} · ${buff.duration} 秒 · ${onHit}`].filter(Boolean).join(' · '),
           ].filter(Boolean).join('\n')} />
         </div>
-        <div className="grid h-36 place-items-center overflow-hidden rounded-xl bg-[#F5E6CF] p-2">
+        <div className="grid h-36 place-items-center overflow-hidden rounded-2xl border-2 border-[#553328]/60 bg-[#FDEBD2]/65 p-2">
           <OperatorPortrait
             visual={visual}
             directUrl={hasPortrait ? undefined : getEnemyCodexImage(unit.id)}
@@ -182,7 +197,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
       {(unit.aura || unit.phaseMechanic || (unit.activeSkills?.length ?? 0) > 0) && (
         <Section title="主动技能与领域">
           {unit.aura && (
-            <div className="mb-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3">
+            <div className="mb-3 rounded-2xl border-2 border-[#93C5FD] bg-[#EFF6FF] p-3">
               <p className="text-sm font-black text-[#1D4ED8]">{unit.aura.debuff.label} · 常驻领域</p>
               <p className="mt-1 text-sm leading-relaxed text-[#334155]">
                 半径 {numberText(unit.aura.radius)} 格内的我方干员持续承受{describeBuffEffects(unit.aura.debuff.effects).join('、') || '减益'}。
@@ -193,7 +208,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
             </div>
           )}
             {unit.phaseMechanic && (
-              <div className="mb-3 rounded-xl border border-[#F5C1A8] bg-[#FFF1E8] p-3">
+              <div className="mb-3 rounded-2xl border-2 border-[#FDBA74] bg-[#FFF1E8] p-3">
                 <p className="text-sm font-black text-[#9A381C]">{unit.phaseMechanic.selfBuff.label}</p>
                 <p className="mt-1 text-sm leading-relaxed text-[#553829]">
                   每 {numberText(unit.phaseMechanic.interval)} 秒开启一次，持续 {numberText(unit.phaseMechanic.duration)} 秒。
@@ -215,7 +230,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
                   ? `回充 ${skill.selfBuff.shield.amount} 点护盾（上限 ${skill.selfBuff.shield.cap}）`
                   : '';
               return (
-                <li key={skill.id} className="rounded-xl border border-[#E3D6BF] bg-[#FFFDF8] p-3">
+                <li key={skill.id} className="rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFBF5] p-3">
                   <p className="text-sm font-black" style={{ color: skill.color }}>{skill.name}</p>
                   <p className="mt-1">{skill.description}</p>
                   {shape && <p className="mt-1 text-[#6B5140]">数值 · {shape}</p>}
@@ -242,7 +257,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
                 return (
                   <div
                     key={drop.materialId}
-                    className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E3D6BF] bg-[#FFFDF8] px-3 py-2"
+                    className="flex items-center justify-between gap-2.5 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFBF5] px-3 py-2"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <MaterialIconBadge materialId={drop.materialId} sizeClass="h-8 w-8" alt={mat?.name ?? drop.materialId} />
@@ -251,7 +266,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
                         <div className="truncate text-xs text-[#6B5140]">R{mat?.rank ?? 2} · 讨伐素材</div>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-lg bg-[#FEF3C7] px-2 py-0.5 text-xs font-black text-[#92400E]">
+                    <span className="shrink-0 rounded-full border border-[#553328]/35 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-black text-[#92400E]">
                       每次击杀独立判定 {percentText(drop.chance)} 掉落
                     </span>
                   </div>
@@ -337,7 +352,7 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
       <Section title="技能">
         <div className="mb-3 flex flex-wrap gap-2">
           {operator.skills.map((entry, index) => (
-            <button type="button" key={entry.id} aria-pressed={skillIndex === index} className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} onClick={() => setSkillIndex(index)}>{index + 1} · {entry.name}</button>
+            <button type="button" key={entry.id} aria-pressed={skillIndex === index} className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} onClick={() => setSkillIndex(index)}>{index + 1} · {entry.name}</button>
           ))}
         </div>
         {skill && (skillAvailable ? (
@@ -362,7 +377,7 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
           const active = elite >= talent.unlockElite;
           const mechanic = resolveTalentMechanic(operator, talent.id, growth);
           return (
-            <div key={talent.id} className="mb-3 border-b border-[#E3D6BF] pb-3 text-sm">
+            <div key={talent.id} className="mb-3 border-b-2 border-dashed border-[#E6CDB2] pb-3 text-sm">
               <p className="font-black">{talent.name} <span className="font-normal text-[#6B5140]">· {active ? '已生效' : `精英 ${talent.unlockElite} 解锁`}</span></p>
               <p className="mt-1 leading-relaxed">{talent.description}</p>
               {mechanic && <details className="mt-2"><summary className="cursor-pointer text-[#8B4B2C]">查看实战机制参数</summary><pre className="mt-2 overflow-auto rounded bg-[#F7F0E3] p-2 text-xs">{JSON.stringify(mechanic, null, 2)}</pre></details>}
@@ -404,9 +419,9 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
       <Section title={base.name}>
         <p className="text-sm leading-relaxed text-[#6B5140]">{base.description}</p>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="职业分支">
-          <button type="button" className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={!branch} onClick={() => setBranchId('')}>职业总览</button>
+          <button type="button" className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} aria-pressed={!branch} onClick={() => setBranchId('')}>职业总览</button>
           {branches.map(({ id, name }) => (
-            <button type="button" key={id} className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={branchId === id} onClick={() => setBranchId(id)}>{name}</button>
+            <button type="button" key={id} className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} aria-pressed={branchId === id} onClick={() => setBranchId(id)}>{name}</button>
           ))}
         </div>
       </Section>
@@ -441,7 +456,7 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
         <Section title="设计参考 · 面板与成长">
           <div className="flex flex-wrap items-center gap-2" aria-label="参考稀有度">
             {RARITIES.map((star) => (
-              <button type="button" key={star} className={`${action} aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={rarity === star} onClick={() => setRarity(star)}>{star} 星</button>
+              <button type="button" key={star} className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} aria-pressed={rarity === star} onClick={() => setRarity(star)}>{star} 星</button>
             ))}
           </div>
           <p className="my-3 text-xs leading-relaxed text-[#6B5140]">
@@ -456,7 +471,7 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
           ]} />
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[30rem] border-collapse text-left text-sm tabular-nums">
-              <thead className="bg-[#F7F0E3]">
+              <thead className="bg-[#FFF3DF]">
                 <tr>
                   {['阶段', '生命', base.id === 'medic' ? '治疗力' : '攻击', '防御', '阻挡数', '基础部署费用'].map((label) => (
                     <th key={label} scope="col" className="px-2 py-2 text-xs font-bold">{label}</th>
@@ -465,7 +480,7 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
               </thead>
               <tbody>
                 {reference.phases.map(({ elite, cap, start, max, block, cost }) => (
-                  <tr key={elite} className="border-b border-[#E3D6BF]">
+                  <tr key={elite} className="border-b border-dashed border-[#E6CDB2]">
                     <th scope="row" className="px-2 py-2 text-xs">
                       精英 {elite}<span className="block text-[#6B5140]">{start ? `1 → ${formatBounds(cap)} 级` : `满级 · ${formatBounds(cap)}`}</span>
                     </th>
@@ -530,49 +545,95 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
   const selectedProfession = professions.find(({ id }) => id === selectedId) ?? professions[0];
 
   return (
-    <div className="flex h-full flex-col bg-[#F5EDDC] text-[#422B20]">
-      <header className="shrink-0 border-b border-[#E3D6BF] bg-[#FCF7EA]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
-          <button type="button" onClick={onBack} className={`${action} inline-flex items-center gap-2`}><ArrowLeft size={16} /> 返回大厅</button>
-          <BookOpen className="hidden text-[#9C5E33] sm:block" aria-hidden="true" />
-          <h1 className="text-2xl font-black">作战图鉴</h1>
-          <span className="ml-auto text-sm font-semibold text-[#6B5140]">游戏内置资料</span>
-        </div>
-      </header>
+    <div className="flex h-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#422B20]">
+      <TrickcalAwningHeader
+        showCornerBows
+        showStar
+        left={
+          <>
+            <TrickcalBiscuitButton tone="cream" size="sm" pill onClick={onBack}>
+              <ArrowLeft size={16} />
+              返回大厅
+            </TrickcalBiscuitButton>
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] sm:flex">
+              <BookOpen size={20} aria-hidden="true" />
+            </span>
+            <h1 className="text-xl font-black text-[#422B20] sm:text-2xl">作战图鉴</h1>
+          </>
+        }
+        right={
+          <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#6B5140] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+            游戏内置资料
+          </span>
+        }
+      />
       <main className="dessert-scroll min-h-0 flex-1 overflow-y-auto" aria-label="作战图鉴内容" tabIndex={0}>
-        <div className="mx-auto grid max-w-7xl items-start gap-4 px-4 py-5 md:grid-cols-[16rem_minmax(0,1fr)] sm:px-6">
-          <aside className={`${card} md:sticky md:top-4`} aria-label="检索">
-            <div className="mb-3 flex gap-1.5">
-              {(['enemy', 'operator', 'profession'] as const).map((tab) => (
-                <button type="button" key={tab} className={`${action} inline-flex flex-1 items-center justify-center gap-1 aria-pressed:border-[#9C5E33] aria-pressed:bg-[#F9DEB0]`} aria-pressed={kind === tab} onClick={() => { setKind(tab); setQuery(''); setSelectedId(''); }}>
-                  {tab === 'enemy' && <Swords size={15} aria-hidden="true" />}
-                  {tab === 'operator' && <Shield size={15} aria-hidden="true" />}
-                  {tab === 'profession' && <Layers size={15} aria-hidden="true" />}
-                  {{ enemy: '敌人', operator: '干员', profession: '职业' }[tab]}
-                </button>
-              ))}
-            </div>
-            <label className="relative block">
-              <Search size={16} className="pointer-events-none absolute left-2.5 top-2.5 text-[#6B5140]" aria-hidden="true" />
-              <input type="search" aria-label={kind === 'profession' ? '搜索职业或分支' : '搜索单位'} placeholder={{ enemy: '名称 / 关卡，如 1-10', operator: '名称 / 职业 / 技能', profession: '职业 / 分支，如游厨' }[kind]} className={`${control} w-full pl-8`} value={query} onChange={(event) => setQuery(event.target.value)} />
-            </label>
-            <div className="mt-3 max-h-52 space-y-1 overflow-auto md:max-h-[64vh]" aria-label="搜索结果">
-              {entries.map(({ unit, kind: unitKind }) => {
-                const avatarUrl = unitKind === 'enemy' ? getEnemyCodexImage(unit.id) : undefined;
-                const visual = avatarUrl ? { ...unit.visual, avatarUrl } : unit.visual;
-                return (
-                  <button type="button" key={unit.id} aria-pressed={unit.id === selected?.unit.id} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(unit.id)}>
-                    <OperatorAvatar visual={visual} size={unitKind === 'enemy' ? 32 : 26} loading={unitKind === 'enemy' ? 'lazy' : undefined} /> {unit.name}
-                  </button>
-                );
-              })}
-              {professions.map((base) => (
-                <button type="button" key={base.id} aria-pressed={base.id === selectedProfession?.id} className="block w-full rounded-xl px-2.5 py-2 text-left text-sm font-bold hover:bg-[#FAEDD7] aria-pressed:bg-[#F9DEB0]" onClick={() => setSelectedId(base.id)}>
-                  {base.name}
-                </button>
-              ))}
-              {!entries.length && !professions.length && <p className="p-2 text-sm text-[#6B5140]">{kind === 'profession' ? '没有找到对应职业。' : '没有找到对应单位。'}</p>}
-            </div>
+        <div className="mx-auto grid max-w-7xl items-start gap-5 px-4 pt-7 pb-6 md:grid-cols-[18rem_minmax(0,1fr)] sm:px-6">
+          <aside className="md:sticky md:top-5" aria-label="检索">
+            <TrickcalJournalCard washi="pink" className="p-4">
+              <div className="relative z-10">
+                <div className="mb-3 flex gap-1.5">
+                  {(['enemy', 'operator', 'profession'] as const).map((tab) => (
+                    <TrickcalRibbonTab
+                      key={tab}
+                      active={kind === tab}
+                      tone={tab === 'enemy' ? 'berry' : tab === 'profession' ? 'lavender' : 'caramel'}
+                      aria-pressed={kind === tab}
+                      tabIndex={0}
+                      className="flex-1 justify-center gap-1! px-1.5! py-1! text-[11px]! whitespace-nowrap"
+                      onClick={() => { setKind(tab); setQuery(''); setSelectedId(''); }}
+                    >
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        {tab === 'enemy' && <Swords size={12} aria-hidden="true" />}
+                        {tab === 'operator' && <Shield size={12} aria-hidden="true" />}
+                        {tab === 'profession' && <Layers size={12} aria-hidden="true" />}
+                        {{ enemy: '敌人', operator: '干员', profession: '职业' }[tab]}
+                      </span>
+                    </TrickcalRibbonTab>
+                  ))}
+                </div>
+                <label className="relative block">
+                  <Search size={16} className="pointer-events-none absolute top-2.5 left-2.5 text-[#8C6D56]" aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label={kind === 'profession' ? '搜索职业或分支' : '搜索单位'}
+                    placeholder={{ enemy: '名称 / 关卡，如 1-10', operator: '名称 / 职业 / 技能', profession: '职业 / 分支，如游厨' }[kind]}
+                    className={`${control} w-full pl-8 placeholder:font-semibold placeholder:text-[#A18066]`}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+                <div className="dessert-scroll mt-3 max-h-52 space-y-1.5 overflow-auto pr-1 md:max-h-[64vh]" aria-label="搜索结果">
+                  {entries.map(({ unit, kind: unitKind }) => {
+                    const avatarUrl = unitKind === 'enemy' ? getEnemyCodexImage(unit.id) : undefined;
+                    const visual = avatarUrl ? { ...unit.visual, avatarUrl } : unit.visual;
+                    return (
+                      <button
+                        type="button"
+                        key={unit.id}
+                        aria-pressed={unit.id === selected?.unit.id}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl border-2 border-transparent px-2.5 py-2 text-left text-sm font-bold text-[#553328] transition hover:border-[#8D6853]/50 hover:bg-[#FFF4E2] aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_rgba(85,51,40,0.4)]"
+                        onClick={() => setSelectedId(unit.id)}
+                      >
+                        <OperatorAvatar visual={visual} size={unitKind === 'enemy' ? 32 : 26} loading={unitKind === 'enemy' ? 'lazy' : undefined} /> {unit.name}
+                      </button>
+                    );
+                  })}
+                  {professions.map((base) => (
+                    <button
+                      type="button"
+                      key={base.id}
+                      aria-pressed={base.id === selectedProfession?.id}
+                      className="block w-full cursor-pointer rounded-xl border-2 border-transparent px-2.5 py-2 text-left text-sm font-bold text-[#553328] transition hover:border-[#8D6853]/50 hover:bg-[#FFF4E2] aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_rgba(85,51,40,0.4)]"
+                      onClick={() => setSelectedId(base.id)}
+                    >
+                      {base.name}
+                    </button>
+                  ))}
+                  {!entries.length && !professions.length && <p className="p-2 text-sm text-[#6B5140]">{kind === 'profession' ? '没有找到对应职业。' : '没有找到对应单位。'}</p>}
+                </div>
+              </div>
+            </TrickcalJournalCard>
           </aside>
           {selected?.kind === 'enemy' && <EnemyDetails key={selected.unit.id} entry={selected} />}
           {selected?.kind === 'operator' && <OperatorDetails key={selected.unit.id} operator={selected.unit} />}

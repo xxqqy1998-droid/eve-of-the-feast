@@ -16,6 +16,11 @@ import { getRegisteredRigIds, getRigDef } from '../render/rig/rigRegistry';
 import type { RigPartAssetEntry } from '../render/rig/croissantPlaceholderTextures';
 import { DessertRigPlayer } from '../render/rig/DessertRigPlayer';
 import type { ExpressionMood, RigModParameters } from '../render/rig/types';
+import {
+  TrickcalAwningHeader,
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+} from './TrickcalUiPrimitives';
 
 interface RigLabViewProps {
   onBack: () => void;
@@ -317,344 +322,347 @@ export function RigLabView({ onBack }: RigLabViewProps) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-[#FFF9F0] via-[#FCEFD9] to-[#F7E0C4] text-[#4A3728]">
       {/* Header */}
-      <header className="flex shrink-0 items-center justify-between border-b-2 border-[#EEDCC5] bg-[#FFFDF9]/85 px-6 py-3.5 backdrop-blur-sm">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] transition hover:border-[#D97706] hover:bg-[#FFF4E6]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回大本营
-          </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-black text-[#4A3728]">Q 版动骨视觉实验室 · Rig Lab</h1>
-              <span className="rounded-full bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#854D0E]">
-                SAMPLE PROTOTYPE
-              </span>
+      <TrickcalAwningHeader
+        showCornerBows
+        showStar={false}
+        left={
+          <>
+            <TrickcalBiscuitButton tone="cream" size="sm" pill onClick={onBack}>
+              <ArrowLeft className="h-4 w-4" />
+              返回大本营
+            </TrickcalBiscuitButton>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-black text-[#4A3728]">Q 版动骨视觉实验室 · Rig Lab</h1>
+                <span className="rounded-full border border-[#553328]/55 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
+                  SAMPLE PROTOTYPE
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold text-[#8C6D56]">
+                Trickcal 甜品动骨 · 预览透明切片与关键帧动画
+              </p>
             </div>
-            <p className="text-[11px] font-semibold text-[#8C6D56]">
-              Trickcal 甜品动骨 · 预览透明切片与关键帧动画
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {registeredRigIds.length > 1 && (
-            <select
-              aria-label="选择预览干员"
-              value={selectedRigId}
-              onChange={(event) => handleSelectRig(event.target.value)}
-              className="shrink-0 cursor-pointer rounded-xl border border-[#E2C7A8] bg-[#FFFDF9] px-3 py-2 text-xs font-extrabold text-[#78350F]"
-            >
-              {registeredRigIds.map((rid) => (
-                <option key={rid} value={rid}>{getRigDef(rid).name}</option>
-              ))}
-            </select>
-          )}
-          <span className="rounded-xl border border-[#BAE6FD] bg-[#E0F2FE] px-3 py-1 text-xs font-bold text-[#0369A1]">
-            纹理引用计数：<strong className="tabular-nums">{rigRefCount}</strong>
-          </span>
-          <span className="rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1 text-xs font-bold text-[#9A5B25]">
-            命中帧触发计数：<strong className="tabular-nums text-[#D97706]">{hitPulseCount}</strong>
-          </span>
-        </div>
-      </header>
+          </>
+        }
+        right={
+          <>
+            {registeredRigIds.length > 1 && (
+              <select
+                aria-label="选择预览干员"
+                value={selectedRigId}
+                onChange={(event) => handleSelectRig(event.target.value)}
+                className="shrink-0 cursor-pointer rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.4)] outline-none"
+              >
+                {registeredRigIds.map((rid) => (
+                  <option key={rid} value={rid}>{getRigDef(rid).name}</option>
+                ))}
+              </select>
+            )}
+            <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#0369A1] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+              纹理引用计数：<strong className="tabular-nums">{rigRefCount}</strong>
+            </span>
+            <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#9A5B25] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+              命中帧触发计数：<strong className="tabular-nums text-[#D97706]">{hitPulseCount}</strong>
+            </span>
+          </>
+        }
+      />
 
       {/* Main Layout */}
-      <main className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-cols-12 gap-5 p-5">
+      <main className="mx-auto grid min-h-0 w-full max-w-7xl flex-1 grid-cols-12 gap-5 px-5 pt-7 pb-5">
         {/* Left: Live Pixi Stage & Action Bar */}
-        <section className="col-span-5 flex min-h-0 flex-col gap-3 rounded-3xl border-3 border-[#E5C199] bg-[#FFFDF9]/95 p-4 shadow-md">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-black text-[#9A5B25]">
-                {rigDef.name}
-              </span>
-              <span className="text-xs font-bold text-[#8C6D56]">
-                当前动作：{rigDef.clips[activeClip]?.name ?? activeClip}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setFacing((f) => (f === 'right' ? 'left' : 'right'))}
-                className="flex cursor-pointer items-center gap-1 rounded-xl border border-[#E2C7A8] bg-[#FFF9F0] px-2.5 py-1 text-[11px] font-bold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-              >
-                <FlipHorizontal2 className="h-3.5 w-3.5" />
-                {facing === 'right' ? '朝右' : '朝左'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomScale((z) => (z > 1.4 ? 1.0 : 1.85))}
-                className="flex cursor-pointer items-center gap-1 rounded-xl border border-[#E2C7A8] bg-[#FFF9F0] px-2.5 py-1 text-[11px] font-bold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-              >
-                <ZoomIn className="h-3.5 w-3.5" />
-                {zoomScale > 1.4 ? '1.85x 检视' : '1.0x 实战'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowBones((b) => !b)}
-                className={`flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
-                  showBones
-                    ? 'border-[#0EA5E9] bg-[#E0F2FE] text-[#0369A1]'
-                    : 'border-[#E2C7A8] bg-[#FFF9F0] text-[#5C3D2E]'
-                }`}
-              >
-                <Bone className="h-3.5 w-3.5" />
-                骨骼线
-              </button>
-            </div>
-          </div>
-
-          {/* Canvas Stage */}
-          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#EAD5BC] bg-gradient-to-b from-[#FFF8EC] to-[#FCE9CF]">
-            <div ref={stageHostRef} className="h-full w-full" />
-            {stageError && (
-              <div className="absolute inset-4 flex items-center justify-center rounded-xl bg-white/90 p-4 text-xs font-bold text-[#BE123C]">
-                渲染初始化异常：{stageError}
+        <TrickcalJournalCard as="section" washi="mint" className="col-span-5 flex min-h-0 flex-col p-4">
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#E6CDB2] pb-2.5">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-[#553328]/45 bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-black text-[#553328]">
+                  {rigDef.name}
+                </span>
+                <span className="text-xs font-bold text-[#8C6D56]">
+                  当前动作：{rigDef.clips[activeClip]?.name ?? activeClip}
+                </span>
               </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setAutoCombatDemo((v) => !v)}
-              className={`absolute right-3 bottom-3 flex cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 py-1 text-[11px] font-black shadow-xs transition ${
-                autoCombatDemo
-                  ? 'border-[#E11D48] bg-[#FFF1F2] text-[#BE123C]'
-                  : 'border-[#D97706] bg-[#FFFDF9] text-[#B45309] hover:bg-[#FEF08A]'
-              }`}
-            >
-              <Play className="h-3.5 w-3.5" />
-              {autoCombatDemo ? '停止自动战斗节拍' : '自动循环战斗演示'}
-            </button>
-          </div>
 
-          {/* Action Trigger Grid */}
-          <div>
-            <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">动作触发（自动柔和交叉融合回待机）</div>
-            <div className="grid grid-cols-3 gap-2">
-              {clipButtons.map((btn) => {
-                const isActive = activeClip === btn.id;
-                return (
+              <div className="flex items-center gap-1.5">
+                <TrickcalBiscuitButton
+                  size="xs"
+                  pill
+                  tone="cream"
+                  onClick={() => setFacing((f) => (f === 'right' ? 'left' : 'right'))}
+                >
+                  <FlipHorizontal2 className="h-3.5 w-3.5" />
+                  {facing === 'right' ? '朝右' : '朝左'}
+                </TrickcalBiscuitButton>
+                <TrickcalBiscuitButton
+                  size="xs"
+                  pill
+                  tone="cream"
+                  onClick={() => setZoomScale((z) => (z > 1.4 ? 1.0 : 1.85))}
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                  {zoomScale > 1.4 ? '1.85x 检视' : '1.0x 实战'}
+                </TrickcalBiscuitButton>
+                <TrickcalBiscuitButton
+                  size="xs"
+                  pill
+                  tone={showBones ? 'mint' : 'cream'}
+                  onClick={() => setShowBones((b) => !b)}
+                >
+                  <Bone className="h-3.5 w-3.5" />
+                  骨骼线
+                </TrickcalBiscuitButton>
+              </div>
+            </div>
+
+            {/* Canvas Stage */}
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#553328]/40 bg-gradient-to-b from-[#FFF8EC] to-[#FCE9CF]">
+              <div ref={stageHostRef} className="h-full w-full" />
+              {stageError && (
+                <div className="absolute inset-4 flex items-center justify-center rounded-xl bg-white/90 p-4 text-xs font-bold text-[#BE123C]">
+                  渲染初始化异常：{stageError}
+                </div>
+              )}
+              <TrickcalBiscuitButton
+                size="xs"
+                pill
+                tone={autoCombatDemo ? 'berry' : 'caramel'}
+                onClick={() => setAutoCombatDemo((v) => !v)}
+                className="absolute right-3 bottom-3"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {autoCombatDemo ? '停止自动战斗节拍' : '自动循环战斗演示'}
+              </TrickcalBiscuitButton>
+            </div>
+
+            {/* Action Trigger Grid */}
+            <div>
+              <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">动作触发（自动柔和交叉融合回待机）</div>
+              <div className="grid grid-cols-3 gap-2">
+                {clipButtons.map((btn) => {
+                  const isActive = activeClip === btn.id;
+                  return (
+                    <TrickcalBiscuitButton
+                      key={btn.id}
+                      size="xs"
+                      pill
+                      tone={isActive ? 'caramel' : 'cream'}
+                      onClick={() => handlePlayClip(btn.id)}
+                      className="w-full justify-between px-3 py-1.5 text-left"
+                    >
+                      <span className="truncate">{btn.label}</span>
+                      <span className="shrink-0 rounded-full border border-[#553328]/25 bg-white/85 px-1.5 py-0.2 text-[9px] font-black text-[#7B523F]">
+                        {btn.badge}
+                      </span>
+                    </TrickcalBiscuitButton>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Expression Mood Selector */}
+            <div className="border-t-2 border-dashed border-[#E6CDB2] pt-2.5">
+              <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">
+                面部表情差分切换（自动联动会在出招/受击/撤退时自动切换表情）
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {MOOD_BUTTONS.map((m) => (
                   <button
-                    key={btn.id}
+                    key={m.id}
                     type="button"
-                    onClick={() => handlePlayClip(btn.id)}
-                    className={`flex cursor-pointer items-center justify-between rounded-xl border-2 px-2.5 py-2 text-left text-xs font-extrabold transition active:scale-97 ${
-                      isActive
-                        ? 'border-[#D97706] bg-[#FEF08A]/75 text-[#78350F]'
-                        : 'border-[#EEDCC5] bg-[#FFFBF4] text-[#5C3D2E] hover:border-[#E59856]'
+                    onClick={() => setMood(m.id)}
+                    className={`cursor-pointer rounded-full border-2 px-1.5 py-1.5 text-[11px] font-black transition ${
+                      mood === m.id
+                        ? 'border-[#553328] bg-[#FFE4E8] text-[#9F1239] shadow-[0_2px_0_#FB7185]'
+                        : 'border-[#8D6853]/65 bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#553328]'
                     }`}
                   >
-                    <span>{btn.label}</span>
-                    <span className="rounded-md bg-white/85 px-1.5 py-0.5 text-[9px] font-black text-[#A17C5E]">
-                      {btn.badge}
-                    </span>
+                    {m.label}
                   </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </TrickcalJournalCard>
+
+        {/* Middle: Template Inheritance & Keyframe Micro-variation Controls */}
+        <TrickcalJournalCard as="section" className="col-span-4 flex min-h-0 flex-col p-4">
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[#E6CDB2] pb-2">
+              <h2 className="flex items-center gap-1.5 text-sm font-black text-[#4A3728]">
+                <Sliders className="h-4 w-4 text-[#D97706]" />
+                模板复用 &amp; 关键帧差分调节
+              </h2>
+              <TrickcalBiscuitButton
+                size="xs"
+                pill
+                tone="cream"
+                onClick={() => {
+                  handleSelectVariant(selectedVariant.id);
+                  setAspd(100);
+                }}
+              >
+                <RotateCcw className="h-3 w-3" />
+                重置参数
+              </TrickcalBiscuitButton>
+            </div>
+
+            {/* Variant Presets */}
+            <div className="flex flex-col gap-2">
+              {rigDef.variants.map((v) => {
+                const selected = v.id === selectedVariantId;
+                return (
+                  <TrickcalBiscuitButton
+                    key={v.id}
+                    size="xs"
+                    pill
+                    tone={selected ? 'caramel' : 'cream'}
+                    onClick={() => handleSelectVariant(v.id)}
+                    className="w-full flex-col items-stretch justify-start gap-0.5 px-4 py-2 text-left"
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="text-xs font-black">{v.label}</span>
+                      {v.clipOverrides && (
+                        <span className="shrink-0 rounded-full border border-[#553328]/30 bg-[#FFE4E6] px-2 py-0.5 text-[9px] font-black text-[#BE123C]">
+                          含关键帧覆写
+                        </span>
+                      )}
+                    </div>
+                    <p className="w-full text-left text-[11px] font-semibold leading-snug opacity-80">
+                      {v.description}
+                    </p>
+                  </TrickcalBiscuitButton>
                 );
               })}
             </div>
-          </div>
 
-          {/* Expression Mood Selector */}
-          <div>
-            <div className="mb-1.5 text-[11px] font-black text-[#8C6D56]">
-              面部表情差分切换（自动联动会在出招/受击/撤退时自动切换表情）
+            {/* Sliders */}
+            <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#553328]/70 bg-[#FFF9F0] p-3 text-xs">
+              <label className="flex flex-col gap-1 border-b border-dashed border-[#E6CDB2] pb-2">
+                <div className="flex justify-between font-bold">
+                  <span>动作节奏 Tempo</span>
+                  <span className="tabular-nums text-[#B45309]">{params.tempoMultiplier.toFixed(2)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.6}
+                  max={1.6}
+                  step={0.05}
+                  value={params.tempoMultiplier}
+                  onChange={(e) =>
+                    setParams((p) => ({ ...p, tempoMultiplier: Number(e.target.value) }))
+                  }
+                  className="accent-[#D97706]"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 border-b border-dashed border-[#E6CDB2] pb-2">
+                <div className="flex justify-between font-bold">
+                  <span>软糯 Q 弹幅度 Bounce</span>
+                  <span className="tabular-nums text-[#B45309]">{params.bounceAmplitude.toFixed(2)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.4}
+                  max={1.6}
+                  step={0.05}
+                  value={params.bounceAmplitude}
+                  onChange={(e) =>
+                    setParams((p) => ({ ...p, bounceAmplitude: Number(e.target.value) }))
+                  }
+                  className="accent-[#D97706]"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 border-b border-dashed border-[#E6CDB2] pb-2">
+                <div className="flex justify-between font-bold">
+                  <span>挥砍与臂摆幅度 Swing</span>
+                  <span className="tabular-nums text-[#B45309]">{params.swingAmplitude.toFixed(2)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={1.6}
+                  step={0.05}
+                  value={params.swingAmplitude}
+                  onChange={(e) =>
+                    setParams((p) => ({ ...p, swingAmplitude: Number(e.target.value) }))
+                  }
+                  className="accent-[#D97706]"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <div className="flex justify-between font-bold">
+                  <span>模块 A 攻速同步模拟 ASPD</span>
+                  <span className="tabular-nums text-[#E11D48]">{aspd}</span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={200}
+                  step={10}
+                  value={aspd}
+                  onChange={(e) => setAspd(Number(e.target.value))}
+                  className="accent-[#E11D48]"
+                />
+              </label>
             </div>
-            <div className="grid grid-cols-5 gap-1.5">
-              {MOOD_BUTTONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMood(m.id)}
-                  className={`cursor-pointer rounded-xl border px-1.5 py-1.5 text-[11px] font-bold transition ${
-                    mood === m.id
-                      ? 'border-[#FB7185] bg-[#FFF1F2] text-[#BE123C]'
-                      : 'border-[#EEDCC5] bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#FDBA74]'
-                  }`}
+
+            {/* Live Diff JSON Preview */}
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="mb-1.5 flex items-center justify-between border-b-2 border-dashed border-[#E6CDB2] pb-1 text-[11px] font-black text-[#8C6D56]">
+                <span>实际只需保存的差分补丁 JSON</span>
+                <span className="text-[#059669]">无需重写整套动作</span>
+              </div>
+              <pre className="dessert-scroll min-h-0 flex-1 overflow-auto rounded-2xl border-2 border-[#553328] bg-[#3B2A1E] p-3 font-mono text-[10px] leading-relaxed text-[#FDE68A]">
+                {diffPreviewJson}
+              </pre>
+            </div>
+          </div>
+        </TrickcalJournalCard>
+
+        {/* Right: Part Breakdown Atlas */}
+        <TrickcalJournalCard as="section" washi="pink" className="col-span-3 flex min-h-0 flex-col p-4">
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3">
+            <div className="border-b-2 border-dashed border-[#E6CDB2] pb-2">
+              <h2 className="flex items-center gap-1.5 text-sm font-black text-[#4A3728]">
+                <Sparkles className="h-4 w-4 text-[#FB7185]" />
+                单角色拆件图集（共 {partList.length} 件）
+              </h2>
+              <p className="mt-0.5 text-[11px] font-semibold text-[#8C6D56]">
+                从高到低渲染层级（zIndex），换套图即可直接驱动
+              </p>
+            </div>
+
+            <div className="dessert-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+              {partList.map(({ bone, asset }) => (
+                <div
+                  key={bone.name}
+                  className="flex items-center gap-2.5 rounded-2xl border-2 border-[#553328]/65 bg-[#FFF9F0] p-2 shadow-[0_2px_0_rgba(85,51,40,0.1)]"
                 >
-                  {m.label}
-                </button>
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#553328]/45 bg-white p-1">
+                    <img
+                      src={asset.imageUrl}
+                      alt={asset.label}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-extrabold text-[#4A3728]">
+                      {asset.label}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold text-[#8C6D56]">
+                      <span className="rounded-full border border-[#553328]/35 bg-[#FDEBD2] px-1.5 py-0.2 text-[#553328]">
+                        z:{bone.zIndex}
+                      </span>
+                      <span className="truncate">挂点 → {bone.parent}</span>
+                    </div>
+                  </div>
+                </div>
               ))}
             </div>
           </div>
-        </section>
-
-        {/* Middle: Template Inheritance & Keyframe Micro-variation Controls */}
-        <section className="col-span-4 flex min-h-0 flex-col gap-3 rounded-3xl border-3 border-[#E5C199] bg-[#FFFDF9]/95 p-4 shadow-md">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-sm font-black text-[#4A3728]">
-              <Sliders className="h-4 w-4 text-[#D97706]" />
-              模板复用 &amp; 关键帧差分调节
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                handleSelectVariant(selectedVariant.id);
-                setAspd(100);
-              }}
-              className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#9A5B25] hover:bg-[#FDEBD2]"
-            >
-              <RotateCcw className="h-3 w-3" />
-              重置参数
-            </button>
-          </div>
-
-          {/* Variant Presets */}
-          <div className="flex flex-col gap-2">
-            {rigDef.variants.map((v) => {
-              const selected = v.id === selectedVariantId;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => handleSelectVariant(v.id)}
-                  className={`cursor-pointer rounded-2xl border-2 p-2.5 text-left transition ${
-                    selected
-                      ? 'border-[#D97706] bg-[#FFF4E0]'
-                      : 'border-[#EEDCC5] bg-[#FFFDF9] hover:border-[#E59856]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-[#4A3728]">{v.label}</span>
-                    {v.clipOverrides && (
-                      <span className="rounded-full bg-[#FFE4E6] px-2 py-0.5 text-[9px] font-black text-[#BE123C]">
-                        含关键帧覆写
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#7C5F49]">{v.description}</p>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Sliders */}
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-[#EEDCC5] bg-[#FFF9F0] p-3 text-xs">
-            <label className="flex flex-col gap-1">
-              <div className="flex justify-between font-bold">
-                <span>动作节奏 Tempo</span>
-                <span className="tabular-nums text-[#B45309]">{params.tempoMultiplier.toFixed(2)}x</span>
-              </div>
-              <input
-                type="range"
-                min={0.6}
-                max={1.6}
-                step={0.05}
-                value={params.tempoMultiplier}
-                onChange={(e) =>
-                  setParams((p) => ({ ...p, tempoMultiplier: Number(e.target.value) }))
-                }
-                className="accent-[#D97706]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <div className="flex justify-between font-bold">
-                <span>软糯 Q 弹幅度 Bounce</span>
-                <span className="tabular-nums text-[#B45309]">{params.bounceAmplitude.toFixed(2)}x</span>
-              </div>
-              <input
-                type="range"
-                min={0.4}
-                max={1.6}
-                step={0.05}
-                value={params.bounceAmplitude}
-                onChange={(e) =>
-                  setParams((p) => ({ ...p, bounceAmplitude: Number(e.target.value) }))
-                }
-                className="accent-[#D97706]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <div className="flex justify-between font-bold">
-                <span>挥砍与臂摆幅度 Swing</span>
-                <span className="tabular-nums text-[#B45309]">{params.swingAmplitude.toFixed(2)}x</span>
-              </div>
-              <input
-                type="range"
-                min={0.5}
-                max={1.6}
-                step={0.05}
-                value={params.swingAmplitude}
-                onChange={(e) =>
-                  setParams((p) => ({ ...p, swingAmplitude: Number(e.target.value) }))
-                }
-                className="accent-[#D97706]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <div className="flex justify-between font-bold">
-                <span>模块 A 攻速同步模拟 ASPD</span>
-                <span className="tabular-nums text-[#E11D48]">{aspd}</span>
-              </div>
-              <input
-                type="range"
-                min={60}
-                max={200}
-                step={10}
-                value={aspd}
-                onChange={(e) => setAspd(Number(e.target.value))}
-                className="accent-[#E11D48]"
-              />
-            </label>
-          </div>
-
-          {/* Live Diff JSON Preview */}
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="mb-1 flex items-center justify-between text-[11px] font-black text-[#8C6D56]">
-              <span>实际只需保存的差分补丁 JSON</span>
-              <span className="text-[#059669]">无需重写整套动作</span>
-            </div>
-            <pre className="dessert-scroll min-h-0 flex-1 overflow-auto rounded-2xl border border-[#EEDCC5] bg-[#3B2A1E] p-3 font-mono text-[10px] leading-relaxed text-[#FDE68A]">
-              {diffPreviewJson}
-            </pre>
-          </div>
-        </section>
-
-        {/* Right: Part Breakdown Atlas */}
-        <section className="col-span-3 flex min-h-0 flex-col gap-3 rounded-3xl border-3 border-[#E5C199] bg-[#FFFDF9]/95 p-4 shadow-md">
-          <div>
-            <h2 className="flex items-center gap-1.5 text-sm font-black text-[#4A3728]">
-              <Sparkles className="h-4 w-4 text-[#FB7185]" />
-              单角色拆件图集（共 {partList.length} 件）
-            </h2>
-            <p className="mt-0.5 text-[11px] font-semibold text-[#8C6D56]">
-              从高到低渲染层级（zIndex），换套图即可直接驱动
-            </p>
-          </div>
-
-          <div className="dessert-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
-            {partList.map(({ bone, asset }) => (
-              <div
-                key={bone.name}
-                className="flex items-center gap-2.5 rounded-2xl border border-[#EEDCC5] bg-[#FFF9F0] p-2"
-              >
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E5C199] bg-white p-1">
-                  <img
-                    src={asset.imageUrl}
-                    alt={asset.label}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-extrabold text-[#4A3728]">
-                    {asset.label}
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold text-[#8C6D56]">
-                    <span className="rounded bg-[#FDEBD2] px-1.5 py-0.5 text-[#9A5B25]">
-                      z:{bone.zIndex}
-                    </span>
-                    <span className="truncate">挂点 → {bone.parent}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        </TrickcalJournalCard>
       </main>
     </div>
   );

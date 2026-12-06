@@ -6,6 +6,12 @@ import { MATERIALS } from '../data/materials';
 import type { GameSaveData } from '../data/saveStore';
 import type { MaterialCategory, MaterialDef, MaterialRank } from '../data/types';
 import { MaterialIconBadge } from './MaterialIconBadge';
+import {
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalMacaronButton,
+  TrickcalRibbonTab,
+} from './TrickcalUiPrimitives';
 
 export interface WarehouseModalProps {
   isOpen: boolean;
@@ -147,282 +153,283 @@ function WarehouseModalContent({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="甜品屋后厨仓库"
-        className="animate-dessert-pop flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] shadow-[0_24px_60px_rgba(74,55,40,0.34)]"
+      <TrickcalJournalCard
+        washi="both"
+        berryCorner
+        className="animate-dessert-pop flex max-h-[88vh] w-full max-w-5xl flex-col"
       >
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#F59E0B]/70 bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#9A5B25] shadow-xs">
-              <Backpack className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-[#4A3728]">甜品屋仓库 · 物资背包</h2>
-                <span className="rounded-full bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
-                  已收集 {totalOwnedKinds}/{MATERIALS.length - 1} 种素材
-                </span>
-              </div>
-              <p className="text-xs font-semibold text-[#8C6D56]">
-                统一查看持有货币、抽卡券、突破徽章、技能书、模组核心与好感点心
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              onClose();
-            }}
-            className="dessert-chip-pill flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#E59856] hover:text-[#4A3728]"
-            title="关闭仓库"
-          >
-            <X className="h-4.5 w-4.5" />
-          </button>
-        </div>
-
-        {/* Unified Currencies Strip */}
-        <div className="grid grid-cols-1 gap-2 border-b border-[#F1E1CE] bg-[#FFF9F0] px-5 py-3 sm:grid-cols-3 sm:px-6">
-          <div className="flex items-center justify-between rounded-2xl border border-[#F3D19C] bg-[#FFFDF9] px-3.5 py-2 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <img
-                src={UI_MATERIAL_ICONS['progression-token']}
-                alt="甜点代币"
-                className="h-7 w-7 object-contain"
-                draggable={false}
-              />
-              <div>
-                <div className="text-[11px] font-black text-[#5C3D2E]">甜点代币</div>
-                <div className="text-[10px] font-semibold text-[#9A5B25]">抽卡与补给货币</div>
-              </div>
-            </div>
-            <span className="tabular-nums text-lg font-black text-[#B45309]">
-              {saveData.progressionTokens}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between rounded-2xl border border-[#BAE6FD] bg-[#FFFDF9] px-3.5 py-2 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E0F2FE] text-[#0284C7]">
-                <Ticket className="h-4.5 w-4.5" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="甜品屋后厨仓库"
+          className="relative z-10 flex min-h-0 flex-1 flex-col"
+        >
+          {/* Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[21px] border-b-2 border-dashed border-[#DFC09C] bg-gradient-to-r from-[#FFF7EA]/90 via-[#FFEFD6]/85 to-[#FFF7EA]/90 px-5 py-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+                <Backpack className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-[11px] font-black text-[#5C3D2E]">卡池解锁券</div>
-                <div className="text-[10px] font-semibold text-[#0369A1]">开启限定风味招募</div>
-              </div>
-            </div>
-            <span className="tabular-nums text-lg font-black text-[#0369A1]">
-              {saveData.gachaUnlockTickets}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between rounded-2xl border border-[#DDD6FE] bg-[#FFFDF9] px-3.5 py-2 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#7E22CE]">
-                <Sparkles className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <div className="text-[11px] font-black text-[#5C3D2E]">溢彩晶核</div>
-                <div className="text-[10px] font-semibold text-[#6B21A8]">晶核商店直兑凭证</div>
-              </div>
-            </div>
-            <span className="tabular-nums text-lg font-black text-[#6B21A8]">
-              {saveData.sparkTokens}
-            </span>
-          </div>
-        </div>
-
-        {/* Category Filter Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1E1CE] bg-[#FFF8EE]/80 px-5 py-2.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORY_TABS.map((tab) => {
-              const active = category === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    soundManager.playUiClick();
-                    setCategory(tab.id);
-                  }}
-                  className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-2.5 py-1 text-xs font-extrabold transition ${
-                    active
-                      ? 'border-[#D97706] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] text-[#4A3728] shadow-xs'
-                      : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#E59856]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              setOwnedOnly((prev) => !prev);
-            }}
-            className={`dessert-chip-pill cursor-pointer rounded-xl border-2 px-3 py-1 text-[11px] font-black transition ${
-              ownedOnly
-                ? 'border-[#10B981] bg-[#ECFDF5] text-[#065F46]'
-                : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#E59856]'
-            }`}
-          >
-            {ownedOnly ? '仅显示已持有 ✓' : '显示全部图鉴'}
-          </button>
-        </div>
-
-        {/* Body: Item Grid + Selected Inspector */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
-          <div className="dessert-scroll-subtle flex-1 overflow-y-auto p-5">
-            {inventoryItems.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2.5 rounded-3xl border-2 border-dashed border-[#E2C7A8] bg-[#FFFDF9]/80 px-6 py-12 text-center">
-                <PackageOpen className="h-9 w-9 text-[#D97706]" />
-                <div className="text-sm font-black text-[#5C3D2E]">当前分类暂无持有物资</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-black text-[#4A3728]">甜品屋仓库 · 物资背包</h2>
+                  <span className="rounded-full border-2 border-[#553328] bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+                    已收集 {totalOwnedKinds}/{MATERIALS.length - 1} 种素材
+                  </span>
+                </div>
                 <p className="text-xs font-semibold text-[#8C6D56]">
-                  可切换“显示全部图鉴”查看获取途径，或通关关卡与前往商店兑换。
+                  统一查看持有货币、抽卡券、突破徽章、技能书、模组核心与好感点心
                 </p>
               </div>
-            ) : (
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                {inventoryItems.map((mat) => {
-                  const count = saveData.materialInventory[mat.id] ?? 0;
-                  const rankMeta = RANK_LABELS[mat.rank];
-                  const isSelected = selectedMaterial.id === mat.id;
-                  return (
-                    <button
-                      key={mat.id}
-                      type="button"
-                      onClick={() => {
-                        soundManager.playUiClick();
-                        setSelectedId(mat.id);
-                      }}
-                      className={`dessert-btn-jelly relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border-2 p-2.5 text-center transition ${
-                        isSelected
-                          ? 'border-[#D97706] bg-[#FFFDF9] ring-2 ring-[#F59E0B]/30 shadow-md'
-                          : `${rankMeta.border} bg-[#FFFDF9]/88 hover:border-[#E59856]`
-                      } ${count === 0 ? 'opacity-55 grayscale-[30%]' : ''}`}
-                    >
-                      <span
-                        className={`self-start rounded-md px-1.5 py-0.2 text-[9px] font-black ${rankMeta.badge}`}
-                      >
-                        {rankMeta.tag}
-                      </span>
-                      <MaterialIconBadge
-                        materialId={mat.id}
-                        sizeClass="h-14 w-14"
-                        alt={mat.name}
-                        className="drop-shadow-2xs"
-                      />
-                      <span className="line-clamp-1 text-[11px] font-black text-[#4A3728]">
-                        {mat.name}
-                      </span>
-                      <span
-                        className={`tabular-nums rounded-full px-2 py-0.2 text-[10px] font-black ${
-                          count > 0
-                            ? 'bg-[#FEF3C7] text-[#92400E]'
-                            : 'bg-[#F1F5F9] text-[#64748B]'
-                        }`}
-                      >
-                        ×{count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            </div>
+
+            <TrickcalMacaronButton
+              tone="cream"
+              size="sm"
+              onClick={() => {
+                soundManager.playUiClick();
+                onClose();
+              }}
+              title="关闭仓库"
+              aria-label="关闭仓库"
+            >
+              <X className="h-4.5 w-4.5" />
+            </TrickcalMacaronButton>
           </div>
 
-          {/* Inspector */}
-          <aside className="flex w-full shrink-0 flex-col justify-between gap-3 border-t border-[#EEDCC5] bg-[#FFFBF4]/95 p-5 md:w-72 md:border-t-0 md:border-l">
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <div
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 bg-white shadow-xs"
-                  style={{ borderColor: selectedMaterial.accentColor }}
-                >
-                  <MaterialIconBadge
-                    materialId={selectedMaterial.id}
-                    sizeClass="h-13 w-13"
-                    alt={selectedMaterial.name}
-                  />
+          {/* Category Filter Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-dashed border-[#DFC09C] bg-[#FFF8EE]/75 px-5 py-3 sm:px-6">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CATEGORY_TABS.map((tab) => {
+                const active = category === tab.id;
+                const tone =
+                  tab.id === 'monster_drop'
+                    ? 'berry'
+                    : tab.id === 'module'
+                      ? 'lavender'
+                      : 'caramel';
+                return (
+                  <TrickcalRibbonTab
+                    key={tab.id}
+                    active={active}
+                    tone={tone}
+                    onClick={() => {
+                      soundManager.playUiClick();
+                      setCategory(tab.id);
+                    }}
+                  >
+                    {tab.label}
+                  </TrickcalRibbonTab>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              aria-pressed={ownedOnly}
+              onClick={() => {
+                soundManager.playUiClick();
+                setOwnedOnly((prev) => !prev);
+              }}
+              className={`dessert-chip-pill cursor-pointer rounded-full border-2 border-[#553328] px-3.5 py-1 text-[11px] font-black shadow-[0_2px_0_rgba(85,51,40,0.35)] transition ${
+                ownedOnly
+                  ? 'bg-[#D1FAE5] text-[#065F46]'
+                  : 'bg-[#FFFDF9] text-[#553328] hover:bg-[#FFF2DB]'
+              }`}
+            >
+              {ownedOnly ? '仅显示已持有 ✓' : '显示全部图鉴'}
+            </button>
+          </div>
+
+          {/* Body: Item Grid + Selected Inspector */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+            <div className="dessert-scroll-subtle min-h-0 flex-1 overflow-y-auto p-5">
+              {inventoryItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2.5 rounded-[22px] border-2 border-dashed border-[#DFC09C] bg-[#FFFDF8]/85 px-6 py-12 text-center">
+                  <PackageOpen className="h-9 w-9 text-[#D97706]" />
+                  <div className="text-sm font-black text-[#5C3D2E]">当前分类暂无持有物资</div>
+                  <p className="text-xs font-semibold text-[#8C6D56]">
+                    可切换“显示全部图鉴”查看获取途径，或通关关卡与前往商店兑换。
+                  </p>
                 </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-black ${selectedRankMeta.badge}`}>
-                      {selectedRankMeta.tag}
-                    </span>
-                    <span className="rounded-md bg-[#FDEBD2] px-1.5 py-0.5 text-[9px] font-black text-[#9A5B25]">
-                      {CATEGORY_LABELS[selectedMaterial.category]}
-                    </span>
+              ) : (
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                  {inventoryItems.map((mat) => {
+                    const count = saveData.materialInventory[mat.id] ?? 0;
+                    const rankMeta = RANK_LABELS[mat.rank];
+                    const isSelected = selectedMaterial.id === mat.id;
+                    return (
+                      <button
+                        key={mat.id}
+                        type="button"
+                        onClick={() => {
+                          soundManager.playUiClick();
+                          setSelectedId(mat.id);
+                        }}
+                        className={`dessert-btn-jelly relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[20px] border-2 p-2.5 text-center transition ${
+                          isSelected
+                            ? 'border-[#553328] bg-[#FFFDF9] ring-2 ring-[#F59E0B]/45 shadow-[0_3px_0_rgba(85,51,40,0.28)]'
+                            : `${rankMeta.border} bg-[#FFFDF8]/92 hover:border-[#553328]/70`
+                        } ${count === 0 ? 'opacity-55 grayscale-[30%]' : ''}`}
+                      >
+                        <span
+                          className={`self-start rounded-full px-1.5 py-0.5 text-[9px] font-black ${rankMeta.badge}`}
+                        >
+                          {rankMeta.tag}
+                        </span>
+                        <MaterialIconBadge
+                          materialId={mat.id}
+                          sizeClass="h-14 w-14"
+                          alt={mat.name}
+                          className="drop-shadow-2xs"
+                        />
+                        <span className="line-clamp-1 text-[11px] font-black text-[#4A3728]">
+                          {mat.name}
+                        </span>
+                        <span
+                          className={`tabular-nums rounded-full px-2 py-0.5 text-[10px] font-black ${
+                            count > 0
+                              ? 'bg-[#FEF3C7] text-[#92400E]'
+                              : 'bg-[#F1F5F9] text-[#64748B]'
+                          }`}
+                        >
+                          ×{count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Inspector */}
+            <aside className="dessert-scroll-subtle flex w-full shrink-0 flex-col justify-between gap-4 border-t-2 border-dashed border-[#DFC09C] bg-[#FFFBF4]/85 p-5 md:w-76 md:overflow-y-auto md:border-t-0 md:border-l-2">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#553328]/80 bg-[#FFFDF9] shadow-[0_2px_0_rgba(85,51,40,0.2)]"
+                    style={{ backgroundColor: '#FFFDF9', boxShadow: `0 2px 0 rgba(85,51,40,0.2), inset 0 0 0 2px ${selectedMaterial.accentColor}40` }}
+                  >
+                    <MaterialIconBadge
+                      materialId={selectedMaterial.id}
+                      sizeClass="h-13 w-13"
+                      alt={selectedMaterial.name}
+                    />
                   </div>
-                  <h3 className="mt-1 truncate text-base font-black text-[#4A3728]">
-                    {selectedMaterial.name}
-                  </h3>
-                  <div className="tabular-nums text-xs font-extrabold text-[#B45309]">
-                    当前持有：{selectedCount}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${selectedRankMeta.badge}`}>
+                        {selectedRankMeta.tag}
+                      </span>
+                      <span className="rounded-full bg-[#FDEBD2] px-2 py-0.5 text-[9px] font-black text-[#9A5B25]">
+                        {CATEGORY_LABELS[selectedMaterial.category]}
+                      </span>
+                    </div>
+                    <h3 className="mt-1 truncate text-base font-black text-[#4A3728]">
+                      {selectedMaterial.name}
+                    </h3>
+                    <div className="tabular-nums text-xs font-extrabold text-[#B45309]">
+                      当前持有：{selectedCount}
+                    </div>
+                  </div>
+                </div>
+
+                <p className="border-t border-dashed border-[#DFC09C] pt-3 text-xs font-semibold leading-relaxed text-[#5C3D2E]">
+                  {selectedMaterial.description}
+                </p>
+
+                <div className="space-y-2.5 border-t border-dashed border-[#DFC09C] pt-3 text-[11px]">
+                  <div>
+                    <div className="font-black text-[#9A5B25]">用途说明</div>
+                    <div className="mt-0.5 font-medium leading-relaxed text-[#5C3D2E]">
+                      {selectedHint.usage}
+                    </div>
+                  </div>
+                  <div className="border-t border-dashed border-[#DFC09C] pt-2.5">
+                    <div className="font-black text-[#9A5B25]">获取途径</div>
+                    <div className="mt-0.5 font-medium leading-relaxed text-[#5C3D2E]">
+                      {selectedMaterial.sourceHint ?? selectedHint.acquisition}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9] p-3 text-xs font-semibold leading-relaxed text-[#5C3D2E]">
-                {selectedMaterial.description}
+              {(onGoShop || onGoOperators) && (
+                <div className="flex flex-col gap-2 border-t border-dashed border-[#DFC09C] pt-3">
+                  {onGoOperators && (
+                    <TrickcalBiscuitButton
+                      size="sm"
+                      pill
+                      tone="cream"
+                      className="w-full"
+                      onClick={() => {
+                        soundManager.playUiClick();
+                        onClose();
+                        onGoOperators();
+                      }}
+                    >
+                      前往干员档案养成
+                    </TrickcalBiscuitButton>
+                  )}
+                  {onGoShop && (
+                    <TrickcalBiscuitButton
+                      size="sm"
+                      pill
+                      tone="caramel"
+                      className="w-full"
+                      onClick={() => {
+                        soundManager.playUiClick();
+                        onClose();
+                        onGoShop();
+                      }}
+                    >
+                      前往补给商店兑换
+                    </TrickcalBiscuitButton>
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
+
+          {/* Currency Footer Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-[21px] border-t-2 border-dashed border-[#DFC09C] bg-[#FFF8EE]/90 px-5 py-2.5 pr-11 sm:px-6 sm:pr-12">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+                <img
+                  src={UI_MATERIAL_ICONS['progression-token']}
+                  alt="甜点代币"
+                  className="h-5 w-5 object-contain"
+                  draggable={false}
+                />
+                <span className="text-[11px] font-black text-[#553328]">甜点代币</span>
+                <span className="tabular-nums text-sm font-black text-[#B45309]">
+                  {saveData.progressionTokens}
+                </span>
               </div>
 
-              <div className="space-y-2 text-[11px]">
-                <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF8EE] p-2.5">
-                  <div className="font-black text-[#9A5B25]">用途说明</div>
-                  <div className="mt-0.5 font-medium leading-relaxed text-[#5C3D2E]">
-                    {selectedHint.usage}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-[#EEDCC5] bg-[#FFF8EE] p-2.5">
-                  <div className="font-black text-[#9A5B25]">获取途径</div>
-                  <div className="mt-0.5 font-medium leading-relaxed text-[#5C3D2E]">
-                    {selectedMaterial.sourceHint ?? selectedHint.acquisition}
-                  </div>
-                </div>
+              <div className="flex items-center gap-2 rounded-full border-2 border-[#553328] bg-[#F0F9FF] px-3 py-1 shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+                <Ticket className="h-4 w-4 text-[#0284C7]" />
+                <span className="text-[11px] font-black text-[#553328]">卡池解锁券</span>
+                <span className="tabular-nums text-sm font-black text-[#0369A1]">
+                  {saveData.gachaUnlockTickets}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-full border-2 border-[#553328] bg-[#FAF5FF] px-3 py-1 shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+                <Sparkles className="h-4 w-4 text-[#7E22CE]" />
+                <span className="text-[11px] font-black text-[#553328]">溢彩晶核</span>
+                <span className="tabular-nums text-sm font-black text-[#6B21A8]">
+                  {saveData.sparkTokens}
+                </span>
               </div>
             </div>
 
-            {(onGoShop || onGoOperators) && (
-              <div className="flex flex-col gap-2 pt-2">
-                {onGoOperators && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playUiClick();
-                      onClose();
-                      onGoOperators();
-                    }}
-                    className="dessert-btn-jelly w-full cursor-pointer rounded-xl border-2 border-[#E59856] bg-[#FFFDF9] py-2 text-xs font-black text-[#5C3D2E] hover:bg-[#FDEBD2]"
-                  >
-                    前往干员档案养成
-                  </button>
-                )}
-                {onGoShop && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.playUiClick();
-                      onClose();
-                      onGoShop();
-                    }}
-                    className="dessert-btn-jelly w-full cursor-pointer rounded-xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] py-2 text-xs font-black text-[#5C3D2E] shadow-xs"
-                  >
-                    前往补给商店兑换
-                  </button>
-                )}
-              </div>
-            )}
-          </aside>
+            <span className="text-[10px] font-extrabold text-[#8C6D56]">
+              抽卡 · 商店兑换 · 干员养成通用资产
+            </span>
+          </div>
         </div>
-      </div>
+      </TrickcalJournalCard>
     </div>
   );
 }

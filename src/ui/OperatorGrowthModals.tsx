@@ -53,6 +53,12 @@ import type { GrowthCostSpec, OperatorDef, OperatorGrowthState } from '../data/t
 import { AttackRangeGrid } from './AttackRangeGrid';
 import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
+import {
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalMacaronButton,
+  TrickcalRibbonTab,
+} from './TrickcalUiPrimitives';
 
 interface BaseGrowthModalProps {
   isOpen: boolean;
@@ -108,26 +114,25 @@ function GrowthCostGrid({
   if (entries.length === 0) return null;
 
   return (
-    <div className="space-y-2 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-black text-[#4A3728]">{title}</span>
-        {subtitle && <span className="text-[10px] font-semibold text-[#8C6D56]">{subtitle}</span>}
+    <div className="trickcal-stat-ledger space-y-2 overflow-hidden p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#E2C7A8] pb-1.5">
+        <span className="text-xs font-black text-[#553328]">{title}</span>
+        {subtitle && <span className="text-[10px] font-bold text-[#8C6D56]">{subtitle}</span>}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-2 sm:grid-cols-2">
         {entries.map((entry) => {
           const mat = getMaterial(entry.id);
           const ok = entry.have >= entry.need;
           return (
             <div
               key={entry.id}
-              className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 ${
-                ok ? 'border-[#E6CDB2] bg-[#FFF8EE]/70' : 'border-[#FDA4AF] bg-[#FFF1F2]/80'
-              }`}
+              className="trickcal-stat-cell flex items-center justify-between gap-2 rounded-lg transition"
+              style={!ok ? { backgroundColor: 'rgba(255, 241, 242, 0.9)' } : undefined}
             >
               <div className="flex min-w-0 items-center gap-2">
                 <MaterialIconBadge materialId={entry.id} sizeClass="h-8 w-8" />
                 <div className="min-w-0">
-                  <div className="truncate text-[11px] font-black text-[#4A3728]">
+                  <div className="truncate text-[11px] font-black text-[#553328]">
                     {mat?.name ?? entry.id}
                   </div>
                   {mat?.category === 'monster_drop' && (
@@ -171,14 +176,20 @@ function ModalShell({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        className={`animate-dessert-pop flex max-h-[90vh] w-full ${maxWidth} flex-col overflow-hidden rounded-3xl border-3 border-[#E59856] bg-gradient-to-b from-[#FFFDF9] via-[#FFF8EE] to-[#FDF1E0] shadow-[0_24px_60px_rgba(74,55,40,0.34)]`}
+      <TrickcalJournalCard
+        washi="both"
+        berryCorner
+        className={`animate-dessert-pop flex max-h-[88vh] w-full ${maxWidth} flex-col`}
       >
-        {children}
-      </div>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={label}
+          className="relative z-10 flex min-h-0 flex-1 flex-col"
+        >
+          {children}
+        </div>
+      </TrickcalJournalCard>
     </div>
   );
 }
@@ -282,17 +293,17 @@ function OperatorLevelModalContent({
   return (
     <ModalShell label={`${operator.name} 等级与精英晋升`} onClose={onClose}>
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF7EA] via-[#FFEFD6] to-[#FFF7EA] px-5 py-4">
+      <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-t-[15px] border-b-2 border-dashed border-[#D8B48A]/80 bg-gradient-to-r from-[#FFF7EA]/90 via-[#FFEFD6]/90 to-[#FFF7EA]/90 px-3.5 py-3">
         <div className="flex items-center gap-3">
           <OperatorAvatar visual={operator.visual} name={operator.name} size={48} />
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-black text-[#4A3728]">{operator.name}</h2>
-              <span className="rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-black text-[#553328]">{operator.name}</h2>
+              <span className="rounded-full border border-[#553328]/70 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                 精{growth.elite} · Lv.{growth.level}/{levelCap}
               </span>
             </div>
-            <p className="text-[11px] font-bold text-[#8C6D56]">
+            <p className="text-[11px] font-bold text-[#7B523F]">
               {canPromotePhase
                 ? `已达成当前等级上限，可晋升至精英 ${nextElite} 阶段`
                 : atMaxEverything
@@ -301,56 +312,57 @@ function OperatorLevelModalContent({
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <TrickcalMacaronButton
+          tone="cream"
+          size="sm"
+          aria-label="关闭"
           onClick={() => {
             soundManager.playUiClick();
             onClose();
           }}
-          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
         >
           <X className="h-4 w-4" />
-        </button>
+        </TrickcalMacaronButton>
       </div>
 
       {/* Body */}
-      <div className="dessert-scroll-subtle space-y-4 overflow-y-auto p-5">
+      <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {notice && (
-          <div className="rounded-2xl border border-[#FCD34D] bg-[#FEF9C3] px-3.5 py-2 text-xs font-black text-[#854D0E]">
+          <div className="rounded-2xl border-2 border-[#553328]/75 bg-[#FEF9C3] px-3.5 py-2 text-xs font-black text-[#553328]">
             {notice}
           </div>
         )}
 
         {atMaxEverything ? (
-          <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-[#FCD34D] bg-gradient-to-br from-[#FEF9C3] to-[#FFFBEB] px-6 py-8 text-center">
+          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF9C3] to-[#FFFBEB] px-6 py-8 text-center shadow-[0_3px_0_rgba(85,51,40,0.16)]">
             <Crown className="h-10 w-10 text-[#D97706]" />
-            <div className="text-base font-black text-[#78350F]">
+            <div className="text-base font-black text-[#553328]">
               已达最高精英阶段与等级上限（精{growth.elite} Lv.{growth.level}）
             </div>
-            <p className="text-xs font-semibold text-[#92400E]">
+            <p className="text-xs font-semibold text-[#7B523F]">
               可继续在主档案界面精进技能、专精与专属模组，或赠送信赖点心。
             </p>
           </div>
         ) : canPromotePhase ? (
           /* ── Elite Promotion View ── */
           <div className="space-y-4">
-            <div className="rounded-3xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FDEBD2]/60 p-4">
-              <div className="mb-2 flex items-center justify-between">
+            <div className="rounded-2xl border-2 border-dashed border-[#E59856] bg-gradient-to-br from-[#FFFBEB]/90 to-[#FDEBD2]/55 p-3.5">
+              <div className="mb-2 flex items-center justify-between border-b border-dashed border-[#E6CDB2] pb-2">
                 <span className="flex items-center gap-1.5 text-xs font-black text-[#92400E]">
                   <Crown className="h-4 w-4 text-[#D97706]" />
                   精英化突破预览
                 </span>
-                <span className="rounded-full bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#854D0E]">
+                <span className="rounded-full border border-[#553328]/60 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                   精{growth.elite} Lv.{growth.level} → 精{nextElite} Lv.1
                 </span>
               </div>
 
-              <div className="space-y-1.5 text-xs font-bold text-[#5C3D2E]">
-                <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-1.5">
+              <div className="divide-y divide-dashed divide-[#E2C7A8]/80 text-xs font-bold text-[#553328]">
+                <div className="flex items-center gap-2 py-1.5">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                   <span>等级上限解锁：Lv.{levelCap} → Lv.{nextEliteCap}</span>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-1.5">
+                <div className="flex items-center gap-2 py-1.5">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                   <span>
                     解锁第 {nextElite + 1} 技能槽：
@@ -358,7 +370,7 @@ function OperatorLevelModalContent({
                   </span>
                 </div>
                 {nextElite === 2 && (
-                  <div className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-1.5">
+                  <div className="flex items-center gap-2 py-1.5">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7E22CE]" />
                     <span>解锁精二动态立绘、双技能同时装配、技能专精与干员专属模组</span>
                   </div>
@@ -368,7 +380,7 @@ function OperatorLevelModalContent({
                   const nextRange = resolveOperatorRange(operator, nextElite);
                   if (areRangeTilesEqual(curRange, nextRange)) return null;
                   return (
-                    <div className="rounded-xl bg-white/80 px-3 py-2">
+                    <div className="py-2">
                       <div className="mb-1.5 flex items-center gap-2">
                         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                         <span>{operator.damageType === 'heal' ? '治疗范围扩大' : '攻击范围扩大'}</span>
@@ -396,12 +408,12 @@ function OperatorLevelModalContent({
         ) : (
           /* ── Multi-level Slider & Stepper View ── */
           <div className="space-y-4">
-            <div className="rounded-3xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-4">
+            <div className="rounded-2xl border-2 border-[#553328]/80 bg-[#FFFDF9]/95 p-4 shadow-[0_3px_0_rgba(85,51,40,0.12)]">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-bold text-[#8C6D56]">目标等级预览</div>
                   <div className="flex items-baseline gap-2">
-                    <span className="tabular-nums text-2xl font-black text-[#4A3728]">
+                    <span className="tabular-nums text-2xl font-black text-[#553328]">
                       Lv.{growth.level}
                     </span>
                     <ArrowRight className="h-4 w-4 text-[#D97706]" />
@@ -414,46 +426,48 @@ function OperatorLevelModalContent({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <TrickcalMacaronButton
+                    tone="cream"
+                    size="sm"
                     disabled={effectiveDelta <= 1}
                     onClick={() => {
                       soundManager.playUiClick();
                       setRequestedDelta((d) => Math.max(1, d - 1));
                     }}
-                    className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#E6CDB2] bg-[#FFF8EE] text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
                     title="减少 1 级"
+                    aria-label="减少 1 级"
                   >
                     <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
+                  </TrickcalMacaronButton>
+                  <TrickcalMacaronButton
+                    tone="cream"
+                    size="sm"
                     disabled={effectiveDelta >= affordable.maxDelta}
                     onClick={() => {
                       soundManager.playUiClick();
                       setRequestedDelta((d) => Math.min(affordable.maxDelta, d + 1));
                     }}
-                    className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border-2 border-[#E6CDB2] bg-[#FFF8EE] text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
                     title="增加 1 级"
+                    aria-label="增加 1 级"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
+                  </TrickcalMacaronButton>
+                  <TrickcalRibbonTab
+                    tone="caramel"
+                    active={affordable.maxDelta > 0 && effectiveDelta === affordable.maxDelta}
                     disabled={affordable.maxDelta <= 0}
                     onClick={() => {
                       soundManager.playUiClick();
                       setRequestedDelta(affordable.maxDelta);
                     }}
-                    className="dessert-chip-pill cursor-pointer rounded-xl border-2 border-[#F59E0B] bg-[#FEF3C7] px-2.5 py-1.5 text-[11px] font-black text-[#92400E] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     最大允许 (Lv.{affordable.targetLevel})
-                  </button>
+                  </TrickcalRibbonTab>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 border-t border-dashed border-[#E6CDB2] pt-2.5">
                 <input
                   type="range"
                   aria-label="升级等级滑块"
@@ -488,20 +502,19 @@ function OperatorLevelModalContent({
 
         {/* Attribute Delta Preview */}
         {!atMaxEverything && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="trickcal-stat-ledger grid grid-cols-2 overflow-hidden sm:grid-cols-4">
             {statCompareRows.map((row) => {
               const changed = row.next !== row.cur;
               const suf = row.suffix ?? '';
               return (
                 <div
                   key={row.label}
-                  className={`rounded-2xl border px-3 py-2 ${
-                    changed ? 'border-[#6EE7B7] bg-[#ECFDF5]/90' : 'border-[#EEDCC5] bg-[#FFFDF9]'
-                  }`}
+                  className="trickcal-stat-cell"
+                  style={changed ? { backgroundColor: 'rgba(236, 253, 245, 0.78)' } : undefined}
                 >
                   <div className="text-[10px] font-bold text-[#8C6D56]">{row.label}</div>
                   <div className="tabular-nums mt-0.5 flex items-baseline gap-1 text-xs font-black">
-                    <span className="text-[#5C3D2E]">{row.cur}{suf}</span>
+                    <span className="text-[#553328]">{row.cur}{suf}</span>
                     {changed && (
                       <>
                         <span className="text-[#059669]">→</span>
@@ -517,57 +530,61 @@ function OperatorLevelModalContent({
       </div>
 
       {/* Footer Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[#D8B48A]/80 px-5 pt-3 pb-4 pr-9">
         {onOpenWarehouse ? (
-          <button
-            type="button"
+          <TrickcalBiscuitButton
+            tone="cream"
+            size="sm"
+            pill
             onClick={() => {
               soundManager.playUiClick();
               onClose();
               onOpenWarehouse();
             }}
-            className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1.5 text-[11px] font-black text-[#785A43] hover:border-[#E59856]"
           >
             打开背包仓库
-          </button>
+          </TrickcalBiscuitButton>
         ) : (
           <span />
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!atMaxEverything && !canPromotePhase && (
             <>
-              <button
-                type="button"
+              <TrickcalBiscuitButton
+                tone="mint"
+                size="sm"
+                pill
                 disabled={affordable.maxDelta < 1}
                 onClick={() => handleConfirmLevelUp(1)}
-                className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#84CC16] bg-[#F7FEE7] px-3.5 py-2 text-xs font-black text-[#3F6212] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 逐级 +1 级
-              </button>
-              <button
-                type="button"
+              </TrickcalBiscuitButton>
+              <TrickcalBiscuitButton
+                tone="caramel"
+                size="md"
+                pill
+                shine
                 disabled={effectiveDelta <= 0 || affordable.maxDelta < effectiveDelta}
                 onClick={() => handleConfirmLevelUp(effectiveDelta)}
-                className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-4 py-2 text-xs font-black text-[#5C3D2E] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <ArrowUpCircle className="h-4 w-4" />
-                  确认升至 Lv.{growth.level + effectiveDelta}
-                </span>
-              </button>
+                <ArrowUpCircle className="h-4 w-4" />
+                <span>确认升至 Lv.{growth.level + effectiveDelta}</span>
+              </TrickcalBiscuitButton>
             </>
           )}
 
           {canPromotePhase && (
-            <button
-              type="button"
+            <TrickcalBiscuitButton
+              tone="caramel"
+              size="md"
+              pill
+              shine
               disabled={!canPromoAfford}
               onClick={handleConfirmPromote}
-              className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FDE68A] via-[#FCD34D] to-[#FAD6A5] px-5 py-2 text-xs font-black text-[#5C3D2E] shadow-sm disabled:cursor-not-allowed disabled:opacity-45"
             >
               确认晋升精{nextElite}
-            </button>
+            </TrickcalBiscuitButton>
           )}
         </div>
       </div>
@@ -609,36 +626,37 @@ function OperatorTrustModalContent({
 
   return (
     <ModalShell label={`${operator.name} 信赖赠礼`} onClose={onClose} maxWidth="max-w-md">
-      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#FFF1F2] via-[#FFF7EA] to-[#FFF1F2] px-5 py-4">
+      <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-t-[15px] border-b-2 border-dashed border-[#D8B48A]/80 bg-gradient-to-r from-[#FFF1F2]/90 via-[#FFF7EA]/90 to-[#FFF1F2]/90 px-3.5 py-3">
         <div className="flex items-center gap-3">
           <OperatorAvatar visual={operator.visual} name={operator.name} size={46} />
           <div>
-            <h2 className="text-base font-black text-[#4A3728]">{operator.name} · 信赖好感</h2>
+            <h2 className="text-base font-black text-[#553328]">{operator.name} · 信赖好感</h2>
             <p className="text-[11px] font-bold text-[#9D174D]">
               当前信赖 {growth.trust}/{MAX_TRUST} · 生命与攻击 +{bonusPct}%
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <TrickcalMacaronButton
+          tone="cream"
+          size="sm"
+          aria-label="关闭"
           onClick={() => {
             soundManager.playUiClick();
             onClose();
           }}
-          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
         >
           <X className="h-4 w-4" />
-        </button>
+        </TrickcalMacaronButton>
       </div>
 
-      <div className="space-y-3.5 p-5">
+      <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 pt-4 pb-9">
         {notice && (
-          <div className="rounded-2xl border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-black text-[#9D174D]">
+          <div className="rounded-2xl border-2 border-[#553328]/70 bg-[#FDF2F8] px-3 py-2 text-xs font-black text-[#9D174D]">
             {notice}
           </div>
         )}
 
-        <div className="rounded-2xl border border-[#FBCFE8] bg-[#FFFDF9] p-3.5">
+        <div className="rounded-2xl border-2 border-dashed border-[#F9A8B8] bg-[#FFFDF9]/90 p-3.5">
           <div className="mb-1.5 flex items-center justify-between text-xs font-black text-[#9D174D]">
             <span className="flex items-center gap-1.5">
               <Heart className="h-3.5 w-3.5 fill-[#FB7185] text-[#E11D48]" />
@@ -648,7 +666,7 @@ function OperatorTrustModalContent({
               {growth.trust} / {MAX_TRUST}
             </span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-[#FCE7F3]">
+          <div className="h-2.5 overflow-hidden rounded-full border border-[#553328]/55 bg-[#FCE7F3]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#FB7185] to-[#EC4899] transition-all duration-300"
               style={{ width: `${trustPct}%` }}
@@ -659,65 +677,69 @@ function OperatorTrustModalContent({
           </p>
         </div>
 
-        {(
-          [
-            { id: 'trust-gift', label: '心意点心', gain: 10 },
-            { id: 'trust-gift-deluxe', label: '精选点心礼盒', gain: 30 },
-          ] as const
-        ).map((gift) => {
-          const mat = getMaterial(gift.id);
-          const have = saveData.materialInventory[gift.id] ?? 0;
-          const remainingTrust = Math.max(0, MAX_TRUST - growth.trust);
-          const neededForCap = Math.min(have, Math.ceil(remainingTrust / gift.gain));
-          return (
-            <div
-              key={gift.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#EEDCC5] bg-[#FFFDF9] p-3"
-            >
-              <div className="flex items-center gap-2.5">
-                <img
-                  src={UI_MATERIAL_ICONS[gift.id] ?? mat?.iconUrl ?? ''}
-                  alt={gift.label}
-                  className="h-11 w-11 object-contain"
-                  draggable={false}
-                />
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-[#4A3728]">{gift.label}</span>
-                    <span className="rounded bg-[#FCE7F3] px-1.5 py-0.2 text-[9px] font-black text-[#9D174D]">
-                      +{gift.gain}
-                    </span>
-                  </div>
-                  <div className="tabular-nums text-[10px] font-bold text-[#8C6D56]">
-                    背包持有：{have}
+        <div className="trickcal-stat-ledger overflow-hidden">
+          {(
+            [
+              { id: 'trust-gift', label: '心意点心', gain: 10 },
+              { id: 'trust-gift-deluxe', label: '精选点心礼盒', gain: 30 },
+            ] as const
+          ).map((gift) => {
+            const mat = getMaterial(gift.id);
+            const have = saveData.materialInventory[gift.id] ?? 0;
+            const remainingTrust = Math.max(0, MAX_TRUST - growth.trust);
+            const neededForCap = Math.min(have, Math.ceil(remainingTrust / gift.gain));
+            return (
+              <div
+                key={gift.id}
+                className="trickcal-stat-cell flex items-center justify-between gap-3 p-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={UI_MATERIAL_ICONS[gift.id] ?? mat?.iconUrl ?? ''}
+                    alt={gift.label}
+                    className="h-11 w-11 object-contain"
+                    draggable={false}
+                  />
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-black text-[#553328]">{gift.label}</span>
+                      <span className="rounded-full border border-[#553328]/45 bg-[#FCE7F3] px-1.5 py-0.5 text-[9px] font-black text-[#9D174D]">
+                        +{gift.gain}
+                      </span>
+                    </div>
+                    <div className="tabular-nums text-[10px] font-bold text-[#8C6D56]">
+                      背包持有：{have}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={have < 1 || growth.trust >= MAX_TRUST}
-                  onClick={() => sendGift(gift.id, 1)}
-                  className="dessert-chip-pill cursor-pointer rounded-xl border border-[#EC4899] bg-[#FDF2F8] px-2.5 py-1 text-[11px] font-black text-[#9D174D] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <span className="inline-flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
+                  <TrickcalBiscuitButton
+                    tone="berry"
+                    size="xs"
+                    pill
+                    shine
+                    disabled={have < 1 || growth.trust >= MAX_TRUST}
+                    onClick={() => sendGift(gift.id, 1)}
+                  >
                     <Gift className="h-3 w-3" />
-                    ×1
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={neededForCap <= 1 || growth.trust >= MAX_TRUST}
-                  onClick={() => sendGift(gift.id, Math.min(5, neededForCap))}
-                  className="dessert-chip-pill cursor-pointer rounded-xl border border-[#DB2777] bg-[#FCE7F3] px-2.5 py-1 text-[11px] font-black text-[#831843] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  ×{Math.max(1, Math.min(5, neededForCap))}
-                </button>
+                    <span>×1</span>
+                  </TrickcalBiscuitButton>
+                  <TrickcalBiscuitButton
+                    tone="berry"
+                    size="xs"
+                    pill
+                    shine
+                    disabled={neededForCap <= 1 || growth.trust >= MAX_TRUST}
+                    onClick={() => sendGift(gift.id, Math.min(5, neededForCap))}
+                  >
+                    ×{Math.max(1, Math.min(5, neededForCap))}
+                  </TrickcalBiscuitButton>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </ModalShell>
   );
@@ -808,13 +830,13 @@ function OperatorModuleModalContent({
 
   return (
     <ModalShell label={`${operator.name} 专属模组`} onClose={onClose} maxWidth="max-w-2xl">
-      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#F5F3FF] via-[#FFF7EA] to-[#F5F3FF] px-5 py-4">
+      <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-t-[15px] border-b-2 border-dashed border-[#D8B48A]/80 bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFF7EA]/90 to-[#F5F3FF]/90 px-3.5 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#A78BFA] bg-[#EDE9FE] text-[#5B21B6]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#553328] bg-[#EDE9FE] text-[#5B21B6] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
             <Wrench className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-black text-[#4A3728]">
+            <h2 className="text-base font-black text-[#553328]">
               {operator.name} · {module ? `模组「${module.name}」` : '专属厨具模组'}
             </h2>
             <p className="text-[11px] font-bold text-[#6D28D9]">
@@ -824,27 +846,28 @@ function OperatorModuleModalContent({
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <TrickcalMacaronButton
+          tone="cream"
+          size="sm"
+          aria-label="关闭"
           onClick={() => {
             soundManager.playUiClick();
             onClose();
           }}
-          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
         >
           <X className="h-4 w-4" />
-        </button>
+        </TrickcalMacaronButton>
       </div>
 
-      <div className="max-h-[68vh] space-y-4 overflow-y-auto p-5">
+      <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {notice && (
-          <div className="rounded-2xl border border-[#C4B5FD] bg-[#F5F3FF] px-3.5 py-2 text-xs font-black text-[#5B21B6]">
+          <div className="rounded-2xl border-2 border-[#553328]/70 bg-[#F5F3FF] px-3.5 py-2 text-xs font-black text-[#5B21B6]">
             {notice}
           </div>
         )}
 
         {!isE2 && (
-          <div className="flex items-center gap-2 rounded-2xl border border-[#E6CDB2] bg-[#FFFDF9] px-3.5 py-2 text-[11px] font-bold text-[#8C6D56]">
+          <div className="flex items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[#D09A66] bg-[#FFF8EE]/90 px-3.5 py-2 text-[11px] font-bold text-[#7B523F]">
             <Lock className="h-3.5 w-3.5" />
             需先将干员晋升至精英二阶，才能开启专属模组工程。
           </div>
@@ -856,32 +879,31 @@ function OperatorModuleModalContent({
             {branches.length > 1 && (
               <div className="space-y-1.5">
                 <div className="text-[10px] font-black tracking-wide text-[#8C6D56]">模组分支</div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {branches.map((branch) => {
                     const selected = branch.id === module.id;
                     return (
-                      <button
+                      <TrickcalRibbonTab
                         key={branch.id}
-                        type="button"
-                        disabled={!canSwitchBranch || selected}
-                        onClick={() => handleSwitch(branch.id)}
-                        className={`cursor-pointer rounded-2xl border-2 px-3 py-2 text-left transition ${
-                          selected
-                            ? 'border-[#8B5CF6] bg-[#F5F3FF]'
-                            : 'border-[#EEDCC5] bg-[#FFFDF9] hover:border-[#C4B5FD]'
-                        } ${!canSwitchBranch && !selected ? 'cursor-not-allowed opacity-55' : ''}`}
+                        tone="lavender"
+                        active={selected}
+                        disabled={!canSwitchBranch && !selected}
+                        onClick={() => {
+                          if (!selected && canSwitchBranch) handleSwitch(branch.id);
+                        }}
+                        className="w-full items-start rounded-2xl px-3 py-2 text-left [&>span:last-child]:min-w-0 [&>span:last-child]:flex-1"
                       >
-                        <div className="flex items-center justify-between">
+                        <span className="flex items-center justify-between gap-1.5">
                           <span className="text-[10px] font-black text-[#6D28D9]">{branch.code}</span>
                           {selected && (
-                            <span className="rounded-full bg-[#5B21B6] px-1.5 py-0.2 text-[9px] font-black text-white">
+                            <span className="rounded-full bg-[#5B21B6] px-1.5 py-0.5 text-[9px] font-black text-white">
                               已装备
                             </span>
                           )}
-                        </div>
-                        <div className="mt-0.5 text-xs font-black text-[#4A3728]">{branch.name}</div>
-                        <div className="text-[10px] font-semibold text-[#8C6D56]">{branch.branch}</div>
-                      </button>
+                        </span>
+                        <span className="mt-0.5 block text-xs font-black text-[#553328]">{branch.name}</span>
+                        <span className="block text-[10px] font-semibold text-[#7B523F]">{branch.branch}</span>
+                      </TrickcalRibbonTab>
                     );
                   })}
                 </div>
@@ -892,36 +914,36 @@ function OperatorModuleModalContent({
             )}
 
             {/* 模组主卡 */}
-            <div className="relative flex items-center gap-4 overflow-hidden rounded-3xl border-2 border-[#C4B5FD] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/70 p-4">
-              <div className="relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/90 shadow-inner">
+            <div className="relative flex items-center gap-4 overflow-hidden rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/80 p-3.5 shadow-[0_3px_0_rgba(85,51,40,0.16)]">
+              <div className="relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/95 shadow-inner">
                 <img
                   src={isActive ? UI_MATERIAL_ICONS['module-block-refined'] : UI_MATERIAL_ICONS['module-block']}
                   alt="模组展示位"
                   className={`h-14 w-14 object-contain ${!isE2 ? 'opacity-45 grayscale' : ''}`}
                   draggable={false}
                 />
-                <span className="mt-1 rounded bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                <span className="mt-1 rounded-full border border-[#553328]/45 bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
                   {module.code}
                 </span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-[#553328] bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
                     {growth.moduleLevel === 0 ? '未激活' : `STAGE ${growth.moduleLevel}`}
                   </span>
-                  <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                  <span className="rounded-full border border-[#553328]/45 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
                     {module.branch}
                   </span>
                 </div>
-                <div className="text-sm font-black text-[#4A3728]">{module.name}</div>
+                <div className="text-sm font-black text-[#553328]">{module.name}</div>
                 <p className="text-[11px] font-medium leading-relaxed text-[#6B4F3B]">{module.summary}</p>
                 <p className="text-[10px] font-bold text-[#6D28D9]">呼应：{module.resonance}</p>
               </div>
             </div>
 
             {/* 三阶阶梯 */}
-            <div className="space-y-2">
+            <div className="trickcal-stat-ledger divide-y divide-dashed divide-[#D09A66]/65 overflow-hidden">
               {module.stages.map((stage) => {
                 const unlocked = growth.moduleLevel >= stage.level;
                 const isNext = growth.moduleLevel + 1 === stage.level;
@@ -929,26 +951,28 @@ function OperatorModuleModalContent({
                 return (
                   <div
                     key={stage.level}
-                    className={`rounded-2xl border-2 px-3.5 py-2.5 ${
+                    className={`px-3.5 py-2.5 ${
                       unlocked
-                        ? 'border-[#8B5CF6] bg-[#F5F3FF]'
+                        ? 'bg-[#F5F3FF]/85'
                         : isNext
-                          ? 'border-dashed border-[#C4B5FD] bg-[#FFFDF9]'
-                          : 'border-[#EEDCC5] bg-[#FFFDF9] opacity-70'
+                          ? 'bg-[#FFFDF9]/95'
+                          : 'bg-[#FFFDF8]/50 opacity-70'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                            unlocked ? 'bg-[#5B21B6] text-white' : 'bg-[#E7E2F5] text-[#6D28D9]'
+                            unlocked
+                              ? 'border border-[#553328]/60 bg-[#5B21B6] text-white'
+                              : 'border border-[#C4B5FD] bg-[#EDE9FE] text-[#6D28D9]'
                           }`}
                         >
                           STAGE {stage.level}
                         </span>
-                        <span className="text-xs font-black text-[#4A3728]">{stage.title}</span>
+                        <span className="text-xs font-black text-[#553328]">{stage.title}</span>
                       </div>
-                      <span className={`text-[10px] font-bold ${unlocked ? 'text-[#059669]' : 'text-[#A1897A]'}`}>
+                      <span className={`text-[10px] font-black ${unlocked ? 'text-[#059669]' : isNext ? 'text-[#D97706]' : 'text-[#A1897A]'}`}>
                         {unlocked ? '已生效' : isNext ? '下一阶' : '未解锁'}
                       </span>
                     </div>
@@ -958,7 +982,7 @@ function OperatorModuleModalContent({
                         {statLines.map((line) => (
                           <span
                             key={line}
-                            className="rounded-lg bg-white/85 px-1.5 py-0.5 text-[10px] font-black text-[#5C3D2E] ring-1 ring-[#EEDCC5]"
+                            className="rounded-full border border-[#553328]/35 bg-white/90 px-2 py-0.5 text-[10px] font-black text-[#553328]"
                           >
                             {line}
                           </span>
@@ -966,7 +990,7 @@ function OperatorModuleModalContent({
                         {effectLines.map((line) => (
                           <span
                             key={line}
-                            className="rounded-lg bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold text-[#92400E] ring-1 ring-[#F6D98A]"
+                            className="rounded-full border border-[#D97706]/45 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]"
                           >
                             {line}
                           </span>
@@ -987,10 +1011,10 @@ function OperatorModuleModalContent({
                   return (
                     <span
                       key={skill.id}
-                      className={`rounded-lg px-1.5 py-0.5 text-[10px] font-bold ring-1 ${
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
                         enhanced
-                          ? 'bg-[#EDE9FE] text-[#5B21B6] ring-[#C4B5FD]'
-                          : 'bg-[#F4EFE8] text-[#A1897A] ring-[#E7DACB]'
+                          ? 'border-[#553328]/60 bg-[#EDE9FE] text-[#5B21B6]'
+                          : 'border-[#E2C7A8] bg-[#FFF8EE] font-bold text-[#8C6D56]'
                       }`}
                     >
                       {skill.name}
@@ -1003,18 +1027,26 @@ function OperatorModuleModalContent({
 
             {/* 属性变化：只展示下一阶真正会变的属性，避免一片「—」 */}
             {nextStats && changedStatRows.length > 0 && (
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <div className="trickcal-stat-ledger grid grid-cols-2 overflow-hidden md:grid-cols-4">
                 {changedStatRows.map((row) => {
                   const cur = currentStats[row.key].final;
                   const next = nextStats[row.key].final;
                   const delta = Math.round((next - cur) * 10) / 10;
                   return (
-                    <div key={row.key} className="rounded-2xl border border-[#C4B5FD] bg-[#FFFDF9] px-3 py-2">
+                    <div
+                      key={row.key}
+                      className="trickcal-stat-cell"
+                      style={
+                        delta > 0
+                          ? { backgroundColor: 'rgba(236, 253, 245, 0.72)' }
+                          : { backgroundColor: 'rgba(254, 243, 199, 0.65)' }
+                      }
+                    >
                       <div className="text-[10px] font-bold text-[#8C6D56]">{row.label}</div>
-                      <div className="tabular-nums text-xs font-black text-[#5C3D2E]">
+                      <div className="tabular-nums text-xs font-black text-[#553328]">
                         {cur} → <span className="text-[#059669]">{next}</span>
                       </div>
-                      <div className={`text-[10px] font-bold ${delta > 0 ? 'text-[#059669]' : 'text-[#E11D48]'}`}>
+                      <div className={`text-[10px] font-black ${delta > 0 ? 'text-[#059669]' : 'text-[#D97706]'}`}>
                         {delta > 0 ? `+${delta}` : delta}
                       </div>
                     </div>
@@ -1026,7 +1058,7 @@ function OperatorModuleModalContent({
         )}
 
         {!module && (
-          <div className="rounded-3xl border-2 border-[#E6CDB2] bg-[#FFFDF9] p-4 text-[11px] font-medium leading-relaxed text-[#6B4F3B]">
+          <div className="trickcal-stat-ledger p-4 text-[11px] font-bold leading-relaxed text-[#6B4F3B]">
             该干员尚未实装专属模组，当前使用通用模组工程：每阶提升攻击与防御各 2.5%。
           </div>
         )}
@@ -1041,30 +1073,33 @@ function OperatorModuleModalContent({
         )}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
-        <button
-          type="button"
+      <div className="flex flex-wrap justify-end gap-2 border-t-2 border-dashed border-[#D8B48A]/80 px-5 pt-3 pb-4 pr-9">
+        <TrickcalBiscuitButton
+          tone="cream"
+          size="sm"
+          pill
           onClick={() => {
             soundManager.playUiClick();
             onClose();
           }}
-          className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3.5 py-2 text-xs font-black text-[#785A43]"
         >
           关闭
-        </button>
+        </TrickcalBiscuitButton>
         {growth.moduleLevel < 3 && (
-          <button
-            type="button"
+          <TrickcalBiscuitButton
+            tone="lavender"
+            size="md"
+            pill
+            shine
             disabled={!canUpgrade}
             onClick={handleUpgrade}
-            className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] to-[#DDD6FE] px-5 py-2 text-xs font-black text-[#5B21B6] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
           >
             {!isE2
               ? '需先晋升精二'
               : growth.moduleLevel === 0
                 ? '激活专属模组'
                 : `升级模组至 Stage ${growth.moduleLevel + 1}`}
-          </button>
+          </TrickcalBiscuitButton>
         )}
       </div>
     </ModalShell>
@@ -1234,27 +1269,27 @@ function OperatorSkillUpgradeModalContent({
 
   return (
     <ModalShell label={`${skill.name} 升级预览`} onClose={onClose} maxWidth="max-w-lg">
-      <div className="flex items-center justify-between gap-3 border-b border-[#EEDCC5] bg-gradient-to-r from-[#EFF6FF] via-[#FFF7EA] to-[#EDE9FE] px-5 py-4">
+      <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-t-[15px] border-b-2 border-dashed border-[#D8B48A]/80 bg-gradient-to-r from-[#EFF6FF]/90 via-[#FFF7EA]/90 to-[#EDE9FE]/90 px-3.5 py-3">
         <div className="flex items-center gap-3">
           {skill.iconUrl ? (
             <img
               src={skill.iconUrl}
               alt={skill.name}
-              className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-xs"
+              className="h-12 w-12 shrink-0 rounded-2xl border-2 border-[#553328] object-cover shadow-[0_2px_0_rgba(85,51,40,0.4)]"
               draggable={false}
             />
           ) : (
             <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 bg-white"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 bg-white shadow-[0_2px_0_rgba(85,51,40,0.28)]"
               style={{ borderColor: skill.accentColor }}
             >
               <Swords className="h-5 w-5" style={{ color: skill.accentColor }} />
             </div>
           )}
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-black text-[#4A3728]">{skill.name}</h2>
-              <span className="rounded-lg bg-[#FEF08A] px-2 py-0.5 text-[10px] font-black text-[#854D0E]">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-black text-[#553328]">{skill.name}</h2>
+              <span className="rounded-full border border-[#553328]/70 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                 S{skillIndex + 1} · Lv.{rank}
                 {mastery > 0 ? ` 专精 ${mastery}` : ''}
               </span>
@@ -1265,36 +1300,37 @@ function OperatorSkillUpgradeModalContent({
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <TrickcalMacaronButton
+          tone="cream"
+          size="sm"
+          aria-label="关闭"
           onClick={() => {
             soundManager.playUiClick();
             onClose();
           }}
-          className="dessert-chip-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43]"
         >
           <X className="h-4 w-4" />
-        </button>
+        </TrickcalMacaronButton>
       </div>
 
-      <div className="dessert-scroll-subtle space-y-4 overflow-y-auto p-5">
+      <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {notice && (
-          <div className="rounded-2xl border border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2 text-xs font-black text-[#1D4ED8]">
+          <div className="rounded-2xl border-2 border-[#553328]/70 bg-[#EFF6FF] px-3.5 py-2 text-xs font-black text-[#1D4ED8]">
             {notice}
           </div>
         )}
 
-        <p className="rounded-2xl border border-[#EEDCC5] bg-[#FFFDF9] p-3 text-xs font-medium leading-relaxed text-[#5C3D2E]">
+        <p className="rounded-2xl border-[1.5px] border-dashed border-[#D8B48A] bg-[#FFFDF9]/85 p-3 text-xs font-medium leading-relaxed text-[#553328]">
           {formatSkillDescription(skill)}
         </p>
 
         {/* Upgrade Preview Transition Header */}
-        <div className="flex items-center justify-between rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE] px-4 py-2.5">
-          <span className="text-xs font-black text-[#5C3D2E]">
+        <div className="flex items-center justify-between rounded-2xl border-[1.5px] border-dashed border-[#D8B48A] bg-[#FFF8EE]/90 px-4 py-2.5">
+          <span className="text-xs font-black text-[#553328]">
             {isMaxed ? '当前技能等级' : isMasteryPhase ? '技能专精强化预览' : '技能等级提升预览'}
           </span>
           <div className="tabular-nums flex items-center gap-2 text-sm font-black">
-            <span className="text-[#4A3728]">
+            <span className="text-[#553328]">
               {isMasteryPhase ? `Lv.7 专${mastery}` : `Lv.${rank}`}
             </span>
             {!isMaxed && (
@@ -1309,19 +1345,20 @@ function OperatorSkillUpgradeModalContent({
         </div>
 
         {/* Numeric Preview Diff Grid */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="trickcal-stat-ledger grid grid-cols-2 overflow-hidden">
           {diffRows.map((row) => (
             <div
               key={row.label}
-              className={`rounded-2xl border px-3 py-2 ${
+              className="trickcal-stat-cell"
+              style={
                 !isMaxed && row.changed
-                  ? 'border-[#6EE7B7] bg-[#ECFDF5]/90'
-                  : 'border-[#EEDCC5] bg-[#FFFDF9]'
-              }`}
+                  ? { backgroundColor: 'rgba(236, 253, 245, 0.78)' }
+                  : undefined
+              }
             >
               <div className="text-[10px] font-bold text-[#8C6D56]">{row.label}</div>
               <div className="tabular-nums mt-0.5 flex items-baseline gap-1.5 text-xs font-black">
-                <span className="text-[#5C3D2E]">{row.cur}</span>
+                <span className="text-[#553328]">{row.cur}</span>
                 {!isMaxed && row.changed && (
                   <>
                     <span className="text-[#059669]">→</span>
@@ -1350,46 +1387,50 @@ function OperatorSkillUpgradeModalContent({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEDCC5] bg-[#FFF8EE] px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[#D8B48A]/80 px-5 pt-3 pb-4 pr-9">
         {onOpenWarehouse ? (
-          <button
-            type="button"
+          <TrickcalBiscuitButton
+            tone="cream"
+            size="sm"
+            pill
             onClick={() => {
               soundManager.playUiClick();
               onClose();
               onOpenWarehouse();
             }}
-            className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3 py-1.5 text-[11px] font-black text-[#785A43]"
           >
             打开背包仓库
-          </button>
+          </TrickcalBiscuitButton>
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center gap-2">
+          <TrickcalBiscuitButton
+            tone="cream"
+            size="sm"
+            pill
             onClick={() => {
               soundManager.playUiClick();
               onClose();
             }}
-            className="dessert-chip-pill cursor-pointer rounded-xl border border-[#E6CDB2] bg-[#FFFDF9] px-3.5 py-2 text-xs font-black text-[#785A43]"
           >
             取消
-          </button>
+          </TrickcalBiscuitButton>
           {!isMaxed && (
-            <button
-              type="button"
+            <TrickcalBiscuitButton
+              tone={isMasteryPhase ? 'lavender' : 'caramel'}
+              size="md"
+              pill
+              shine
               disabled={!canConfirm}
               onClick={handleConfirm}
-              className="dessert-btn-jelly cursor-pointer rounded-2xl border-2 border-[#3B82F6] bg-gradient-to-r from-[#DBEAFE] to-[#BFDBFE] px-4 py-2 text-xs font-black text-[#1E3A8A] shadow-xs disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isMasteryPhase
                 ? growth.elite < 2
                   ? '专精需精二'
                   : `确认专精 ${nextMastery}`
                 : `确认升至 Lv.${nextRank}`}
-            </button>
+            </TrickcalBiscuitButton>
           )}
         </div>
       </div>
