@@ -167,13 +167,13 @@ function WarehouseModalContent({
           {/* Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-[21px] border-b-2 border-dashed border-[#DFC09C] bg-gradient-to-r from-[#FFF7EA]/90 via-[#FFEFD6]/85 to-[#FFF7EA]/90 px-5 py-4 sm:px-6">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.16)]">
                 <Backpack className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-black text-[#4A3728]">甜品屋仓库 · 物资背包</h2>
-                  <span className="rounded-full border-2 border-[#553328] bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+                  <span className="rounded-full border-[1.5px] border-[#C8A07A] bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
                     已收集 {totalOwnedKinds}/{MATERIALS.length - 1} 种素材
                   </span>
                 </div>
@@ -231,7 +231,7 @@ function WarehouseModalContent({
                 soundManager.playUiClick();
                 setOwnedOnly((prev) => !prev);
               }}
-              className={`dessert-chip-pill cursor-pointer rounded-full border-2 border-[#553328] px-3.5 py-1 text-[11px] font-black shadow-[0_2px_0_rgba(85,51,40,0.35)] transition ${
+              className={`dessert-chip-pill cursor-pointer rounded-full border-[1.5px] border-[#C8A07A] px-3.5 py-1 text-[11px] font-black shadow-[0_2px_8px_rgba(166,123,91,0.14)] transition ${
                 ownedOnly
                   ? 'bg-[#D1FAE5] text-[#065F46]'
                   : 'bg-[#FFFDF9] text-[#553328] hover:bg-[#FFF2DB]'
@@ -266,10 +266,10 @@ function WarehouseModalContent({
                           soundManager.playUiClick();
                           setSelectedId(mat.id);
                         }}
-                        className={`dessert-btn-jelly relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[20px] border-2 p-2.5 text-center transition ${
+                        className={`dessert-btn-jelly relative flex cursor-pointer flex-col items-center gap-1.5 rounded-[20px] border-[1.5px] p-2.5 text-center transition ${
                           isSelected
-                            ? 'border-[#553328] bg-[#FFFDF9] ring-2 ring-[#F59E0B]/45 shadow-[0_3px_0_rgba(85,51,40,0.28)]'
-                            : `${rankMeta.border} bg-[#FFFDF8]/92 hover:border-[#553328]/70`
+                            ? 'border-[#C8A07A] bg-[#FFFDF9] ring-2 ring-[#F59E0B]/45 shadow-[0_4px_12px_rgba(166,123,91,0.16)]'
+                            : `${rankMeta.border} bg-[#FFFDF8]/92 hover:border-[#C69C78]`
                         } ${count === 0 ? 'opacity-55 grayscale-[30%]' : ''}`}
                       >
                         <span
@@ -307,8 +307,8 @@ function WarehouseModalContent({
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div
-                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#553328]/80 bg-[#FFFDF9] shadow-[0_2px_0_rgba(85,51,40,0.2)]"
-                    style={{ backgroundColor: '#FFFDF9', boxShadow: `0 2px 0 rgba(85,51,40,0.2), inset 0 0 0 2px ${selectedMaterial.accentColor}40` }}
+                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-[#C8A07A] bg-[#FFFDF9]"
+                    style={{ backgroundColor: '#FFFDF9', boxShadow: `0 3px 10px rgba(166,123,91,0.16), inset 0 0 0 2px ${selectedMaterial.accentColor}40` }}
                   >
                     <MaterialIconBadge
                       materialId={selectedMaterial.id}
@@ -394,7 +394,7 @@ function WarehouseModalContent({
           {/* Currency Footer Pills */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-[21px] border-t-2 border-dashed border-[#DFC09C] bg-[#FFF8EE]/90 px-5 py-2.5 pr-11 sm:px-6 sm:pr-12">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+              <div className="flex items-center gap-2 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
                 <img
                   src={UI_MATERIAL_ICONS['progression-token']}
                   alt="甜点代币"
@@ -407,7 +407,7 @@ function WarehouseModalContent({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 rounded-full border-2 border-[#553328] bg-[#F0F9FF] px-3 py-1 shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+              <div className="flex items-center gap-2 rounded-full border-[1.5px] border-[#C8A07A] bg-[#F0F9FF] px-3 py-1 shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
                 <Ticket className="h-4 w-4 text-[#0284C7]" />
                 <span className="text-[11px] font-black text-[#553328]">卡池解锁券</span>
                 <span className="tabular-nums text-sm font-black text-[#0369A1]">
@@ -415,7 +415,7 @@ function WarehouseModalContent({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 rounded-full border-2 border-[#553328] bg-[#FAF5FF] px-3 py-1 shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+              <div className="flex items-center gap-2 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FAF5FF] px-3 py-1 shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
                 <Sparkles className="h-4 w-4 text-[#7E22CE]" />
                 <span className="text-[11px] font-black text-[#553328]">溢彩晶核</span>
                 <span className="tabular-nums text-sm font-black text-[#6B21A8]">

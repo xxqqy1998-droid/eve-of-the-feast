@@ -506,4 +506,16 @@ describe('M5 StageWorkbenchView & SweetWorkshopView session rendering', () => {
     expect(html).toContain('data-testid="waypoint-handle-0-2"');
     expect(html).toContain('left:50%;width:50%');
   });
+
+  it('rejects negative waypointWaitSec on importStageJson before zero-normalization', () => {
+    const stage = createEmptyStageTemplate('custom-neg-wait', 'NW-01');
+    stage.routes[0].waypoints = [{ x: 0, y: 3 }, { x: 4, y: 3 }, { x: 9, y: 3 }];
+    stage.routes[0].checkpoints = stage.routes[0].waypoints.map((point) => ({ ...point }));
+    stage.spawns[0].waypointWaitSec = { 1: -2 };
+    const res = importStageJson(JSON.stringify(stage), KNOWN_ENEMY_IDS);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.issues.some((issue) => issue.code === 'INVALID_SPAWN_WAYPOINT_WAIT')).toBe(true);
+    }
+  });
 });

@@ -85,7 +85,7 @@ function GameGuideModalContent({
         >
           <div className="flex items-center justify-between gap-3 rounded-t-[21px] border-b-2 border-dashed border-[#DFC09C] bg-gradient-to-r from-[#FFF7EA]/90 via-[#FFEFD6]/85 to-[#FFF7EA]/90 px-5 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.16)]">
                 <BookOpen className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -132,7 +132,7 @@ function GameGuideModalContent({
               })}
             </div>
 
-            <div className="mt-3 flex items-center gap-2 rounded-full border-2 border-[#553328]/75 bg-[#FFFDF8] px-3.5 py-2 shadow-[0_2px_0_rgba(85,51,40,0.16)] focus-within:border-[#553328]">
+            <div className="mt-3 flex items-center gap-2 rounded-full border-[1.5px] border-[#D4B08E]/85 bg-[#FFFDF8] px-3.5 py-2 shadow-[0_2px_8px_rgba(166,123,91,0.12)] focus-within:border-[#C69C78]">
               <Search className="h-4 w-4 shrink-0 text-[#8C6D56]" />
               <input
                 value={keyword}
@@ -144,7 +144,7 @@ function GameGuideModalContent({
                 <button
                   type="button"
                   onClick={() => setKeyword('')}
-                  className="shrink-0 cursor-pointer rounded-full border border-[#553328]/40 bg-[#FFF8EE] px-2.5 py-0.5 text-[10px] font-black text-[#553328] hover:bg-[#FAD6A5]"
+                  className="shrink-0 cursor-pointer rounded-full border border-[#D4B08E]/80 bg-[#FFF8EE] px-2.5 py-0.5 text-[10px] font-black text-[#553328] hover:bg-[#FAD6A5]"
                 >
                   清空
                 </button>
@@ -169,11 +169,11 @@ function GameGuideModalContent({
                 {filteredEntries.map((entry) => (
                   <article
                     key={entry.id}
-                    className="flex flex-col gap-3 rounded-[22px] border-2 border-[#553328]/75 bg-[#FFFDF8] p-4 shadow-[0_3px_0_rgba(85,51,40,0.14)]"
+                    className="flex flex-col gap-3 rounded-[22px] border-[1.5px] border-[#D4B08E]/85 bg-[#FFFDF8] p-4 shadow-[0_4px_12px_rgba(166,123,91,0.12)]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span
-                        className="dessert-chip-pill inline-flex shrink-0 items-center rounded-full border-2 px-2.5 py-0.5 text-[10px] font-black tracking-wide"
+                        className="dessert-chip-pill inline-flex shrink-0 items-center rounded-full border-[1.5px] px-2.5 py-0.5 text-[10px] font-black tracking-wide"
                         style={{
                           borderColor: entry.accentColor,
                           color: entry.accentColor,
@@ -182,7 +182,7 @@ function GameGuideModalContent({
                       >
                         {entry.badge}
                       </span>
-                      <span className="rounded-full border border-[#553328]/35 bg-[#FFF4E2] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
+                      <span className="rounded-full border border-[#D4B08E]/75 bg-[#FFF4E2] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                         {GUIDE_CATEGORY_META.find((m) => m.id === entry.category)?.label ?? entry.category}
                       </span>
                     </div>
@@ -197,7 +197,7 @@ function GameGuideModalContent({
                     <ol className="space-y-1.5">
                       {entry.tips.map((tip, index) => (
                         <li key={`${entry.id}-tip-${index}`} className="flex items-start gap-2">
-                          <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border border-[#553328]/50 bg-[#FDE68A] text-[10px] font-black text-[#553328]">
+                          <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border border-[#C8A07A]/80 bg-[#FDE68A] text-[10px] font-black text-[#553328]">
                             {index + 1}
                           </span>
                           <span className="text-[11px] font-semibold leading-relaxed text-[#5C4433]">

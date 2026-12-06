@@ -38,7 +38,7 @@ export function StageAlbumCard({
     <button
       type="button"
       onClick={onOpen}
-      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#553328] bg-[#FFFDF8] text-left shadow-[0_5px_0_rgba(85,51,40,0.22),0_10px_22px_rgba(85,51,40,0.08)] transition hover:-translate-y-1 hover:shadow-[0_7px_0_rgba(85,51,40,0.28)]"
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-[26px] border-[1.5px] border-[#C8A07A] bg-[#FFFDF8] text-left shadow-[0_4px_14px_rgba(166,123,91,0.16)] transition hover:-translate-y-1 hover:border-[#C69C78] hover:shadow-[0_8px_20px_rgba(166,123,91,0.22)]"
     >
       <img
         src={palette.washi}
@@ -64,7 +64,7 @@ export function StageAlbumCard({
         {description && <p className="text-xs leading-relaxed font-medium text-[#5C3D2E]">{description}</p>}
         <div className={`flex flex-wrap items-center justify-between gap-2 border-t border-dashed pt-3 ${palette.footer}`}>
           <span className="tabular-nums text-xs font-black">{progressLabel}</span>
-          <span className={`shrink-0 rounded-full border-2 border-[#553328] bg-gradient-to-b px-3.5 py-1 text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.65)] ${palette.button}`}>{actionLabel} →</span>
+          <span className={`shrink-0 rounded-full border-[1.5px] border-[#C8A07A] bg-gradient-to-b px-3.5 py-1 text-xs font-black shadow-[0_2px_8px_rgba(166,123,91,0.18)] ${palette.button}`}>{actionLabel} →</span>
         </div>
       </div>
     </button>

@@ -410,9 +410,12 @@ export function importStageJson(jsonText: string, knownEnemyIds?: ReadonlySet<st
   } catch {
     return { ok: false, issues: [{ severity: 'error', code: 'INVALID_JSON', message: 'Stage data must be valid JSON.' }] };
   }
+  const validation = validateStageDef(stage, knownEnemyIds);
+  if (!validation.valid) {
+    return { ok: false, issues: validation.issues };
+  }
   const normalized = normalizeStageWaypointWaits(stage);
-  const validation = validateStageDef(normalized, knownEnemyIds);
-  return validation.valid ? { ok: true, stage: normalized, validation } : { ok: false, issues: validation.issues };
+  return { ok: true, stage: normalized, validation };
 }
 
 export function applyChallengeModifier(stage: StageDef): StageDef {

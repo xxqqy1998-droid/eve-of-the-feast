@@ -66,6 +66,7 @@ import {
   RouteEditorSection,
   WaveTimelineSection,
 } from './StageWorkbenchInspectorSections';
+import { TrickcalBiscuitButton } from './TrickcalUiPrimitives';
 import groundArt from '../assets/maps/eve/ground.webp?no-inline';
 import highArt from '../assets/maps/eve/high.webp?no-inline';
 import wallArt from '../assets/maps/eve/wall.webp?no-inline';
@@ -870,112 +871,123 @@ export function StageWorkbenchView({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
-      <header className="dessert-topbar flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              onBack();
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回大厅
-          </button>
-          <div>
-            <h1 className="text-base font-black text-[#4A3728]">甜品工坊 · 关卡设计台</h1>
-            <p className="text-[11px] font-medium text-[#8C6D56]">
-              绘制地形、编辑路线与波次，一键保存试玩（Ctrl+Z / Ctrl+Y 撤销重做）
-            </p>
+      <div className="mx-auto w-full max-w-[1500px] px-5 pt-2.5">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-[22px] border-[1.5px] border-[#D4B08E] bg-[#FFFDF8] px-4 py-2.5 shadow-[0_4px_12px_rgba(166,123,91,0.12)]">
+          <div className="flex items-center gap-3">
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="sm"
+              pill
+              onClick={() => {
+                soundManager.playUiClick();
+                onBack();
+              }}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              返回大厅
+            </TrickcalBiscuitButton>
+            <div>
+              <h1 className="text-base font-black text-[#4A3728]">甜品工坊 · 关卡设计台</h1>
+              <p className="text-[11px] font-medium text-[#8C6D56]">
+                绘制地形、编辑路线与波次，一键保存试玩（Ctrl+Z / Ctrl+Y 撤销重做）
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {validation.valid ? (
-            <span className="flex items-center gap-1 rounded-full border border-[#86EFAC] bg-[#ECFDF5] px-2.5 py-1 text-xs font-black text-[#047857]">
-              <CheckCircle2 className="h-3.5 w-3.5" /> 校验通过 ✓
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1 text-xs font-black text-[#B91C1C]">
-              <XCircle className="h-3.5 w-3.5" /> 错误 ×{errorCount}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {validation.valid ? (
+              <span className="flex items-center gap-1 rounded-full border border-[#86EFAC] bg-[#ECFDF5] px-2.5 py-1 text-xs font-black text-[#047857]">
+                <CheckCircle2 className="h-3.5 w-3.5" /> 校验通过 ✓
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1 text-xs font-black text-[#B91C1C]">
+                <XCircle className="h-3.5 w-3.5" /> 错误 ×{errorCount}
+              </span>
+            )}
 
-          <button
-            type="button"
-            data-testid="workbench-undo"
-            disabled={!canUndo}
-            onClick={handleUndo}
-            title="撤销 (Ctrl+Z)"
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            撤销{canUndo ? `(${history.past.length})` : ''}
-          </button>
-          <button
-            type="button"
-            data-testid="workbench-redo"
-            disabled={!canRedo}
-            onClick={handleRedo}
-            title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-2.5 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Redo2 className="h-3.5 w-3.5" />
-            重做{canRedo ? `(${history.future.length})` : ''}
-          </button>
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="xs"
+              pill
+              data-testid="workbench-undo"
+              disabled={!canUndo}
+              onClick={handleUndo}
+              title="撤销 (Ctrl+Z)"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              撤销{canUndo ? `(${history.past.length})` : ''}
+            </TrickcalBiscuitButton>
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="xs"
+              pill
+              data-testid="workbench-redo"
+              disabled={!canRedo}
+              onClick={handleRedo}
+              title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+              重做{canRedo ? `(${history.future.length})` : ''}
+            </TrickcalBiscuitButton>
 
-          <button
-            type="button"
-            onClick={openJson}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E59856] bg-[#FFF8EC] px-3 py-1.5 text-xs font-black text-[#5C3D2E]"
-          >
-            <Download className="h-3.5 w-3.5" /> 导入 / 导出 JSON
-          </button>
-          <button
-            type="button"
-            disabled={!validation.valid}
-            onClick={saveCurrentStage}
-            className="dessert-btn-jelly flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-[#FDEBD2] px-3 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Save className="h-3.5 w-3.5" /> 保存到工坊
-          </button>
-          <button
-            type="button"
-            disabled={!validation.valid}
-            onClick={() => playtestCurrentStage(false)}
-            className="dessert-btn-jelly dessert-btn-shine flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#D97706] bg-gradient-to-r from-[#FEF08A] to-[#FAD6A5] px-3 py-1.5 text-xs font-black text-[#5C3D2E] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Upload className="h-3.5 w-3.5" /> 一键实机试玩
-          </button>
-          {draft.challengeRule && (
-            <button
-              type="button"
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="xs"
+              pill
+              onClick={openJson}
+            >
+              <Download className="h-3.5 w-3.5" /> 导入 / 导出 JSON
+            </TrickcalBiscuitButton>
+            <TrickcalBiscuitButton
+              tone="mint"
+              size="xs"
+              pill
               disabled={!validation.valid}
-              onClick={() => playtestCurrentStage(true)}
-              className="dessert-btn-jelly flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E11D48] bg-[#FFE4E6] px-2.5 py-1.5 text-xs font-black text-[#9F1239] disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={saveCurrentStage}
             >
-              <Flame className="h-3.5 w-3.5" /> 试玩突袭
-            </button>
-          )}
-          {isSavedStage && (
-            <button
-              type="button"
-              onClick={deleteStage}
-              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#FCA5A5] bg-[#FFF5F5] px-2.5 py-1.5 text-xs font-black text-[#B91C1C]"
+              <Save className="h-3.5 w-3.5" /> 保存到工坊
+            </TrickcalBiscuitButton>
+            <TrickcalBiscuitButton
+              tone="caramel"
+              size="xs"
+              pill
+              shine
+              disabled={!validation.valid}
+              onClick={() => playtestCurrentStage(false)}
             >
-              <Trash2 className="h-3.5 w-3.5" /> 删除关卡
-            </button>
-          )}
-        </div>
-      </header>
+              <Upload className="h-3.5 w-3.5" /> 一键实机试玩
+            </TrickcalBiscuitButton>
+            {draft.challengeRule && (
+              <TrickcalBiscuitButton
+                tone="berry"
+                size="xs"
+                pill
+                disabled={!validation.valid}
+                onClick={() => playtestCurrentStage(true)}
+              >
+                <Flame className="h-3.5 w-3.5" /> 试玩突袭
+              </TrickcalBiscuitButton>
+            )}
+            {isSavedStage && (
+              <TrickcalBiscuitButton
+                tone="berry"
+                size="xs"
+                pill
+                onClick={deleteStage}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> 删除关卡
+              </TrickcalBiscuitButton>
+            )}
+          </div>
+        </header>
+      </div>
 
       <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center gap-2 px-5 py-2">
         <span className="text-[11px] font-black text-[#8C6D56]">自定义关卡</span>
         <select
           value={draft.id}
           onChange={(event) => loadStage(event.target.value)}
-          className="rounded-xl border-2 border-[#E6CDB2] bg-[#FFF8EC] px-2.5 py-1 text-xs font-bold text-[#5C3D2E] outline-none"
+          className="rounded-xl border-[1.5px] border-[#D4B08E] bg-[#FFFDF8] px-2.5 py-1 text-xs font-bold text-[#5C3D2E] outline-none"
         >
           {!isSavedStage && <option value={draft.id}>{draft.name}（未保存）</option>}
           {saveData.customStages.map((stage) => (
@@ -997,14 +1009,14 @@ export function StageWorkbenchView({
         <button
           type="button"
           onClick={createBlankStage}
-          className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#E59856] bg-[#FFF8EC] px-3 py-1 text-[11px] font-black text-[#5C3D2E]"
+          className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#E59856] bg-[#FFF8EC] px-3 py-1 text-[11px] font-black text-[#5C3D2E]"
         >
           <Plus className="h-3 w-3" /> 新建空白模板
         </button>
         <button
           type="button"
           onClick={duplicateStage}
-          className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#E6CDB2] bg-[#FFF8EC] px-2.5 py-1 text-[11px] font-black text-[#5C3D2E]"
+          className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#D4B08E] bg-[#FFF8EC] px-2.5 py-1 text-[11px] font-black text-[#5C3D2E]"
         >
           <Copy className="h-3 w-3" /> 复制为新关
         </button>
@@ -1012,7 +1024,7 @@ export function StageWorkbenchView({
           <button
             type="button"
             onClick={revertToSaved}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#FCA5A5] bg-[#FFF5F5] px-2.5 py-1 text-[11px] font-black text-[#B91C1C]"
+            className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#FCA5A5] bg-[#FFF5F5] px-2.5 py-1 text-[11px] font-black text-[#B91C1C]"
           >
             <RotateCcw className="h-3 w-3" /> 还原已保存
           </button>
@@ -1022,13 +1034,13 @@ export function StageWorkbenchView({
             {waitNotice}
           </span>
         )}
-        <span className="ml-auto rounded-full bg-[#FFF8EC] px-3 py-1 text-[11px] font-black text-[#9A5B25]">
+        <span className="ml-auto rounded-full border border-[#D4B08E]/70 bg-[#FFFDF8] px-3 py-1 text-[11px] font-black text-[#9A5B25]">
           {draft.cols} × {draft.rows} 格 · 路线 {draft.routes.length} · 波次 {draft.spawns.length}
         </span>
       </div>
 
       <div className="dessert-scroll mx-auto flex w-full max-w-[1500px] flex-1 gap-4 overflow-hidden px-5 pb-5">
-        <aside className="dessert-scroll flex w-64 shrink-0 flex-col gap-3 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-sm">
+        <aside className="dessert-scroll flex w-64 shrink-0 flex-col gap-3 overflow-y-auto rounded-[22px] border-[1.5px] border-[#D4B08E] bg-[#FFFDF8] p-4 shadow-[0_4px_12px_rgba(166,123,91,0.1)]">
           <div className="grid grid-cols-2 gap-1.5">
             {(
               [
@@ -1219,7 +1231,7 @@ export function StageWorkbenchView({
           </div>
         </aside>
 
-        <main className="dessert-scroll flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-sm">
+        <main className="dessert-scroll flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[22px] border-[1.5px] border-[#D4B08E] bg-[#FFFDF8] p-4 shadow-[0_4px_12px_rgba(166,123,91,0.1)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-black text-[#4A3728]">战场画布</h2>
             <div className="flex items-center gap-2">
@@ -1533,7 +1545,7 @@ export function StageWorkbenchView({
           </div>
         </main>
 
-        <aside className="dessert-scroll flex w-88 shrink-0 flex-col gap-3 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-4 shadow-sm">
+        <aside className="dessert-scroll flex w-88 shrink-0 flex-col gap-3 overflow-y-auto rounded-[22px] border-[1.5px] border-[#D4B08E] bg-[#FFFDF8] p-4 shadow-[0_4px_12px_rgba(166,123,91,0.1)]">
           <div className="grid grid-cols-4 gap-1">
             {(
               [
@@ -1608,7 +1620,7 @@ export function StageWorkbenchView({
 
       {jsonOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#3B2116]/50 p-6 backdrop-blur-sm">
-          <div className="flex w-full max-w-2xl flex-col gap-3 rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9] p-5 shadow-2xl">
+          <div className="flex w-full max-w-2xl flex-col gap-3 rounded-[24px] border-[1.5px] border-[#D4B08E] bg-[#FFFDF8] p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-black text-[#4A3728]">关卡 JSON 导入 / 导出</h2>
               <button

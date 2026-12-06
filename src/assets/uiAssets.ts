@@ -48,6 +48,14 @@ import trickcalHudCrownBow from './ui/trickcal/hud_crown_bow.webp';
 import trickcalStickerSparkle from './ui/trickcal/sticker_sparkle.webp';
 import trickcalWashiMint from './ui/trickcal/washi_mint.webp';
 import trickcalWashiPink from './ui/trickcal/washi_pink.webp';
+import trickcalHomeCtaCookie from './ui/trickcal/home_cta_cookie.webp';
+import trickcalHomeTicketStrawberry from './ui/trickcal/home_ticket_strawberry.webp';
+import trickcalGiftBoxSticker from './ui/trickcal/gift_box_sticker.webp';
+import trickcalLevelCrownSticker from './ui/trickcal/level_crown_sticker.webp';
+import trickcalDpLacePlate from './ui/trickcal/dp_lace_plate.webp';
+import trickcalStickyPinHeart from './ui/trickcal/sticky_pin_heart.webp';
+import trickcalScallopDividerGarland from './ui/trickcal/scallop_divider_garland.webp';
+import trickcalCloudBiscuitBadge from './ui/trickcal/cloud_biscuit_badge.webp';
 
 import matDropSugarCrystal from './ui/materials/drop-sugar-crystal.webp';
 import matDropSugarPrism from './ui/materials/drop-sugar-prism.webp';
@@ -138,6 +146,14 @@ export const UI_TRICKCAL_KIT = {
   hudCrownBow: trickcalHudCrownBow,
   dpPuddingCup: trickcalDpPuddingCup,
   stickerSparkle: trickcalStickerSparkle,
+  homeCtaCookie: trickcalHomeCtaCookie,
+  homeTicketStrawberry: trickcalHomeTicketStrawberry,
+  giftBoxSticker: trickcalGiftBoxSticker,
+  levelCrownSticker: trickcalLevelCrownSticker,
+  dpLacePlate: trickcalDpLacePlate,
+  stickyPinHeart: trickcalStickyPinHeart,
+  scallopDividerGarland: trickcalScallopDividerGarland,
+  cloudBiscuitBadge: trickcalCloudBiscuitBadge,
 } as const;
 
 export const UI_MATERIAL_ICONS: Record<string, string> = {

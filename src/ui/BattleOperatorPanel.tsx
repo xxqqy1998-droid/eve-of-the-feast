@@ -67,12 +67,12 @@ function SkillCard({
     }
   }
   return (
-    <div className={`rounded-2xl border-2 p-2.5 backdrop-blur-xs transition ${
+    <div className={`rounded-2xl border-[1.5px] p-2.5 backdrop-blur-xs transition ${
       isActive
-        ? 'border-[#FB7185] bg-[#FFF1F2]/94 ring-2 ring-[#FB7185]/35 shadow-[0_2px_0_rgba(225,29,72,0.18)]'
+        ? 'border-[#FB7185] bg-[#FFF1F2]/94 ring-2 ring-[#FB7185]/35 shadow-[0_2px_8px_rgba(225,29,72,0.16)]'
         : ready
-          ? 'border-[#D97706] bg-[#FEF9C3]/95 ring-2 ring-[#F59E0B]/35 shadow-[0_2px_0_rgba(217,119,6,0.18)]'
-          : 'border-[#553328]/70 bg-[#FFFDF9]/94 shadow-[0_2px_0_rgba(85,51,40,0.16)]'
+          ? 'border-[#D97706] bg-[#FEF9C3]/95 ring-2 ring-[#F59E0B]/35 shadow-[0_2px_8px_rgba(217,119,6,0.16)]'
+          : 'border-[#D4B08E]/85 bg-[#FFFDF9]/94 shadow-[0_3px_10px_rgba(166,123,91,0.14)]'
     }`}>
       <div className="flex items-start gap-2">
         {skill.iconUrl ? (
@@ -242,7 +242,7 @@ export function BattleOperatorPanel({
               <X className="size-4" />
             </TrickcalMacaronButton>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-extrabold text-[#785A43]">
-              <span className="inline-flex items-center gap-1 rounded-full border border-[#553328]/45 bg-[#FFFDF9]/92 px-2 py-0.5 text-[#553328]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#D4B08E]/80 bg-[#FFFDF9]/92 px-2 py-0.5 text-[#553328]">
                 <img src={getRoleBadgeIcon(def.role)} alt="" className="size-3.5 object-contain" />
                 {ROLE_SHORT_LABELS[def.role]}
               </span>
@@ -301,7 +301,7 @@ export function BattleOperatorPanel({
                   type="button"
                   aria-expanded={showStats}
                   onClick={() => setShowStats(!showStats)}
-                  className="cursor-pointer rounded-full border border-[#553328]/55 bg-[#FFFDF9] px-2 py-0.5 text-[10px] font-black text-[#553328] hover:bg-[#FEF3C7]"
+                  className="cursor-pointer rounded-full border border-[#C8A07A]/80 bg-[#FFFDF9] px-2 py-0.5 text-[10px] font-black text-[#553328] hover:bg-[#FEF3C7]"
                 >
                   {showStats ? '收起明细' : '加成明细'}
                 </button>

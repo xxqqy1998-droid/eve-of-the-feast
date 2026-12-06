@@ -3,6 +3,9 @@
 :root {
   --trickcal-cocoa: #553328;
   --trickcal-cocoa-soft: #7b523f;
+  --trickcal-stroke: #c49a74;
+  --trickcal-stroke-deep: #a67b5b;
+  --trickcal-shadow-warm: rgba(166, 123, 91, 0.24);
   --trickcal-cream: #fffdf7;
   --trickcal-butter: #fff4dc;
   --trickcal-caramel: #f6d8aa;
@@ -441,17 +444,17 @@ body,
   animation: gacha-poster-float 7s ease-in-out infinite;
 }
 
-/* Trickcal 2.0 Crayon-Sticker Bakery Primitives (Style B) */
+/* Trickcal 2.1 Soft Caramel-Crayon & Sticker Bakery Primitives */
 .trickcal-awning-bar {
   position: relative;
   background: repeating-linear-gradient(
     90deg,
     rgba(255, 250, 238, 0.97) 0 28px,
-    rgba(250, 226, 188, 0.95) 28px 56px
+    rgba(250, 226, 188, 0.92) 28px 56px
   );
   box-shadow:
-    0 5px 18px rgba(85, 51, 40, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    0 6px 20px rgba(154, 109, 72, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
 }
 
 .trickcal-awning-bar::after {
@@ -465,10 +468,10 @@ body,
   z-index: 1;
   background-image: radial-gradient(
     circle at 14px 0,
-    #fff8ea 11.5px,
-    #553328 12px,
-    #553328 14.3px,
-    transparent 14.9px
+    #fff8ea 12.2px,
+    #ba8d67 12.6px,
+    #ba8d67 14.2px,
+    transparent 14.8px
   );
   background-size: 28px 15px;
   background-repeat: repeat-x;
@@ -476,13 +479,13 @@ body,
 
 .trickcal-journal-sheet {
   position: relative;
-  background: linear-gradient(180deg, #fffdf8 0%, #fff7e8 100%);
-  border: 2.5px solid #553328;
+  background: linear-gradient(180deg, #fffdf9 0%, #fff8eb 100%);
+  border: 1.5px solid rgba(196, 154, 116, 0.78);
   border-radius: 24px;
   box-shadow:
-    0 5px 0 rgba(85, 51, 40, 0.18),
-    0 12px 24px rgba(85, 51, 40, 0.08),
-    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+    0 6px 20px rgba(154, 109, 72, 0.1),
+    0 2px 0 rgba(196, 154, 116, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.94);
 }
 
 .trickcal-journal-sheet::before {
@@ -490,16 +493,16 @@ body,
   pointer-events: none;
   position: absolute;
   inset: 6px;
-  border: 1.5px dashed rgba(208, 154, 102, 0.52);
+  border: 1.5px dashed rgba(218, 177, 134, 0.45);
   border-radius: 17px;
   z-index: 1;
 }
 
 .trickcal-biscuit-btn {
-  border: 2.5px solid #553328;
+  border: 1.5px solid #c69c77;
   box-shadow:
-    0 4px 0 #553328,
-    inset 0 2px 0 rgba(255, 255, 255, 0.82);
+    0 3px 0 rgba(186, 146, 108, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
   transition:
     transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.2s ease,
@@ -509,53 +512,101 @@ body,
 .trickcal-biscuit-btn:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow:
-    0 6px 0 #553328,
-    0 10px 18px rgba(85, 51, 40, 0.16),
-    inset 0 2px 0 rgba(255, 255, 255, 0.88);
+    0 5px 0 rgba(186, 146, 108, 0.44),
+    0 9px 18px rgba(154, 109, 72, 0.14),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
 }
 
 .trickcal-biscuit-btn:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow:
-    0 1px 0 #553328,
-    inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    0 1px 0 rgba(186, 146, 108, 0.36),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
 }
 
 .trickcal-biscuit-btn:disabled {
-  box-shadow: 0 2px 0 rgba(85, 51, 40, 0.35);
+  box-shadow: 0 2px 0 rgba(186, 146, 108, 0.22);
 }
 
 .trickcal-biscuit-caramel {
-  background: linear-gradient(180deg, #fef08a 0%, #fcd34d 52%, #f9b872 100%);
-  color: #4a2a1b;
+  border-color: #d69d4e;
+  background: linear-gradient(180deg, #fef3c7 0%, #fde074 52%, #f9c283 100%);
+  color: #5b341d;
+  box-shadow:
+    0 3px 0 rgba(196, 136, 54, 0.44),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
+}
+
+.trickcal-biscuit-caramel:hover:not(:disabled) {
+  box-shadow:
+    0 5px 0 rgba(196, 136, 54, 0.48),
+    0 9px 18px rgba(196, 136, 54, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
 }
 
 .trickcal-biscuit-berry {
-  background: linear-gradient(180deg, #fff1f3 0%, #fecdd3 52%, #f9a8b8 100%);
-  color: #6d1f35;
+  border-color: #e28fa3;
+  background: linear-gradient(180deg, #fff2f5 0%, #ffd5dc 52%, #fbb4c3 100%);
+  color: #7c2840;
+  box-shadow:
+    0 3px 0 rgba(214, 118, 142, 0.4),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
+}
+
+.trickcal-biscuit-berry:hover:not(:disabled) {
+  box-shadow:
+    0 5px 0 rgba(214, 118, 142, 0.46),
+    0 9px 18px rgba(214, 118, 142, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
 }
 
 .trickcal-biscuit-mint {
-  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 52%, #99e9c5 100%);
-  color: #064e3b;
+  border-color: #6ab99b;
+  background: linear-gradient(180deg, #eefdf7 0%, #d4fae8 52%, #a8edd0 100%);
+  color: #0e5a44;
+  box-shadow:
+    0 3px 0 rgba(86, 168, 136, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
+}
+
+.trickcal-biscuit-mint:hover:not(:disabled) {
+  box-shadow:
+    0 5px 0 rgba(86, 168, 136, 0.44),
+    0 9px 18px rgba(86, 168, 136, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
 }
 
 .trickcal-biscuit-lavender {
-  background: linear-gradient(180deg, #f5f3ff 0%, #ede9fe 54%, #ddd6fe 100%);
-  color: #4c1d95;
+  border-color: #a98fd6;
+  background: linear-gradient(180deg, #f8f5ff 0%, #efe9ff 54%, #e2d8fe 100%);
+  color: #542897;
+  box-shadow:
+    0 3px 0 rgba(150, 122, 198, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
+}
+
+.trickcal-biscuit-lavender:hover:not(:disabled) {
+  box-shadow:
+    0 5px 0 rgba(150, 122, 198, 0.44),
+    0 9px 18px rgba(150, 122, 198, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
 }
 
 .trickcal-biscuit-cream {
-  background: linear-gradient(180deg, #fffdf9 0%, #fff4e2 56%, #f8dfba 100%);
-  color: #553328;
+  border-color: #caa582;
+  background: linear-gradient(180deg, #fffdf9 0%, #fff6e6 56%, #fae5c7 100%);
+  color: #5c3b28;
+  box-shadow:
+    0 3px 0 rgba(186, 146, 108, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
 }
 
 .trickcal-macaron-btn {
   border-radius: 9999px;
-  border: 2.5px solid #553328;
+  border: 2px solid #c69c77;
   box-shadow:
-    0 3px 0 rgba(85, 51, 40, 0.86),
-    inset 0 2px 0 rgba(255, 255, 255, 0.86);
+    0 3px 0 rgba(180, 136, 98, 0.4),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
   transition:
     transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.2s ease,
@@ -565,29 +616,30 @@ body,
 .trickcal-macaron-btn:hover:not(:disabled) {
   transform: translateY(-1.5px) scale(1.04);
   box-shadow:
-    0 5px 0 rgba(85, 51, 40, 0.9),
-    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+    0 4px 0 rgba(180, 136, 98, 0.48),
+    0 8px 14px rgba(154, 109, 72, 0.14),
+    inset 0 2px 0 rgba(255, 255, 255, 0.94);
 }
 
 .trickcal-macaron-btn:active:not(:disabled) {
   transform: translateY(2px) scale(0.95);
   box-shadow:
-    0 1px 0 rgba(85, 51, 40, 0.86),
-    inset 0 2px 0 rgba(255, 255, 255, 0.72);
+    0 1px 0 rgba(180, 136, 98, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.74);
 }
 
 .trickcal-macaron-btn:disabled {
-  box-shadow: 0 2px 0 rgba(85, 51, 40, 0.35);
+  box-shadow: 0 2px 0 rgba(180, 136, 98, 0.2);
 }
 
 .trickcal-ribbon-tab {
-  border: 2px solid #553328;
+  border: 1.5px solid #c8a280;
   border-radius: 16px 16px 10px 10px;
-  background: linear-gradient(180deg, #fffdf8 0%, #fff3df 100%);
+  background: linear-gradient(180deg, #fffdf9 0%, #fff5e3 100%);
   color: #7b523f;
   box-shadow:
-    0 2px 0 rgba(85, 51, 40, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    0 2px 0 rgba(186, 138, 94, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
     transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.18s ease,
@@ -596,50 +648,101 @@ body,
 
 .trickcal-ribbon-tab:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 3px 0 rgba(85, 51, 40, 0.45);
+  box-shadow: 0 3px 0 rgba(186, 138, 94, 0.36);
 }
 
 .trickcal-ribbon-tab-active {
+  border-color: #b88b64;
   transform: translateY(-1px);
   box-shadow:
-    0 4px 0 #553328,
-    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+    0 3px 0 rgba(186, 138, 94, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.88);
 }
 
 .trickcal-hud-plaque {
   position: relative;
   border-radius: 9999px;
-  border: 2.5px solid #553328;
+  border: 2px solid #c89f79;
   background: linear-gradient(180deg, #fffdf9 0%, #fdebd2 100%);
   box-shadow:
-    0 4px 0 rgba(85, 51, 40, 0.24),
-    inset 0 2px 0 rgba(255, 255, 255, 0.94);
+    0 4px 12px rgba(156, 112, 74, 0.14),
+    0 2px 0 rgba(196, 154, 116, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.95);
 }
 
 .trickcal-dp-tray {
   position: relative;
   border-radius: 22px;
-  border: 2.5px solid #553328;
+  border: 1.5px solid rgba(208, 164, 120, 0.65);
   background: linear-gradient(145deg, #fffdf7 0%, #fef3c7 55%, #fde68a 100%);
   box-shadow:
-    0 4px 0 rgba(85, 51, 40, 0.32),
-    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+    0 6px 16px rgba(166, 123, 91, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.94);
+}
+
+.trickcal-sticky-note {
+  position: relative;
+  background: linear-gradient(168deg, #fffef8 0%, #fff5dd 100%);
+  border: 1px solid rgba(222, 188, 148, 0.55);
+  border-radius: 18px 22px 16px 20px;
+  box-shadow:
+    0 8px 20px rgba(150, 106, 68, 0.11),
+    0 1px 0 rgba(255, 255, 255, 0.92) inset;
+  transition:
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.22s ease;
+}
+
+.trickcal-sticker-btn {
+  border: 0;
+  background: transparent;
+  filter: drop-shadow(0 5px 10px rgba(148, 100, 62, 0.22));
+  transition:
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.22s ease;
+}
+
+.trickcal-sticker-btn:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.045);
+  filter: drop-shadow(0 8px 16px rgba(148, 100, 62, 0.28));
+}
+
+.trickcal-sticker-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.95);
+  filter: drop-shadow(0 2px 6px rgba(148, 100, 62, 0.2));
+}
+
+.trickcal-polaroid-card {
+  border: 2px solid #fffdf8;
+  box-shadow:
+    0 5px 14px rgba(140, 96, 60, 0.18),
+    0 0 0 1.5px rgba(214, 176, 138, 0.65);
+  transition:
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+
+.trickcal-polaroid-card:hover:not(:disabled) {
+  box-shadow:
+    0 9px 18px rgba(140, 96, 60, 0.24),
+    0 0 0 2px rgba(217, 142, 74, 0.72);
 }
 
 .trickcal-stat-ledger {
   background: rgba(255, 253, 248, 0.86);
-  border-top: 1.5px dashed rgba(208, 154, 102, 0.68);
-  border-bottom: 1.5px dashed rgba(208, 154, 102, 0.68);
+  border-top: 1.5px dashed rgba(212, 166, 118, 0.65);
+  border-bottom: 1.5px dashed rgba(212, 166, 118, 0.65);
   border-radius: 16px;
 }
 
 .trickcal-stat-cell {
-  border-bottom: 1px dashed rgba(226, 199, 168, 0.72);
+  border-bottom: 1px dashed rgba(226, 199, 168, 0.68);
   padding: 0.35rem 0.55rem;
 }
 
 .trickcal-stat-cell:nth-child(odd) {
-  background: rgba(255, 246, 232, 0.56);
+  background: rgba(255, 246, 232, 0.52);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -668,7 +771,10 @@ body,
   .dessert-chip-pill,
   .trickcal-biscuit-btn,
   .trickcal-macaron-btn,
-  .trickcal-ribbon-tab {
+  .trickcal-ribbon-tab,
+  .trickcal-sticky-note,
+  .trickcal-sticker-btn,
+  .trickcal-polaroid-card {
     transition: background-color 0.15s ease, border-color 0.15s ease !important;
     transform: none !important;
   }

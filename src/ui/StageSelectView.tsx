@@ -281,7 +281,7 @@ export function StageSelectView({
                 {tab.label}
               </TrickcalRibbonTab>
             ))}
-            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-extrabold text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+            <span className="flex items-center gap-1.5 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-extrabold text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
               共 {STAGES.length + customStagePool.length} 关
             </span>
@@ -327,7 +327,7 @@ export function StageSelectView({
                 独立于主线章节之外的微型篇章合集，点击专辑封面进入对应干员的专属关卡与剧场。
               </p>
             </div>
-            <span className="rounded-full border-2 border-[#553328] bg-[#F5F3FF] px-3 py-1 text-xs font-black text-[#4C1D95] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+            <span className="rounded-full border-[1.5px] border-[#C8A07A] bg-[#F5F3FF] px-3 py-1 text-xs font-black text-[#4C1D95] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               已收录 {SIDE_STORIES.length} 部故事集
             </span>
           </div>
@@ -358,7 +358,7 @@ export function StageSelectView({
                   progressLabel={albumUnlocked.unlocked ? `关卡进度：${clearedCount} / ${story.stages.length} 关` : (albumUnlocked.hint ?? '尚未解锁')}
                   actionLabel={albumUnlocked.unlocked ? '进入故事集' : '查看详情'}
                   portrait={featuredOp && (
-                    <div className="shrink-0 rounded-2xl border-2 border-[#553328] bg-[#FFFDF9] p-0.5 shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+                    <div className="shrink-0 rounded-2xl border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] p-0.5 shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
                       <OperatorAvatar visual={featuredOp.visual} name={featuredOp.name} size={52} />
                     </div>
                   )}
@@ -375,16 +375,16 @@ export function StageSelectView({
       ) : (
       <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden px-6 pt-7 pb-6">
         {/* Left Stage Cards */}
-        <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-3 overflow-y-auto px-0.5 pt-0.5 pr-1.5 pb-2">
+        <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-2.5 overflow-y-auto rounded-[22px] border border-[#DFC09C]/75 bg-[#FFFDF8]/68 p-2.5 shadow-[0_4px_14px_rgba(166,123,91,0.08)]">
           {activeChapter && (
-            <div className="flex shrink-0 flex-col gap-2 rounded-2xl border-2 border-[#553328] bg-[#FFF5E6] p-3 shadow-[0_3px_0_rgba(85,51,40,0.2)]">
+            <div className="flex shrink-0 flex-col gap-2 rounded-2xl border-[1.5px] border-[#D4B08E]/80 bg-[#FFF5E6] p-3 shadow-[0_2px_8px_rgba(166,123,91,0.12)]">
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playUiClick();
                   setChapterNumber(undefined);
                 }}
-                className="flex w-fit cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328] bg-white px-2.5 py-1 text-[11px] font-black text-[#553328] hover:bg-[#FDF0D6]"
+                className="flex w-fit cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#C8A07A] bg-white px-2.5 py-1 text-[11px] font-black text-[#553328] hover:bg-[#FDF0D6]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 返回章节列表
@@ -393,14 +393,14 @@ export function StageSelectView({
             </div>
           )}
           {activeSideStory && (
-            <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#553328] bg-[#F5F3FF] p-3 shadow-[0_3px_0_rgba(85,51,40,0.2)]">
+            <div className="flex flex-col gap-2 rounded-2xl border-[1.5px] border-[#D4B08E]/80 bg-[#F5F3FF] p-3 shadow-[0_2px_8px_rgba(166,123,91,0.12)]">
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playUiClick();
                   setSelectedSideStoryId(null);
                 }}
-                className="flex w-fit cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328] bg-white px-2.5 py-1 text-[11px] font-black text-[#4C1D95] hover:bg-[#FAF5FF]"
+                className="flex w-fit cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#C8A07A] bg-white px-2.5 py-1 text-[11px] font-black text-[#4C1D95] hover:bg-[#FAF5FF]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 返回故事集列表
@@ -409,7 +409,7 @@ export function StageSelectView({
             </div>
           )}
           {visibleStages.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-3xl border-[2.5px] border-dashed border-[#8D6853]/70 bg-[#FFFBF2]/92 p-6 text-center">
+            <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-[#DFC09C] bg-[#FFFBF2]/92 p-6 text-center">
               <Wrench className="h-7 w-7 text-[#D97706]" />
               <div className="text-sm font-black text-[#4A3728]">工坊尚未保存自制关卡</div>
               <p className="text-xs font-medium text-[#8C6D56]">
@@ -451,10 +451,10 @@ export function StageSelectView({
                   setSelectedStageId(stage.id);
                   setIsChallengeMode(false);
                 }}
-                className={`dessert-btn-jelly flex cursor-pointer flex-col gap-2 rounded-3xl p-4 text-left ${
+                className={`dessert-btn-jelly flex cursor-pointer flex-col gap-2 rounded-2xl p-3.5 text-left transition ${
                   active
-                    ? 'border-[2.5px] border-[#553328] bg-[#FFFDF9] shadow-[0_4px_0_#D97706]'
-                    : 'border-2 border-[#8D6853]/70 bg-[#FFFBF2]/92 hover:border-[#553328] hover:bg-[#FFFDF9]'
+                    ? 'border border-[#D4B08E]/90 border-l-4 border-l-[#E59856] bg-[#FFFDF9] shadow-[0_4px_12px_rgba(166,123,91,0.16)]'
+                    : 'border border-[#DFC09C]/75 bg-[#FFFBF2]/82 hover:border-[#C8A07A] hover:bg-[#FFFDF9]'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -575,7 +575,7 @@ export function StageSelectView({
             <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-dashed border-[#E6CDB2] pb-4">
               <div className="max-w-md">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span className="rounded-xl border border-[#553328]/45 bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#553328]">
+                  <span className="rounded-xl border border-[#D4B08E]/80 bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#553328]">
                     {effectiveStage.code}
                   </span>
                   <h2 className="text-2xl font-black text-[#4A3728]">{effectiveStage.name}</h2>
@@ -602,7 +602,7 @@ export function StageSelectView({
                         className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] px-3 py-1 text-[11px] font-black ${
                           isChallengeMode
                             ? 'border-[#E11D48] bg-[#FFE4E6] text-[#9F1239] shadow-xs'
-                            : 'border-[#553328]/60 bg-[#FFF8EE] text-[#553328] hover:border-[#FB7185]'
+                            : 'border-[#C8A07A]/80 bg-[#FFF8EE] text-[#553328] hover:border-[#FB7185]'
                         }`}
                       >
                         <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
@@ -617,7 +617,7 @@ export function StageSelectView({
                           soundManager.playUiClick();
                           setActiveScriptId(beforeScript.id);
                         }}
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328]/60 bg-[#F5F3FF] px-3 py-1 text-[11px] font-black text-[#6B21A8]"
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#C8A07A]/80 bg-[#F5F3FF] px-3 py-1 text-[11px] font-black text-[#6B21A8]"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         战前剧场
@@ -630,7 +630,7 @@ export function StageSelectView({
                           soundManager.playUiClick();
                           setActiveScriptId(afterScript.id);
                         }}
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328]/60 bg-[#FDF2F8] px-3 py-1 text-[11px] font-black text-[#9D174D]"
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#C8A07A]/80 bg-[#FDF2F8] px-3 py-1 text-[11px] font-black text-[#9D174D]"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         战后剧场
@@ -920,7 +920,7 @@ export function StageSelectView({
                       soundManager.playUiClick();
                       setSquadIds(selectableOperators.map((o) => o.id));
                     }}
-                    className="dessert-chip-pill cursor-pointer rounded-full border-[1.5px] border-[#553328]/70 bg-[#FDEBD2] px-3 py-0.5 text-[11px] font-black text-[#553328] hover:bg-[#FAD6A5]"
+                    className="dessert-chip-pill cursor-pointer rounded-full border-[1.5px] border-[#C8A07A]/85 bg-[#FDEBD2] px-3 py-0.5 text-[11px] font-black text-[#553328] hover:bg-[#FAD6A5]"
                   >
                     全员上阵
                   </button>

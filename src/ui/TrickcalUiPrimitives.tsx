@@ -23,19 +23,19 @@ const BISCUIT_SIZE_CLASS: Record<BiscuitSize, string> = {
 };
 
 const MACARON_IDLE_TONE: Record<MacaronTone, string> = {
-  cream: 'bg-gradient-to-b from-[#FFFDF9] to-[#FCEBD2] text-[#553328]',
-  honey: 'bg-gradient-to-b from-[#FEF9C3] to-[#FDE68A] text-[#78350F]',
-  berry: 'bg-gradient-to-b from-[#FFF1F2] to-[#FECDD3] text-[#9F1239]',
-  mint: 'bg-gradient-to-b from-[#ECFDF5] to-[#A7F3D0] text-[#065F46]',
-  lavender: 'bg-gradient-to-b from-[#F5F3FF] to-[#DDD6FE] text-[#5B21B6]',
+  cream: 'border-[#C8A17B] bg-gradient-to-b from-[#FFFDF9] to-[#FCEBD2] text-[#5C3B28]',
+  honey: 'border-[#D6A154] bg-gradient-to-b from-[#FEF9C3] to-[#FDE68A] text-[#78350F]',
+  berry: 'border-[#E295A8] bg-gradient-to-b from-[#FFF1F2] to-[#FECDD3] text-[#9F1239]',
+  mint: 'border-[#73BFA0] bg-gradient-to-b from-[#ECFDF5] to-[#A7F3D0] text-[#065F46]',
+  lavender: 'border-[#AE95D9] bg-gradient-to-b from-[#F5F3FF] to-[#DDD6FE] text-[#5B21B6]',
 };
 
 const MACARON_ACTIVE_TONE: Record<MacaronTone, string> = {
-  cream: 'bg-gradient-to-b from-[#FEF08A] to-[#F59E0B] text-[#451A03] ring-2 ring-[#FDE68A]',
-  honey: 'bg-gradient-to-b from-[#FDE047] to-[#F59E0B] text-[#451A03] ring-2 ring-[#FEF08A]',
-  berry: 'bg-gradient-to-b from-[#FDA4AF] to-[#FB7185] text-white ring-2 ring-[#FECDD3]',
-  mint: 'bg-gradient-to-b from-[#6EE7B7] to-[#10B981] text-[#064E3B] ring-2 ring-[#A7F3D0]',
-  lavender: 'bg-gradient-to-b from-[#C4B5FD] to-[#8B5CF6] text-white ring-2 ring-[#DDD6FE]',
+  cream: 'border-[#D69D4E] bg-gradient-to-b from-[#FEF08A] to-[#F59E0B] text-[#451A03] ring-2 ring-[#FDE68A]',
+  honey: 'border-[#D69D4E] bg-gradient-to-b from-[#FDE047] to-[#F59E0B] text-[#451A03] ring-2 ring-[#FEF08A]',
+  berry: 'border-[#E0758E] bg-gradient-to-b from-[#FDA4AF] to-[#FB7185] text-white ring-2 ring-[#FECDD3]',
+  mint: 'border-[#48B088] bg-gradient-to-b from-[#6EE7B7] to-[#10B981] text-[#064E3B] ring-2 ring-[#A7F3D0]',
+  lavender: 'border-[#9676CC] bg-gradient-to-b from-[#C4B5FD] to-[#8B5CF6] text-white ring-2 ring-[#DDD6FE]',
 };
 
 const MACARON_SIZE_CLASS: Record<MacaronSize, string> = {
@@ -274,7 +274,7 @@ export function TrickcalRibbonTab({
     >
       <span
         aria-hidden="true"
-        className={`h-2 w-2 shrink-0 rounded-full border border-[#553328]/70 ${
+        className={`h-2 w-2 shrink-0 rounded-full border border-[#B88B68]/65 ${
           active ? 'bg-[#FFFDF9]' : 'bg-[#FDE68A]'
         }`}
       />

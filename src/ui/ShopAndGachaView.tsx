@@ -229,7 +229,7 @@ export function ShopAndGachaView({
               <ArrowLeft className="h-4 w-4" />
               返回大厅
             </TrickcalBiscuitButton>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] via-[#FFF8EE] to-[#FAD6A5] text-[#B45309] shadow-[0_2px_0_rgba(85,51,40,0.6)]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#FEF08A] via-[#FFF8EE] to-[#FAD6A5] text-[#B45309] shadow-[0_2px_8px_rgba(166,123,91,0.16)]">
               <Store className="h-5 w-5" />
             </div>
             <div>
@@ -269,7 +269,7 @@ export function ShopAndGachaView({
               <Backpack className="h-3.5 w-3.5" />
               <span>仓库背包</span>
             </TrickcalBiscuitButton>
-            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+            <span className="flex items-center gap-1.5 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               <img
                 src={UI_MATERIAL_ICONS['progression-token']}
                 alt="甜点代币"
@@ -278,11 +278,11 @@ export function ShopAndGachaView({
               />
               甜点代币 <span className="tabular-nums text-[#B45309]">{saveData.progressionTokens}</span>
             </span>
-            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+            <span className="flex items-center gap-1.5 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               <Ticket className="h-4 w-4 text-[#0284C7]" />
               卡池解锁券 <span className="tabular-nums text-[#0369A1]">{saveData.gachaUnlockTickets}</span>
             </span>
-            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+            <span className="flex items-center gap-1.5 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               <Sparkles className="h-4 w-4 text-[#7E22CE]" />
               溢彩晶核 <span className="tabular-nums text-[#6B21A8]">{saveData.sparkTokens}</span>
             </span>
@@ -311,7 +311,7 @@ export function ShopAndGachaView({
           ))}
         </div>
         {notice && (
-          <div className="rounded-full border-2 border-[#553328] bg-[#FFFBEB] px-3.5 py-1 text-xs font-black text-[#92400E] shadow-[0_2px_0_rgba(85,51,40,0.3)]">
+          <div className="rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFBEB] px-3.5 py-1 text-xs font-black text-[#92400E] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
             {notice}
           </div>
         )}
@@ -344,8 +344,8 @@ export function ShopAndGachaView({
                 style={{ borderLeftColor: banner.accentColor }}
                 className={`dessert-btn-jelly relative flex min-w-52 shrink-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-2xl border-l-8 p-3.5 text-left transition lg:min-w-0 ${
                   active
-                    ? 'border-[2.5px] border-[#553328] bg-[#FFFDF9] shadow-[0_4px_0_#D97706]'
-                    : 'border-2 border-[#8D6853]/70 bg-[#FFFBF5]/90 hover:border-[#553328] hover:bg-[#FFFDF9]'
+                    ? 'border-2 border-[#C8A07A] bg-[#FFFDF9] shadow-[0_4px_12px_rgba(166,123,91,0.2)]'
+                    : 'border-[1.5px] border-[#D4B08E]/80 bg-[#FFFBF5]/90 hover:border-[#C69C78] hover:bg-[#FFFDF9]'
                 }`}
               >
                 <img
@@ -394,7 +394,7 @@ export function ShopAndGachaView({
         </section>
 
         {/* Right Giant Full-Bleed Key-Art Poster Stage */}
-        <section className="relative flex min-h-[26rem] flex-1 overflow-hidden rounded-[26px] border-[2.5px] border-[#553328] bg-[#241610] shadow-[0_6px_0_rgba(85,51,40,0.28)]">
+        <section className="relative flex min-h-[26rem] flex-1 overflow-hidden rounded-[26px] border-2 border-[#C8A07A] bg-[#241610] shadow-[0_6px_18px_rgba(166,123,91,0.22)]">
           {/* Full-Bleed Poster Illustration */}
           <img
             src={getGachaBannerArt(activeBanner.id, activeBanner.bannerPoster)}
@@ -499,7 +499,7 @@ export function ShopAndGachaView({
           </div>
 
           {/* Bottom-Right Consolidated Action Dock (Buttons, Odds & History) */}
-          <div className="absolute right-5 bottom-5 z-30 flex max-w-md flex-col items-end gap-2.5 rounded-[24px] border-[2.5px] border-[#553328] bg-[#23140E]/85 p-3.5 text-white shadow-[0_5px_0_rgba(85,51,40,0.55),0_12px_28px_rgba(0,0,0,0.45)] ring-1 ring-[#FEF08A]/35 backdrop-blur-md">
+          <div className="absolute right-5 bottom-5 z-30 flex max-w-md flex-col items-end gap-2.5 rounded-[24px] border-[1.5px] border-[#C8A07A]/85 bg-[#23140E]/85 p-3.5 text-white shadow-[0_8px_24px_rgba(166,123,91,0.28),0_12px_28px_rgba(0,0,0,0.35)] ring-1 ring-[#FEF08A]/35 backdrop-blur-md">
             {/* Compact Pity, Odds & History Trigger Strip */}
             <div className="flex flex-wrap items-center justify-end gap-1.5 text-[11px] font-black">
               <span className="tabular-nums rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[#FEF08A]">
@@ -521,7 +521,7 @@ export function ShopAndGachaView({
                   soundManager.playUiClick();
                   setShowOddsModal(true);
                 }}
-                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#553328] bg-[#FFFDF9]/92 px-3 py-1 text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] hover:bg-[#FEF9C3]"
+                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9]/92 px-3 py-1 text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.16)] hover:bg-[#FEF9C3]"
               >
                 <Eye className="h-3.5 w-3.5 text-[#E11D48]" />
                 <span>卡池详情与概率</span>
@@ -532,7 +532,7 @@ export function ShopAndGachaView({
                   soundManager.playUiClick();
                   setShowHistoryModal(true);
                 }}
-                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#553328] bg-[#FFFDF9]/92 px-3 py-1 text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] hover:bg-[#FDEBD2]"
+                className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9]/92 px-3 py-1 text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.16)] hover:bg-[#FDEBD2]"
               >
                 <ScrollText className="h-3.5 w-3.5 text-[#D97706]" />
                 <span>招募记录 ({recentHistory.length})</span>
@@ -638,7 +638,7 @@ export function ShopAndGachaView({
               <div
                 key={item.id}
                 style={{ borderTopColor: item.accentColor }}
-                className={`flex flex-col gap-2.5 rounded-[22px] border-2 border-t-8 border-[#553328]/80 bg-[#FFFDF8] p-4 shadow-[0_3px_0_rgba(85,51,40,0.18)] ${
+                className={`flex flex-col gap-2.5 rounded-[22px] border-[1.5px] border-t-8 border-[#D4B08E]/85 bg-[#FFFDF8] p-4 shadow-[0_4px_12px_rgba(166,123,91,0.14)] ${
                   isLocked ? 'opacity-80' : ''
                 }`}
               >
@@ -866,7 +866,7 @@ function GachaOddsModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-black text-[#4A3728]">{banner.name} · 招募概率明细</h2>
-                <span className="rounded-full border border-[#553328]/40 bg-[#E11D48] px-2 py-0.5 text-[10px] font-black text-white">
+                <span className="rounded-full border border-[#D4B08E]/50 bg-[#E11D48] px-2 py-0.5 text-[10px] font-black text-white">
                   按星级由高到低排序
                 </span>
               </div>
@@ -889,7 +889,7 @@ function GachaOddsModal({
 
           <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
             {/* Pity Rules Box */}
-            <div className="rounded-2xl border-2 border-[#553328]/25 bg-[#FFF8EE] p-3 text-[11px] font-semibold leading-relaxed text-[#5C3D2E]">
+            <div className="rounded-2xl border-[1.5px] border-[#D4B08E]/65 bg-[#FFF8EE] p-3 text-[11px] font-semibold leading-relaxed text-[#5C3D2E]">
               <div>• 稀有度阶梯概率：★3 基础出率 4.0%，连续 24 抽未出 ★3 后每抽递增加 6.0%，第 40 抽必得 ★3 精英干员。</div>
               <div>• 十连至少一位 ★2 或以上干员。若某星级同时有 UP 和常规干员，通常各分一半概率；同组内均分。</div>
               <div>• 下方是按当前保底状态计算的下一次单抽概率。</div>
@@ -900,9 +900,9 @@ function GachaOddsModal({
               {odds.tierSummary.map((tier) => (
                 <div
                   key={tier.rarity}
-                  className={`rounded-2xl border-2 px-3 py-2 text-center ${
+                  className={`rounded-2xl border-[1.5px] px-3 py-2 text-center ${
                     tier.inPool
-                      ? 'border-[#553328] bg-[#FFFBEB] shadow-[0_2px_0_rgba(85,51,40,0.18)]'
+                      ? 'border-[#C8A07A] bg-[#FFFBEB] shadow-[0_2px_8px_rgba(166,123,91,0.14)]'
                       : 'border-[#DFC09C] bg-[#FAF4EC] opacity-55'
                   }`}
                 >
@@ -927,10 +927,10 @@ function GachaOddsModal({
                   return (
                     <div
                       key={operator.id}
-                      className={`flex items-center justify-between gap-2.5 rounded-2xl border-2 px-3 py-2.5 ${
+                      className={`flex items-center justify-between gap-2.5 rounded-2xl border-[1.5px] px-3 py-2.5 ${
                         isRateUp
                           ? 'border-[#E11D48] bg-[#FFF1F2] shadow-[0_2px_0_rgba(225,29,72,0.2)]'
-                          : 'border-[#553328]/35 bg-[#FFFDF9]'
+                          : 'border-[#D4B08E]/70 bg-[#FFFDF9]'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
@@ -1065,7 +1065,7 @@ function ShopPurchaseModal({
           </div>
 
           <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-            <div className="flex items-center gap-3 rounded-2xl border-2 border-[#553328]/30 bg-[#FFFBF5] p-3">
+            <div className="flex items-center gap-3 rounded-2xl border-[1.5px] border-[#D4B08E]/70 bg-[#FFFBF5] p-3">
               {item.category === 'operator' && operator ? (
                 <OperatorAvatar visual={operator.visual} name={operator.name} size={48} />
               ) : item.rewardMaterialId ? (
@@ -1082,14 +1082,14 @@ function ShopPurchaseModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl border-2 border-[#553328]/30 bg-[#FFF8EE] px-4 py-2.5">
+            <div className="flex items-center justify-between rounded-2xl border-[1.5px] border-[#D4B08E]/70 bg-[#FFF8EE] px-4 py-2.5">
               <span className="text-xs font-black text-[#5C3D2E]">兑换数量</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={qty <= 1}
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-2 border-[#553328]/60 bg-white text-[#553328] disabled:opacity-40"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[#C8A07A]/80 bg-white text-[#553328] disabled:opacity-40"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -1100,7 +1100,7 @@ function ShopPurchaseModal({
                   type="button"
                   disabled={qty >= maxAllowed}
                   onClick={() => setQty((q) => Math.min(maxAllowed, q + 1))}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-2 border-[#553328]/60 bg-white text-[#553328] disabled:opacity-40"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[#C8A07A]/80 bg-white text-[#553328] disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -1108,14 +1108,14 @@ function ShopPurchaseModal({
                   type="button"
                   disabled={qty >= maxAllowed}
                   onClick={() => setQty(maxAllowed)}
-                  className="cursor-pointer rounded-lg border-2 border-[#553328]/70 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#553328] disabled:opacity-40"
+                  className="cursor-pointer rounded-lg border-[1.5px] border-[#C8A07A] bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#553328] disabled:opacity-40"
                 >
                   最大 ({maxAllowed})
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl border-2 border-[#553328]/30 bg-[#FFFBEB] px-4 py-2.5 text-xs font-black">
+            <div className="flex items-center justify-between rounded-2xl border-[1.5px] border-[#D4B08E]/70 bg-[#FFFBEB] px-4 py-2.5 text-xs font-black">
               <div>
                 <div className="text-[#92400E]">总计消耗：{totalCost} {currencyLabel}</div>
                 <div className="tabular-nums mt-0.5 text-[10px] font-bold text-[#8C6D56]">
@@ -1227,10 +1227,10 @@ function GachaHistoryModal({
                 return (
                   <div
                     key={record.id}
-                    className={`flex items-center justify-between gap-2.5 rounded-2xl border-2 px-3.5 py-2 ${
+                    className={`flex items-center justify-between gap-2.5 rounded-2xl border-[1.5px] px-3.5 py-2 ${
                       record.rarity === 3
-                        ? 'border-[#553328] bg-[#FEF3C7]/75 shadow-[0_2px_0_rgba(85,51,40,0.2)]'
-                        : 'border-[#553328]/30 bg-[#FFF8EE]'
+                        ? 'border-[#C8A07A] bg-[#FEF3C7]/75 shadow-[0_2px_8px_rgba(166,123,91,0.14)]'
+                        : 'border-[#D4B08E]/65 bg-[#FFF8EE]'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2">

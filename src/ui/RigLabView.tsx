@@ -334,7 +334,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-black text-[#4A3728]">Q 版动骨视觉实验室 · Rig Lab</h1>
-                <span className="rounded-full border border-[#553328]/55 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
+                <span className="rounded-full border border-[#D4B08E]/80 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                   SAMPLE PROTOTYPE
                 </span>
               </div>
@@ -351,17 +351,17 @@ export function RigLabView({ onBack }: RigLabViewProps) {
                 aria-label="选择预览干员"
                 value={selectedRigId}
                 onChange={(event) => handleSelectRig(event.target.value)}
-                className="shrink-0 cursor-pointer rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.4)] outline-none"
+                className="shrink-0 cursor-pointer rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)] outline-none"
               >
                 {registeredRigIds.map((rid) => (
                   <option key={rid} value={rid}>{getRigDef(rid).name}</option>
                 ))}
               </select>
             )}
-            <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#0369A1] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+            <span className="rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#0369A1] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               纹理引用计数：<strong className="tabular-nums">{rigRefCount}</strong>
             </span>
-            <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#9A5B25] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+            <span className="rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#9A5B25] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
               命中帧触发计数：<strong className="tabular-nums text-[#D97706]">{hitPulseCount}</strong>
             </span>
           </>
@@ -375,7 +375,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
           <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#E6CDB2] pb-2.5">
               <div className="flex items-center gap-2">
-                <span className="rounded-full border border-[#553328]/45 bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-black text-[#553328]">
+                <span className="rounded-full border border-[#D4B08E]/75 bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-black text-[#553328]">
                   {rigDef.name}
                 </span>
                 <span className="text-xs font-bold text-[#8C6D56]">
@@ -415,7 +415,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
             </div>
 
             {/* Canvas Stage */}
-            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#553328]/40 bg-gradient-to-b from-[#FFF8EC] to-[#FCE9CF]">
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-[#D4B08E]/75 bg-gradient-to-b from-[#FFF8EC] to-[#FCE9CF]">
               <div ref={stageHostRef} className="h-full w-full" />
               {stageError && (
                 <div className="absolute inset-4 flex items-center justify-center rounded-xl bg-white/90 p-4 text-xs font-bold text-[#BE123C]">
@@ -450,7 +450,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
                       className="w-full justify-between px-3 py-1.5 text-left"
                     >
                       <span className="truncate">{btn.label}</span>
-                      <span className="shrink-0 rounded-full border border-[#553328]/25 bg-white/85 px-1.5 py-0.2 text-[9px] font-black text-[#7B523F]">
+                      <span className="shrink-0 rounded-full border border-[#D4B08E]/60 bg-white/85 px-1.5 py-0.2 text-[9px] font-black text-[#7B523F]">
                         {btn.badge}
                       </span>
                     </TrickcalBiscuitButton>
@@ -470,10 +470,10 @@ export function RigLabView({ onBack }: RigLabViewProps) {
                     key={m.id}
                     type="button"
                     onClick={() => setMood(m.id)}
-                    className={`cursor-pointer rounded-full border-2 px-1.5 py-1.5 text-[11px] font-black transition ${
+                    className={`cursor-pointer rounded-full border-[1.5px] px-1.5 py-1.5 text-[11px] font-black transition ${
                       mood === m.id
-                        ? 'border-[#553328] bg-[#FFE4E8] text-[#9F1239] shadow-[0_2px_0_#FB7185]'
-                        : 'border-[#8D6853]/65 bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#553328]'
+                        ? 'border-[#E0758E] bg-[#FFE4E8] text-[#9F1239] shadow-[0_2px_8px_rgba(251,113,133,0.2)]'
+                        : 'border-[#D4B08E]/75 bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#C69C78]'
                     }`}
                   >
                     {m.label}
@@ -522,7 +522,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
                     <div className="flex w-full items-center justify-between gap-2">
                       <span className="text-xs font-black">{v.label}</span>
                       {v.clipOverrides && (
-                        <span className="shrink-0 rounded-full border border-[#553328]/30 bg-[#FFE4E6] px-2 py-0.5 text-[9px] font-black text-[#BE123C]">
+                        <span className="shrink-0 rounded-full border border-[#E295A8]/65 bg-[#FFE4E6] px-2 py-0.5 text-[9px] font-black text-[#BE123C]">
                           含关键帧覆写
                         </span>
                       )}
@@ -536,7 +536,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
             </div>
 
             {/* Sliders */}
-            <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#553328]/70 bg-[#FFF9F0] p-3 text-xs">
+            <div className="flex flex-col gap-2 rounded-2xl border-[1.5px] border-[#D4B08E]/85 bg-[#FFF9F0] p-3 text-xs">
               <label className="flex flex-col gap-1 border-b border-dashed border-[#E6CDB2] pb-2">
                 <div className="flex justify-between font-bold">
                   <span>动作节奏 Tempo</span>
@@ -614,7 +614,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
                 <span>实际只需保存的差分补丁 JSON</span>
                 <span className="text-[#059669]">无需重写整套动作</span>
               </div>
-              <pre className="dessert-scroll min-h-0 flex-1 overflow-auto rounded-2xl border-2 border-[#553328] bg-[#3B2A1E] p-3 font-mono text-[10px] leading-relaxed text-[#FDE68A]">
+              <pre className="dessert-scroll min-h-0 flex-1 overflow-auto rounded-2xl border-[1.5px] border-[#C8A07A] bg-[#3B2A1E] p-3 font-mono text-[10px] leading-relaxed text-[#FDE68A]">
                 {diffPreviewJson}
               </pre>
             </div>
@@ -638,9 +638,9 @@ export function RigLabView({ onBack }: RigLabViewProps) {
               {partList.map(({ bone, asset }) => (
                 <div
                   key={bone.name}
-                  className="flex items-center gap-2.5 rounded-2xl border-2 border-[#553328]/65 bg-[#FFF9F0] p-2 shadow-[0_2px_0_rgba(85,51,40,0.1)]"
+                  className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#D4B08E]/80 bg-[#FFF9F0] p-2 shadow-[0_2px_8px_rgba(166,123,91,0.1)]"
                 >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-[#553328]/45 bg-white p-1">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-[#D4B08E]/65 bg-white p-1">
                     <img
                       src={asset.imageUrl}
                       alt={asset.label}
@@ -652,7 +652,7 @@ export function RigLabView({ onBack }: RigLabViewProps) {
                       {asset.label}
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold text-[#8C6D56]">
-                      <span className="rounded-full border border-[#553328]/35 bg-[#FDEBD2] px-1.5 py-0.2 text-[#553328]">
+                      <span className="rounded-full border border-[#D4B08E]/70 bg-[#FDEBD2] px-1.5 py-0.2 text-[#553328]">
                         z:{bone.zIndex}
                       </span>
                       <span className="truncate">挂点 → {bone.parent}</span>

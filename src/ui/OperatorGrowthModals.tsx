@@ -299,7 +299,7 @@ function OperatorLevelModalContent({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-black text-[#553328]">{operator.name}</h2>
-              <span className="rounded-full border border-[#553328]/70 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
+              <span className="rounded-full border border-[#D4B08E]/80 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                 精{growth.elite} · Lv.{growth.level}/{levelCap}
               </span>
             </div>
@@ -328,13 +328,13 @@ function OperatorLevelModalContent({
       {/* Body */}
       <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {notice && (
-          <div className="rounded-2xl border-2 border-[#553328]/75 bg-[#FEF9C3] px-3.5 py-2 text-xs font-black text-[#553328]">
+          <div className="rounded-2xl border-[1.5px] border-[#D4B08E] bg-[#FEF9C3] px-3.5 py-2 text-xs font-black text-[#553328]">
             {notice}
           </div>
         )}
 
         {atMaxEverything ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF9C3] to-[#FFFBEB] px-6 py-8 text-center shadow-[0_3px_0_rgba(85,51,40,0.16)]">
+          <div className="flex flex-col items-center gap-2 rounded-2xl border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#FEF9C3] to-[#FFFBEB] px-6 py-8 text-center shadow-[0_4px_12px_rgba(166,123,91,0.14)]">
             <Crown className="h-10 w-10 text-[#D97706]" />
             <div className="text-base font-black text-[#553328]">
               已达最高精英阶段与等级上限（精{growth.elite} Lv.{growth.level}）
@@ -352,7 +352,7 @@ function OperatorLevelModalContent({
                   <Crown className="h-4 w-4 text-[#D97706]" />
                   精英化突破预览
                 </span>
-                <span className="rounded-full border border-[#553328]/60 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
+                <span className="rounded-full border border-[#D4B08E]/80 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                   精{growth.elite} Lv.{growth.level} → 精{nextElite} Lv.1
                 </span>
               </div>
@@ -408,7 +408,7 @@ function OperatorLevelModalContent({
         ) : (
           /* ── Multi-level Slider & Stepper View ── */
           <div className="space-y-4">
-            <div className="rounded-2xl border-2 border-[#553328]/80 bg-[#FFFDF9]/95 p-4 shadow-[0_3px_0_rgba(85,51,40,0.12)]">
+            <div className="rounded-2xl border-[1.5px] border-[#D4B08E]/85 bg-[#FFFDF9]/95 p-4 shadow-[0_3px_10px_rgba(166,123,91,0.12)]">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-bold text-[#8C6D56]">目标等级预览</div>
@@ -651,7 +651,7 @@ function OperatorTrustModalContent({
 
       <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 pt-4 pb-9">
         {notice && (
-          <div className="rounded-2xl border-2 border-[#553328]/70 bg-[#FDF2F8] px-3 py-2 text-xs font-black text-[#9D174D]">
+          <div className="rounded-2xl border-[1.5px] border-[#E295A8]/80 bg-[#FDF2F8] px-3 py-2 text-xs font-black text-[#9D174D]">
             {notice}
           </div>
         )}
@@ -666,7 +666,7 @@ function OperatorTrustModalContent({
               {growth.trust} / {MAX_TRUST}
             </span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full border border-[#553328]/55 bg-[#FCE7F3]">
+          <div className="h-2.5 overflow-hidden rounded-full border border-[#E295A8]/75 bg-[#FCE7F3]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#FB7185] to-[#EC4899] transition-all duration-300"
               style={{ width: `${trustPct}%` }}
@@ -703,7 +703,7 @@ function OperatorTrustModalContent({
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-black text-[#553328]">{gift.label}</span>
-                      <span className="rounded-full border border-[#553328]/45 bg-[#FCE7F3] px-1.5 py-0.5 text-[9px] font-black text-[#9D174D]">
+                      <span className="rounded-full border border-[#E295A8]/70 bg-[#FCE7F3] px-1.5 py-0.5 text-[9px] font-black text-[#9D174D]">
                         +{gift.gain}
                       </span>
                     </div>
@@ -832,7 +832,7 @@ function OperatorModuleModalContent({
     <ModalShell label={`${operator.name} 专属模组`} onClose={onClose} maxWidth="max-w-2xl">
       <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-t-[15px] border-b-2 border-dashed border-[#D8B48A]/80 bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFF7EA]/90 to-[#F5F3FF]/90 px-3.5 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-[#553328] bg-[#EDE9FE] text-[#5B21B6] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-[1.5px] border-[#C8A07A] bg-[#EDE9FE] text-[#5B21B6] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
             <Wrench className="h-5 w-5" />
           </div>
           <div>
@@ -861,7 +861,7 @@ function OperatorModuleModalContent({
 
       <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {notice && (
-          <div className="rounded-2xl border-2 border-[#553328]/70 bg-[#F5F3FF] px-3.5 py-2 text-xs font-black text-[#5B21B6]">
+          <div className="rounded-2xl border-[1.5px] border-[#AE95D9]/80 bg-[#F5F3FF] px-3.5 py-2 text-xs font-black text-[#5B21B6]">
             {notice}
           </div>
         )}
@@ -914,7 +914,7 @@ function OperatorModuleModalContent({
             )}
 
             {/* 模组主卡 */}
-            <div className="relative flex items-center gap-4 overflow-hidden rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/80 p-3.5 shadow-[0_3px_0_rgba(85,51,40,0.16)]">
+            <div className="relative flex items-center gap-4 overflow-hidden rounded-2xl border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#F5F3FF] via-[#FFFDF9] to-[#FEF3C7]/80 p-3.5 shadow-[0_4px_12px_rgba(166,123,91,0.14)]">
               <div className="relative flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/95 shadow-inner">
                 <img
                   src={isActive ? UI_MATERIAL_ICONS['module-block-refined'] : UI_MATERIAL_ICONS['module-block']}
@@ -922,17 +922,17 @@ function OperatorModuleModalContent({
                   className={`h-14 w-14 object-contain ${!isE2 ? 'opacity-45 grayscale' : ''}`}
                   draggable={false}
                 />
-                <span className="mt-1 rounded-full border border-[#553328]/45 bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                <span className="mt-1 rounded-full border border-[#AE95D9]/75 bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
                   {module.code}
                 </span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-[#553328] bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
+                  <span className="rounded-full border border-[#8B5CF6]/80 bg-[#5B21B6] px-2.5 py-0.5 text-[10px] font-black text-white">
                     {growth.moduleLevel === 0 ? '未激活' : `STAGE ${growth.moduleLevel}`}
                   </span>
-                  <span className="rounded-full border border-[#553328]/45 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
+                  <span className="rounded-full border border-[#D4B08E]/75 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E]">
                     {module.branch}
                   </span>
                 </div>
@@ -964,7 +964,7 @@ function OperatorModuleModalContent({
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
                             unlocked
-                              ? 'border border-[#553328]/60 bg-[#5B21B6] text-white'
+                              ? 'border border-[#8B5CF6]/70 bg-[#5B21B6] text-white'
                               : 'border border-[#C4B5FD] bg-[#EDE9FE] text-[#6D28D9]'
                           }`}
                         >
@@ -982,7 +982,7 @@ function OperatorModuleModalContent({
                         {statLines.map((line) => (
                           <span
                             key={line}
-                            className="rounded-full border border-[#553328]/35 bg-white/90 px-2 py-0.5 text-[10px] font-black text-[#553328]"
+                            className="rounded-full border border-[#D4B08E]/70 bg-white/90 px-2 py-0.5 text-[10px] font-black text-[#553328]"
                           >
                             {line}
                           </span>
@@ -1013,7 +1013,7 @@ function OperatorModuleModalContent({
                       key={skill.id}
                       className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
                         enhanced
-                          ? 'border-[#553328]/60 bg-[#EDE9FE] text-[#5B21B6]'
+                          ? 'border-[#AE95D9]/80 bg-[#EDE9FE] text-[#5B21B6]'
                           : 'border-[#E2C7A8] bg-[#FFF8EE] font-bold text-[#8C6D56]'
                       }`}
                     >
@@ -1275,12 +1275,12 @@ function OperatorSkillUpgradeModalContent({
             <img
               src={skill.iconUrl}
               alt={skill.name}
-              className="h-12 w-12 shrink-0 rounded-2xl border-2 border-[#553328] object-cover shadow-[0_2px_0_rgba(85,51,40,0.4)]"
+              className="h-12 w-12 shrink-0 rounded-2xl border-[1.5px] border-[#C8A07A] object-cover shadow-[0_2px_8px_rgba(166,123,91,0.16)]"
               draggable={false}
             />
           ) : (
             <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 bg-white shadow-[0_2px_0_rgba(85,51,40,0.28)]"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-[1.5px] bg-white shadow-[0_2px_8px_rgba(166,123,91,0.14)]"
               style={{ borderColor: skill.accentColor }}
             >
               <Swords className="h-5 w-5" style={{ color: skill.accentColor }} />
@@ -1289,7 +1289,7 @@ function OperatorSkillUpgradeModalContent({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-black text-[#553328]">{skill.name}</h2>
-              <span className="rounded-full border border-[#553328]/70 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
+              <span className="rounded-full border border-[#D4B08E]/80 bg-[#FEF08A] px-2.5 py-0.5 text-[10px] font-black text-[#553328]">
                 S{skillIndex + 1} · Lv.{rank}
                 {mastery > 0 ? ` 专精 ${mastery}` : ''}
               </span>
@@ -1315,7 +1315,7 @@ function OperatorSkillUpgradeModalContent({
 
       <div className="dessert-scroll-subtle min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {notice && (
-          <div className="rounded-2xl border-2 border-[#553328]/70 bg-[#EFF6FF] px-3.5 py-2 text-xs font-black text-[#1D4ED8]">
+          <div className="rounded-2xl border-[1.5px] border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2 text-xs font-black text-[#1D4ED8]">
             {notice}
           </div>
         )}

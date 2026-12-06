@@ -42,9 +42,9 @@ import {
 
 type Kind = CombatCodexEntry['kind'] | 'profession';
 type Stat = readonly [label: string, value: string | number, base?: string | number];
-const control = 'rounded-xl border-2 border-[#553328]/70 bg-[#FFFDF9] px-2.5 py-1.5 text-sm font-bold text-[#422B20] outline-none focus:border-[#553328]';
-const card = 'rounded-[22px] border-2 border-[#553328]/85 bg-[#FFFDF8] p-5 shadow-[0_4px_0_rgba(85,51,40,0.16)]';
-const action = `${control} cursor-pointer transition hover:border-[#553328] hover:bg-[#FFF1DA]`;
+const control = 'rounded-xl border-[1.5px] border-[#D4B08E]/85 bg-[#FFFDF9] px-2.5 py-1.5 text-sm font-bold text-[#422B20] outline-none focus:border-[#C69C78]';
+const card = 'rounded-[22px] border-[1.5px] border-[#C8A07A]/85 bg-[#FFFDF8] p-5 shadow-[0_4px_12px_rgba(166,123,91,0.14)]';
+const action = `${control} cursor-pointer transition hover:border-[#C69C78] hover:bg-[#FFF1DA]`;
 const deployLabels = { ground: '地面', high: '高台', all: '地面 / 高台' };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -145,7 +145,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
             [evasion, immunity, buff && `${buff.label} · ${buff.duration} 秒 · ${onHit}`].filter(Boolean).join(' · '),
           ].filter(Boolean).join('\n')} />
         </div>
-        <div className="grid h-36 place-items-center overflow-hidden rounded-2xl border-2 border-[#553328]/60 bg-[#FDEBD2]/65 p-2">
+        <div className="grid h-36 place-items-center overflow-hidden rounded-2xl border-[1.5px] border-[#C8A07A]/80 bg-[#FDEBD2]/65 p-2">
           <OperatorPortrait
             visual={visual}
             directUrl={hasPortrait ? undefined : getEnemyCodexImage(unit.id)}
@@ -266,7 +266,7 @@ function EnemyDetails({ entry }: { entry: Extract<CombatCodexEntry, { kind: 'ene
                         <div className="truncate text-xs text-[#6B5140]">R{mat?.rank ?? 2} · 讨伐素材</div>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full border border-[#553328]/35 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-black text-[#92400E]">
+                    <span className="shrink-0 rounded-full border border-[#D4B08E]/75 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-black text-[#92400E]">
                       每次击杀独立判定 {percentText(drop.chance)} 掉落
                     </span>
                   </div>
@@ -352,7 +352,7 @@ function OperatorDetails({ operator }: { operator: OperatorDef }) {
       <Section title="技能">
         <div className="mb-3 flex flex-wrap gap-2">
           {operator.skills.map((entry, index) => (
-            <button type="button" key={entry.id} aria-pressed={skillIndex === index} className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} onClick={() => setSkillIndex(index)}>{index + 1} · {entry.name}</button>
+            <button type="button" key={entry.id} aria-pressed={skillIndex === index} className={`${action} aria-pressed:border-[#C69C78] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_8px_rgba(217,119,6,0.18)]`} onClick={() => setSkillIndex(index)}>{index + 1} · {entry.name}</button>
           ))}
         </div>
         {skill && (skillAvailable ? (
@@ -419,9 +419,9 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
       <Section title={base.name}>
         <p className="text-sm leading-relaxed text-[#6B5140]">{base.description}</p>
         <div className="mt-4 flex flex-wrap gap-2" aria-label="职业分支">
-          <button type="button" className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} aria-pressed={!branch} onClick={() => setBranchId('')}>职业总览</button>
+          <button type="button" className={`${action} aria-pressed:border-[#C69C78] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_8px_rgba(217,119,6,0.18)]`} aria-pressed={!branch} onClick={() => setBranchId('')}>职业总览</button>
           {branches.map(({ id, name }) => (
-            <button type="button" key={id} className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} aria-pressed={branchId === id} onClick={() => setBranchId(id)}>{name}</button>
+            <button type="button" key={id} className={`${action} aria-pressed:border-[#C69C78] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_8px_rgba(217,119,6,0.18)]`} aria-pressed={branchId === id} onClick={() => setBranchId(id)}>{name}</button>
           ))}
         </div>
       </Section>
@@ -456,7 +456,7 @@ function ProfessionDetails({ base, branches }: { base: BaseClassDef; branches: A
         <Section title="设计参考 · 面板与成长">
           <div className="flex flex-wrap items-center gap-2" aria-label="参考稀有度">
             {RARITIES.map((star) => (
-              <button type="button" key={star} className={`${action} aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_#D97706]`} aria-pressed={rarity === star} onClick={() => setRarity(star)}>{star} 星</button>
+              <button type="button" key={star} className={`${action} aria-pressed:border-[#C69C78] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_8px_rgba(217,119,6,0.18)]`} aria-pressed={rarity === star} onClick={() => setRarity(star)}>{star} 星</button>
             ))}
           </div>
           <p className="my-3 text-xs leading-relaxed text-[#6B5140]">
@@ -555,14 +555,14 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
               <ArrowLeft size={16} />
               返回大厅
             </TrickcalBiscuitButton>
-            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] sm:flex">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.16)] sm:flex">
               <BookOpen size={20} aria-hidden="true" />
             </span>
             <h1 className="text-xl font-black text-[#422B20] sm:text-2xl">作战图鉴</h1>
           </>
         }
         right={
-          <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#6B5140] shadow-[0_2px_0_rgba(85,51,40,0.4)]">
+          <span className="rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#6B5140] shadow-[0_2px_8px_rgba(166,123,91,0.14)]">
             游戏内置资料
           </span>
         }
@@ -612,7 +612,7 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
                         type="button"
                         key={unit.id}
                         aria-pressed={unit.id === selected?.unit.id}
-                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl border-2 border-transparent px-2.5 py-2 text-left text-sm font-bold text-[#553328] transition hover:border-[#8D6853]/50 hover:bg-[#FFF4E2] aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_rgba(85,51,40,0.4)]"
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-xl border-[1.5px] border-transparent px-2.5 py-2 text-left text-sm font-bold text-[#553328] transition hover:border-[#D4B08E]/70 hover:bg-[#FFF4E2] aria-pressed:border-[#C69C78] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_8px_rgba(166,123,91,0.16)]"
                         onClick={() => setSelectedId(unit.id)}
                       >
                         <OperatorAvatar visual={visual} size={unitKind === 'enemy' ? 32 : 26} loading={unitKind === 'enemy' ? 'lazy' : undefined} /> {unit.name}
@@ -624,7 +624,7 @@ export function CombatCodexView({ onBack }: { onBack: () => void }) {
                       type="button"
                       key={base.id}
                       aria-pressed={base.id === selectedProfession?.id}
-                      className="block w-full cursor-pointer rounded-xl border-2 border-transparent px-2.5 py-2 text-left text-sm font-bold text-[#553328] transition hover:border-[#8D6853]/50 hover:bg-[#FFF4E2] aria-pressed:border-[#553328] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_0_rgba(85,51,40,0.4)]"
+                      className="block w-full cursor-pointer rounded-xl border-[1.5px] border-transparent px-2.5 py-2 text-left text-sm font-bold text-[#553328] transition hover:border-[#D4B08E]/70 hover:bg-[#FFF4E2] aria-pressed:border-[#C69C78] aria-pressed:bg-[#FDE68A] aria-pressed:shadow-[0_2px_8px_rgba(166,123,91,0.16)]"
                       onClick={() => setSelectedId(base.id)}
                     >
                       {base.name}

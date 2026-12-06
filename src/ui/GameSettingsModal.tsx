@@ -165,7 +165,7 @@ function GameSettingsModalContent({
           {/* Header */}
           <div className="flex items-center justify-between rounded-t-[21px] border-b-2 border-dashed border-[#DFC09C] bg-gradient-to-r from-[#FFF7EA]/90 via-[#FFEFD6]/85 to-[#FFF7EA]/90 px-6 py-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-[#553328] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl border-[1.5px] border-[#C8A07A] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.16)]">
                 <Settings className="h-5 w-5" />
               </div>
               <div>
@@ -245,7 +245,7 @@ function GameSettingsModalContent({
                           setSwapNotice(null);
                           setListeningAction((prev) => (prev === item.action ? null : item.action));
                         }}
-                        className={`dessert-chip-pill min-w-18 shrink-0 cursor-pointer rounded-full border-2 border-[#553328] px-3 py-1 text-center text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.4)] transition ${
+                        className={`dessert-chip-pill min-w-18 shrink-0 cursor-pointer rounded-full border-[1.5px] border-[#C8A07A] px-3 py-1 text-center text-xs font-black shadow-[0_2px_8px_rgba(166,123,91,0.14)] transition ${
                           isListening
                             ? 'animate-pulse bg-[#F59E0B] text-white'
                             : 'bg-gradient-to-b from-[#FFFDF9] to-[#FCEBD2] text-[#553328] hover:from-[#FEF9C3] hover:to-[#FDE68A]'
@@ -287,7 +287,7 @@ function GameSettingsModalContent({
                       soundManager.playUiClick();
                       onToggleMute();
                     }}
-                    className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#553328] px-3.5 py-1.5 text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.35)] ${
+                    className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-[#C8A07A] px-3.5 py-1.5 text-xs font-black shadow-[0_2px_8px_rgba(166,123,91,0.14)] ${
                       soundMuted
                         ? 'bg-[#F5EFE6] text-[#785A43]'
                         : 'bg-[#D1FAE5] text-[#065F46]'
@@ -309,7 +309,7 @@ function GameSettingsModalContent({
                         soundManager.playUiClick();
                         onToggleBgmMute();
                       }}
-                      className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#553328] px-3.5 py-1.5 text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.35)] ${
+                      className={`dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-[#C8A07A] px-3.5 py-1.5 text-xs font-black shadow-[0_2px_8px_rgba(166,123,91,0.14)] ${
                         bgmMuted || soundMuted
                           ? 'bg-[#F5EFE6] text-[#785A43]'
                           : 'bg-[#FEF08A] text-[#553328]'
@@ -332,7 +332,7 @@ function GameSettingsModalContent({
                         soundManager.playUiClick();
                         onToggleVoiceLanguage();
                       }}
-                      className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.35)] hover:bg-[#FFF2DB]"
+                      className="dessert-chip-pill flex cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-[#C8A07A] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#553328] shadow-[0_2px_8px_rgba(166,123,91,0.14)] hover:bg-[#FFF2DB]"
                     >
                       角色语音：{voiceLanguage === 'ja' ? '日本語配音' : '中文配音'}
                     </button>
@@ -349,7 +349,7 @@ function GameSettingsModalContent({
                   {`存档备份与恢复（Save v${CURRENT_SAVE_VERSION}）`}
                 </h3>
                 <span
-                  className={`rounded-full border-2 border-[#553328] px-3 py-0.5 text-[10px] font-black shadow-[0_2px_0_rgba(85,51,40,0.3)] ${
+                  className={`rounded-full border-[1.5px] border-[#C8A07A] px-3 py-0.5 text-[10px] font-black shadow-[0_2px_8px_rgba(166,123,91,0.14)] ${
                     isDesktopRuntime
                       ? 'bg-[#E0F2FE] text-[#0369A1]'
                       : 'bg-[#FFFDF9] text-[#553328]'

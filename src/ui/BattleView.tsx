@@ -172,6 +172,13 @@ function getSkillButtonsAnchorStyle(
   };
 }
 
+const HUD_STICKER_PILL_BASE =
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black backdrop-blur-xs transition duration-200 hover:-translate-y-0.5 active:translate-y-0.5';
+const HUD_STICKER_PILL_IDLE =
+  'border-[#E5C9A8]/85 bg-[#FFFDF9]/92 text-[#4A3728] shadow-[0_3px_10px_rgba(154,109,72,0.16)] hover:bg-[#FFF8EC] hover:shadow-[0_5px_14px_rgba(154,109,72,0.22)]';
+const ROSTER_SCROLL_BTN_CLASS =
+  'grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border-[1.5px] border-[#D6AE88] bg-[#FFFDF9] text-[#6E4631] shadow-[0_2px_6px_rgba(166,123,91,0.16)] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35';
+
 export function BattleView({
   stage,
   squadIds,
@@ -1147,11 +1154,11 @@ export function BattleView({
                 撤退返回
               </TrickcalBiscuitButton>
             )}
-            <span className="rounded-full border-2 border-[#553328] bg-gradient-to-b from-[#FEF08A] to-[#F9B872] px-3 py-0.5 text-xs font-black tracking-wide text-[#4A2A1B] shadow-[0_2px_0_rgba(85,51,40,0.5)]">
+            <span className="rounded-full border-[1.5px] border-[#C99B6B] bg-gradient-to-b from-[#FEF08A] to-[#F9B872] px-3 py-0.5 text-xs font-black tracking-wide text-[#4A2A1B] shadow-[0_2px_6px_rgba(166,123,91,0.18)]">
               {stage.code}
             </span>
             {stage.stageKind === 'challenge' && (
-              <span className="rounded-full border-2 border-[#553328] bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#BE123C] shadow-[0_1.5px_0_rgba(85,51,40,0.45)]">
+              <span className="rounded-full border-[1.5px] border-[#E59EB0] bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#BE123C] shadow-[0_2px_6px_rgba(190,18,60,0.12)]">
                 突袭
               </span>
             )}
@@ -1162,7 +1169,7 @@ export function BattleView({
           </>
         }
         center={
-          <div className="trickcal-hud-plaque relative mt-1 flex items-center divide-x divide-[#D9B68E]">
+          <div className="trickcal-hud-plaque relative mt-1 flex items-center divide-x divide-[#DFC09C]">
             <img
               src={UI_TRICKCAL_KIT.hudCrownBow}
               alt=""
@@ -1272,15 +1279,18 @@ export function BattleView({
                 />
               </TrickcalMacaronButton>
             )}
-            <TrickcalBiscuitButton
-              tone={showDebugPanel ? 'lavender' : 'cream'}
-              size="xs"
-              pill
+            <button
+              type="button"
               onClick={(e) => {
                 e.currentTarget.blur();
                 setShowDebugPanel((prev) => !prev);
               }}
               title="展开或收起沙盒调试工具条"
+              className={`${HUD_STICKER_PILL_BASE} ${
+                showDebugPanel
+                  ? 'border-[#C4B5FD] bg-gradient-to-b from-[#F5F3FF] to-[#EDE9FE] text-[#5B21B6] shadow-[0_4px_12px_rgba(139,92,246,0.22)] ring-2 ring-[#DDD6FE]/85'
+                  : HUD_STICKER_PILL_IDLE
+              }`}
             >
               <img
                 src={UI_ICONS.hudDebugCrest}
@@ -1289,17 +1299,20 @@ export function BattleView({
                 draggable={false}
               />
               沙盒调试
-            </TrickcalBiscuitButton>
+            </button>
 
-            <TrickcalBiscuitButton
-              tone={snapshot.timeScale === 2 ? 'caramel' : 'cream'}
-              size="xs"
-              pill
+            <button
+              type="button"
               onClick={(e) => {
                 e.currentTarget.blur();
                 handleToggleSpeed();
               }}
               title={`切换倍速 (${formatKeyCodeLabel(activeKeybindings.toggleSpeed)})`}
+              className={`${HUD_STICKER_PILL_BASE} ${
+                snapshot.timeScale === 2
+                  ? 'border-[#FCD34D] bg-gradient-to-b from-[#FEF9C3] to-[#FDE68A] text-[#78350F] shadow-[0_4px_12px_rgba(245,158,11,0.24)] ring-2 ring-[#FEF08A]/85'
+                  : HUD_STICKER_PILL_IDLE
+              }`}
             >
               <img
                 src={UI_ICONS.speed2x}
@@ -1310,23 +1323,26 @@ export function BattleView({
                 draggable={false}
               />
               {snapshot.timeScale}x ({formatKeyCodeLabel(activeKeybindings.toggleSpeed)})
-            </TrickcalBiscuitButton>
+            </button>
 
-            <TrickcalBiscuitButton
-              tone={snapshot.isPaused ? 'berry' : 'cream'}
-              size="xs"
-              pill
+            <button
+              type="button"
               onClick={(e) => {
                 e.currentTarget.blur();
                 handleTogglePause();
               }}
               title={`快捷暂停 / 继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
+              className={`${HUD_STICKER_PILL_BASE} ${
+                snapshot.isPaused
+                  ? 'border-[#FDA4AF] bg-gradient-to-b from-[#FFF1F2] to-[#FECDD3] text-[#9F1239] shadow-[0_4px_12px_rgba(244,63,94,0.22)] ring-2 ring-[#FECDD3]/85'
+                  : HUD_STICKER_PILL_IDLE
+              }`}
             >
               {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
               {snapshot.isPaused
                 ? `继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`
                 : `暂停 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
-            </TrickcalBiscuitButton>
+            </button>
 
             <TrickcalMacaronButton
               tone="cream"
@@ -1983,7 +1999,7 @@ export function BattleView({
         {/* Dragging Ghost Badge following cursor (hidden once board tile rig preview takes over) */}
         {draggingOpDef && pointerPos && !isHoveringDeployableTile && (
           <div
-            className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#5C3D2E] bg-[#FFF8EC]/90 p-1.5 shadow-xl"
+            className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#C69C78] bg-[#FFF8EC]/90 p-1.5 shadow-xl"
             style={{ left: pointerPos.x, top: pointerPos.y }}
           >
             <OperatorAvatar visual={draggingOpDef.visual} name={draggingOpDef.name} size={48} />
@@ -2193,41 +2209,50 @@ export function BattleView({
         )}
       </main>
 
-      {/* Enlarged Bottom Squad Dock with Half-Body Portraits & Hero DP Gauge */}
-      <footer className="z-20 flex shrink-0 items-center gap-2 border-t-[2.5px] border-[#553328] bg-gradient-to-b from-[#FFF9F0]/97 to-[#F9E8D2]/97 px-2 py-1 shadow-[0_-6px_22px_rgba(85,51,40,0.12)] sm:gap-3 sm:px-5">
-        {/* Bold Hero DP / Cost Card */}
-        <div className="trickcal-dp-tray flex h-24 w-28 shrink-0 flex-col justify-between px-2.5 py-2 sm:h-28 sm:w-44 sm:pl-14 sm:pr-3.5 2xl:w-48">
+      {/* Enlarged Bottom Squad Dock with Half-Body Portraits & Frameless Lace-Plate DP Tray */}
+      <footer className="z-20 flex shrink-0 items-center gap-2 border-t-2 border-[#DCB996] bg-gradient-to-b from-[#FFF9F0]/97 to-[#F9E8D2]/97 px-2 py-1 shadow-[0_-6px_22px_rgba(166,123,91,0.12)] sm:gap-3 sm:px-5">
+        {/* Frameless Lace Doily Pudding Tray DP / Cost Vignette */}
+        <div className="relative flex h-24 w-36 shrink-0 items-center justify-end pr-4 sm:h-28 sm:w-58 sm:pr-6 2xl:w-62">
+          <img
+            src={UI_TRICKCAL_KIT.dpLacePlate}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="pointer-events-none absolute inset-x-0 bottom-1 z-0 mx-auto h-20 w-full object-fill opacity-95 select-none sm:h-25"
+          />
           <img
             src={UI_TRICKCAL_KIT.dpPuddingCup}
             alt=""
             aria-hidden="true"
             draggable={false}
-            className="pointer-events-none absolute -left-2 -top-3.5 z-10 hidden h-16 w-auto select-none drop-shadow-sm sm:block"
+            className="pointer-events-none relative z-10 -mr-1 hidden h-15 w-auto shrink-0 select-none drop-shadow-sm sm:ml-2.5 sm:block sm:h-18"
           />
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1 text-[11px] font-black tracking-wide text-[#7B523F]">
-              <img
-                src={UI_ICONS.dpCrystal}
-                alt=""
-                className="h-4.5 w-4.5 shrink-0 object-contain drop-shadow-2xs sm:hidden"
-                draggable={false}
-              />
-              备餐费用
-            </span>
-            <span className="hidden rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#92400E] sm:inline">
-              DP
-            </span>
-          </div>
+          <div className="relative z-10 flex flex-1 flex-col justify-center gap-0.5 pt-1.5 pb-1 pl-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className="flex items-center gap-1 text-[10px] font-black tracking-wide text-[#7B523F] [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:text-[10.5px]">
+                <img
+                  src={UI_ICONS.dpCrystal}
+                  alt=""
+                  className="h-4 w-4 shrink-0 object-contain drop-shadow-2xs sm:hidden"
+                  draggable={false}
+                />
+                备餐费用
+              </span>
+              <span className="hidden rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[9.5px] font-black text-[#92400E] sm:inline">
+                DP
+              </span>
+            </div>
 
-          <div className="flex items-baseline gap-1.5">
-            <span className="tabular-nums text-4xl font-black leading-none tracking-tight text-[#4A2A1B] drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
-              {Math.floor(snapshot.cost)}
-            </span>
-            <span className="text-[10px] font-extrabold text-[#92400E]">/ {snapshot.maxCost}</span>
-          </div>
+            <div className="flex items-baseline gap-1">
+              <span className="tabular-nums text-3xl font-black leading-none tracking-tight text-[#4A2A1B] [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:text-[32px]">
+                {Math.floor(snapshot.cost)}
+              </span>
+              <span className="text-[10px] font-extrabold text-[#92400E] [text-shadow:0_1px_0_rgba(255,255,255,0.9)]">
+                / {snapshot.maxCost}
+              </span>
+            </div>
 
-          <div className="space-y-1">
-            <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#553328]/45 bg-[#FFFDF9]/90 shadow-inner">
+            <div className="h-1.5 w-[92%] overflow-hidden rounded-full bg-[#EFE0C8]/90">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] transition-all duration-100"
                 style={{ width: `${costProgress}%` }}
@@ -2244,7 +2269,7 @@ export function BattleView({
               aria-label="向左滚动干员列表"
               disabled={!rosterScroll.left}
               onClick={() => scrollRoster(-1)}
-              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border-2 border-[#553328] bg-[#FFFDF9] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
+              className={ROSTER_SCROLL_BTN_CLASS}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
             </button>
@@ -2266,22 +2291,22 @@ export function BattleView({
                     setCrateHover(null);
                     setCrateArmed((prev) => !prev);
                   }}
-                  className={`relative flex h-24 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl border-[2.5px] p-1.5 transition select-none sm:h-28 sm:p-2 ${
+                  className={`trickcal-polaroid-card relative flex h-24 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl p-1.5 select-none sm:h-28 sm:p-2 ${
                     snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost
-                      ? 'cursor-not-allowed border-[#553328]/40 bg-[#EFE5D8] opacity-60 shadow-[0_2px_0_rgba(85,51,40,0.2)]'
+                      ? 'cursor-not-allowed bg-[#EFE5D8] opacity-60'
                       : crateArmed
-                        ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_6px_14px_rgba(16,185,129,0.28)]'
-                        : 'cursor-pointer border-[#553328] bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] shadow-[0_3px_0_rgba(85,51,40,0.65)] hover:-translate-y-1 hover:border-[#F59E0B]'
+                        ? '-translate-y-1.5 cursor-pointer bg-[#ECFDF5] ring-2! ring-[#10B981] shadow-[0_6px_14px_rgba(16,185,129,0.28)]'
+                        : 'cursor-pointer bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] hover:-translate-y-1'
                   }`}
                   title="放置不占部署上限的糖霜路障箱（带防堵死校验）"
                 >
                   <div className="flex w-full items-center justify-between text-[10px] font-black">
-                    <span className="rounded bg-[#FFFDF9]/90 px-1 text-[#78350F]">路障箱</span>
-                    <span className="rounded bg-[#4A3728]/90 px-1.5 text-[#FEF08A]">
+                    <span className="rounded border border-[#E2C7A8]/80 bg-[#FFFDF9]/94 px-1 text-[#78350F]">路障箱</span>
+                    <span className="rounded-md border border-white/95 bg-[#6E4631]/92 px-1.5 text-[#FEF08A] shadow-2xs">
                       {snapshot.crateCost}
                     </span>
                   </div>
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#78350F] bg-[#D97706] text-base font-black text-[#FFFBEB] shadow-inner">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-[#C98A4B] bg-gradient-to-b from-[#F59E0B] to-[#D97706] text-base font-black text-[#FFFBEB] shadow-inner">
                     ×{snapshot.crateStock}
                   </div>
                   <div className="text-[10px] font-black text-[#78350F]">
@@ -2311,14 +2336,14 @@ export function BattleView({
                     aria-pressed={isInspected}
                     onPointerDown={(e) => handleSelectCard(card, e)}
                     onClick={(e) => { if (e.detail === 0) handleSelectCard(card); }}
-                    className={`group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-[2.5px] transition select-none sm:h-28 sm:w-28 ${
+                    className={`trickcal-polaroid-card group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl select-none sm:h-28 sm:w-28 ${
                       isArmed
-                        ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
+                        ? '-translate-y-1.5 cursor-pointer bg-[#ECFDF5] ring-2! ring-[#10B981] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
                         : isInspected
-                          ? '-translate-y-1 cursor-pointer border-[#F59E0B] bg-[#FFF8EE] shadow-[0_4px_0_rgba(85,51,40,0.65)] ring-2 ring-[#FDE68A]'
+                          ? '-translate-y-1 cursor-pointer bg-[#FFF8EE] ring-2! ring-[#F59E0B] shadow-[0_6px_14px_rgba(245,158,11,0.24)]'
                           : blockReason
-                            ? 'cursor-pointer border-[#553328]/45 bg-[#EFE5D8] opacity-70 grayscale-[35%] shadow-[0_2px_0_rgba(85,51,40,0.25)] hover:border-[#F59E0B]'
-                            : 'cursor-grab border-[#553328] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-[0_3px_0_rgba(85,51,40,0.68)] hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-[0_5px_0_rgba(85,51,40,0.75)] active:cursor-grabbing'
+                            ? 'cursor-pointer bg-[#EFE5D8] opacity-70 grayscale-[35%]'
+                            : 'cursor-grab bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] hover:-translate-y-1 active:cursor-grabbing'
                     }`}
                   >
                     {/* Upper Half-Body Standing Portrait Closeup */}
@@ -2333,7 +2358,7 @@ export function BattleView({
 
                     {/* Top-Left Role Emblem & Ground/High Tag */}
                     <div className="pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
-                      <span className="flex items-center gap-1 rounded-md border border-[#553328]/60 bg-[#FFFDF9]/94 px-1 py-0.2 text-[9px] font-black text-[#553328] shadow-2xs backdrop-blur-[2px]">
+                      <span className="flex items-center gap-1 rounded-md border border-[#E2C7A8]/80 bg-[#FFFDF9]/94 px-1 py-0.2 text-[9px] font-black text-[#4A3728] shadow-2xs backdrop-blur-[2px]">
                         <img
                           src={getRoleBadgeIcon(card.def.role)}
                           alt={ROLE_SHORT_LABELS[card.def.role]}
@@ -2346,14 +2371,14 @@ export function BattleView({
 
                     {/* Top-Right Prominent DP Cost Badge */}
                     <div
-                      className={`pointer-events-none absolute top-1 right-1 z-10 rounded-lg border px-1.5 py-0.2 text-[11px] font-black shadow-xs ${
+                      className={`pointer-events-none absolute top-1 right-1 z-10 rounded-lg border border-white/95 px-1.5 py-0.2 text-[11px] font-black shadow-xs ${
                         card.effectiveCost > card.staticStats.cost.final
-                          ? 'border-white/90 bg-[#F43F5E] text-white'
+                          ? 'bg-[#F43F5E] text-white'
                           : card.costDetail.tone === 'buff'
-                          ? 'border-white/90 bg-[#10B981] text-white'
+                          ? 'bg-[#10B981] text-white'
                           : card.costDetail.tone === 'debuff'
-                            ? 'border-white/90 bg-[#F43F5E] text-white'
-                            : 'border-white/85 bg-[#4A3728]/90 text-[#FEF08A]'
+                            ? 'bg-[#F43F5E] text-white'
+                            : 'bg-[#6E4631]/92 text-[#FEF08A]'
                       }`}
                     >
                       {card.effectiveCost}
@@ -2384,7 +2409,7 @@ export function BattleView({
               aria-label="向右滚动干员列表"
               disabled={!rosterScroll.right}
               onClick={() => scrollRoster(1)}
-              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border-2 border-[#553328] bg-[#FFFDF9] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
+              className={ROSTER_SCROLL_BTN_CLASS}
             >
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
