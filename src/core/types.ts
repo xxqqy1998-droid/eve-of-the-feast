@@ -238,6 +238,8 @@ export interface EnemyInstance {
   displacementRemaining: number;
   /** Dynamic remaining checkpoints along ground pathfinding route */
   remainingCheckpoints: GridPos[];
+  remainingCheckpointWaits: number[];
+  waypointWaitRemaining: number;
   waveIndex?: number;
   waveModifiers?: StatModifier[];
   buffs: BuffInstance[];

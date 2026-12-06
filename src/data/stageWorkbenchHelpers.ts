@@ -83,6 +83,7 @@ export interface WorkbenchTimelineWaveItem {
   count: number;
   interval: number;
   endTime: number;
+  waitSec: number;
 }
 
 export interface WorkbenchEnemyCountSummary {
@@ -106,6 +107,7 @@ export interface WorkbenchExpectedDropSummary {
 export interface StageWaveAndDropPreview {
   totalEnemies: number;
   totalDurationSec: number;
+  totalWaitSec: number;
   waves: WorkbenchTimelineWaveItem[];
   enemyCounts: WorkbenchEnemyCountSummary[];
   expectedDrops: WorkbenchExpectedDropSummary[];
@@ -378,6 +380,63 @@ function clampPointsToStage(points: readonly GridPos[], cols: number, rows: numb
   }));
 }
 
+export function reconcileStageWaypointWaits(
+  stage: StageDef,
+  previousStage: StageDef,
+): { stage: StageDef; removedWaitCount: number } {
+  let removedWaitCount = 0;
+  const previousRoutes = new Map(previousStage.routes.map((route) => [route.id, route]));
+  const currentRoutes = new Map(stage.routes.map((route) => [route.id, route]));
+  const reconcileSpawn = (spawn: SpawnWaveItem, previousSpawn?: SpawnWaveItem): SpawnWaveItem => {
+    if (!spawn.waypointWaitSec) return spawn;
+    const route = currentRoutes.get(spawn.routeId);
+    const points = route ? getRouteControlPoints(route) : [];
+    const previousRoute = previousRoutes.get(spawn.routeId);
+    const previousPoints = previousRoute ? getRouteControlPoints(previousRoute) : [];
+    const used = new Set<number>();
+    const waits: Record<number, number> = {};
+    for (const [key, waitSec] of Object.entries(spawn.waypointWaitSec)) {
+      const oldIndex = Number(key);
+      let nextIndex = -1;
+      if (previousSpawn && previousSpawn.routeId !== spawn.routeId) {
+        nextIndex = -1;
+      } else if (previousPoints[oldIndex]) {
+        const previousPoint = previousPoints[oldIndex];
+        const matches = (point: GridPos, index: number) =>
+          index >= 1 && index <= points.length - 2 && !used.has(index) &&
+          point.x === previousPoint.x && point.y === previousPoint.y;
+        nextIndex = oldIndex >= 1 && oldIndex <= points.length - 2 && matches(points[oldIndex], oldIndex)
+          ? oldIndex
+          : points.findIndex(matches);
+      } else {
+        nextIndex = oldIndex >= 1 && oldIndex <= points.length - 2 ? oldIndex : -1;
+      }
+      if (nextIndex >= 1 && nextIndex <= points.length - 2 && waitSec > 0) {
+        waits[nextIndex] = waitSec;
+        used.add(nextIndex);
+      } else {
+        removedWaitCount += 1;
+      }
+    }
+    const { waypointWaitSec: _waits, ...rest } = spawn;
+    return Object.keys(waits).length > 0 ? { ...rest, waypointWaitSec: waits } : rest;
+  };
+  const spawns = stage.spawns.map((spawn, index) => reconcileSpawn(spawn, previousStage.spawns[index]));
+  const extraSpawns = stage.challengeRule?.extraSpawns?.map((spawn, index) =>
+    reconcileSpawn(spawn, previousStage.challengeRule?.extraSpawns?.[index]),
+  );
+  return {
+    removedWaitCount,
+    stage: {
+      ...stage,
+      spawns,
+      ...(stage.challengeRule && extraSpawns
+        ? { challengeRule: { ...stage.challengeRule, extraSpawns } }
+        : {}),
+    },
+  };
+}
+
 /** 更新指定路线的控制点，并同步地面路线的 `checkpoints` 与 A* 展开 `waypoints`。 */
 export function updateRouteControlPoints(
   stage: StageDef,
@@ -387,7 +446,7 @@ export function updateRouteControlPoints(
   if (routeIndex < 0 || routeIndex >= stage.routes.length) return stage;
   const clamped = clampPointsToStage(nextPoints, stage.cols, stage.rows);
   const blocked = buildPresetCrateBlockedKeys(stage);
-  return {
+  const nextStage: StageDef = {
     ...stage,
     routes: stage.routes.map((route, index) => {
       if (index !== routeIndex) return route;
@@ -415,6 +474,7 @@ export function updateRouteControlPoints(
       };
     }),
   };
+  return reconcileStageWaypointWaits(nextStage, stage).stage;
 }
 
 /** 依据当前最新地形与路障箱重算全部地面路线的 `waypoints`，在保存、导出与试玩前调用。 */
@@ -519,7 +579,11 @@ export function buildStageWaveAndDropPreview(
   includeChallengeExtra = false,
 ): StageWaveAndDropPreview {
   const routeLookup = new Map(
-    stage.routes.map((route, index) => [route.id, { index, label: route.label || route.id }]),
+    stage.routes.map((route, index) => [route.id, {
+      index,
+      label: route.label || route.id,
+      controlPoints: getRouteControlPoints(route),
+    }]),
   );
 
   const combinedSpawns: Array<{ spawn: SpawnWaveItem; spawnIndex: number; isChallengeExtra: boolean }> =
@@ -541,6 +605,7 @@ export function buildStageWaveAndDropPreview(
 
   let totalEnemies = 0;
   let totalDurationSec = 0;
+  let totalWaitSec = 0;
   const enemyCountsMap = new Map<string, WorkbenchEnemyCountSummary>();
   const dropAgg = new Map<
     string,
@@ -566,9 +631,15 @@ export function buildStageWaveAndDropPreview(
       const interval = Math.max(0.1, spawn.interval);
       const endTime = count > 0 ? startTime + Math.max(0, count - 1) * interval : startTime;
       const routeMeta = routeLookup.get(spawn.routeId);
+      const waitPerEnemy = Object.entries(spawn.waypointWaitSec ?? {}).reduce((sum, [key, value]) => {
+        const index = Number(key);
+        return sum + (index >= 1 && index <= (routeMeta?.controlPoints.length ?? 0) - 2 && value > 0 ? value : 0);
+      }, 0);
+      const waitSec = count * waitPerEnemy;
 
       totalEnemies += count;
       totalDurationSec = Math.max(totalDurationSec, endTime);
+      totalWaitSec += waitSec;
 
       const prevCount = enemyCountsMap.get(spawn.enemyId);
       if (prevCount) {
@@ -622,6 +693,7 @@ export function buildStageWaveAndDropPreview(
         count,
         interval,
         endTime,
+        waitSec,
       };
     },
   );
@@ -647,6 +719,7 @@ export function buildStageWaveAndDropPreview(
   return {
     totalEnemies,
     totalDurationSec: Number(totalDurationSec.toFixed(1)),
+    totalWaitSec: Number(totalWaitSec.toFixed(1)),
     waves,
     enemyCounts,
     expectedDrops,

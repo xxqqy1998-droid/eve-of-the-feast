@@ -7,6 +7,9 @@ import { loadSaveData } from '../saveStore';
 import {
   applyChallengeModifier,
   createEmptyStageTemplate,
+  exportStageJson,
+  importStageJson,
+  normalizeStageWaypointWaits,
   validateStageDef,
 } from '../stageEditor';
 import {
@@ -19,6 +22,7 @@ import {
   createWorkbenchHistory,
   MAX_WORKBENCH_HISTORY,
   redoWorkbenchHistory,
+  reconcileStageWaypointWaits,
   reorderRoutePoint,
   resetWorkbenchHistory,
   resizeStageDraft,
@@ -76,6 +80,88 @@ describe('stageEditor challenge validation & modifier', () => {
     const challenge = applyChallengeModifier(good);
     expect(challenge.description).toContain('Skill CD ×0.75');
     expect(challenge.challengeRule?.banRoles).toEqual(['sniper', 'caster']);
+  });
+});
+
+describe('stageEditor waypoint dwell validation & persistence', () => {
+  it('validates interior waypoint keys and preserves challenge extra spawn waits through JSON', () => {
+    const stage = createEmptyStageTemplate('custom-wait', 'WAIT-01');
+    stage.routes[0].waypoints = [
+      { x: 0, y: 3 }, { x: 3, y: 3 }, { x: 6, y: 3 }, { x: 9, y: 3 },
+    ];
+    stage.routes[0].checkpoints = stage.routes[0].waypoints.map((point) => ({ ...point }));
+    stage.spawns[0].waypointWaitSec = { 1: 1.5, 2: 0 };
+    stage.challengeRule = {
+      ...createDefaultChallengeRule(),
+      extraSpawns: [{
+        id: 'cm-wait', enemyId: 'enemy-gingerbread', routeId: stage.routes[0].id,
+        startTime: 4, count: 1, interval: 1, waypointWaitSec: { 2: 2.5 },
+      }],
+    };
+    expect(validateStageDef(stage, KNOWN_ENEMY_IDS)).toEqual({ valid: true, issues: [] });
+    const normalized = normalizeStageWaypointWaits(stage);
+    expect(normalized.spawns[0].waypointWaitSec).toEqual({ 1: 1.5 });
+    expect(exportStageJson(stage)).not.toContain('"2": 0');
+    const imported = importStageJson(exportStageJson(stage), KNOWN_ENEMY_IDS);
+    expect(imported.ok).toBe(true);
+    if (imported.ok) expect(imported.stage.challengeRule?.extraSpawns?.[0].waypointWaitSec).toEqual({ 2: 2.5 });
+    const challenge = applyChallengeModifier(stage);
+    expect(challenge.challengeRule?.extraSpawns?.[0].waypointWaitSec).toEqual({ 2: 2.5 });
+
+    const invalidWaits: Record<number, number>[] = [
+      { 0: 1 }, { 3: 1 }, { '01': 1 } as unknown as Record<number, number>,
+      { 1: -1 }, { 1: Number.POSITIVE_INFINITY },
+    ];
+    for (const waits of invalidWaits) {
+      const invalid = { ...stage, spawns: [{ ...stage.spawns[0], waypointWaitSec: waits }] };
+      expect(validateStageDef(invalid, KNOWN_ENEMY_IDS).issues).toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: 'INVALID_SPAWN_WAYPOINT_WAIT', path: 'spawns[0].waypointWaitSec' }),
+      ]));
+    }
+    const twoPointRoute = {
+      ...stage,
+      routes: [{ ...stage.routes[0], checkpoints: undefined, waypoints: [{ x: 0, y: 3 }, { x: 9, y: 3 }] }],
+      spawns: [{ ...stage.spawns[0], waypointWaitSec: { 1: 1 } }],
+    };
+    expect(validateStageDef(twoPointRoute, KNOWN_ENEMY_IDS).issues).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'INVALID_SPAWN_WAYPOINT_WAIT', path: 'spawns[0].waypointWaitSec' }),
+    ]));
+  });
+
+  it('remaps waits when waypoints reorder and clears them when the bound route changes', () => {
+    const stage = createEmptyStageTemplate('custom-wait-remap', 'WR-01');
+    stage.routes[0].waypoints = [
+      { x: 0, y: 3 }, { x: 2, y: 3 }, { x: 5, y: 3 }, { x: 9, y: 3 },
+    ];
+    stage.routes[0].checkpoints = stage.routes[0].waypoints.map((point) => ({ ...point }));
+    stage.routes.push({ id: 'other', label: 'Other', isAirRoute: true, waypoints: [{ x: 0, y: 0 }, { x: 9, y: 0 }] });
+    stage.spawns[0].waypointWaitSec = { 1: 1, 2: 2 };
+    const reordered = reconcileStageWaypointWaits({
+      ...stage,
+      routes: [{
+        ...stage.routes[0],
+        waypoints: [stage.routes[0].waypoints[0], stage.routes[0].waypoints[2], stage.routes[0].waypoints[1], stage.routes[0].waypoints[3]],
+        checkpoints: [stage.routes[0].waypoints[0], stage.routes[0].waypoints[2], stage.routes[0].waypoints[1], stage.routes[0].waypoints[3]],
+      }, stage.routes[1]],
+    }, stage);
+    expect(reordered.removedWaitCount).toBe(0);
+    expect(reordered.stage.spawns[0].waypointWaitSec).toEqual({ 1: 2, 2: 1 });
+    const duplicatedStart = reconcileStageWaypointWaits({
+      ...stage,
+      routes: [{
+        ...stage.routes[0],
+        waypoints: [stage.routes[0].waypoints[0], stage.routes[0].waypoints[0], stage.routes[0].waypoints[1], stage.routes[0].waypoints[2], stage.routes[0].waypoints[3]],
+        checkpoints: [stage.routes[0].waypoints[0], stage.routes[0].waypoints[0], stage.routes[0].waypoints[1], stage.routes[0].waypoints[2], stage.routes[0].waypoints[3]],
+      }, stage.routes[1]],
+    }, stage);
+    expect(duplicatedStart.removedWaitCount).toBe(0);
+    expect(duplicatedStart.stage.spawns[0].waypointWaitSec).toEqual({ 2: 1, 3: 2 });
+    const changedRoute = reconcileStageWaypointWaits({
+      ...stage,
+      spawns: [{ ...stage.spawns[0], routeId: 'other' }],
+    }, stage);
+    expect(changedRoute.removedWaitCount).toBe(2);
+    expect(changedRoute.stage.spawns[0].waypointWaitSec).toBeUndefined();
   });
 });
 
@@ -249,6 +335,17 @@ describe('stageWorkbenchHelpers devices, routing, resize, drops & issue targets'
     expect(challengePreview.expectedDrops.some((d) => d.materialId === 'drop-spice-ember')).toBe(true);
   });
 
+  it('keeps spawn window and waypoint dwell totals independent', () => {
+    const stage = createEmptyStageTemplate('custom-wait-preview', 'WP-01');
+    stage.routes[0].waypoints = [{ x: 0, y: 3 }, { x: 4, y: 3 }, { x: 9, y: 3 }];
+    stage.routes[0].checkpoints = stage.routes[0].waypoints.map((point) => ({ ...point }));
+    stage.spawns[0].waypointWaitSec = { 1: 1.5 };
+    const preview = buildStageWaveAndDropPreview(stage);
+    expect(preview.totalDurationSec).toBe(10);
+    expect(preview.totalWaitSec).toBe(7.5);
+    expect(preview.waves[0].waitSec).toBe(7.5);
+  });
+
   it('resolves validation issues to the proper tab, coords, brush mode and anchor', () => {
     const stage = createEmptyStageTemplate('custom-loc', 'LOC-01');
     stage.initialDevices = [createDefaultWorkbenchDevice('geothermal_valve', 3, 3)];
@@ -328,7 +425,13 @@ describe('M5 StageWorkbenchView & SweetWorkshopView session rendering', () => {
         },
       ],
       challengeRule: createDefaultChallengeRule(),
+      routes: [{
+        ...session.history.present.routes[0],
+        waypoints: [{ x: 0, y: 3 }, { x: 3, y: 3 }, { x: 6, y: 3 }, { x: 9, y: 3 }],
+        checkpoints: [{ x: 0, y: 3 }, { x: 3, y: 3 }, { x: 6, y: 3 }, { x: 9, y: 3 }],
+      }],
     });
+    session.history.present.spawns[0].waypointWaitSec = { 1: 1.25 };
 
     const html = renderToStaticMarkup(
       createElement(StageWorkbenchView, {
@@ -354,6 +457,17 @@ describe('M5 StageWorkbenchView & SweetWorkshopView session rendering', () => {
     expect(html).toContain('本关讨伐掉落预览');
     expect(html).toContain('赤铜香辛核');
     expect(html).toContain('data-testid="workbench-route-overlay"');
+    expect(html).toContain('maps/eve/ground.webp');
+    expect(html).toMatch(/data-workbench-device-art="geothermal_valve"[^>]*><img src="[^"]+"/);
+    expect(html).toContain('maps/traits/boiling_oil/boiling_oil.webp');
+    expect(html).toContain('data-testid="workbench-resize-cols"');
+    expect(html).toContain('data-testid="workbench-resize-rows"');
+    expect(html).toContain('absolute inset-0 z-20 flex items-center justify-center');
+    expect(html).toContain('航点驻留（秒）');
+    expect(html).toContain('驻留 5s');
+    expect(html).toContain('data-testid="workbench-wave-overview"');
+    expect(html).toContain('sticky top-0 z-20');
+    expect(html).toContain('data-testid="wave-timeline-bar-spawn-0"');
 
     const workshopHtml = renderToStaticMarkup(
       createElement(SweetWorkshopView, {
@@ -371,5 +485,25 @@ describe('M5 StageWorkbenchView & SweetWorkshopView session rendering', () => {
     );
     expect(workshopHtml).toContain('UNSAVED-01');
     expect(workshopHtml).toContain('甜品工坊 · 关卡设计台');
+  });
+
+  it('splits overlapping waypoint handles into independently addressable color blocks', () => {
+    const saveData = loadSaveData();
+    const session = createInitialStageWorkbenchSession(saveData);
+    const points = [{ x: 0, y: 3 }, { x: 3, y: 3 }, { x: 3, y: 3 }, { x: 9, y: 3 }];
+    session.history.present.routes[0].waypoints = points.map((point) => ({ ...point }));
+    session.history.present.routes[0].checkpoints = points.map((point) => ({ ...point }));
+    const html = renderToStaticMarkup(createElement(StageWorkbenchView, {
+      saveData,
+      session,
+      onSessionChange: noop,
+      onSaveCustomStage: noop,
+      onDeleteCustomStage: noop,
+      onPlaytestStage: noop,
+      onBack: noop,
+    }));
+    expect(html).toContain('data-testid="waypoint-handle-0-1"');
+    expect(html).toContain('data-testid="waypoint-handle-0-2"');
+    expect(html).toContain('left:50%;width:50%');
   });
 });

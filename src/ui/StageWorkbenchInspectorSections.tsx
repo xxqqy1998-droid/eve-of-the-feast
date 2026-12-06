@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type PointerEvent, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Copy, Crosshair, Flame, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { soundManager } from '../audio/SoundManager';
 import { ENEMIES } from '../data/enemies';
@@ -15,6 +15,7 @@ import {
   WORKBENCH_DEVICE_DEFAULTS,
   WORKBENCH_ROUTE_COLORS,
   type WorkbenchIssueTarget,
+  type WorkbenchTimelineWaveItem,
 } from '../data/stageWorkbenchHelpers';
 import type {
   BattlefieldDeviceDef,
@@ -44,6 +45,65 @@ function clampInt(value: number, min: number, max: number): number {
 
 function workbenchFieldClass(): string {
   return 'w-full rounded-xl border-2 border-[#E6CDB2] bg-[#FFFDF9] px-2.5 py-1.5 text-xs font-bold text-[#4A3728] outline-none focus:border-[#E59856]';
+}
+
+function updateSpawnWaypointWait(
+  spawn: SpawnWaveItem,
+  waypointIndex: number,
+  value: number | undefined,
+): Record<number, number> | undefined {
+  const waits = { ...(spawn.waypointWaitSec ?? {}) };
+  if (value !== undefined && Number.isFinite(value) && value > 0) waits[waypointIndex] = value;
+  else delete waits[waypointIndex];
+  return Object.keys(waits).length > 0 ? waits : undefined;
+}
+
+function WaypointWaitFields({
+  spawn,
+  route,
+  onUpdate,
+}: {
+  spawn: SpawnWaveItem;
+  route: EnemyRoute | undefined;
+  onUpdate: (waits: Record<number, number> | undefined) => void;
+}) {
+  const points = route ? getRouteControlPoints(route) : [];
+  if (points.length < 3) {
+    return (
+      <p className="rounded-lg bg-[#FEF3C7] px-2 py-1 text-[9px] font-bold text-[#92400E]">
+        {spawn.waypointWaitSec ? '当前路线无中间航点，驻留配置已被清理。' : '当前路线无中间航点，无法设置驻留。'}
+      </p>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-[#E6CDB2] bg-[#FFF8EE] p-1.5">
+      <div className="mb-1 text-[9px] font-black text-[#8C6D56]">航点驻留（秒）</div>
+      <div className="grid grid-cols-3 gap-1">
+        {points.slice(1, -1).map((point, index) => {
+          const waypointIndex = index + 1;
+          return (
+            <label key={waypointIndex} className="flex flex-col gap-0.5 text-[9px] font-bold text-[#8C6D56]">
+              航点 {waypointIndex} ({point.x},{point.y})
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                aria-label={`航点 ${waypointIndex} 驻留秒数`}
+                value={spawn.waypointWaitSec?.[waypointIndex] ?? ''}
+                placeholder="0"
+                onChange={(event) => onUpdate(updateSpawnWaypointWait(
+                  spawn,
+                  waypointIndex,
+                  event.target.value === '' ? undefined : Number(event.target.value),
+                ))}
+                className={workbenchFieldClass()}
+              />
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function enemyOptionLabel(enemyId: string, baseName: string, isFlying: boolean): string {
@@ -631,6 +691,15 @@ export function WaveTimelineSection({
   onSelectWaveAnchor,
 }: WaveTimelineSectionProps) {
   const [includeChallengeDrops, setIncludeChallengeDrops] = useState(false);
+  const dragRef = useRef<{
+    wave: WorkbenchTimelineWaveItem;
+    pointerId: number;
+    startX: number;
+    startTime: number;
+    span: number;
+    trackWidth: number;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const preview = buildStageWaveAndDropPreview(
     draft,
@@ -648,6 +717,56 @@ export function WaveTimelineSection({
       },
       coalesceKey,
     );
+  };
+
+  const updateWaveStartTime = (wave: WorkbenchTimelineWaveItem, startTime: number) => {
+    const nextStart = Math.max(0, Math.round(startTime * 10) / 10);
+    if (wave.isChallengeExtra) {
+      const extraSpawns = (draft.challengeRule?.extraSpawns ?? []).map((spawn, index) =>
+        index === wave.spawnIndex ? { ...spawn, startTime: nextStart } : spawn,
+      );
+      onCommitStage({
+        ...draft,
+        challengeRule: draft.challengeRule ? { ...draft.challengeRule, extraSpawns } : undefined,
+      }, `timeline-${wave.id}-start`);
+      return;
+    }
+    updateSpawn(wave.spawnIndex, { startTime: nextStart }, `timeline-${wave.id}-start`);
+  };
+
+  const startTimelineDrag = (event: PointerEvent<HTMLDivElement>, wave: WorkbenchTimelineWaveItem) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const track = event.currentTarget.parentElement;
+    if (!track) return;
+    dragRef.current = {
+      wave,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startTime: wave.startTime,
+      span: timelineSpan,
+      trackWidth: Math.max(1, track.getBoundingClientRect().width),
+    };
+    suppressClickRef.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveTimelineDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const delta = ((event.clientX - drag.startX) / drag.trackWidth) * drag.span;
+    if (Math.abs(event.clientX - drag.startX) < 2) return;
+    suppressClickRef.current = true;
+    updateWaveStartTime(drag.wave, drag.startTime + delta);
+  };
+
+  const finishTimelineDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   const addSpawn = () => {
@@ -700,11 +819,19 @@ export function WaveTimelineSection({
 
   return (
     <div data-issue-anchor="spawns-panel" className="flex flex-col gap-2.5">
+      <div data-testid="workbench-wave-overview" className="sticky top-0 z-20 flex flex-col gap-2.5 bg-[#FFFDF9] pb-1">
       <div className="rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] p-2.5">
         <div className="mb-1.5 flex items-center justify-between gap-1">
-          <span className="tabular-nums text-[10px] font-black text-[#5C3D2E]">
-            敌军总计 {preview.totalEnemies} · 时长 {preview.totalDurationSec}s
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="tabular-nums text-[10px] font-black text-[#5C3D2E]" title="仅统计刷怪时间窗口，不含航点驻留">
+              敌军总计 {preview.totalEnemies} · 刷怪窗口 {preview.totalDurationSec}s
+            </span>
+            {preview.totalWaitSec > 0 && (
+              <span className="rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[9px] font-black text-[#92400E]">
+                航点驻留合计 {preview.totalWaitSec}s
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={sortSpawnsByTime}
@@ -735,7 +862,13 @@ export function WaveTimelineSection({
                 <button
                   key={`${anchorId}-${wave.id}`}
                   type="button"
-                  onClick={() => onSelectWaveAnchor(anchorId)}
+                  onClick={() => {
+                    if (suppressClickRef.current) {
+                      suppressClickRef.current = false;
+                      return;
+                    }
+                    onSelectWaveAnchor(anchorId);
+                  }}
                   className="group flex cursor-pointer items-center gap-1.5 text-left"
                   title={`${wave.enemyName} ×${wave.count} (${wave.startTime}s~${wave.endTime.toFixed(1)}s)`}
                 >
@@ -744,12 +877,18 @@ export function WaveTimelineSection({
                   </span>
                   <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-[#F3E1CC]/70">
                     <div
+                      data-testid={`wave-timeline-bar-${anchorId}`}
+                      title="左右拖拽调整波次开始时间"
+                      onPointerDown={(event) => startTimelineDrag(event, wave)}
+                      onPointerMove={moveTimelineDrag}
+                      onPointerUp={finishTimelineDrag}
+                      onPointerCancel={finishTimelineDrag}
                       style={{
                         left: `${leftPct}%`,
                         width: `${widthPct}%`,
                         backgroundColor: color,
                       }}
-                      className={`absolute top-0 bottom-0 rounded-full ${
+                      className={`absolute top-0 bottom-0 cursor-grab touch-none rounded-full active:cursor-grabbing ${
                         wave.isChallengeExtra ? 'opacity-75 ring-1 ring-white' : ''
                       }`}
                     />
@@ -757,6 +896,11 @@ export function WaveTimelineSection({
                   <span className="tabular-nums w-9 shrink-0 text-right text-[9px] font-bold text-[#8C6D56]">
                     {wave.startTime}s
                   </span>
+                  {wave.waitSec > 0 && (
+                    <span className="w-14 shrink-0 rounded bg-[#FEF3C7] px-1 text-right text-[8px] font-black text-[#92400E]">
+                      驻留 {wave.waitSec}s
+                    </span>
+                  )}
                 </button>
               );
             })
@@ -801,6 +945,7 @@ export function WaveTimelineSection({
             ))}
           </div>
         )}
+      </div>
       </div>
 
       {draft.spawns.map((spawn, index) => {
@@ -856,6 +1001,11 @@ export function WaveTimelineSection({
                   </option>
                 ))}
               </select>
+              <WaypointWaitFields
+                spawn={spawn}
+                route={draft.routes.find((route) => route.id === spawn.routeId)}
+                onUpdate={(waypointWaitSec) => updateSpawn(index, { waypointWaitSec }, `spawn-${index}-waypoint-wait`)}
+              />
               <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
@@ -1135,6 +1285,11 @@ export function ChallengeInspectorSection({
                     </option>
                   ))}
                 </select>
+                <WaypointWaitFields
+                  spawn={spawn}
+                  route={draft.routes.find((route) => route.id === spawn.routeId)}
+                  onUpdate={(waypointWaitSec) => updateExtraSpawn(index, { waypointWaitSec }, `cm-spawn-${index}-waypoint-wait`)}
+                />
                 <div className="grid grid-cols-3 gap-1">
                   {(
                     [
