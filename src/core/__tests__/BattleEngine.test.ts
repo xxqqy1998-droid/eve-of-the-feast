@@ -760,7 +760,7 @@ describe('BattleEngine core rules & regression simulations', () => {
 
   it.each([
     { rank: 1, mastery: 0, moduleLevel: 0, multiplier: 1.3, force: 2 },
-    { rank: 7, mastery: 3, moduleLevel: 3, multiplier: 1.41, force: 3 },
+    { rank: 7, mastery: 3, moduleLevel: 3, multiplier: 1.55, force: 3 },
   ])('applies damage, slow and pull to Mint’s ground lane at rank $rank and mastery $mastery', ({
     rank, mastery, moduleLevel, multiplier, force,
   }) => {
@@ -875,7 +875,7 @@ describe('BattleEngine core rules & regression simulations', () => {
     const trained = deploy(7, 3);
     expect(base.operator.skills[0].def.maxSp).toBe(46);
     expect(trained.operator.skills[0].def).toMatchObject({
-      maxSp: 33, duration: 18, effects: { atkMultiplier: 2.02, maxTargets: 4 },
+      maxSp: 33, duration: 18, effects: { atkMultiplier: 2.38, maxTargets: 4 },
     });
 
     for (const { engine, operator } of [base, trained]) {
@@ -888,7 +888,7 @@ describe('BattleEngine core rules & regression simulations', () => {
   it('grants Croissant’s second skill’s displayed deployment cost on activation', () => {
     const def = OPERATOR_MAP['op-croissant'];
     const stage = createCustomStage({ initialCost: 60 });
-    for (const [rank, mastery, expectedGain] of [[1, 0, 6], [7, 3, 8]]) {
+    for (const [rank, mastery, expectedGain] of [[1, 0, 6], [7, 3, 9]]) {
       const member = buildBattleSquadMember(def, {
         ...createDefaultOperatorGrowth(def),
         elite: 2,

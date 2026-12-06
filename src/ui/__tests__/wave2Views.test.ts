@@ -509,12 +509,12 @@ it('shows mastery and the equipped module consistently in Cayenne’s roster and
   }));
 
   for (const panel of [roster, upgrade]) {
-    expect(panel).toContain('18 秒内扩大前方攻击范围，攻击力 +102%，每次最多攻击 4 个不同目标');
+    expect(panel).toContain('18 秒内扩大前方攻击范围，攻击力 +138%，每次最多攻击 4 个不同目标');
     expect(panel).not.toContain('攻击力 +75%');
     expect(panel).not.toContain('{{');
   }
   expect(roster).toContain('14/33 SP');
-  expect(upgrade).toContain('202%');
+  expect(upgrade).toContain('238%');
 });
 
 describe('Stage 21 endless annihilation UI', () => {

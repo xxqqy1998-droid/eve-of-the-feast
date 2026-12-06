@@ -185,8 +185,8 @@ describe('V0.9 M2 — op-mint 薄荷·圣代寒冷累积与冻结实局验证', 
       moduleLevel: 3,
     };
     const member = buildBattleSquadMember(mint, growth);
-    expect(member.equippedSkills?.[0].effects.onHitElemental?.amount).toBe(300);
-    expect(member.equippedSkills?.[1].effects.onHitElemental?.amount).toBe(500);
+    expect(member.equippedSkills?.[0].effects.onHitElemental?.amount).toBe(338);
+    expect(member.equippedSkills?.[1].effects.onHitElemental?.amount).toBe(560);
     expect(member.equippedSkills?.[1].effects.bonusVsElemental).toEqual({
       element: 'frost',
       atkMultiplierBonus: 0.6,

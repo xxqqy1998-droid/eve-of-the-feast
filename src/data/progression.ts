@@ -10,6 +10,7 @@ import {
 } from './operatorModules';
 import type { GameSaveData } from './saveStore';
 import type {
+  BuffEffect,
   GrowthCostSpec,
   OperatorDef,
   OperatorGrowthState,
@@ -259,54 +260,123 @@ export function buildGrowthModifiers(op: OperatorDef, growth: OperatorGrowthStat
   return modifiers;
 }
 
+function round2(value: number): number {
+  return Math.round((value + Math.sign(value) * 1e-12) * 100) / 100;
+}
+
+function roundSignedInt(value: number): number {
+  if (value === 0) return 0;
+  return Math.sign(value) * Math.round(Math.abs(value) + 1e-12);
+}
+
+function scaleAuraEffects(effects: BuffEffect, powerScale: number): void {
+  if (effects.hotPerSec) effects.hotPerSec = roundSignedInt(effects.hotPerSec * powerScale);
+  if (effects.dotPerSec) effects.dotPerSec = roundSignedInt(effects.dotPerSec * powerScale);
+  if (effects.aspdBonus) effects.aspdBonus = roundSignedInt(effects.aspdBonus * powerScale);
+  if (effects.resFlat) effects.resFlat = roundSignedInt(effects.resFlat * powerScale);
+  if (effects.atkPct) effects.atkPct = round2(effects.atkPct * powerScale);
+  if (effects.defPct) effects.defPct = round2(effects.defPct * powerScale);
+  if (effects.fragile) effects.fragile = round2(effects.fragile * powerScale);
+  if (effects.physicalFragile) effects.physicalFragile = round2(effects.physicalFragile * powerScale);
+  if (effects.artsFragile) effects.artsFragile = round2(effects.artsFragile * powerScale);
+}
+
 export function scaleSkill(skill: SkillDef, rank: number, mastery: number): SkillDef {
   const safeRank = Math.max(1, Math.min(MAX_SKILL_LEVEL, Math.floor(rank)));
   const safeMastery = Math.max(0, Math.min(MAX_UPGRADE_TIER, Math.floor(mastery)));
   const spDiscount = (safeRank - 1) * 0.025 + safeMastery * 0.05;
   const maxSp = Math.max(1, skill.maxSp - Math.floor(skill.maxSp * spDiscount));
+  const rawInitSpDelta = skill.initSpScaling
+    ? (safeRank - 1) * (skill.initSpScaling.perRank ?? 0) + safeMastery * (skill.initSpScaling.perMastery ?? 0)
+    : 0;
+  const initSpBonus = rawInitSpDelta >= 0
+    ? Math.floor(rawInitSpDelta + 1e-9)
+    : Math.ceil(rawInitSpDelta - 1e-9);
+  const initSp = Math.max(0, Math.min(maxSp, skill.initSp + initSpBonus));
   const cloned = structuredClone(skill);
 
   if (safeRank > 1 || safeMastery > 0) {
-    const powerScale = 1 + (safeRank - 1) * 0.03 + safeMastery * 0.06;
+    const powerScale = 1 + (safeRank - 1) * 0.07 + safeMastery * 0.14;
+    const instantCostScale = 1 + (safeRank - 1) * 0.04 + safeMastery * 0.08;
+    const costPerSecScale = 1 + (safeRank - 1) * 0.03 + safeMastery * 0.06;
+    const elementalScale = 1 + (safeRank - 1) * 0.025 + safeMastery * 0.05;
     const fx = cloned.effects;
+
     if (fx.atkMultiplier && fx.atkMultiplier > 1) {
-      fx.atkMultiplier = Number((1 + (fx.atkMultiplier - 1) * powerScale).toFixed(2));
+      fx.atkMultiplier = round2(1 + (fx.atkMultiplier - 1) * powerScale);
     }
     if (fx.defMultiplier && fx.defMultiplier > 1) {
-      fx.defMultiplier = Number((1 + (fx.defMultiplier - 1) * powerScale).toFixed(2));
+      fx.defMultiplier = round2(1 + (fx.defMultiplier - 1) * powerScale);
     }
     if (fx.aspdBonus) {
-      fx.aspdBonus = Math.round(fx.aspdBonus * powerScale);
+      fx.aspdBonus = roundSignedInt(fx.aspdBonus * powerScale);
     }
     if (fx.instantCostGain) {
-      fx.instantCostGain = Math.round(
-        fx.instantCostGain * (1 + (safeRank - 1) * 0.02 + safeMastery * 0.05),
-      );
+      fx.instantCostGain = roundSignedInt(fx.instantCostGain * instantCostScale);
+    }
+    if (fx.costPerSec) {
+      fx.costPerSec = round2(fx.costPerSec * costPerSecScale);
     }
     if (fx.instantShield) {
-      fx.instantShield = Math.round(fx.instantShield * powerScale);
+      fx.instantShield = roundSignedInt(fx.instantShield * powerScale);
+    }
+    if (fx.defPenPct && fx.defPenPct > 0) {
+      fx.defPenPct = Math.min(Math.max(0.95, fx.defPenPct), round2(fx.defPenPct * powerScale));
+    }
+    if (fx.resPenPct && fx.resPenPct > 0) {
+      fx.resPenPct = Math.min(Math.max(0.95, fx.resPenPct), round2(fx.resPenPct * powerScale));
     }
     if (fx.selfBuff?.effects) {
       const sbe = fx.selfBuff.effects;
       if (sbe.atkMultiplier && sbe.atkMultiplier > 1) {
-        sbe.atkMultiplier = Number((1 + (sbe.atkMultiplier - 1) * powerScale).toFixed(2));
+        sbe.atkMultiplier = round2(1 + (sbe.atkMultiplier - 1) * powerScale);
       }
       if (sbe.defMultiplier && sbe.defMultiplier > 1) {
-        sbe.defMultiplier = Number((1 + (sbe.defMultiplier - 1) * powerScale).toFixed(2));
+        sbe.defMultiplier = round2(1 + (sbe.defMultiplier - 1) * powerScale);
       }
-      if (sbe.aspdBonus) sbe.aspdBonus = Math.round(sbe.aspdBonus * powerScale);
-      if (sbe.shieldAmount) sbe.shieldAmount = Math.round(sbe.shieldAmount * powerScale);
-      if (sbe.hotPerSec) sbe.hotPerSec = Math.round(sbe.hotPerSec * powerScale);
+      if (sbe.aspdBonus) sbe.aspdBonus = roundSignedInt(sbe.aspdBonus * powerScale);
+      if (sbe.shieldAmount) sbe.shieldAmount = roundSignedInt(sbe.shieldAmount * powerScale);
+      if (sbe.hotPerSec) sbe.hotPerSec = roundSignedInt(sbe.hotPerSec * powerScale);
     }
-    if (fx.onHitBuff?.effects?.dotPerSec) {
-      fx.onHitBuff.effects.dotPerSec = Math.round(fx.onHitBuff.effects.dotPerSec * powerScale);
+    if (fx.allyAura?.effects) {
+      scaleAuraEffects(fx.allyAura.effects, powerScale);
+    }
+    if (fx.enemyAura?.effects) {
+      scaleAuraEffects(fx.enemyAura.effects, powerScale);
+    }
+    if (fx.onHitElemental) {
+      fx.onHitElemental.amount = roundSignedInt(fx.onHitElemental.amount * elementalScale);
+    }
+    if (fx.onHitBuff?.effects) {
+      const ohe = fx.onHitBuff.effects;
+      if (ohe.dotPerSec) ohe.dotPerSec = roundSignedInt(ohe.dotPerSec * powerScale);
+      if (ohe.fragile) ohe.fragile = round2(ohe.fragile * powerScale);
+      if (ohe.physicalFragile) ohe.physicalFragile = round2(ohe.physicalFragile * powerScale);
+      if (ohe.artsFragile) ohe.artsFragile = round2(ohe.artsFragile * powerScale);
     }
     if (fx.dotMultiplier && fx.dotMultiplier > 1) {
-      fx.dotMultiplier = Number((1 + (fx.dotMultiplier - 1) * powerScale).toFixed(2));
+      fx.dotMultiplier = round2(1 + (fx.dotMultiplier - 1) * powerScale);
+    }
+    if (cloned.displacementForceScaling?.length) {
+      const forceBonus = cloned.displacementForceScaling.reduce((sum, step) => {
+        const minRank = step.minRank ?? 1;
+        const minMastery = step.minMastery ?? 0;
+        return safeRank >= minRank && safeMastery >= minMastery ? sum + step.bonus : sum;
+      }, 0);
+      if (forceBonus !== 0) {
+        if (fx.onHitDisplacement) {
+          const upper = Math.max(4, fx.onHitDisplacement.force);
+          fx.onHitDisplacement.force = Math.max(1, Math.min(upper, Math.round(fx.onHitDisplacement.force + forceBonus)));
+        }
+        if (fx.activationDisplacement) {
+          const upper = Math.max(4, fx.activationDisplacement.force);
+          fx.activationDisplacement.force = Math.max(1, Math.min(upper, Math.round(fx.activationDisplacement.force + forceBonus)));
+        }
+      }
     }
   }
 
-  return { ...cloned, maxSp, initSp: Math.min(skill.initSp, maxSp) };
+  return { ...cloned, maxSp, initSp };
 }
 
 export function resolveOperatorSkill(

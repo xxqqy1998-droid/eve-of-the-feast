@@ -319,6 +319,22 @@ export interface SkillEffects {
   };
 }
 
+export interface SkillInitSpScaling {
+  /** Init SP bonus per skill rank above Lv.1 (floored). */
+  perRank?: number;
+  /** Init SP bonus per mastery tier M1-M3 (floored). */
+  perMastery?: number;
+}
+
+export interface SkillDisplacementForceStep {
+  /** Minimum skill rank (1-7) required for this bonus (defaults to 1). */
+  minRank?: number;
+  /** Minimum mastery tier (0-3) required for this bonus (defaults to 0). */
+  minMastery?: number;
+  /** Additive displacement force tier delta (e.g. +1 from 小力 to 中力). */
+  bonus: number;
+}
+
 export interface SkillDef {
   id: string;
   name: string;
@@ -331,6 +347,10 @@ export interface SkillDef {
   triggerType: SkillTriggerType;
   initSp: number;
   maxSp: number;
+  /** Optional init SP growth per skill rank and mastery tier, clamped to [0, scaledMaxSp]. */
+  initSpScaling?: SkillInitSpScaling;
+  /** Optional displacement force tier steps unlocked by rank/mastery (capped at tier 4 before modules). */
+  displacementForceScaling?: readonly SkillDisplacementForceStep[];
   /** Facing-right offsets for this skill. 'self' hides the range overlay. Otherwise defaults to normal reach. */
   range?: readonly OffsetPos[] | 'self';
   /** Optional aura-only facing-right offsets. Defaults to the skill range or the surrounding eight tiles. */

@@ -37,7 +37,9 @@ import {
 } from '../progression';
 import { clearSaveData, CURRENT_SAVE_VERSION, type GameSaveData, loadSaveData, writeSaveData } from '../saveStore';
 import { SANDBOX_STAGE, STAGES } from '../stages';
-import type { OperatorRole } from '../types';
+import { applyModuleToSkill, type OperatorModuleDef } from '../operatorModules';
+import { formatSkillDescription } from '../skillDescription';
+import type { OperatorRole, SkillDef } from '../types';
 
 const croissant = OPERATOR_MAP['op-croissant'];
 
@@ -207,6 +209,7 @@ describe('operator progression', () => {
     expect(getUnlockedTalents(sera, 2)).toHaveLength(2);
     const rankedS1 = scaleSkill(croissant.skills[0], 5, 1);
     expect(rankedS1.maxSp).toBeLessThan(croissant.skills[0].maxSp);
+    expect(rankedS1.effects.instantCostGain).toBe(15);
     expect(rankedS1.effects.instantCostGain).toBeGreaterThan(croissant.skills[0].effects.instantCostGain!);
   });
 
@@ -416,5 +419,197 @@ describe('progression persistence', () => {
       expect(mastRes.ok).toBe(true);
       expect(eqRes.ok).toBe(true);
     }
+  });
+});
+
+function makeTestSkill(
+  overrides: Partial<SkillDef> & { effects?: Partial<SkillDef['effects']> } = {},
+): SkillDef {
+  const { effects, ...rest } = overrides;
+  return {
+    id: 'sk-test-fixture',
+    name: '测试技能',
+    description: '',
+    accentColor: '#F59E0B',
+    spType: 'auto',
+    triggerType: 'manual',
+    initSp: 5,
+    maxSp: 20,
+    duration: 10,
+    ...rest,
+    effects: {
+      ...(effects ?? {}),
+    },
+  };
+}
+
+describe('scaleSkill v2 curves & extended fields', () => {
+  it('applies 0.07/rank + 0.14/mastery powerScale while preserving Lv.1 identity', () => {
+    const atk140 = makeTestSkill({ effects: { atkMultiplier: 1.4 } });
+    expect(scaleSkill(atk140, 1, 0)).toEqual(atk140);
+    expect(scaleSkill(atk140, 7, 0).effects.atkMultiplier).toBe(1.57);
+    expect(scaleSkill(atk140, 7, 3).effects.atkMultiplier).toBe(1.74);
+
+    const strike175 = makeTestSkill({ effects: { atkMultiplier: 1.75 } });
+    expect(scaleSkill(strike175, 7, 0).effects.atkMultiplier).toBe(2.07);
+    expect(scaleSkill(strike175, 7, 3).effects.atkMultiplier).toBe(2.38);
+  });
+
+  it('scales instantCostGain, costPerSec, and updates costOverDuration formatting', () => {
+    const skill = makeTestSkill({
+      duration: 10,
+      description: '共 {{costOverDuration}} 费 ({{costPerSec}}/s)',
+      effects: {
+        instantCostGain: 12,
+        costPerSec: 1.4,
+      },
+    });
+    const lv1 = scaleSkill(skill, 1, 0);
+    const lv7 = scaleSkill(skill, 7, 0);
+    const m3 = scaleSkill(skill, 7, 3);
+
+    expect(lv1.effects).toMatchObject({ instantCostGain: 12, costPerSec: 1.4 });
+    expect(lv7.effects).toMatchObject({ instantCostGain: 15, costPerSec: 1.65 });
+    expect(m3.effects).toMatchObject({ instantCostGain: 18, costPerSec: 1.9 });
+
+    expect(formatSkillDescription(lv1)).toBe('共 14 费 (1.4/s)');
+    expect(formatSkillDescription(lv7)).toBe('共 16 费 (1.65/s)');
+    expect(formatSkillDescription(m3)).toBe('共 19 费 (1.9/s)');
+  });
+
+  it('scales defPenPct / resPenPct and clamps high values at 0.95', () => {
+    const midPen = makeTestSkill({ effects: { defPenPct: 0.4, resPenPct: 0.4 } });
+    expect(scaleSkill(midPen, 7, 0).effects).toMatchObject({ defPenPct: 0.57, resPenPct: 0.57 });
+    expect(scaleSkill(midPen, 7, 3).effects).toMatchObject({ defPenPct: 0.74, resPenPct: 0.74 });
+
+    const highPen = makeTestSkill({ effects: { defPenPct: 0.6, resPenPct: 0.65 } });
+    expect(scaleSkill(highPen, 7, 3).effects).toMatchObject({ defPenPct: 0.95, resPenPct: 0.95 });
+  });
+
+  it('scales allyAura, enemyAura, onHitElemental, and onHitBuff fields cleanly', () => {
+    const rich = makeTestSkill({
+      effects: {
+        allyAura: {
+          id: 'ally',
+          label: '友方光环',
+          duration: 0.5,
+          color: '#10B981',
+          effects: { hotPerSec: 50, aspdBonus: 20, resFlat: 10, atkPct: 0.1, defPct: 0.15 },
+        },
+        enemyAura: {
+          id: 'enemy',
+          label: '敌方光环',
+          duration: 0.5,
+          color: '#EF4444',
+          effects: { dotPerSec: 100, aspdBonus: -20, fragile: 0.2 },
+        },
+        onHitElemental: { type: 'frost', amount: 350 },
+        onHitBuff: {
+          id: 'hit',
+          label: '命中减益',
+          duration: 3,
+          color: '#F97316',
+          effects: { dotPerSec: 40, fragile: 0.2, physicalFragile: 0.15, artsFragile: 0.25 },
+        },
+      },
+    });
+
+    const lv7 = scaleSkill(rich, 7, 0);
+    const m3 = scaleSkill(rich, 7, 3);
+
+    expect(lv7.effects.onHitElemental?.amount).toBe(403);
+    expect(m3.effects.onHitElemental?.amount).toBe(455);
+
+    expect(m3.effects.allyAura?.effects).toMatchObject({
+      hotPerSec: 92,
+      aspdBonus: 37,
+      resFlat: 18,
+      atkPct: 0.18,
+      defPct: 0.28,
+    });
+    expect(m3.effects.enemyAura?.effects).toMatchObject({
+      dotPerSec: 184,
+      aspdBonus: -37,
+      fragile: 0.37,
+    });
+    expect(m3.effects.onHitBuff?.effects).toMatchObject({
+      dotPerSec: 74,
+      fragile: 0.37,
+      physicalFragile: 0.28,
+      artsFragile: 0.46,
+    });
+  });
+
+  it('scales initSp via initSpScaling without overflowing scaledMaxSp', () => {
+    const flagSkill = makeTestSkill({
+      initSp: 6,
+      maxSp: 26,
+      initSpScaling: { perRank: 1, perMastery: 2 },
+    });
+    expect(scaleSkill(flagSkill, 1, 0)).toMatchObject({ initSp: 6, maxSp: 26 });
+    // Lv.7: initSp = 6 + 6*1 = 12, maxSp = 26 - floor(26*0.15) = 23
+    expect(scaleSkill(flagSkill, 7, 0)).toMatchObject({ initSp: 12, maxSp: 23 });
+    // M3: initSp = 6 + 6*1 + 3*2 = 18, maxSp = 26 - floor(26*0.30) = 19
+    expect(scaleSkill(flagSkill, 7, 3)).toMatchObject({ initSp: 18, maxSp: 19 });
+
+    // Clamped to [0, scaledMaxSp] even for drop-ignition (initSp === maxSp)
+    const dropIgnition = makeTestSkill({
+      initSp: 20,
+      maxSp: 20,
+      initSpScaling: { perRank: 1, perMastery: 2 },
+    });
+    const dropM3 = scaleSkill(dropIgnition, 7, 3);
+    expect(dropM3).toMatchObject({ initSp: 14, maxSp: 14 });
+  });
+
+  it('applies displacementForceScaling steps up to tier 4 before module stacking', () => {
+    const pushSkill = makeTestSkill({
+      effects: {
+        onHitDisplacement: { kind: 'push', force: 1 },
+        activationDisplacement: { kind: 'push', force: 2 },
+      },
+      displacementForceScaling: [
+        { minRank: 7, bonus: 1 },
+        { minRank: 7, minMastery: 3, bonus: 2 },
+      ],
+    });
+
+    expect(scaleSkill(pushSkill, 1, 0).effects).toMatchObject({
+      onHitDisplacement: { force: 1 },
+      activationDisplacement: { force: 2 },
+    });
+    expect(scaleSkill(pushSkill, 7, 0).effects).toMatchObject({
+      onHitDisplacement: { force: 2 },
+      activationDisplacement: { force: 3 },
+    });
+    // Base 1 + 1 + 2 = 4 (at cap); Base 2 + 1 + 2 = 5 -> capped at 4 inside scaleSkill
+    const scaledM3 = scaleSkill(pushSkill, 7, 3);
+    expect(scaledM3.effects).toMatchObject({
+      onHitDisplacement: { force: 4 },
+      activationDisplacement: { force: 4 },
+    });
+
+    const forceMod: OperatorModuleDef = {
+      id: 'mod-test-force',
+      operatorId: 'op-test',
+      code: 'TST-X',
+      name: '推力测试模组',
+      branch: '测试',
+      summary: '测试推力叠加上限 5',
+      resonance: '测试技能',
+      stages: [
+        {
+          level: 1,
+          title: '加力',
+          description: '推力 +1',
+          skillTweaks: [{ skillId: pushSkill.id, displacementForceDelta: 1 }],
+        },
+      ],
+    };
+    const withModule = applyModuleToSkill(scaledM3, forceMod, 1);
+    expect(withModule.effects).toMatchObject({
+      onHitDisplacement: { force: 5 },
+      activationDisplacement: { force: 5 },
+    });
   });
 });
