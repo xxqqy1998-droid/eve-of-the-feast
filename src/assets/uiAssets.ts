@@ -40,6 +40,15 @@ import decorRosterRibbon from './ui/decors/decor_roster_ribbon.webp';
 import decorSparkles from './ui/decors/decor_sparkles.webp';
 import decorWaxSeal from './ui/decors/decor_wax_seal.webp';
 
+import trickcalAwningBow from './ui/trickcal/awning_bow.webp';
+import trickcalAwningStar from './ui/trickcal/awning_star.webp';
+import trickcalCreamBerryCorner from './ui/trickcal/cream_berry_corner.webp';
+import trickcalDpPuddingCup from './ui/trickcal/dp_pudding_cup.webp';
+import trickcalHudCrownBow from './ui/trickcal/hud_crown_bow.webp';
+import trickcalStickerSparkle from './ui/trickcal/sticker_sparkle.webp';
+import trickcalWashiMint from './ui/trickcal/washi_mint.webp';
+import trickcalWashiPink from './ui/trickcal/washi_pink.webp';
+
 import matDropSugarCrystal from './ui/materials/drop-sugar-crystal.webp';
 import matDropSugarPrism from './ui/materials/drop-sugar-prism.webp';
 import matDropCaramelPlate from './ui/materials/drop-caramel-plate.webp';
@@ -118,6 +127,17 @@ export const UI_DECORS = {
   arrowWallpaperRight,
   rosterRibbon: decorRosterRibbon,
   rigLabCorner: decorRigLabCorner,
+} as const;
+
+export const UI_TRICKCAL_KIT = {
+  awningBow: trickcalAwningBow,
+  awningStar: trickcalAwningStar,
+  washiPink: trickcalWashiPink,
+  washiMint: trickcalWashiMint,
+  creamBerryCorner: trickcalCreamBerryCorner,
+  hudCrownBow: trickcalHudCrownBow,
+  dpPuddingCup: trickcalDpPuddingCup,
+  stickerSparkle: trickcalStickerSparkle,
 } as const;
 
 export const UI_MATERIAL_ICONS: Record<string, string> = {

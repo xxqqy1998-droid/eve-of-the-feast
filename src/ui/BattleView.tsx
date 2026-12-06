@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
+import { UI_DECORS, UI_ICONS, UI_MATERIAL_ICONS, UI_TRICKCAL_KIT, getRoleBadgeIcon } from '../assets/uiAssets';
 import { playBattlefieldAudio } from '../audio/battlefieldAudio';
 import { soundManager, type VoiceTriggerEvent } from '../audio/SoundManager';
 import { BattleEngine } from '../core/BattleEngine';
@@ -55,6 +55,12 @@ import { GameSettingsModal } from './GameSettingsModal';
 import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { OperatorPortrait } from './OperatorPortrait';
+import {
+  TrickcalAwningHeader,
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalMacaronButton,
+} from './TrickcalUiPrimitives';
 
 export interface StageBattleEndOutcome {
   stageId: string;
@@ -1118,235 +1124,239 @@ export function BattleView({
         setSelectedTerrainTile(null);
       }}
     >
-      {/* Sculpted Top Dessert HUD */}
-      <header className="dessert-topbar z-20 flex items-center justify-between px-5 py-2 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          {onExit && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onExit();
-              }}
-              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-2.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:border-[#E59856]"
-              title="撤出并回到关卡选择"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              撤退返回
-            </button>
-          )}
-          <span className="rounded-xl border-2 border-[#E59856] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] px-3 py-1 text-xs font-black tracking-wide text-[#5C3D2E] shadow-2xs">
-            {stage.code}
-          </span>
-          {stage.stageKind === 'challenge' && (
-            <span className="rounded-xl border border-[#FB7185] bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#BE123C]">
-              突袭
-            </span>
-          )}
-          <div>
-            <h1 className="text-base font-extrabold leading-tight text-[#4A3728]">{stage.name}</h1>
-            <p className="text-[11px] font-medium text-[#8C6D56]">{stage.subtitle}</p>
-          </div>
-        </div>
-
-        {/* Unified Carved Cream Status Plaque */}
-        <div className="flex items-center divide-x divide-[#E6CDB2]/90 rounded-2xl border-2 border-[#D4A373]/80 bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/88 shadow-[0_4px_12px_rgba(92,61,46,0.10),inset_0_1px_0_rgba(255,255,255,0.95)]">
-          <div
-            className={`flex items-center gap-2 rounded-l-xl px-3.5 py-1 transition ${
-              leakFlash ? 'bg-[#FFE4E6] ring-2 ring-[#FB7185]/60' : ''
-            }`}
-          >
-            <img
-              src={UI_ICONS.hudLifeCrest}
-              alt="防线生命"
-              className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
-              draggable={false}
-            />
-            <span className="text-xs font-bold text-[#785A43]">防线</span>
-            <span className="tabular-nums text-sm font-black text-[#9F1239]">
-              {snapshot.life} / {snapshot.maxLife}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 px-3.5 py-1">
-            <img
-              src={UI_ICONS.hudWaveCrest}
-              alt={stage.stageKind === 'endless' ? '剿灭进度' : '敌方波次'}
-              className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
-              draggable={false}
-            />
-            {stage.stageKind === 'endless' ? (
-              <>
-                <span className="text-xs font-bold text-[#785A43]">
-                  第 {snapshot.currentWave}
-                  {snapshot.maxWaves ? `/${snapshot.maxWaves}` : ''} 波
-                </span>
-                <span className="tabular-nums text-sm font-black text-[#78350F]">
-                  剿灭 {snapshot.defeatedEnemies}
-                </span>
-                {stage.annihilationRule && (() => {
-                  const summary = resolveAnnihilationTierSummary(
-                    stage.annihilationRule,
-                    snapshot.defeatedEnemies,
-                  );
-                  return (
-                    <span className="hidden rounded-full border border-[#F59E0B]/45 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E] sm:inline">
-                      {summary.nextTier
-                        ? `距 ${summary.nextTier.minKills} 杀差 ${summary.nextTier.minKills - snapshot.defeatedEnemies}`
-                        : '已达满档赏格'}
-                    </span>
-                  );
-                })()}
-              </>
-            ) : (
-              <>
-                <span className="text-xs font-bold text-[#785A43]">敌方波次</span>
-                <span className="tabular-nums text-sm font-black text-[#78350F]">
-                  {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
-                </span>
-              </>
+      {/* Trickcal 2.0 Bakery Awning Top HUD */}
+      <TrickcalAwningHeader
+        compact
+        showCornerBows={false}
+        showStar={false}
+        className="pt-2 pb-1.5"
+        left={
+          <>
+            {onExit && (
+              <TrickcalBiscuitButton
+                tone="cream"
+                size="xs"
+                pill
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onExit();
+                }}
+                title="撤出并回到关卡选择"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                撤退返回
+              </TrickcalBiscuitButton>
             )}
-          </div>
-
-          <div className="flex items-center gap-2 rounded-r-xl px-3.5 py-1">
-            <img
-              src={UI_ICONS.hudDeployCrest}
-              alt="可部署人数"
-              className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
-              draggable={false}
-            />
-            <span className="text-xs font-bold text-[#785A43]">可部署</span>
-            <span
-              className={`tabular-nums text-sm font-black ${
-                snapshot.deploymentCount >= snapshot.deploymentLimit
-                  ? 'text-[#BE123C]'
-                  : 'text-[#4A3728]'
-              }`}
-            >
-              {snapshot.deploymentLimit - snapshot.deploymentCount} / {snapshot.deploymentLimit}
+            <span className="rounded-full border-2 border-[#553328] bg-gradient-to-b from-[#FEF08A] to-[#F9B872] px-3 py-0.5 text-xs font-black tracking-wide text-[#4A2A1B] shadow-[0_2px_0_rgba(85,51,40,0.5)]">
+              {stage.code}
             </span>
-          </div>
-        </div>
-
-        {/* Playback Controls */}
-        <div className="flex items-center gap-2">
-          {onToggleMute && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onToggleMute();
-              }}
-              className={`dessert-chip-pill flex cursor-pointer items-center justify-center rounded-2xl border-2 p-1.5 ${
-                soundMuted
-                  ? 'border-[#E2D5C5] bg-[#F5EFE6] text-[#9C826C]'
-                  : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
+            {stage.stageKind === 'challenge' && (
+              <span className="rounded-full border-2 border-[#553328] bg-[#FFE4E6] px-2 py-0.5 text-[10px] font-black text-[#BE123C] shadow-[0_1.5px_0_rgba(85,51,40,0.45)]">
+                突袭
+              </span>
+            )}
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-black leading-tight text-[#4A2A1B]">{stage.name}</h1>
+              <p className="truncate text-[11px] font-semibold text-[#7B523F]">{stage.subtitle}</p>
+            </div>
+          </>
+        }
+        center={
+          <div className="trickcal-hud-plaque relative mt-1 flex items-center divide-x divide-[#D9B68E]">
+            <img
+              src={UI_TRICKCAL_KIT.hudCrownBow}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute -top-3 left-1/2 z-20 h-5 w-auto -translate-x-1/2 select-none drop-shadow-2xs"
+            />
+            <div
+              className={`flex items-center gap-2 rounded-l-full px-3.5 py-1 transition ${
+                leakFlash ? 'bg-[#FFE4E6] ring-2 ring-[#FB7185]/60' : ''
               }`}
-              title={soundMuted ? '开启音效' : '静音音效'}
             >
               <img
-                src={UI_ICONS.sfx}
-                alt={soundMuted ? '已静音' : '音效开启'}
+                src={UI_ICONS.hudLifeCrest}
+                alt="防线生命"
+                className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
+                draggable={false}
+              />
+              <span className="text-xs font-bold text-[#7B523F]">防线</span>
+              <span className="tabular-nums text-sm font-black text-[#9F1239]">
+                {snapshot.life} / {snapshot.maxLife}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 px-3.5 py-1">
+              <img
+                src={UI_ICONS.hudWaveCrest}
+                alt={stage.stageKind === 'endless' ? '剿灭进度' : '敌方波次'}
+                className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
+                draggable={false}
+              />
+              {stage.stageKind === 'endless' ? (
+                <>
+                  <span className="text-xs font-bold text-[#7B523F]">
+                    第 {snapshot.currentWave}
+                    {snapshot.maxWaves ? `/${snapshot.maxWaves}` : ''} 波
+                  </span>
+                  <span className="tabular-nums text-sm font-black text-[#78350F]">
+                    剿灭 {snapshot.defeatedEnemies}
+                  </span>
+                  {stage.annihilationRule && (() => {
+                    const summary = resolveAnnihilationTierSummary(
+                      stage.annihilationRule,
+                      snapshot.defeatedEnemies,
+                    );
+                    return (
+                      <span className="hidden rounded-full border border-[#F59E0B]/45 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-black text-[#92400E] sm:inline">
+                        {summary.nextTier
+                          ? `距 ${summary.nextTier.minKills} 杀差 ${summary.nextTier.minKills - snapshot.defeatedEnemies}`
+                          : '已达满档赏格'}
+                      </span>
+                    );
+                  })()}
+                </>
+              ) : (
+                <>
+                  <span className="text-xs font-bold text-[#7B523F]">敌方波次</span>
+                  <span className="tabular-nums text-sm font-black text-[#78350F]">
+                    {snapshot.defeatedOrLeakedEnemies} / {snapshot.totalEnemies}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 rounded-r-full px-3.5 py-1">
+              <img
+                src={UI_ICONS.hudDeployCrest}
+                alt="可部署人数"
+                className="h-7 w-7 shrink-0 object-contain drop-shadow-2xs"
+                draggable={false}
+              />
+              <span className="text-xs font-bold text-[#7B523F]">可部署</span>
+              <span
+                className={`tabular-nums text-sm font-black ${
+                  snapshot.deploymentCount >= snapshot.deploymentLimit
+                    ? 'text-[#BE123C]'
+                    : 'text-[#4A2A1B]'
+                }`}
+              >
+                {snapshot.deploymentLimit - snapshot.deploymentCount} / {snapshot.deploymentLimit}
+              </span>
+            </div>
+          </div>
+        }
+        right={
+          <>
+            {onToggleMute && (
+              <TrickcalMacaronButton
+                tone="cream"
+                size="sm"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleMute();
+                }}
+                aria-label={soundMuted ? '开启音效' : '静音音效'}
+                title={soundMuted ? '开启音效' : '静音音效'}
+                className={soundMuted ? 'opacity-80' : ''}
+              >
+                <img
+                  src={UI_ICONS.sfx}
+                  alt=""
+                  aria-hidden="true"
+                  className={`h-4.5 w-4.5 object-contain transition ${
+                    soundMuted ? 'opacity-45 grayscale' : ''
+                  }`}
+                  draggable={false}
+                />
+              </TrickcalMacaronButton>
+            )}
+            <TrickcalBiscuitButton
+              tone={showDebugPanel ? 'lavender' : 'cream'}
+              size="xs"
+              pill
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setShowDebugPanel((prev) => !prev);
+              }}
+              title="展开或收起沙盒调试工具条"
+            >
+              <img
+                src={UI_ICONS.hudDebugCrest}
+                alt=""
+                className="h-4.5 w-4.5 shrink-0 object-contain drop-shadow-2xs"
+                draggable={false}
+              />
+              沙盒调试
+            </TrickcalBiscuitButton>
+
+            <TrickcalBiscuitButton
+              tone={snapshot.timeScale === 2 ? 'caramel' : 'cream'}
+              size="xs"
+              pill
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleToggleSpeed();
+              }}
+              title={`切换倍速 (${formatKeyCodeLabel(activeKeybindings.toggleSpeed)})`}
+            >
+              <img
+                src={UI_ICONS.speed2x}
+                alt="倍速"
                 className={`h-4.5 w-4.5 object-contain transition ${
-                  soundMuted ? 'opacity-45 grayscale' : ''
+                  snapshot.timeScale === 2 ? 'scale-110' : 'opacity-80'
                 }`}
                 draggable={false}
               />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              setShowDebugPanel((prev) => !prev);
-            }}
-            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3 py-1 text-xs font-extrabold ${
-              showDebugPanel
-                ? 'border-[#8B5CF6] bg-[#EDE9FE] text-[#5B21B6]'
-                : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
-            }`}
-            title="展开或收起沙盒调试工具条"
-          >
-            <img
-              src={UI_ICONS.hudDebugCrest}
-              alt=""
-              className="h-5 w-5 shrink-0 object-contain drop-shadow-2xs"
-              draggable={false}
-            />
-            沙盒调试
-          </button>
+              {snapshot.timeScale}x ({formatKeyCodeLabel(activeKeybindings.toggleSpeed)})
+            </TrickcalBiscuitButton>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleToggleSpeed();
-            }}
-            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3 py-1 text-xs font-extrabold ${
-              snapshot.timeScale === 2
-                ? 'border-[#F59E0B] bg-[#FEF08A] text-[#78350F] shadow-xs'
-                : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
-            }`}
-            title={`切换倍速 (${formatKeyCodeLabel(activeKeybindings.toggleSpeed)})`}
-          >
-            <img
-              src={UI_ICONS.speed2x}
-              alt="倍速"
-              className={`h-4.5 w-4.5 object-contain transition ${
-                snapshot.timeScale === 2 ? 'scale-110' : 'opacity-80'
-              }`}
-              draggable={false}
-            />
-            {snapshot.timeScale}x ({formatKeyCodeLabel(activeKeybindings.toggleSpeed)})
-          </button>
+            <TrickcalBiscuitButton
+              tone={snapshot.isPaused ? 'berry' : 'cream'}
+              size="xs"
+              pill
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleTogglePause();
+              }}
+              title={`快捷暂停 / 继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
+            >
+              {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {snapshot.isPaused
+                ? `继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`
+                : `暂停 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
+            </TrickcalBiscuitButton>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleTogglePause();
-            }}
-            className={`dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-3.5 py-1.5 text-xs font-extrabold ${
-              snapshot.isPaused
-                ? 'border-[#FB7185] bg-[#FFE4E6] text-[#9F1239]'
-                : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#5C3D2E] hover:bg-[#FDEBD2]'
-            }`}
-            title={`快捷暂停 / 继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
-          >
-            {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            {snapshot.isPaused
-              ? `继续 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`
-              : `暂停 (${formatKeyCodeLabel(activeKeybindings.togglePause)})`}
-          </button>
+            <TrickcalMacaronButton
+              tone="cream"
+              size="sm"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleRestart();
+              }}
+              aria-label="重开"
+              title="重置本关"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </TrickcalMacaronButton>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              handleRestart();
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-            title="重置本关"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            重开
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              soundManager.playUiClick();
-              setShowSettingsModal(true);
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-            title="打开游戏菜单与自定义快捷键"
-          >
-            <Settings className="h-3.5 w-3.5 text-[#D97706]" />
-            菜单
-          </button>
-        </div>
-      </header>
+            <TrickcalMacaronButton
+              tone="honey"
+              size="sm"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                soundManager.playUiClick();
+                setShowSettingsModal(true);
+              }}
+              aria-label="菜单"
+              title="打开游戏菜单与自定义快捷键"
+            >
+              <Settings className="h-4 w-4" />
+            </TrickcalMacaronButton>
+          </>
+        }
+      />
 
       {/* Main Board Stage (Maximized to fill viewport cleanly) */}
       <main
@@ -1983,7 +1993,7 @@ export function BattleView({
         {/* Victory / Defeat Modal */}
         {snapshot.phase !== 'playing' && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#4A3728]/40 backdrop-blur-xs">
-            <div className="animate-dessert-pop w-92 rounded-3xl border-4 border-[#E59856] bg-[#FFFBF5] p-6 text-center shadow-2xl">
+            <TrickcalJournalCard washi="both" berryCorner className="animate-dessert-pop w-96 p-6 text-center">
               {snapshot.phase === 'victory' && (
                 <div className="relative mx-auto mb-1 flex h-16 w-16 items-center justify-center">
                   <img
@@ -2055,10 +2065,10 @@ export function BattleView({
                         })}
                       </div>
                     )}
-                    <h2 className="mb-1 text-2xl font-black text-[#4A3728]">{titleText}</h2>
-                    <p className="mb-3 text-xs font-medium text-[#8C6D56]">{subtitleText}</p>
+                    <h2 className="mb-1 text-2xl font-black text-[#4A2A1B]">{titleText}</h2>
+                    <p className="mb-3 text-xs font-medium text-[#7B523F]">{subtitleText}</p>
                     {showRewardBox && victoryRewards && (
-                      <div className="mb-3 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF8EE]/90 p-3 text-left">
+                      <div className="mb-3 rounded-2xl border border-dashed border-[#D6B084] bg-[#FFF8EE]/85 p-3 text-left">
                         <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-black text-[#9A5B25]">
                           <span>
                             {isEndlessStage
@@ -2130,78 +2140,94 @@ export function BattleView({
               </div>
               <div className="flex flex-wrap gap-2.5">
                 {onExit && (
-                  <button
-                    type="button"
+                  <TrickcalBiscuitButton
+                    tone="cream"
+                    size="md"
+                    pill
                     onClick={onExit}
-                    className="dessert-chip-pill flex min-w-28 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs hover:bg-[#FDEBD2]"
+                    className="min-w-28 flex-1"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     返回选关
-                  </button>
+                  </TrickcalBiscuitButton>
                 )}
                 {snapshot.phase === 'victory' && hasAfterScript && onWatchAfterScript && (
-                  <button
-                    type="button"
+                  <TrickcalBiscuitButton
+                    tone="lavender"
+                    size="md"
+                    pill
                     onClick={onWatchAfterScript}
-                    className="dessert-btn-jelly flex min-w-28 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] to-[#FBCFE8] py-2.5 text-sm font-black text-[#5B21B6] shadow-sm"
+                    className="min-w-28 flex-1"
                   >
                     <Sparkles className="h-4 w-4" />
                     观看战后剧场
-                  </button>
+                  </TrickcalBiscuitButton>
                 )}
-                <button
-                  type="button"
+                <TrickcalBiscuitButton
+                  tone="cream"
+                  size="md"
+                  pill
                   onClick={handleRestart}
-                  className="dessert-btn-jelly flex min-w-28 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-2 border-[#E59856] bg-[#FFF8EC] py-2.5 text-sm font-extrabold text-[#5C3D2E] shadow-xs hover:bg-[#FDEBD2]"
+                  className="min-w-28 flex-1"
                 >
                   <RotateCcw className="h-4 w-4" />
                   再玩一局
-                </button>
+                </TrickcalBiscuitButton>
                 {snapshot.phase === 'victory' && onNextStage && nextStageCode && (
-                  <button
-                    type="button"
+                  <TrickcalBiscuitButton
+                    tone="caramel"
+                    size="md"
+                    pill
+                    shine
                     onClick={onNextStage}
                     title={nextStageName ? `前往 ${nextStageCode} · ${nextStageName}` : `继续下一关 ${nextStageCode}`}
-                    className="dessert-btn-jelly dessert-btn-shine flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-3 border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#F59E0B] py-3 text-sm font-black text-[#451A03] shadow-md"
+                    className="w-full py-2.5"
                   >
                     <span>继续下一关作战 · {nextStageCode}</span>
                     <ArrowRight className="h-4 w-4" />
-                  </button>
+                  </TrickcalBiscuitButton>
                 )}
               </div>
-            </div>
+            </TrickcalJournalCard>
           </div>
         )}
       </main>
 
       {/* Enlarged Bottom Squad Dock with Half-Body Portraits & Hero DP Gauge */}
-      <footer className="z-20 flex shrink-0 items-center gap-2 border-t-3 border-[#D99B66]/65 bg-gradient-to-b from-[#FFF9F0]/96 to-[#F9E8D2]/96 px-2 py-1 shadow-[0_-6px_22px_rgba(92,61,46,0.10)] sm:gap-3 sm:px-5">
+      <footer className="z-20 flex shrink-0 items-center gap-2 border-t-[2.5px] border-[#553328] bg-gradient-to-b from-[#FFF9F0]/97 to-[#F9E8D2]/97 px-2 py-1 shadow-[0_-6px_22px_rgba(85,51,40,0.12)] sm:gap-3 sm:px-5">
         {/* Bold Hero DP / Cost Card */}
-        <div className="flex h-24 w-23 shrink-0 flex-col justify-between rounded-3xl border-3 border-[#D97706]/85 bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7] to-[#FDE68A] px-2 py-2.5 shadow-[0_6px_16px_rgba(217,119,6,0.18),inset_0_1px_0_rgba(255,255,255,0.92)] sm:h-28 sm:w-36 sm:px-4 2xl:w-44">
+        <div className="trickcal-dp-tray flex h-24 w-28 shrink-0 flex-col justify-between px-2.5 py-2 sm:h-28 sm:w-44 sm:pl-14 sm:pr-3.5 2xl:w-48">
+          <img
+            src={UI_TRICKCAL_KIT.dpPuddingCup}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="pointer-events-none absolute -left-2 -top-3.5 z-10 hidden h-16 w-auto select-none drop-shadow-sm sm:block"
+          />
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1 text-[11px] font-black tracking-wide text-[#92400E]">
+            <span className="flex items-center gap-1 text-[11px] font-black tracking-wide text-[#7B523F]">
               <img
                 src={UI_ICONS.dpCrystal}
                 alt=""
-                className="h-5 w-5 shrink-0 object-contain drop-shadow-2xs"
+                className="h-4.5 w-4.5 shrink-0 object-contain drop-shadow-2xs sm:hidden"
                 draggable={false}
               />
               备餐费用
             </span>
-            <span className="hidden rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#B45309] sm:inline">
+            <span className="hidden rounded-md bg-[#F59E0B]/20 px-1.5 py-0.2 text-[10px] font-black text-[#92400E] sm:inline">
               DP
             </span>
           </div>
 
           <div className="flex items-baseline gap-1.5">
-            <span className="tabular-nums text-4xl font-black leading-none tracking-tight text-[#78350F] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
+            <span className="tabular-nums text-4xl font-black leading-none tracking-tight text-[#4A2A1B] drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
               {Math.floor(snapshot.cost)}
             </span>
-            <span className="text-[10px] font-extrabold text-[#B45309]">/ {snapshot.maxCost}</span>
+            <span className="text-[10px] font-extrabold text-[#92400E]">/ {snapshot.maxCost}</span>
           </div>
 
           <div className="space-y-1">
-            <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#D97706]/40 bg-[#FFFDF9]/90 shadow-inner">
+            <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#553328]/45 bg-[#FFFDF9]/90 shadow-inner">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] transition-all duration-100"
                 style={{ width: `${costProgress}%` }}
@@ -2218,7 +2244,7 @@ export function BattleView({
               aria-label="向左滚动干员列表"
               disabled={!rosterScroll.left}
               onClick={() => scrollRoster(-1)}
-              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#D49661] bg-[#FFF8EC] text-[#92400E] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
+              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border-2 border-[#553328] bg-[#FFFDF9] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
             </button>
@@ -2240,12 +2266,12 @@ export function BattleView({
                     setCrateHover(null);
                     setCrateArmed((prev) => !prev);
                   }}
-                  className={`relative flex h-24 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl border-3 p-1.5 transition select-none sm:h-28 sm:p-2 ${
+                  className={`relative flex h-24 w-24 shrink-0 flex-col items-center justify-between overflow-hidden rounded-2xl border-[2.5px] p-1.5 transition select-none sm:h-28 sm:p-2 ${
                     snapshot.crateStock <= 0 || snapshot.cost < snapshot.crateCost
-                      ? 'cursor-not-allowed border-[#D6C3AF] bg-[#EFE5D8] opacity-60'
+                      ? 'cursor-not-allowed border-[#553328]/40 bg-[#EFE5D8] opacity-60 shadow-[0_2px_0_rgba(85,51,40,0.2)]'
                       : crateArmed
-                        ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-md'
-                        : 'cursor-pointer border-[#B45309] bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] shadow-md hover:-translate-y-1'
+                        ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_6px_14px_rgba(16,185,129,0.28)]'
+                        : 'cursor-pointer border-[#553328] bg-gradient-to-b from-[#FFFBEB] to-[#FDE68A] shadow-[0_3px_0_rgba(85,51,40,0.65)] hover:-translate-y-1 hover:border-[#F59E0B]'
                   }`}
                   title="放置不占部署上限的糖霜路障箱（带防堵死校验）"
                 >
@@ -2285,14 +2311,14 @@ export function BattleView({
                     aria-pressed={isInspected}
                     onPointerDown={(e) => handleSelectCard(card, e)}
                     onClick={(e) => { if (e.detail === 0) handleSelectCard(card); }}
-                    className={`group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-3 transition select-none sm:h-28 sm:w-28 ${
+                    className={`group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-[2.5px] transition select-none sm:h-28 sm:w-28 ${
                       isArmed
                         ? '-translate-y-1.5 cursor-pointer border-[#10B981] bg-gradient-to-b from-[#ECFDF5] to-[#D1FAE5] shadow-[0_8px_18px_rgba(16,185,129,0.28)]'
                         : isInspected
-                          ? '-translate-y-1 cursor-pointer border-[#D97706] bg-[#FFF8EE] shadow-md'
+                          ? '-translate-y-1 cursor-pointer border-[#F59E0B] bg-[#FFF8EE] shadow-[0_4px_0_rgba(85,51,40,0.65)] ring-2 ring-[#FDE68A]'
                           : blockReason
-                            ? 'cursor-pointer border-[#D6C3AF] bg-[#EFE5D8] opacity-70 grayscale-[35%] hover:border-[#D97706]'
-                            : 'cursor-grab border-[#D49661] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-md hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-lg active:cursor-grabbing'
+                            ? 'cursor-pointer border-[#553328]/45 bg-[#EFE5D8] opacity-70 grayscale-[35%] shadow-[0_2px_0_rgba(85,51,40,0.25)] hover:border-[#F59E0B]'
+                            : 'cursor-grab border-[#553328] bg-gradient-to-b from-[#FFF8EE] via-[#FFFDF9] to-[#FDEBD2] shadow-[0_3px_0_rgba(85,51,40,0.68)] hover:-translate-y-1 hover:border-[#F59E0B] hover:shadow-[0_5px_0_rgba(85,51,40,0.75)] active:cursor-grabbing'
                     }`}
                   >
                     {/* Upper Half-Body Standing Portrait Closeup */}
@@ -2307,7 +2333,7 @@ export function BattleView({
 
                     {/* Top-Left Role Emblem & Ground/High Tag */}
                     <div className="pointer-events-none absolute top-1 left-1 z-10 flex flex-col items-start gap-0.5">
-                      <span className="flex items-center gap-1 rounded-md border border-[#E6CDB2]/90 bg-[#FFFDF9]/92 px-1 py-0.2 text-[9px] font-black text-[#785A43] shadow-2xs backdrop-blur-[2px]">
+                      <span className="flex items-center gap-1 rounded-md border border-[#553328]/60 bg-[#FFFDF9]/94 px-1 py-0.2 text-[9px] font-black text-[#553328] shadow-2xs backdrop-blur-[2px]">
                         <img
                           src={getRoleBadgeIcon(card.def.role)}
                           alt={ROLE_SHORT_LABELS[card.def.role]}
@@ -2358,7 +2384,7 @@ export function BattleView({
               aria-label="向右滚动干员列表"
               disabled={!rosterScroll.right}
               onClick={() => scrollRoster(1)}
-              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#D49661] bg-[#FFF8EC] text-[#92400E] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
+              className="grid h-8 w-6 shrink-0 cursor-pointer place-items-center rounded-lg border-2 border-[#553328] bg-[#FFFDF9] text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)] hover:bg-[#FDEBD2] disabled:cursor-default disabled:opacity-35"
             >
               <ArrowRight className="h-3.5 w-3.5" />
             </button>

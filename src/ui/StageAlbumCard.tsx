@@ -1,21 +1,22 @@
 import type { ReactNode } from 'react';
+import { UI_TRICKCAL_KIT } from '../assets/uiAssets';
 
 const themes = {
   main: {
-    frame: 'border-[#E6C196] hover:border-[#B85E24]',
     cover: 'bg-[#6F391F]',
     gradient: 'from-[#352014]/95 via-[#352014]/35',
     badge: 'border-[#F9D8A7]/70 bg-[#743B1F]/90 text-[#FFF4DA]',
-    footer: 'border-[#F3E1CC] text-[#92400E]',
-    button: 'from-[#A65322] to-[#C77C32]',
+    footer: 'border-[#E6CDB2]/80 text-[#7B523F]',
+    button: 'from-[#FEF08A] via-[#FCD34D] to-[#F9B872] text-[#4A2A1B]',
+    washi: UI_TRICKCAL_KIT.washiPink,
   },
   story: {
-    frame: 'border-[#D8B4FE] hover:border-[#9333EA]',
     cover: 'bg-[#2E1065]',
     gradient: 'from-[#1E0B36]/90 via-[#1E0B36]/30',
     badge: 'border-[#E9D5FF]/60 bg-[#4C1D95]/85 text-[#F3E8FF]',
-    footer: 'border-[#F3E8FF] text-[#7E22CE]',
-    button: 'from-[#9333EA] to-[#C026D3]',
+    footer: 'border-[#E9D5FF]/80 text-[#6B21A8]',
+    button: 'from-[#F5F3FF] via-[#EDE9FE] to-[#DDD6FE] text-[#4C1D95]',
+    washi: UI_TRICKCAL_KIT.washiMint,
   },
 };
 
@@ -37,8 +38,15 @@ export function StageAlbumCard({
     <button
       type="button"
       onClick={onOpen}
-      className={`dessert-btn-jelly group flex cursor-pointer flex-col overflow-hidden rounded-3xl border-3 bg-[#FFFDF9] text-left shadow-md transition hover:shadow-xl ${palette.frame}`}
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-[26px] border-[2.5px] border-[#553328] bg-[#FFFDF8] text-left shadow-[0_5px_0_rgba(85,51,40,0.22),0_10px_22px_rgba(85,51,40,0.08)] transition hover:-translate-y-1 hover:shadow-[0_7px_0_rgba(85,51,40,0.28)]"
     >
+      <img
+        src={palette.washi}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="pointer-events-none absolute top-2 right-3 z-20 h-6 w-auto rotate-12 select-none opacity-90 drop-shadow-xs"
+      />
       <div className={`relative aspect-video w-full overflow-hidden ${palette.cover}`}>
         {coverUrl && (
           <img src={coverUrl} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" draggable={false} />
@@ -54,9 +62,9 @@ export function StageAlbumCard({
       </div>
       <div className="flex w-full flex-1 flex-col justify-between gap-3 p-5">
         {description && <p className="text-xs leading-relaxed font-medium text-[#5C3D2E]">{description}</p>}
-        <div className={`flex flex-wrap items-center justify-between gap-2 border-t pt-3 ${palette.footer}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-2 border-t border-dashed pt-3 ${palette.footer}`}>
           <span className="tabular-nums text-xs font-black">{progressLabel}</span>
-          <span className={`shrink-0 rounded-xl bg-gradient-to-r px-3.5 py-1 text-xs font-black text-white shadow-xs ${palette.button}`}>{actionLabel} →</span>
+          <span className={`shrink-0 rounded-full border-2 border-[#553328] bg-gradient-to-b px-3.5 py-1 text-xs font-black shadow-[0_2px_0_rgba(85,51,40,0.65)] ${palette.button}`}>{actionLabel} →</span>
         </div>
       </div>
     </button>

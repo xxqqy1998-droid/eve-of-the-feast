@@ -41,6 +41,12 @@ import { MaterialIconBadge } from './MaterialIconBadge';
 import { OperatorAvatar } from './OperatorAvatar';
 import { StageAlbumCard } from './StageAlbumCard';
 import { TheaterDialogPlayer } from './TheaterDialogPlayer';
+import {
+  TrickcalAwningHeader,
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalRibbonTab,
+} from './TrickcalUiPrimitives';
 
 type StageCategoryTab = 'main' | 'side-story' | 'endless' | 'trial' | 'sandbox' | 'custom';
 
@@ -82,7 +88,7 @@ function StageEnemyAvatar({ enemy }: { enemy: EnemyDef }) {
 function StageMiniMap({ stage }: { stage: StageDef }) {
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <div className="inline-flex flex-col gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFF3E4] p-2.5 shadow-inner">
+      <div className="inline-flex flex-col gap-1 rounded-2xl border border-[#D8B48A]/70 bg-[#FFF8EC]/85 p-2.5">
         {stage.tiles.map((row, y) => (
           <div key={y} className="flex gap-1">
             {row.map((tile, x) => (
@@ -220,70 +226,72 @@ export function StageSelectView({
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
-      {/* Header */}
-      <header className="dessert-topbar flex items-center justify-between px-6 py-3.5 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              onBack();
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-[#FFF8EC] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:bg-[#FDEBD2]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回大厅
-          </button>
-          <div>
-            <h1 className="text-lg font-black text-[#4A3728]">作战关卡选择</h1>
-            <p className="text-[11px] font-medium text-[#8C6D56]">
-              预览关卡地形、敌方甜点情报与出击小队编成
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: 'main', label: `主线 (${MAIN_STAGES.length})` },
-              { id: 'side-story', label: `故事集 (${SIDE_STORIES.length})` },
-              { id: 'endless', label: `无尽剿灭 (${ENDLESS_STAGES.length})` },
-              { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
-              { id: 'sandbox', label: `机制沙盒 (${SANDBOX_STAGES.length})` },
-              { id: 'custom', label: `工坊自制 (${customStagePool.length})` },
-            ] as { id: StageCategoryTab; label: string }[]
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={category === tab.id}
+      {/* Trickcal Crayon-Sticker Bakery Awning Header */}
+      <TrickcalAwningHeader
+        showCornerBows
+        showStar={false}
+        left={
+          <>
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="sm"
+              pill
               onClick={() => {
                 soundManager.playUiClick();
-                setCategory(tab.id);
-                setChapterNumber(undefined);
-                setSelectedSideStoryId(null);
-                setIsChallengeMode(false);
-                const firstStage = stageGroups[tab.id][0];
-                if (firstStage) setSelectedStageId(firstStage.id);
+                onBack();
               }}
-              className={`dessert-chip-pill cursor-pointer rounded-2xl border-2 px-3 py-1 text-xs font-black ${
-                category === tab.id
-                  ? 'border-[#D97706] bg-gradient-to-b from-[#FEF08A] to-[#FAD6A5] text-[#5C3D2E] shadow-xs'
-                  : 'border-[#E2C7A8] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#E59856]'
-              }`}
             >
-              {tab.label}
-            </button>
-          ))}
-          <span className="flex items-center gap-1.5 rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
-            <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
-            共 {STAGES.length + customStagePool.length} 关
-          </span>
-        </div>
-      </header>
+              <ArrowLeft className="h-4 w-4" />
+              返回大厅
+            </TrickcalBiscuitButton>
+            <div>
+              <h1 className="text-lg font-black text-[#4A3728]">作战关卡选择</h1>
+              <p className="text-[11px] font-medium text-[#8C6D56]">
+                预览关卡地形、敌方甜点情报与出击小队编成
+              </p>
+            </div>
+          </>
+        }
+        right={
+          <>
+            {(
+              [
+                { id: 'main', label: `主线 (${MAIN_STAGES.length})` },
+                { id: 'side-story', label: `故事集 (${SIDE_STORIES.length})` },
+                { id: 'endless', label: `无尽剿灭 (${ENDLESS_STAGES.length})` },
+                { id: 'trial', label: `个人试炼 (${CHAPTER1_TRIAL_STAGES.length})` },
+                { id: 'sandbox', label: `机制沙盒 (${SANDBOX_STAGES.length})` },
+                { id: 'custom', label: `工坊自制 (${customStagePool.length})` },
+              ] as { id: StageCategoryTab; label: string }[]
+            ).map((tab) => (
+              <TrickcalRibbonTab
+                key={tab.id}
+                active={category === tab.id}
+                tone={tab.id === 'side-story' ? 'lavender' : tab.id === 'endless' ? 'berry' : 'caramel'}
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setCategory(tab.id);
+                  setChapterNumber(undefined);
+                  setSelectedSideStoryId(null);
+                  setIsChallengeMode(false);
+                  const firstStage = stageGroups[tab.id][0];
+                  if (firstStage) setSelectedStageId(firstStage.id);
+                }}
+              >
+                {tab.label}
+              </TrickcalRibbonTab>
+            ))}
+            <span className="flex items-center gap-1.5 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-extrabold text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
+              <img src={UI_ICONS.stars} alt="" className="h-4 w-4 object-contain" draggable={false} />
+              共 {STAGES.length + customStagePool.length} 关
+            </span>
+          </>
+        }
+      />
 
       {/* Content */}
       {category === 'main' && !activeChapter ? (
-        <main className="dessert-scroll mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 overflow-y-auto p-6">
+        <main className="dessert-scroll mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 overflow-y-auto px-6 pt-7 pb-6">
           <h2 className="text-xl font-black text-[#4A3728]">主线章节</h2>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {CAMPAIGN_CHAPTERS.map((chapter) => {
@@ -311,7 +319,7 @@ export function StageSelectView({
           </div>
         </main>
       ) : category === 'side-story' && !activeSideStory ? (
-        <main className="dessert-scroll mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 overflow-y-auto p-6">
+        <main className="dessert-scroll mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 overflow-y-auto px-6 pt-7 pb-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-black text-[#4A3728]">角色个人故事集</h2>
@@ -319,7 +327,7 @@ export function StageSelectView({
                 独立于主线章节之外的微型篇章合集，点击专辑封面进入对应干员的专属关卡与剧场。
               </p>
             </div>
-            <span className="rounded-full border border-[#DDD6FE] bg-[#F5F3FF] px-3 py-1 text-xs font-black text-[#6B21A8]">
+            <span className="rounded-full border-2 border-[#553328] bg-[#F5F3FF] px-3 py-1 text-xs font-black text-[#4C1D95] shadow-[0_2px_0_rgba(85,51,40,0.45)]">
               已收录 {SIDE_STORIES.length} 部故事集
             </span>
           </div>
@@ -350,7 +358,7 @@ export function StageSelectView({
                   progressLabel={albumUnlocked.unlocked ? `关卡进度：${clearedCount} / ${story.stages.length} 关` : (albumUnlocked.hint ?? '尚未解锁')}
                   actionLabel={albumUnlocked.unlocked ? '进入故事集' : '查看详情'}
                   portrait={featuredOp && (
-                    <div className="shrink-0 rounded-2xl border-2 border-[#E9D5FF] bg-[#FFFDF9] p-0.5 shadow-md">
+                    <div className="shrink-0 rounded-2xl border-2 border-[#553328] bg-[#FFFDF9] p-0.5 shadow-[0_2px_0_rgba(85,51,40,0.45)]">
                       <OperatorAvatar visual={featuredOp.visual} name={featuredOp.name} size={52} />
                     </div>
                   )}
@@ -365,18 +373,18 @@ export function StageSelectView({
           </div>
         </main>
       ) : (
-      <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden p-6">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 gap-6 overflow-hidden px-6 pt-7 pb-6">
         {/* Left Stage Cards */}
-        <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-3 overflow-y-auto pr-1.5">
+        <section className="dessert-scroll flex w-80 shrink-0 flex-col gap-3 overflow-y-auto px-0.5 pt-0.5 pr-1.5 pb-2">
           {activeChapter && (
-            <div className="flex shrink-0 flex-col gap-2 rounded-2xl border-2 border-[#E6C196] bg-[#FFF5E6] p-3">
+            <div className="flex shrink-0 flex-col gap-2 rounded-2xl border-2 border-[#553328] bg-[#FFF5E6] p-3 shadow-[0_3px_0_rgba(85,51,40,0.2)]">
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playUiClick();
                   setChapterNumber(undefined);
                 }}
-                className="flex w-fit cursor-pointer items-center gap-1 rounded-xl border border-[#E6C196] bg-white px-2.5 py-1 text-[11px] font-black text-[#92400E] hover:bg-[#FDF0D6]"
+                className="flex w-fit cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328] bg-white px-2.5 py-1 text-[11px] font-black text-[#553328] hover:bg-[#FDF0D6]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 返回章节列表
@@ -385,14 +393,14 @@ export function StageSelectView({
             </div>
           )}
           {activeSideStory && (
-            <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#D8B4FE] bg-[#F5F3FF] p-3">
+            <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#553328] bg-[#F5F3FF] p-3 shadow-[0_3px_0_rgba(85,51,40,0.2)]">
               <button
                 type="button"
                 onClick={() => {
                   soundManager.playUiClick();
                   setSelectedSideStoryId(null);
                 }}
-                className="flex w-fit cursor-pointer items-center gap-1 rounded-xl border border-[#C084FC] bg-white px-2.5 py-1 text-[11px] font-black text-[#6B21A8] hover:bg-[#FAF5FF]"
+                className="flex w-fit cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328] bg-white px-2.5 py-1 text-[11px] font-black text-[#4C1D95] hover:bg-[#FAF5FF]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 返回故事集列表
@@ -401,23 +409,24 @@ export function StageSelectView({
             </div>
           )}
           {visibleStages.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-3xl border-3 border-dashed border-[#E2C7A8] bg-[#FFFBF5]/85 p-6 text-center">
+            <div className="flex flex-col items-center gap-3 rounded-3xl border-[2.5px] border-dashed border-[#8D6853]/70 bg-[#FFFBF2]/92 p-6 text-center">
               <Wrench className="h-7 w-7 text-[#D97706]" />
               <div className="text-sm font-black text-[#4A3728]">工坊尚未保存自制关卡</div>
               <p className="text-xs font-medium text-[#8C6D56]">
                 可在甜品工坊绘制地形、布置波次与装置后直接保存到此试玩。
               </p>
               {onOpenWorkbench && (
-                <button
-                  type="button"
+                <TrickcalBiscuitButton
+                  tone="caramel"
+                  size="sm"
+                  pill
                   onClick={() => {
                     soundManager.playUiClick();
                     onOpenWorkbench();
                   }}
-                  className="dessert-chip-pill cursor-pointer rounded-2xl border-2 border-[#D97706] bg-[#FEF08A] px-4 py-1.5 text-xs font-black text-[#5C3D2E]"
                 >
                   打开甜品工坊
-                </button>
+                </TrickcalBiscuitButton>
               )}
             </div>
           ) : (
@@ -442,10 +451,10 @@ export function StageSelectView({
                   setSelectedStageId(stage.id);
                   setIsChallengeMode(false);
                 }}
-                className={`dessert-btn-jelly flex cursor-pointer flex-col gap-2 rounded-3xl border-3 p-4 text-left ${
+                className={`dessert-btn-jelly flex cursor-pointer flex-col gap-2 rounded-3xl p-4 text-left ${
                   active
-                    ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
-                    : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
+                    ? 'border-[2.5px] border-[#553328] bg-[#FFFDF9] shadow-[0_4px_0_#D97706]'
+                    : 'border-2 border-[#8D6853]/70 bg-[#FFFBF2]/92 hover:border-[#553328] hover:bg-[#FFFDF9]'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -555,13 +564,18 @@ export function StageSelectView({
         </section>
 
         {/* Right Stage Briefing & Squad Check */}
-        <section className="flex flex-1 flex-col justify-between gap-4 overflow-y-auto rounded-3xl border-3 border-[#E2C7A8] bg-[#FFFDF9]/95 p-6 shadow-lg">
-          <div className="space-y-5">
+        <TrickcalJournalCard
+          as="section"
+          washi="both"
+          berryCorner
+          className="flex min-h-0 flex-1 flex-col justify-between gap-3 p-6"
+        >
+          <div className="dessert-scroll relative z-10 min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
             {/* Title + MiniMap */}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#F3E1CC] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-dashed border-[#E6CDB2] pb-4">
               <div className="max-w-md">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span className="rounded-xl bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#5C3D2E]">
+                  <span className="rounded-xl border border-[#553328]/45 bg-[#FAD6A5] px-2.5 py-0.5 text-xs font-black text-[#553328]">
                     {effectiveStage.code}
                   </span>
                   <h2 className="text-2xl font-black text-[#4A3728]">{effectiveStage.name}</h2>
@@ -585,10 +599,10 @@ export function StageSelectView({
                           soundManager.playUiClick();
                           setIsChallengeMode((prev) => !prev);
                         }}
-                        className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-[11px] font-black ${
+                        className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] px-3 py-1 text-[11px] font-black ${
                           isChallengeMode
                             ? 'border-[#E11D48] bg-[#FFE4E6] text-[#9F1239] shadow-xs'
-                            : 'border-[#E6CDB2] bg-[#FFF8EE] text-[#785A43] hover:border-[#FB7185]'
+                            : 'border-[#553328]/60 bg-[#FFF8EE] text-[#553328] hover:border-[#FB7185]'
                         }`}
                       >
                         <Flame className="h-3.5 w-3.5 text-[#E11D48]" />
@@ -603,7 +617,7 @@ export function StageSelectView({
                           soundManager.playUiClick();
                           setActiveScriptId(beforeScript.id);
                         }}
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#C084FC] bg-[#F5F3FF] px-2.5 py-1 text-[11px] font-black text-[#6B21A8]"
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328]/60 bg-[#F5F3FF] px-3 py-1 text-[11px] font-black text-[#6B21A8]"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         战前剧场
@@ -616,7 +630,7 @@ export function StageSelectView({
                           soundManager.playUiClick();
                           setActiveScriptId(afterScript.id);
                         }}
-                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-xl border-2 border-[#F472B6] bg-[#FDF2F8] px-2.5 py-1 text-[11px] font-black text-[#9D174D]"
+                        className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-[1.5px] border-[#553328]/60 bg-[#FDF2F8] px-3 py-1 text-[11px] font-black text-[#9D174D]"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         战后剧场
@@ -626,7 +640,7 @@ export function StageSelectView({
                 )}
 
                 {isChallengeMode && selectedStage.challengeRule && (
-                  <div className="mt-2 rounded-2xl border-2 border-[#FDA4AF] bg-[#FFF1F2]/90 px-3 py-2 text-[11px] font-semibold text-[#9F1239]">
+                  <div className="mt-2 rounded-2xl border border-[#FDA4AF] bg-[#FFF1F2]/85 px-3 py-2 text-[11px] font-semibold text-[#9F1239]">
                     <span className="font-black">突袭词条【{selectedStage.challengeRule.title}】：</span>
                     {selectedStage.challengeRule.description}
                     {selectedStage.challengeRule.banRoles && selectedStage.challengeRule.banRoles.length > 0 && (
@@ -638,7 +652,7 @@ export function StageSelectView({
                 )}
 
                 {selectedStage.annihilationRule && (
-                  <div className="mt-3 rounded-2xl border-2 border-[#C084FC] bg-[#FAF5FF]/95 p-3.5">
+                  <div className="mt-3 rounded-2xl border border-[#C084FC]/70 bg-[#FAF5FF]/85 p-3.5">
                     <div className="mb-2 flex flex-wrap items-center gap-1.5">
                       <h3 className="mr-1 text-xs font-black text-[#5B21B6]">
                         无尽剿灭规则与击杀赏格阶梯
@@ -673,7 +687,7 @@ export function StageSelectView({
                       {selectedStage.annihilationRule.killRewardTiers.map((tier) => (
                         <div
                           key={tier.minKills}
-                          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E9D5FF] bg-white/80 px-2 py-1.5 text-[10px] font-bold text-[#6B4F3B]"
+                          className="flex flex-wrap items-center gap-1.5 rounded-xl bg-white/85 px-2.5 py-1.5 text-[10px] font-bold text-[#6B4F3B]"
                         >
                           <span className="font-black text-[#7E22CE]">≥ {tier.minKills} 杀</span>
                           <span className="rounded bg-[#F3E8FF] px-1.5 py-0.5 text-[#6B21A8]">
@@ -690,7 +704,7 @@ export function StageSelectView({
                           {Object.entries(tier.materials ?? {}).map(([matId, cnt]) => (
                             <span
                               key={matId}
-                              className="flex items-center gap-1 rounded border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5"
+                              className="flex items-center gap-1 rounded bg-[#FFF8EC] px-1.5 py-0.5"
                             >
                               <MaterialIconBadge materialId={matId} sizeClass="h-3.5 w-3.5" />
                               {getMaterial(matId)?.name ?? matId} ×{cnt}
@@ -757,7 +771,7 @@ export function StageSelectView({
                     <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[#92400E]">
                       {((isChallengeMode ? challengeCleared : Boolean(progress)) ? '已领取首通 ✓' : '首通赏格')}
                     </span>
-                    <span className="flex items-center gap-1 rounded bg-[#FFF8EE] px-1.5 py-0.5 border border-[#E6CDB2]">
+                    <span className="flex items-center gap-1 rounded bg-[#FFF8EC] px-1.5 py-0.5">
                       <img src={UI_MATERIAL_ICONS['progression-token']} alt="" className="h-3.5 w-3.5" />
                       {selectedStage.firstClearRewards.tokens}
                     </span>
@@ -774,7 +788,7 @@ export function StageSelectView({
                     {Object.entries(selectedStage.firstClearRewards.materials ?? {}).map(([matId, cnt]) => (
                       <span
                         key={matId}
-                        className="flex items-center gap-1 rounded border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5"
+                        className="flex items-center gap-1 rounded bg-[#FFF8EC] px-1.5 py-0.5"
                       >
                         <MaterialIconBadge materialId={matId} sizeClass="h-3.5 w-3.5" />
                         {getMaterial(matId)?.name ?? matId} ×{cnt}
@@ -806,7 +820,7 @@ export function StageSelectView({
                 {stageEnemies.map((enemy) => (
                   <div
                     key={enemy.id}
-                    className="flex items-start gap-2.5 rounded-2xl border-2 border-[#F3E1CC] bg-[#FFF8EE] p-3"
+                    className="flex items-start gap-2.5 rounded-2xl border border-[#D8B48A]/70 bg-[#FFF8EC]/85 p-3"
                   >
                     <StageEnemyAvatar enemy={enemy} />
                     <div className="min-w-0">
@@ -871,7 +885,7 @@ export function StageSelectView({
                               return (
                                 <span
                                   key={drop.materialId}
-                                  className="inline-flex items-center gap-1 rounded-md border border-[#E6CDB2] bg-[#FFFDF9] px-1.5 py-0.5 text-[9px] font-extrabold text-[#5C3D2E]"
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#FFFDF9]/95 px-1.5 py-0.5 text-[9px] font-extrabold text-[#5C3D2E]"
                                   title={`每击杀 1 只独立判定 ${Math.round(drop.chance * 100)}% 掉落`}
                                 >
                                   <MaterialIconBadge materialId={drop.materialId} sizeClass="h-3 w-3" />
@@ -906,7 +920,7 @@ export function StageSelectView({
                       soundManager.playUiClick();
                       setSquadIds(selectableOperators.map((o) => o.id));
                     }}
-                    className="dessert-chip-pill cursor-pointer rounded-full bg-[#FDEBD2] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5B25] hover:bg-[#FAD6A5]"
+                    className="dessert-chip-pill cursor-pointer rounded-full border-[1.5px] border-[#553328]/70 bg-[#FDEBD2] px-3 py-0.5 text-[11px] font-black text-[#553328] hover:bg-[#FAD6A5]"
                   >
                     全员上阵
                   </button>
@@ -925,12 +939,12 @@ export function StageSelectView({
                         soundManager.playUiClick();
                         toggleSquadMember(op.id);
                       }}
-                      className={`dessert-chip-pill flex items-center gap-2 rounded-2xl border-2 px-3 py-2 text-left ${
+                      className={`dessert-chip-pill flex items-center gap-2 rounded-2xl px-3 py-2 text-left ${
                         !unlockedForStage
-                          ? 'cursor-not-allowed border-[#E6CDB2] bg-[#F5ECE0] opacity-50 grayscale-[40%]'
+                          ? 'cursor-not-allowed border border-[#D8B48A]/60 bg-[#F5ECE0]/85 opacity-50 grayscale-[40%]'
                           : selected
-                            ? 'cursor-pointer border-[#10B981] bg-[#ECFDF5] shadow-xs'
-                            : 'cursor-pointer border-[#E6CDB2] bg-[#FFF8EE] opacity-70 hover:opacity-100'
+                            ? 'cursor-pointer border-2 border-[#10B981] bg-[#ECFDF5] shadow-xs'
+                            : 'cursor-pointer border-[1.5px] border-[#D8B48A]/80 bg-[#FFF8EC]/85 opacity-75 hover:opacity-100'
                       }`}
                     >
                       <OperatorAvatar visual={op.visual} name={op.name} size={34} />
@@ -971,28 +985,25 @@ export function StageSelectView({
           </div>
 
           {/* Launch Battle / Theater Button */}
-          <div className="flex items-center justify-between border-t-2 border-[#F3E1CC] pt-4">
+          <div className="relative z-10 flex shrink-0 items-center justify-between border-t-2 border-dashed border-[#E6CDB2] pt-3.5 pr-6">
             <img
               src={UI_DECORS.creamDivider}
               alt=""
               className="hidden h-5 w-auto object-contain opacity-80 sm:block"
               draggable={false}
             />
-            <button
-              type="button"
+            <TrickcalBiscuitButton
+              size="lg"
+              pill
+              shine
+              tone={!sideStoryUnlock.unlocked ? 'cream' : isStoryNode ? 'lavender' : 'caramel'}
               disabled={!sideStoryUnlock.unlocked}
               onClick={() => {
                 if (!sideStoryUnlock.unlocked) return;
                 soundManager.playUiClick();
                 onStartBattle(effectiveStage, activeSquadIds);
               }}
-              className={`dessert-btn-jelly group flex items-center gap-2.5 rounded-2xl border-3 px-7 py-2.5 text-base font-black shadow-md ${
-                !sideStoryUnlock.unlocked
-                  ? 'cursor-not-allowed border-[#D6C5B3] bg-[#F5EFE6] text-[#9C826C] opacity-80'
-                  : isStoryNode
-                    ? 'dessert-btn-shine dessert-btn-shine-auto cursor-pointer border-[#8B5CF6] bg-gradient-to-r from-[#EDE9FE] via-[#FCE7F3] to-[#FEF3C7] text-[#4C1D95] hover:shadow-lg'
-                    : 'dessert-btn-shine dessert-btn-shine-auto cursor-pointer border-[#D97706] bg-gradient-to-r from-[#FEF08A] via-[#FDE047] to-[#FAD6A5] text-[#5C3D2E] hover:shadow-lg'
-              }`}
+              className={sideStoryUnlock.unlocked ? 'group dessert-btn-shine-auto' : 'group'}
             >
               {!sideStoryUnlock.unlocked ? (
                 <Lock className="h-5 w-5 text-[#9C826C]" />
@@ -1015,9 +1026,9 @@ export function StageSelectView({
                       ? `开始剿灭作战 · ${effectiveStage.code}`
                       : `开始作战 · ${effectiveStage.code}`}
               </span>
-            </button>
+            </TrickcalBiscuitButton>
           </div>
-        </section>
+        </TrickcalJournalCard>
       </main>
       )}
 

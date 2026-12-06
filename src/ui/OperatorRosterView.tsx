@@ -21,7 +21,13 @@ import {
   Wrench,
 } from 'lucide-react';
 import { hasRigLoader } from '../assets/characterAssets';
-import { UI_ICONS, UI_MATERIAL_ICONS, UI_ROLE_ICONS, getRoleBadgeIcon } from '../assets/uiAssets';
+import {
+  UI_ICONS,
+  UI_MATERIAL_ICONS,
+  UI_ROLE_ICONS,
+  UI_TRICKCAL_KIT,
+  getRoleBadgeIcon,
+} from '../assets/uiAssets';
 import { soundManager } from '../audio/SoundManager';
 import { ENABLE_DEV_GM } from '../config/devFlags';
 import { getSkillRange } from '../core/gridUtils';
@@ -73,17 +79,23 @@ import { OperatorPortrait } from './OperatorPortrait';
 import { RigModelPreview } from './RigModelPreview';
 import { getToneCardClass, getToneTextClass } from './statFormatters';
 import { StatBreakdownList } from './StatPipelineDisplay';
+import {
+  TrickcalAwningHeader,
+  TrickcalBiscuitButton,
+  TrickcalJournalCard,
+  TrickcalMacaronButton,
+} from './TrickcalUiPrimitives';
 import { WarehouseModal } from './WarehouseModal';
 
 const ROLE_ACTIVE_RING: Record<OperatorRole, string> = {
-  vanguard: 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] ring-[#F59E0B]/35',
-  medic: 'border-[#F43F5E] bg-gradient-to-br from-[#FFE4E6] to-[#FBCFE8] ring-[#FB7185]/35',
-  sniper: 'border-[#EA580C] bg-gradient-to-br from-[#FFEDD5] to-[#FED7AA] ring-[#F97316]/35',
-  guard: 'border-[#DB2777] bg-gradient-to-br from-[#FCE7F3] to-[#FDE68A] ring-[#EC4899]/35',
-  defender: 'border-[#B45309] bg-gradient-to-br from-[#FDE68A] to-[#EEDCC5] ring-[#D97706]/35',
-  caster: 'border-[#8B5CF6] bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE] ring-[#8B5CF6]/35',
-  supporter: 'border-[#0EA5E9] bg-gradient-to-br from-[#E0F2FE] to-[#CCFBF1] ring-[#0EA5E9]/35',
-  specialist: 'border-[#EC4899] bg-gradient-to-br from-[#FCE7F3] to-[#EDE9FE] ring-[#EC4899]/35',
+  vanguard: 'bg-gradient-to-b from-[#FEF08A] to-[#F9B872] ring-[#F59E0B]/55',
+  medic: 'bg-gradient-to-b from-[#FFE4E6] to-[#F9A8B8] ring-[#FB7185]/55',
+  sniper: 'bg-gradient-to-b from-[#FFEDD5] to-[#FDBA74] ring-[#F97316]/55',
+  guard: 'bg-gradient-to-b from-[#FCE7F3] to-[#FDE68A] ring-[#EC4899]/55',
+  defender: 'bg-gradient-to-b from-[#FDE68A] to-[#E5B887] ring-[#D97706]/55',
+  caster: 'bg-gradient-to-b from-[#EDE9FE] to-[#C4B5FD] ring-[#8B5CF6]/55',
+  supporter: 'bg-gradient-to-b from-[#E0F2FE] to-[#99F6E4] ring-[#0EA5E9]/55',
+  specialist: 'bg-gradient-to-b from-[#FCE7F3] to-[#DDD6FE] ring-[#EC4899]/55',
 };
 
 interface OperatorRosterViewProps {
@@ -450,71 +462,78 @@ export function OperatorRosterView({
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#FFF9F0] to-[#F7E3CC] text-[#4A3728]">
       {/* Topbar */}
-      <header className="dessert-topbar flex items-center justify-between gap-3 px-6 py-3 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              onBack();
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9] to-[#FFF4E4] px-3.5 py-1.5 text-xs font-extrabold text-[#5C3D2E] hover:border-[#E59856]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            返回大厅
-          </button>
-          <img
-            src={UI_ICONS.operatorsBook}
-            alt=""
-            className="h-9 w-9 shrink-0 object-contain drop-shadow-2xs"
-            draggable={false}
-          />
-          <div>
-            <h1 className="text-lg font-black text-[#4A3728]">干员档案列表</h1>
-            <p className="text-[11px] font-medium text-[#8C6D56]">
-              甜品师战斗面板、精英晋升、信赖培养与专属模组管理
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {ENABLE_DEV_GM && (
-            <button
-              type="button"
+      <TrickcalAwningHeader
+        showCornerBows
+        showStar
+        left={
+          <>
+            <TrickcalBiscuitButton
+              tone="cream"
+              size="sm"
+              pill
               onClick={() => {
                 soundManager.playUiClick();
-                setActiveModal('gm');
+                onBack();
               }}
-              className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-2xl border-2 border-[#8B5CF6] bg-[#F5F3FF] px-3 py-1.5 text-xs font-black text-[#5B21B6] shadow-2xs hover:bg-[#EDE9FE]"
-              title="开发者 GM 测试工具（正式封包不保留）"
             >
-              <Bug className="h-3.5 w-3.5" />
-              <span>GM</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              soundManager.playUiClick();
-              setActiveModal('warehouse');
-            }}
-            className="dessert-chip-pill flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#E59856] bg-[#FFFDF9] px-3.5 py-1.5 text-xs font-black text-[#5C3D2E] shadow-2xs hover:bg-[#FDEBD2]"
-            title="打开仓库查看所有已持有材料与货币"
-          >
-            <Backpack className="h-4 w-4 text-[#D97706]" />
-            <span>背包仓库</span>
-          </button>
-          <span className="rounded-full border border-[#E2C7A8] bg-[#FFF8EC] px-3 py-1 text-xs font-extrabold text-[#8C6D56] shadow-2xs">
-            共收录 {catalog.length} 位甜品师
-          </span>
-        </div>
-      </header>
+              <ArrowLeft className="h-4 w-4" />
+              返回大厅
+            </TrickcalBiscuitButton>
+            <img
+              src={UI_ICONS.operatorsBook}
+              alt=""
+              className="h-9 w-9 shrink-0 object-contain drop-shadow-2xs"
+              draggable={false}
+            />
+            <div>
+              <h1 className="text-lg font-black text-[#4A3728]">干员档案列表</h1>
+              <p className="text-[11px] font-medium text-[#8C6D56]">
+                甜品师战斗面板、精英晋升、信赖培养与专属模组管理
+              </p>
+            </div>
+          </>
+        }
+        right={
+          <>
+            {ENABLE_DEV_GM && (
+              <TrickcalMacaronButton
+                tone="lavender"
+                size="sm"
+                onClick={() => {
+                  soundManager.playUiClick();
+                  setActiveModal('gm');
+                }}
+                aria-label="GM"
+                title="开发者 GM 测试工具（正式封包不保留）"
+              >
+                <Bug className="h-3.5 w-3.5" />
+              </TrickcalMacaronButton>
+            )}
+            <TrickcalBiscuitButton
+              tone="caramel"
+              size="sm"
+              pill
+              onClick={() => {
+                soundManager.playUiClick();
+                setActiveModal('warehouse');
+              }}
+              title="打开仓库查看所有已持有材料与货币"
+            >
+              <Backpack className="h-4 w-4" />
+              <span>背包仓库</span>
+            </TrickcalBiscuitButton>
+            <span className="rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-3 py-1 text-xs font-black text-[#6B4F3B] shadow-[0_2px_0_rgba(85,51,40,0.18)]">
+              共收录 {catalog.length} 位甜品师
+            </span>
+          </>
+        }
+      />
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-[94rem] flex-1 gap-3.5 overflow-hidden px-4 py-3.5">
+      <main className="mx-auto flex w-full max-w-[94rem] flex-1 gap-3.5 overflow-hidden px-4 pt-4 pb-3.5">
         {/* Left Operator Cards List (with Abstract Class Badge + Trickcal Q-Avatar) */}
-        <section className="dessert-scroll-subtle flex w-62 shrink-0 flex-col gap-2 overflow-y-auto pr-1">
-          <label className="sticky top-0 z-10 flex shrink-0 items-center gap-2 rounded-2xl border border-[#E2C7A8] bg-[#FFFDF9] px-2.5 py-1.5 text-[11px] font-black text-[#5C3D2E]">
+        <section className="dessert-scroll-subtle flex w-62 shrink-0 flex-col gap-2 overflow-y-auto px-0.5 pt-0.5 pr-1.5 pb-2">
+          <label className="sticky top-0 z-10 flex shrink-0 items-center gap-2 rounded-2xl border-2 border-[#553328] bg-[#FFFDF9] px-2.5 py-1.5 text-[11px] font-black text-[#553328] shadow-[0_3px_0_rgba(85,51,40,0.16)]">
             <span className="shrink-0">排序</span>
             <select
               value={sort}
@@ -522,7 +541,7 @@ export function OperatorRosterView({
                 setSelectedId(selected.id);
                 setSort(event.target.value as OperatorSort);
               }}
-              className="min-w-0 flex-1 cursor-pointer rounded-lg bg-[#FFF3E4] px-1.5 py-1.5"
+              className="min-w-0 flex-1 cursor-pointer rounded-xl bg-[#FFF3E4] px-1.5 py-1.5 text-[#553328]"
             >
               {Object.entries(SORT_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -552,8 +571,8 @@ export function OperatorRosterView({
                 }}
                 className={`dessert-btn-jelly group flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 p-2.5 text-left transition ${
                   active
-                    ? 'border-[#D97706] bg-[#FFFDF9] shadow-md'
-                    : 'border-[#E6CDB2] bg-[#FFFBF5]/85 hover:border-[#E59856] hover:bg-[#FFFDF9]'
+                    ? 'border-[#553328] bg-[#FFFDF9] shadow-[0_4px_0_#D97706]'
+                    : 'border-[#8D6853]/70 bg-[#FFFBF5]/90 shadow-[0_2px_0_rgba(85,51,40,0.12)] hover:border-[#553328] hover:bg-[#FFFDF9]'
                 } ${!opOwned ? 'opacity-80' : ''}`}
               >
                 <div className="relative shrink-0">
@@ -567,7 +586,7 @@ export function OperatorRosterView({
                   />
                   {/* Quick Visual Class Emblem on Avatar Bottom-Left */}
                   <span
-                    className="absolute -bottom-1 -left-1 flex h-6 w-6 items-center justify-center rounded-lg border border-[#E2C7A8] bg-[#FFFDF9] p-0.5 shadow-2xs"
+                    className="absolute -bottom-1 -left-1 flex h-6 w-6 items-center justify-center rounded-lg border-[1.5px] border-[#553328]/75 bg-[#FFFDF9] p-0.5 shadow-2xs"
                     title={ROLE_SHORT_LABELS[op.role]}
                   >
                     <img
@@ -587,7 +606,7 @@ export function OperatorRosterView({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate text-[13px] font-black text-[#4A3728]">{op.name}</span>
-                    <span className="tabular-nums shrink-0 rounded-md bg-[#FEF08A] px-1.5 py-0.2 text-[10px] font-black text-[#854D0E]">
+                    <span className="tabular-nums shrink-0 rounded-full border border-[#553328]/35 bg-[#FEF08A] px-1.5 py-0.2 text-[10px] font-black text-[#553328]">
                       {op.cost}
                     </span>
                   </div>
@@ -620,8 +639,16 @@ export function OperatorRosterView({
           })}
         </section>
 
-        {/* Center Showcase: Arknights-Inspired Layered Operator Dossier + Right Standing Art */}
-        <section className="relative flex flex-1 overflow-hidden rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-br from-[#FFFDF9] via-[#FFF6E9] to-[#FDEBD2] shadow-lg">
+        {/* Center Showcase: Trickcal 2.0 Stitched Journal Dossier + Standing Art */}
+        <TrickcalJournalCard as="section" className="relative flex flex-1 overflow-hidden">
+          <img
+            src={UI_TRICKCAL_KIT.stickerSparkle}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="pointer-events-none absolute top-3.5 right-76 z-10 h-9 w-auto select-none opacity-85 drop-shadow-2xs"
+          />
+
           {/* Editorial Background Watermark & Standing Portrait Stage */}
           <div className="pointer-events-none absolute inset-y-0 right-0 z-0 flex w-[58%] items-end justify-center overflow-hidden pr-3 pb-1">
             <div className="pointer-events-none absolute top-14 right-8 select-none text-right text-6xl font-black tracking-[0.22em] text-[#5C3D2E]/[0.05] xl:text-7xl">
@@ -642,7 +669,7 @@ export function OperatorRosterView({
           </div>
 
           {/* Portrait Promotion / Skin Switcher (E2 locked until Elite 2!) */}
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-1 rounded-2xl border-2 border-[#E6CDB2] bg-[#FFFDF9]/92 p-1 shadow-sm backdrop-blur-md">
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-1 rounded-full border-2 border-[#553328] bg-[#FFFDF9]/94 p-1 shadow-[0_3px_0_rgba(85,51,40,0.2)] backdrop-blur-md">
             {(
               [
                 { key: 'e1', label: '初始立绘', locked: false, hint: '查看干员初始立绘' },
@@ -685,12 +712,12 @@ export function OperatorRosterView({
                     setPortraitMode(item.key);
                   }}
                   title={item.hint}
-                  className={`dessert-chip-pill flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  className={`dessert-chip-pill flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-black transition ${
                     item.locked
                       ? 'cursor-not-allowed text-[#B8A18C] opacity-70'
                       : isSelected
-                        ? 'cursor-pointer bg-[#F59E0B] text-white shadow-xs'
-                        : 'cursor-pointer text-[#785A43] hover:bg-[#FDEBD2]'
+                        ? 'cursor-pointer bg-gradient-to-b from-[#FDE047] to-[#F59E0B] text-[#451A03] ring-1 ring-[#553328]/45 shadow-2xs'
+                        : 'cursor-pointer text-[#6B4F3B] hover:bg-[#FDEBD2]'
                   }`}
                 >
                   {item.locked && <Lock className="h-3 w-3" />}
@@ -717,17 +744,24 @@ export function OperatorRosterView({
 
           {/* Left Translucent Editorial Showcase Column */}
           <div
-            className="dessert-scroll-subtle relative z-10 flex h-full w-[51%] max-w-[37rem] flex-col gap-3.5 overflow-y-auto py-5 pr-8 pl-6"
+            className="dessert-scroll-subtle relative z-10 flex h-full w-[51%] max-w-[37rem] flex-col gap-3.5 overflow-y-auto pt-6 pr-8 pb-5 pl-6"
             style={{
               background:
                 'linear-gradient(90deg, rgba(255, 252, 246, 0.96) 0%, rgba(255, 252, 246, 0.90) 62%, rgba(255, 252, 246, 0.48) 86%, rgba(255, 252, 246, 0) 100%)',
             }}
           >
+            <img
+              src={UI_TRICKCAL_KIT.washiPink}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="pointer-events-none absolute top-1.5 left-5 z-20 h-6 w-auto -rotate-6 select-none opacity-90 drop-shadow-2xs"
+            />
             {/* 1. Identity Header + Contextual Level/Promotion Interactive Entry beside Name */}
-            <div className="border-b border-[#EEDCC5] pb-3.5">
+            <div className="border-b border-dashed border-[#DFC09C] pb-3.5">
               <div className="flex items-start gap-3">
                 {/* Q-Chibi Avatar matching left roster card */}
-                <div className="flex h-22 w-22 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF4E4] to-[#FDEBD2]/80 shadow-inner ring-1 ring-[#E59856]/45">
+                <div className="flex h-22 w-22 shrink-0 items-center justify-center rounded-[22px] bg-gradient-to-br from-[#FFF4E4]/95 to-[#FDEBD2]/80 shadow-inner">
                   <OperatorAvatar
                     visual={selected.visual}
                     name={selected.name}
@@ -744,7 +778,7 @@ export function OperatorRosterView({
                         <Star key={idx} className="h-3.5 w-3.5 fill-[#FACC15] text-[#D97706]" />
                       ))}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#FDEBD2] px-1.5 py-0.2 text-[10px] font-black text-[#9A5B25]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FDEBD2] px-2 py-0.2 text-[10px] font-black text-[#9A5B25]">
                       <img
                         src={getRoleBadgeIcon(selected.role)}
                         alt=""
@@ -753,7 +787,7 @@ export function OperatorRosterView({
                       />
                       {ROLE_FULL_LABELS[selected.role]}
                     </span>
-                    <span className="rounded-md bg-[#FAF3E8] px-1.5 py-0.2 text-[10px] font-bold text-[#785A43]">
+                    <span className="rounded-full bg-[#FAF3E8] px-2 py-0.2 text-[10px] font-bold text-[#785A43]">
                       {selected.deployType === 'ground'
                         ? '近战位'
                         : selected.deployType === 'all'
@@ -761,17 +795,17 @@ export function OperatorRosterView({
                           : '远程位'}
                     </span>
                     {selected.damageType === 'arts' && (
-                      <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[10px] font-bold text-[#5B21B6]">
+                      <span className="rounded-full bg-[#EDE9FE] px-2 py-0.2 text-[10px] font-bold text-[#5B21B6]">
                         法术
                       </span>
                     )}
                     {selected.splashRadius && (
-                      <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.2 text-[10px] font-bold text-[#9D174D]">
+                      <span className="rounded-full bg-[#FCE7F3] px-2 py-0.2 text-[10px] font-bold text-[#9D174D]">
                         群体溅射
                       </span>
                     )}
                     {selected.prioritizeAir && (
-                      <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.2 text-[10px] font-bold text-[#0369A1]">
+                      <span className="rounded-full bg-[#E0F2FE] px-2 py-0.2 text-[10px] font-bold text-[#0369A1]">
                         优先对空
                       </span>
                     )}
@@ -801,10 +835,8 @@ export function OperatorRosterView({
                             ? '已达当前阶段上限，点击进行精英突破'
                             : '点击打开干员升级与突破面板'
                         }
-                        className={`dessert-btn-jelly group shrink-0 cursor-pointer rounded-2xl border-2 px-3 py-1.5 text-left transition ${
-                          canPromoteNow
-                            ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] via-[#FDE68A] to-[#FAD6A5] shadow-md'
-                            : 'border-[#E59856]/75 bg-[#FFFDF9]/95 shadow-xs hover:border-[#D97706]'
+                        className={`trickcal-biscuit-btn group shrink-0 cursor-pointer rounded-2xl px-3 py-1.5 text-left ${
+                          canPromoteNow ? 'trickcal-biscuit-caramel' : 'trickcal-biscuit-cream'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[#854D0E]">
@@ -813,7 +845,7 @@ export function OperatorRosterView({
                             精{selectedGrowth.elite}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-0.5 rounded px-1 py-0.2 text-[9px] ${
+                            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.2 text-[9px] ${
                               canPromoteNow
                                 ? hasPromoBadge
                                   ? 'bg-[#B45309] text-white'
@@ -846,7 +878,7 @@ export function OperatorRosterView({
                         </div>
                       </button>
                     ) : (
-                      <div className="flex shrink-0 items-center gap-1 rounded-xl bg-[#F1F5F9] px-2.5 py-1.5 text-[10px] font-bold text-[#475569]">
+                      <div className="flex shrink-0 items-center gap-1 rounded-full bg-[#F3EDE5] px-3 py-1.5 text-[10px] font-bold text-[#6B4F3B]">
                         <Lock className="h-3 w-3" />
                         <span>未入队</span>
                       </div>
@@ -857,7 +889,7 @@ export function OperatorRosterView({
 
               {/* Branch Trait & Compact Range Strip */}
               <div className="mt-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1 rounded-xl bg-[#FFF6E9]/85 px-3 py-1.5 text-[11px] font-medium text-[#6B4F3B]">
+                <div className="min-w-0 flex-1 rounded-2xl bg-[#FFF6E9]/85 px-3 py-1.5 text-[11px] font-medium text-[#6B4F3B]">
                   <span className="mr-1.5 font-black text-[#9A5B25]">
                     {archetype?.name ?? ROLE_SHORT_LABELS[selected.role]}特性：
                   </span>
@@ -880,10 +912,10 @@ export function OperatorRosterView({
                     return (
                       <div
                         key={talent.id}
-                        className={`rounded-xl border px-2.5 py-1.5 text-[10px] transition ${
+                        className={`rounded-2xl px-3 py-2 text-[10px] transition ${
                           unlocked
-                            ? 'border-[#F3D19C] bg-[#FFFBEB]/90 text-[#5C3D2E]'
-                            : 'border-[#E6CDB2]/70 bg-[#FAF4EC]/75 text-[#8C6D56]'
+                            ? 'bg-[#FEF9C3]/65 text-[#5C3D2E]'
+                            : 'bg-[#F7EFE4]/70 text-[#8C6D56]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 font-black">
@@ -892,10 +924,10 @@ export function OperatorRosterView({
                             天赋 {tIdx + 1} · {talent.name}
                           </span>
                           <span
-                            className={`rounded px-1.5 py-0.2 text-[9px] ${
+                            className={`rounded-full px-2 py-0.2 text-[9px] ${
                               unlocked
                                 ? 'bg-[#D1FAE5] text-[#065F46]'
-                                : 'inline-flex items-center gap-0.5 bg-[#E2E8F0] text-[#475569]'
+                                : 'inline-flex items-center gap-0.5 bg-[#EFE5D8] text-[#785A43]'
                             }`}
                           >
                             {!unlocked && <Lock className="h-2.5 w-2.5" />}
@@ -914,14 +946,14 @@ export function OperatorRosterView({
               )}
 
               {!isOwned && (
-                <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-[11px] font-bold text-[#475569]">
-                  <Lock className="h-3.5 w-3.5 text-[#64748B]" />
+                <div className="mt-2 flex items-center gap-1.5 rounded-2xl bg-[#F3EDE5]/90 px-3 py-1.5 text-[11px] font-bold text-[#6B4F3B]">
+                  <Lock className="h-3.5 w-3.5 text-[#8D6853]" />
                   <span>尚未入队：通关第一章主线 1-3 / 1-7 或前往风味招募获取后开启完整养成</span>
                 </div>
               )}
 
               {growthFeedback && (
-                <div className="mt-2 flex items-center justify-between rounded-xl border border-[#FCD34D] bg-[#FEF9C3]/90 px-3 py-1 text-[11px] font-black text-[#854D0E]">
+                <div className="mt-2 flex items-center justify-between rounded-2xl bg-[#FEF3C7]/90 px-3 py-1.5 text-[11px] font-black text-[#854D0E]">
                   <span>{growthFeedback}</span>
                   <button
                     type="button"
@@ -935,8 +967,8 @@ export function OperatorRosterView({
             </div>
 
             {/* 2. Integrated Trust Gauge Bar (with Gift trigger) & Potential Pips */}
-            <div className="flex flex-wrap items-stretch gap-2">
-              <div className="flex min-w-[14rem] flex-1 items-center gap-3 rounded-2xl bg-[#FFFDF9]/90 px-3.5 py-2 shadow-2xs ring-1 ring-[#EEDCC5]">
+            <div className="flex flex-wrap items-stretch gap-2 border-b border-dashed border-[#DFC09C] pb-3.5">
+              <div className="flex min-w-[14rem] flex-1 items-center gap-3 rounded-2xl bg-[#FFF1F2]/65 px-3.5 py-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="flex items-center gap-1 font-black text-[#9D174D]">
@@ -958,24 +990,26 @@ export function OperatorRosterView({
                   </div>
                 </div>
 
-                <button
-                  type="button"
+                <TrickcalBiscuitButton
+                  tone="berry"
+                  size="xs"
+                  pill
                   disabled={!isOwned}
                   onClick={() => {
                     soundManager.playUiClick();
                     setActiveModal('trust');
                   }}
                   title={isOwned ? '点击打开信赖赠礼面板' : '干员入队后开放赠礼'}
-                  className="dessert-chip-pill flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[#F9A8D4] bg-[#FDF2F8] px-2.5 py-1.5 text-[11px] font-black text-[#9D174D] hover:bg-[#FCE7F3] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="shrink-0"
                 >
                   <Gift className="h-3.5 w-3.5" />
                   <span>赠礼</span>
                   {isOwned && ownedGiftTotal > 0 && (
-                    <span className="tabular-nums rounded-full bg-[#EC4899] px-1.5 py-0.2 text-[9px] text-white">
+                    <span className="tabular-nums rounded-full bg-[#E11D48] px-1.5 py-0.2 text-[9px] text-white">
                       {ownedGiftTotal}
                     </span>
                   )}
-                </button>
+                </TrickcalBiscuitButton>
               </div>
 
               {/* Compact Potential Badge */}
@@ -986,7 +1020,7 @@ export function OperatorRosterView({
                     soundManager.playUiClick();
                     setShowPotentialPopover((prev) => !prev);
                   }}
-                  className="dessert-chip-pill flex cursor-pointer flex-col justify-center rounded-2xl bg-[#FFFDF9]/90 px-3 py-1.5 text-left shadow-2xs ring-1 ring-[#DDD6FE] hover:ring-[#8B5CF6]"
+                  className="dessert-chip-pill flex cursor-pointer flex-col justify-center rounded-2xl bg-[#F5F3FF]/85 px-3.5 py-2 text-left transition hover:bg-[#EDE9FE]"
                   title="点击查看潜能提升明细"
                 >
                   <div className="flex items-center gap-1 text-[10px] font-black text-[#5B21B6]">
@@ -998,7 +1032,7 @@ export function OperatorRosterView({
                       <span
                         key={pip}
                         className={`h-2 w-2 rotate-45 rounded-[1px] ${
-                          selectedGrowth.potential >= pip ? 'bg-[#7C3AED]' : 'bg-[#EDE9FE]'
+                          selectedGrowth.potential >= pip ? 'bg-[#7C3AED]' : 'bg-[#DDD6FE]'
                         }`}
                       />
                     ))}
@@ -1006,7 +1040,7 @@ export function OperatorRosterView({
                 </button>
 
                 {showPotentialPopover && (
-                  <div className="animate-dessert-pop absolute top-full right-0 z-30 mt-1.5 w-48 rounded-2xl border-2 border-[#C4B5FD] bg-[#FFFDF9] p-3 text-[10px] shadow-xl">
+                  <div className="animate-dessert-pop absolute top-full right-0 z-30 mt-1.5 w-48 rounded-2xl border-2 border-[#553328] bg-[#FFFDF9] p-3 text-[10px] shadow-[0_5px_0_rgba(85,51,40,0.2)]">
                     <div className="mb-1.5 font-black text-[#5B21B6]">
                       潜能阶段一览（当前 P{selectedGrowth.potential}）
                     </div>
@@ -1032,8 +1066,8 @@ export function OperatorRosterView({
               </div>
             </div>
 
-            {/* 3. Clean Combat Attribute Panel (Neutral at rest; highlights ONLY during Skill/Scenario simulation preview) */}
-            <div className="rounded-2xl bg-[#FFFDF9]/88 p-3 shadow-2xs ring-1 ring-[#EEDCC5]">
+            {/* 3. Open Combat Attribute Ledger (Neutral at rest; highlights ONLY during Skill/Scenario simulation preview) */}
+            <div className="py-1">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
                   <Shield className="h-3.5 w-3.5 text-[#D97706]" />
@@ -1051,10 +1085,10 @@ export function OperatorRosterView({
                     soundManager.playUiClick();
                     setShowPipelinePanel((prev) => !prev);
                   }}
-                  className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black transition ${
+                  className={`dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#553328] px-2.5 py-0.5 text-[10px] font-black transition ${
                     showPipelinePanel
-                      ? 'border-[#D97706] bg-[#FEF08A] text-[#78350F]'
-                      : 'border-[#E6CDB2] bg-[#FFF8EC] text-[#8C6D56] hover:border-[#E59856]'
+                      ? 'bg-gradient-to-b from-[#FEF08A] to-[#FCD34D] text-[#4A2A1B] shadow-[0_2px_0_rgba(85,51,40,0.2)]'
+                      : 'bg-[#FFFDF9] text-[#553328] hover:bg-[#FFF3DF]'
                   }`}
                 >
                   <SlidersHorizontal className="h-3 w-3" />
@@ -1067,7 +1101,7 @@ export function OperatorRosterView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="trickcal-stat-ledger grid grid-cols-4 overflow-hidden">
                 {(
                   [
                     {
@@ -1135,11 +1169,19 @@ export function OperatorRosterView({
                   return (
                     <div
                       key={stat.label}
-                      className={`rounded-xl border px-2.5 py-1.5 transition ${
-                        tone === 'neutral'
-                          ? 'border-[#EFE1CE] bg-[#FFFBF5]'
-                          : getToneCardClass(tone)
+                      className={`trickcal-stat-cell transition ${
+                        tone === 'neutral' ? '' : `rounded-lg border ${getToneCardClass(tone)}`
                       }`}
+                      style={
+                        tone === 'neutral'
+                          ? undefined
+                          : {
+                              backgroundColor:
+                                tone === 'buff'
+                                  ? 'rgba(236, 253, 245, 0.92)'
+                                  : 'rgba(255, 241, 242, 0.92)',
+                            }
+                      }
                     >
                       <div className="text-[10px] font-bold text-[#8C6D56]">{stat.label}</div>
                       <div className="tabular-nums mt-0.5 flex items-baseline gap-1">
@@ -1168,7 +1210,7 @@ export function OperatorRosterView({
               </div>
 
               {showPipelinePanel && (
-                <div className="mt-2.5 space-y-2 border-t border-[#F3E1CC] pt-2.5">
+                <div className="mt-2.5 space-y-2 border-b border-dashed border-[#DFC09C] pt-1 pb-3">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                     <span className="text-[#8C6D56]">模拟环境：</span>
                     <button
@@ -1176,10 +1218,10 @@ export function OperatorRosterView({
                       onClick={() =>
                         setPreviewPresets((p) => ({ ...p, terrainSugarAtk: !p.terrainSugarAtk }))
                       }
-                      className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                      className={`cursor-pointer rounded-full border-[1.5px] px-2.5 py-0.5 transition ${
                         previewPresets.terrainSugarAtk
-                          ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
-                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                          ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]'
+                          : 'border-[#8D6853]/65 bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#553328]'
                       }`}
                     >
                       糖霜格 +20%攻
@@ -1192,10 +1234,10 @@ export function OperatorRosterView({
                           talentFastRedeploy: !p.talentFastRedeploy,
                         }))
                       }
-                      className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                      className={`cursor-pointer rounded-full border-[1.5px] px-2.5 py-0.5 transition ${
                         previewPresets.talentFastRedeploy
-                          ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
-                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                          ? 'border-[#059669] bg-[#D1FAE5] text-[#065F46]'
+                          : 'border-[#8D6853]/65 bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#553328]'
                       }`}
                     >
                       天赋 -10%再部署
@@ -1205,10 +1247,10 @@ export function OperatorRosterView({
                       onClick={() =>
                         setPreviewPresets((p) => ({ ...p, challengeAffix: !p.challengeAffix }))
                       }
-                      className={`cursor-pointer rounded-full border px-2 py-0.5 transition ${
+                      className={`cursor-pointer rounded-full border-[1.5px] px-2.5 py-0.5 transition ${
                         previewPresets.challengeAffix
-                          ? 'border-[#FB7185] bg-[#FFE4E6] text-[#BE123C]'
-                          : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#8C6D56] hover:border-[#F59E0B]'
+                          ? 'border-[#E11D48] bg-[#FFE4E6] text-[#BE123C]'
+                          : 'border-[#8D6853]/65 bg-[#FFFDF9] text-[#6B4F3B] hover:border-[#553328]'
                       }`}
                     >
                       突袭负面词条
@@ -1295,12 +1337,12 @@ export function OperatorRosterView({
                         if (!isSlotUnlocked) return;
                         setPreviewSkillIndex((prev) => (prev === idx ? null : idx));
                       }}
-                      className={`flex items-start gap-3 rounded-2xl border p-3 backdrop-blur-[2px] transition ${
+                      className={`flex items-start gap-3 rounded-2xl border-2 p-3 backdrop-blur-[2px] transition ${
                         !isSlotUnlocked
-                          ? 'border-[#E6CDB2]/80 bg-[#FBF4EB]/75 opacity-78'
+                          ? 'border-dashed border-[#DEC3A4] bg-[#FBF4EB]/75 opacity-80'
                           : isPreviewing
-                            ? 'cursor-pointer border-[#10B981] bg-[#ECFDF5]/92 shadow-sm'
-                            : 'cursor-pointer border-[#EEDCC5] bg-[#FFFDF9]/90 hover:border-[#F59E0B]'
+                            ? 'cursor-pointer border-[#059669] bg-[#ECFDF5]/95 shadow-[0_3px_0_rgba(5,150,105,0.22)]'
+                            : 'cursor-pointer border-[#8D6853]/55 bg-[#FFFDF9]/92 shadow-[0_2px_0_rgba(85,51,40,0.1)] hover:border-[#553328]'
                       }`}
                     >
                       <div className="relative shrink-0">
@@ -1329,7 +1371,7 @@ export function OperatorRosterView({
                             </span>
                           </div>
                         )}
-                        <span className="absolute -top-1 -left-1 rounded-md bg-[#5C3D2E] px-1.5 py-0.2 text-[9px] font-black text-white">
+                        <span className="absolute -top-1 -left-1 rounded-full bg-[#553328] px-1.5 py-0.2 text-[9px] font-black text-white">
                           S{idx + 1}
                         </span>
                       </div>
@@ -1339,34 +1381,34 @@ export function OperatorRosterView({
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-black text-[#4A3728]">{skill.name}</span>
                             {isSlotUnlocked ? (
-                              <span className="rounded bg-[#FEF08A] px-1.5 py-0.2 text-[9px] font-black text-[#854D0E]">
+                              <span className="rounded-full bg-[#FEF08A] px-2 py-0.2 text-[9px] font-black text-[#854D0E]">
                                 Lv.{skillRank}
                                 {masteryTier > 0 ? ` 专${masteryTier}` : ''}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded bg-[#E2E8F0] px-1.5 py-0.2 text-[9px] font-black text-[#475569]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#EFE5D8] px-2 py-0.2 text-[9px] font-black text-[#785A43]">
                                 <Lock className="h-2.5 w-2.5" />
                                 {!isOwned ? '入队后解锁' : `需精英 ${idx} 解锁`}
                               </span>
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
-                            <span className="rounded-md bg-[#E0F2FE] px-1.5 py-0.2 text-[#0369A1]">
+                            <span className="rounded-full bg-[#E0F2FE] px-2 py-0.2 text-[#0369A1]">
                               {SP_TYPE_LABELS[skill.spType]}
                             </span>
-                            <span className="rounded-md bg-[#FCE7F3] px-1.5 py-0.2 text-[#9D174D]">
+                            <span className="rounded-full bg-[#FCE7F3] px-2 py-0.2 text-[#9D174D]">
                               {skill.enhanceNextAttack ? '强化下次普攻' : TRIGGER_LABELS[skill.triggerType]}
                             </span>
-                            <span className="tabular-nums rounded-md bg-[#FEF3C7] px-1.5 py-0.2 text-[#92400E]">
+                            <span className="tabular-nums rounded-full bg-[#FEF3C7] px-2 py-0.2 text-[#92400E]">
                               {skill.initSp}/{skill.maxSp} SP
                             </span>
                             {skill.triggerType === 'auto' && (skill.maxCharges ?? 1) > 1 && (
-                              <span className="tabular-nums rounded-md bg-[#E0F2FE] px-1.5 py-0.2 text-[#0369A1]">
+                              <span className="tabular-nums rounded-full bg-[#E0F2FE] px-2 py-0.2 text-[#0369A1]">
                                 可充能 ×{skill.maxCharges}
                               </span>
                             )}
                             {(skill.isPermanent || skill.duration > 0) && (
-                              <span className="tabular-nums rounded-md bg-[#ECFDF5] px-1.5 py-0.2 text-[#065F46]">
+                              <span className="tabular-nums rounded-full bg-[#ECFDF5] px-2 py-0.2 text-[#065F46]">
                                 {skill.isPermanent ? '永续' : `${skill.duration}s`}
                               </span>
                             )}
@@ -1391,10 +1433,10 @@ export function OperatorRosterView({
                             <button
                               type="button"
                               onClick={() => handleToggleEquipSkill(idx)}
-                              className={`cursor-pointer rounded-lg border px-2 py-0.5 transition ${
+                              className={`dessert-chip-pill cursor-pointer rounded-full border-2 px-3 py-0.5 font-black transition ${
                                 isEquipped
-                                  ? 'border-[#10B981] bg-[#D1FAE5] text-[#065F46]'
-                                  : 'border-[#E6CDB2] bg-[#FFFDF9] text-[#785A43] hover:border-[#F59E0B]'
+                                  ? 'border-[#553328] bg-gradient-to-b from-[#D1FAE5] to-[#6EE7B7] text-[#064E3B] shadow-[0_2px_0_rgba(85,51,40,0.22)]'
+                                  : 'border-[#553328]/75 bg-[#FFFDF9] text-[#553328] hover:border-[#553328] hover:bg-[#FFF4E4]'
                               }`}
                             >
                               {isEquipped ? '出战携带中 ✓' : '装配至出战槽'}
@@ -1405,10 +1447,10 @@ export function OperatorRosterView({
                                 soundManager.playUiClick();
                                 setUpgradeSkillIndex(idx);
                               }}
-                              className={`cursor-pointer rounded-lg border px-2.5 py-0.5 transition ${
+                              className={`dessert-chip-pill cursor-pointer rounded-full border-2 border-[#553328] px-3 py-0.5 font-black shadow-[0_2px_0_rgba(85,51,40,0.22)] transition ${
                                 skillRank >= 7
-                                  ? 'border-[#8B5CF6] bg-[#F5F3FF] text-[#5B21B6] hover:bg-[#EDE9FE]'
-                                  : 'border-[#3B82F6] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]'
+                                  ? 'bg-gradient-to-b from-[#F5F3FF] to-[#DDD6FE] text-[#4C1D95] hover:brightness-105'
+                                  : 'bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] text-[#0C4A6E] hover:brightness-105'
                               }`}
                             >
                               {skillRank >= 7
@@ -1439,7 +1481,7 @@ export function OperatorRosterView({
                     soundManager.playUiClick();
                     onToggleVoiceLanguage();
                   }}
-                  className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border border-[#E6CDB2] bg-[#FFFDF9]/95 px-2.5 py-0.5 text-[10px] font-black text-[#9A5B25] hover:border-[#F59E0B]"
+                  className="dessert-chip-pill flex cursor-pointer items-center gap-1 rounded-full border-2 border-[#553328] bg-[#FFFDF9] px-2.5 py-0.5 text-[10px] font-black text-[#553328] shadow-[0_2px_0_rgba(85,51,40,0.16)] hover:bg-[#FFF3DF]"
                 >
                   <img
                     src={UI_ICONS.voiceLang}
@@ -1471,17 +1513,17 @@ export function OperatorRosterView({
                       }}
                       className={`dessert-chip-pill flex items-start justify-between gap-2 rounded-xl border px-2.5 py-2 text-left backdrop-blur-[2px] ${
                         !entry
-                          ? 'cursor-not-allowed border-[#EDE0D0]/70 bg-[#FAF4EC]/50 opacity-55'
+                          ? 'cursor-not-allowed border-dashed border-[#DFC09C]/75 bg-[#FAF4EC]/50 opacity-55'
                           : isActive
-                            ? 'cursor-pointer border-[#FB7185] bg-[#FFF1F2]/90 shadow-xs'
-                            : 'cursor-pointer border-[#EEDCC5] bg-[#FFFDF9]/85 hover:border-[#F59E0B]'
+                            ? 'cursor-pointer border-2 border-[#553328] bg-[#FFF1F2] shadow-[0_2px_0_#FB7185]'
+                            : 'cursor-pointer border-[#DFC09C]/80 bg-[#FFFDF9]/85 hover:border-[#553328]'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 text-[10px] font-black text-[#5C3D2E]">
                           <span className="truncate">{label}</span>
                           <span
-                            className={`shrink-0 rounded px-1 py-0.2 text-[8px] font-bold ${
+                            className={`shrink-0 rounded-full px-1.5 py-0.2 text-[8px] font-bold ${
                               hasLangAudio
                                 ? 'bg-[#D1FAE5] text-[#065F46]'
                                 : 'bg-[#FDEBD2]/90 text-[#9A5B25]'
@@ -1509,7 +1551,7 @@ export function OperatorRosterView({
 
             {/* 6. Bottom Operator Module Showcase (for Elite 2 capable operators) */}
             {eliteMax >= 2 && (
-              <div className="border-t border-[#EEDCC5] pt-3.5">
+              <div className="border-t border-dashed border-[#DFC09C] pt-3.5">
                 <div className="mb-2 flex items-center justify-between">
                   <h3 className="flex items-center gap-1.5 text-xs font-black tracking-wide text-[#5C3D2E]">
                     <Wrench className="h-3.5 w-3.5 text-[#7C3AED]" />
@@ -1522,7 +1564,7 @@ export function OperatorRosterView({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-3.5 rounded-2xl border-2 border-[#DDD6FE] bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFFDF9]/95 to-[#FEF3C7]/60 p-3 shadow-xs">
+                <div className="flex items-center gap-3.5 rounded-2xl border-2 border-[#C4B5FD]/80 bg-gradient-to-r from-[#F5F3FF]/90 via-[#FFFDF9]/95 to-[#FEF3C7]/60 p-3">
                   <button
                     type="button"
                     disabled={!isOwned}
@@ -1531,7 +1573,7 @@ export function OperatorRosterView({
                       setActiveModal('module');
                     }}
                     title={isOwned ? '点击打开干员模组激活与升级界面' : '干员入队后开放模组'}
-                    className="dessert-btn-jelly group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#A78BFA] bg-white/95 p-2 shadow-inner hover:border-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-55"
+                    className="dessert-btn-jelly group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center rounded-2xl border-[2.5px] border-dashed border-[#553328] bg-[#FFFDF9] p-2 shadow-[0_3px_0_rgba(85,51,40,0.18)] hover:bg-[#FFF9F0] disabled:cursor-not-allowed disabled:opacity-55"
                   >
                     <img
                       src={
@@ -1545,7 +1587,7 @@ export function OperatorRosterView({
                       }`}
                       draggable={false}
                     />
-                    <span className="mt-1 rounded-full bg-[#EDE9FE] px-2 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                    <span className="mt-1 rounded-full border border-[#553328]/35 bg-[#EDE9FE] px-2 py-0.2 text-[9px] font-black text-[#4C1D95]">
                       模组展示图 · 点击
                     </span>
                   </button>
@@ -1555,7 +1597,7 @@ export function OperatorRosterView({
                       <span className="text-xs font-black text-[#4A3728]">
                         {selectedModule?.name ?? `${selected.codename} 特制风味增幅模组`}
                       </span>
-                      <span className="rounded-md bg-[#EDE9FE] px-1.5 py-0.2 text-[9px] font-black text-[#5B21B6]">
+                      <span className="rounded-full bg-[#EDE9FE] px-2 py-0.2 text-[9px] font-black text-[#5B21B6]">
                         {selectedGrowth.elite < 2
                           ? '未解锁'
                           : selectedGrowth.moduleLevel === 0
@@ -1577,11 +1619,11 @@ export function OperatorRosterView({
               </div>
             )}
           </div>
-        </section>
+        </TrickcalJournalCard>
 
-        {/* Far-Right Simplified Abstract Class Filter Rail */}
-        <aside className="dessert-banner-card flex w-19 shrink-0 flex-col items-center gap-2.5 rounded-3xl border-3 border-[#E2C7A8] bg-gradient-to-b from-[#FFFDF9]/96 to-[#FDEBD2]/92 px-2 py-3 backdrop-blur-md">
-          <div className="pb-0.5 text-center text-[10px] font-black tracking-wider text-[#9A5B25]">
+        {/* Far-Right Simplified Abstract Class Filter Rail (Glazed Macaron Medallions) */}
+        <aside className="flex w-19 shrink-0 flex-col items-center gap-2 rounded-[28px] border-[2.5px] border-[#553328] bg-gradient-to-b from-[#FFFDF8]/96 to-[#FDEBD2]/94 px-2 py-3 shadow-[0_4px_0_rgba(85,51,40,0.2)] backdrop-blur-md">
+          <div className="pb-0.5 text-center text-[10px] font-black tracking-wider text-[#553328]">
             职业
           </div>
           <button
@@ -1592,24 +1634,24 @@ export function OperatorRosterView({
             }}
             title={`全部职业 (${catalog.length})`}
             aria-label={`全部职业 (${catalog.length})`}
-            className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 p-1 shadow-xs ${
+            className={`trickcal-macaron-btn group relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full p-1.5 ${
               roleFilter === 'all'
-                ? 'border-[#D97706] bg-gradient-to-br from-[#FEF08A] to-[#FAD6A5] ring-2 ring-[#F59E0B]/35'
-                : 'border-[#E6CDB2] bg-[#FFFDF9] hover:border-[#E59856]'
+                ? 'bg-gradient-to-b from-[#FEF08A] to-[#F59E0B] ring-3 ring-[#FDE047]/65'
+                : 'bg-gradient-to-b from-[#FFFDF9] to-[#FCEBD2] hover:to-[#FDE68A]'
             }`}
           >
             <img
               src={UI_ROLE_ICONS.all}
               alt="全部职业"
-              className="h-10 w-10 object-contain drop-shadow-2xs transition-transform duration-200 group-hover:scale-110"
+              className="h-full w-full object-contain drop-shadow-2xs transition-transform duration-200 group-hover:scale-110"
               draggable={false}
             />
-            <span className="tabular-nums absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#D97706] px-1 text-[9px] font-black text-white shadow-2xs">
+            <span className="tabular-nums absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-[1.5px] border-[#553328] bg-[#F59E0B] px-1 text-[9px] font-black text-[#FFFDF9] shadow-2xs">
               {catalog.length}
             </span>
           </button>
 
-          <div className="h-px w-10 bg-[#E6CDB2]/80" />
+          <div className="h-px w-9 border-b border-dashed border-[#8D6853]/60" />
 
           {availableRoles.map((role) => {
             const active = roleFilter === role;
@@ -1623,16 +1665,16 @@ export function OperatorRosterView({
                 }}
                 title={ROLE_FULL_LABELS[role]}
                 aria-label={ROLE_FULL_LABELS[role]}
-                className={`dessert-chip-pill group relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-2xl border-2 p-1 shadow-xs ${
+                className={`trickcal-macaron-btn group relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full p-1.5 ${
                   active
-                    ? `${ROLE_ACTIVE_RING[role]} ring-2`
-                    : 'border-[#E6CDB2] bg-[#FFFDF9] hover:border-[#E59856]'
+                    ? `${ROLE_ACTIVE_RING[role]} ring-3`
+                    : 'bg-gradient-to-b from-[#FFFDF9] to-[#FCEBD2] hover:to-[#FDE68A]'
                 }`}
               >
                 <img
                   src={getRoleBadgeIcon(role)}
                   alt={ROLE_SHORT_LABELS[role]}
-                  className="h-10 w-10 object-contain drop-shadow-2xs transition-transform duration-200 group-hover:scale-110"
+                  className="h-full w-full object-contain drop-shadow-2xs transition-transform duration-200 group-hover:scale-110"
                   draggable={false}
                 />
                 <span className="sr-only">{ROLE_SHORT_LABELS[role]}</span>
