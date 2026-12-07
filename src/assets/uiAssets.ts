@@ -50,6 +50,9 @@ import trickcalWashiMint from './ui/trickcal/washi_mint.webp';
 import trickcalWashiPink from './ui/trickcal/washi_pink.webp';
 import trickcalHomeCtaCookie from './ui/trickcal/home_cta_cookie.webp';
 import trickcalHomeTicketStrawberry from './ui/trickcal/home_ticket_strawberry.webp';
+import trickcalHomeCtaCookieV2 from './ui/trickcal/home_cta_cookie_v2.webp';
+import trickcalHomeTicketStrawberryV2 from './ui/trickcal/home_ticket_strawberry_v2.webp';
+import trickcalDialogueBubble from './ui/trickcal/dialogue_bubble.webp';
 import trickcalGiftBoxSticker from './ui/trickcal/gift_box_sticker.webp';
 import trickcalLevelCrownSticker from './ui/trickcal/level_crown_sticker.webp';
 import trickcalDpLacePlate from './ui/trickcal/dp_lace_plate.webp';
@@ -148,6 +151,9 @@ export const UI_TRICKCAL_KIT = {
   stickerSparkle: trickcalStickerSparkle,
   homeCtaCookie: trickcalHomeCtaCookie,
   homeTicketStrawberry: trickcalHomeTicketStrawberry,
+  homeCtaCookieV2: trickcalHomeCtaCookieV2,
+  homeTicketStrawberryV2: trickcalHomeTicketStrawberryV2,
+  dialogueBubble: trickcalDialogueBubble,
   giftBoxSticker: trickcalGiftBoxSticker,
   levelCrownSticker: trickcalLevelCrownSticker,
   dpLacePlate: trickcalDpLacePlate,

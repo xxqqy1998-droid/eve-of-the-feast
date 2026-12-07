@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'ZCOOL QingKe HuangYou';
+  src: url('./assets/ui/fonts/zcool-qingke-huangyou-home.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.trickcal-display-font {
+  font-family: 'ZCOOL QingKe HuangYou', 'PingFang SC', 'Microsoft YaHei Rounded', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
 :root {
   --trickcal-cocoa: #553328;
   --trickcal-cocoa-soft: #7b523f;

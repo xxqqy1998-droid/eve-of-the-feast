@@ -21,7 +21,7 @@ import { GameGuideModal } from './GameGuideModal';
 import { GameSettingsModal } from './GameSettingsModal';
 import { GmDebugModal } from './GmDebugModal';
 import { OperatorPortrait } from './OperatorPortrait';
-import { TrickcalAwningHeader, TrickcalMacaronButton } from './TrickcalUiPrimitives';
+import { TrickcalAwningHeader, TrickcalJournalCard, TrickcalMacaronButton } from './TrickcalUiPrimitives';
 import { WarehouseModal } from './WarehouseModal';
 
 interface HomeViewProps {
@@ -636,9 +636,9 @@ export function HomeView({
           </span>
         </button>
 
-        <div className="mx-auto flex h-full w-full max-w-[82rem] items-center justify-between gap-4 px-18 xl:px-22">
+        <div className="mx-auto flex h-full w-full max-w-[104rem] items-center justify-between gap-5 px-16 xl:px-20">
           {/* Left: Irregular Die-Cut Stickers & Sticky-Note Lobby Navigation */}
-          <section className="dessert-scroll-subtle relative z-20 flex max-h-full w-full max-w-[27rem] shrink-0 flex-col gap-3 overflow-y-auto px-2.5 pt-3 pb-3">
+          <section className="dessert-scroll-subtle relative z-20 flex max-h-full w-[38%] min-w-[30rem] max-w-[36rem] shrink-0 flex-col gap-3.5 overflow-y-auto px-2 pt-3 pb-3 max-xl:min-w-[27rem] max-xl:w-[41%]">
             {/* Row 1: Irregular Butter-Cookie Hero Plaque */}
             <button
               type="button"
@@ -646,48 +646,51 @@ export function HomeView({
                 soundManager.playUiClick();
                 onGoStages();
               }}
-              className="trickcal-sticker-btn group relative flex min-h-[10.1rem] w-full cursor-pointer items-center justify-between gap-2 -rotate-[0.6deg] hover:rotate-0 px-8 pt-2 pb-8 text-left"
+              className="trickcal-sticker-btn group relative flex min-h-[12rem] w-full cursor-pointer items-center justify-center -rotate-[0.6deg] px-[16%] pt-[13%] pb-[17%] text-center hover:rotate-0"
             >
               <img
-                src={UI_TRICKCAL_KIT.homeCtaCookie}
+                src={UI_TRICKCAL_KIT.homeCtaCookieV2}
                 alt=""
                 aria-hidden="true"
                 draggable={false}
-                className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none"
+                className="pointer-events-none absolute inset-0 h-full w-full object-fill saturate-[0.88] brightness-[1.02] select-none"
               />
 
-              <div className="relative z-10 -mt-5 min-w-0 pl-2">
-                <div className="mb-0.5 inline-flex items-center gap-1.5 rounded-full border border-[#D6A66D]/60 bg-white/88 px-2.5 py-0.5 text-[10px] font-extrabold text-[#7B3F12] shadow-2xs">
+              <div className="relative z-10 min-w-0">
+                <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#E5A3B3]/80 bg-[#FFF1F4]/95 px-2.5 py-0.5 text-[10px] font-extrabold tracking-[0.14em] text-[#BE123C] shadow-2xs">
                   <img
                     src={UI_ICONS.battleEmblem}
                     alt=""
                     className="h-3.5 w-3.5 object-contain"
                     draggable={false}
                   />
-                  OPERATION · 作战入口
+                  OPERATION
                 </div>
-                <h2 className="text-[20px] leading-tight font-black text-[#4A2A1B]">选择关卡出击</h2>
-                <p className="mt-0 text-[10px] leading-tight font-bold whitespace-nowrap text-[#5E3B28]">
-                  已开放 {STAGES.length} 张战役、试炼与剿灭地图 · 内置沙盒调试盒
+                <h2 className="trickcal-display-font text-[32px] leading-tight tracking-[0.03em] text-[#7C2840]">选择关卡出击</h2>
+                <p className="mt-1 text-[12.5px] leading-tight font-bold whitespace-nowrap text-[#A14A62]">
+                  战役 · 试炼 · 沙盒
                 </p>
+                <span className="sr-only">
+                  已开放 {STAGES.length} 张战役、试炼与剿灭地图 · 内置沙盒调试盒
+                </span>
               </div>
 
-              <div className="relative z-10 -mt-2 mr-1 flex h-12.5 w-12.5 shrink-0 items-center justify-center">
+              <div className="absolute top-1/2 right-[9%] z-10 flex h-18 w-18 -translate-y-1/2 items-center justify-center">
                 <img
                   src={UI_TRICKCAL_KIT.stickerSparkle}
                   alt=""
                   aria-hidden="true"
-                  className="animate-dessert-twinkle pointer-events-none absolute -top-2 -right-2 h-6.5 w-6.5 object-contain"
                   draggable={false}
+                  className="animate-dessert-twinkle pointer-events-none absolute -top-2.5 -right-2.5 h-8 w-8 object-contain"
                 />
                 <img
                   src={UI_DECORS.waxSeal}
                   alt=""
-                  className="animate-dessert-seal h-12.5 w-12.5 object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-110"
+                  className="animate-dessert-seal h-18 w-18 object-contain drop-shadow-md transition-transform duration-300 group-hover:scale-110"
                   draggable={false}
                 />
                 <span
-                  className="pointer-events-none absolute text-sm font-black tracking-wider text-white"
+                  className="pointer-events-none absolute text-base font-black tracking-wider text-white"
                   style={{ textShadow: '0 2px 4px rgba(124, 45, 18, 0.85)' }}
                 >
                   GO
@@ -704,32 +707,32 @@ export function HomeView({
                   soundManager.playUiClick();
                   onGoOperators();
                 }}
-                className="trickcal-sticker-btn group relative col-span-7 flex min-h-[7rem] cursor-pointer items-center justify-between gap-1.5 rotate-[0.7deg] hover:rotate-0 pl-8 pr-6.5 py-4 text-left"
+                className="trickcal-sticker-btn group relative col-span-7 flex min-h-[8.5rem] cursor-pointer items-center justify-between gap-2 rotate-[0.7deg] px-[16%] py-[14%] text-left hover:rotate-0"
               >
                 <img
-                  src={UI_TRICKCAL_KIT.homeTicketStrawberry}
+                  src={UI_TRICKCAL_KIT.homeTicketStrawberryV2}
                   alt=""
                   aria-hidden="true"
                   draggable={false}
                   className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none"
                 />
                 <div className="relative z-10 min-w-0">
-                  <div className="mb-1 inline-flex items-center gap-1 rounded-full border border-[#E5A3B3]/65 bg-white/88 px-2 py-0.5 text-[9.5px] font-extrabold text-[#BE123C] shadow-2xs">
+                  <div className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-[#E5A3B3]/65 bg-white/88 px-2 py-0.5 text-[9.5px] font-extrabold tracking-[0.14em] text-[#BE123C] shadow-2xs">
                     <Sparkles className="h-2.5 w-2.5 shrink-0 text-[#F43F5E]" />
-                    <span>ROSTER · 店员名册</span>
+                    <span>ROSTER</span>
                   </div>
-                  <h2 className="truncate text-[15.5px] leading-tight font-black text-[#4A3728]">
-                    干员档案列表
+                  <h2 className="trickcal-display-font truncate text-[22px] leading-tight text-[#4A3728]">
+                    干员名册
                   </h2>
-                  <p className="mt-0.5 truncate text-[10.5px] font-semibold text-[#785A43]">
-                    已收录 {catalog.length} 位店员
+                  <p className="mt-1 truncate text-[11.5px] font-semibold text-[#785A43]">
+                    {catalog.length} 名店员已收录
                   </p>
                 </div>
-                <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#D4A782] bg-gradient-to-br from-[#FFF8FA] via-[#FFF1F2] to-[#FCE7F3] shadow-[0_2px_8px_rgba(166,123,91,0.18)]">
+                <div className="relative z-10 mr-[1%] flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#D4A782] bg-gradient-to-br from-[#FFF8FA] via-[#FFF1F2] to-[#FCE7F3] shadow-[0_2px_8px_rgba(166,123,91,0.18)]">
                   <img
                     src={UI_ICONS.operatorsBook}
                     alt="干员档案"
-                    className="h-7 w-7 object-contain drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+                    className="h-8 w-8 object-contain drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
                     draggable={false}
                   />
                 </div>
@@ -772,7 +775,7 @@ export function HomeView({
                 title="骨骼动作与拆件预览"
                 className="trickcal-sticker-btn group flex cursor-pointer flex-col items-center gap-1 pt-1 text-center"
               >
-                <div className="relative flex h-14 w-14 items-center justify-center">
+                <div className="relative flex h-16 w-16 items-center justify-center">
                   <img
                     src={UI_TRICKCAL_KIT.cloudBiscuitBadge}
                     alt=""
@@ -788,7 +791,7 @@ export function HomeView({
                     className="relative z-10 h-7 w-7 object-contain drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6"
                   />
                 </div>
-                <span className="text-[11px] leading-tight font-black text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+                <span className="trickcal-display-font text-[15px] leading-tight text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
                   动骨实验室
                 </span>
                 <span className="sr-only">骨骼动作与拆件预览</span>
@@ -806,7 +809,7 @@ export function HomeView({
                 title="甜品工坊"
                 className="trickcal-sticker-btn group flex cursor-pointer flex-col items-center gap-1 pt-1 text-center"
               >
-                <div className="relative flex h-14 w-14 items-center justify-center">
+                <div className="relative flex h-16 w-16 items-center justify-center">
                   <img
                     src={UI_TRICKCAL_KIT.cloudBiscuitBadge}
                     alt=""
@@ -819,7 +822,7 @@ export function HomeView({
                     aria-hidden="true"
                   />
                 </div>
-                <span className="text-[11px] leading-tight font-black text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+                <span className="trickcal-display-font text-[15px] leading-tight text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
                   甜品工坊
                 </span>
                 <span className="rounded-full border border-[#D8C5F0] bg-white/88 px-2 py-0.5 text-[10px] font-bold text-[#6B21A8] shadow-2xs">
@@ -836,7 +839,7 @@ export function HomeView({
                 title={`剧情回放图鉴 · 已收录 ${theaterArchiveSummary.unlocked}/${theaterArchiveSummary.total} 段`}
                 className="trickcal-sticker-btn group flex cursor-pointer flex-col items-center gap-1 pt-1 text-center"
               >
-                <div className="relative flex h-14 w-14 items-center justify-center">
+                <div className="relative flex h-16 w-16 items-center justify-center">
                   <img
                     src={UI_TRICKCAL_KIT.cloudBiscuitBadge}
                     alt=""
@@ -852,7 +855,7 @@ export function HomeView({
                     className="relative z-10 h-7 w-7 object-contain drop-shadow-xs transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
                   />
                 </div>
-                <span className="text-[11px] leading-tight font-black text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+                <span className="trickcal-display-font text-[15px] leading-tight text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
                   剧情图鉴
                 </span>
                 <span className="sr-only">剧情回放图鉴</span>
@@ -870,7 +873,7 @@ export function HomeView({
                 title="作战图鉴 · 敌人属性与干员机制"
                 className="trickcal-sticker-btn group flex cursor-pointer flex-col items-center gap-1 pt-1 text-center"
               >
-                <div className="relative flex h-14 w-14 items-center justify-center">
+                <div className="relative flex h-16 w-16 items-center justify-center">
                   <img
                     src={UI_TRICKCAL_KIT.cloudBiscuitBadge}
                     alt=""
@@ -883,7 +886,7 @@ export function HomeView({
                     aria-hidden="true"
                   />
                 </div>
-                <span className="text-[11px] leading-tight font-black text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
+                <span className="trickcal-display-font text-[15px] leading-tight text-[#4A3728] drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]">
                   作战图鉴
                 </span>
                 <span className="rounded-full border border-[#DEC0A1] bg-white/88 px-2 py-0.5 text-[10px] font-bold text-[#805033] shadow-2xs">
@@ -893,7 +896,7 @@ export function HomeView({
             </div>
 
             {/* Row 4: Frameless Pinned Sticky Note Briefing */}
-            <div className="trickcal-sticky-note -rotate-[0.4deg] px-4 py-3.5 text-xs">
+            <div className="trickcal-sticky-note -rotate-[0.4deg] px-4 py-3 text-xs">
               <img
                 src={UI_TRICKCAL_KIT.washiMint}
                 alt=""
@@ -922,18 +925,12 @@ export function HomeView({
                 />
               </div>
               <div className="relative z-10 flex items-center justify-between text-[11px] font-bold text-[#6B4F3B]">
-                <span>干员阵容：{catalog.length} 名全职业</span>
-                <span>
+                <span>战区 {clearedStarStages}/{starStages.length}</span>
+                <span>店员 {catalog.length}</span>
+                <span>剧情 {theaterArchiveSummary.completionPct}%</span>
+                <span className="sr-only">
                   战区进度：{clearedStarStages}/{starStages.length} 关已破
                 </span>
-              </div>
-              <div className="relative z-10 mt-2 flex justify-center">
-                <img
-                  src={UI_TRICKCAL_KIT.scallopDividerGarland}
-                  alt=""
-                  className="h-4 w-auto object-contain opacity-90"
-                  draggable={false}
-                />
               </div>
             </div>
           </section>
@@ -945,32 +942,80 @@ export function HomeView({
               className={`pointer-events-none absolute right-10 bottom-8 h-96 w-96 rounded-full bg-gradient-to-t ${activeWallpaper.assistantHaloClass} blur-3xl transition-colors duration-500`}
             />
 
-            {/* Floating Compact Speech Bubble (anchored near upper-left without compressing portrait height!) */}
             <div
               key={`${assistant.id}-${safeLineIndex}`}
-              className="animate-dessert-pop absolute top-4 left-0 z-20 max-w-xs rounded-3xl border-[1.5px] border-[#D4AE88] bg-[#FFFDF9]/97 px-4 py-2.5 shadow-[0_8px_20px_rgba(154,109,72,0.14)] backdrop-blur-md xl:left-4"
+              className="animate-dessert-pop absolute top-[6%] right-[2%] z-20 w-[40%] min-w-[18rem] max-w-[24rem]"
             >
-              <p className="text-[13px] font-bold leading-relaxed text-[#4A3728]">
-                “{currentLine}”
-              </p>
-              <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px] font-bold">
-                <span className="font-black text-[#5C3D2E]">{assistant.name}</span>
-                <button
-                  type="button"
-                  onClick={handleCycleAssistant}
-                  className="dessert-chip-pill cursor-pointer rounded-full border-[1.5px] border-[#D6A66D] bg-[#FFF2DB] px-2.5 py-0.5 text-[10px] font-black text-[#5C3D2E] hover:bg-[#FAD6A5]"
-                >
-                  换看板
-                </button>
+              <div className="relative px-[10%] pt-[12%] pb-[16%]">
+                <img
+                  src={UI_TRICKCAL_KIT.dialogueBubble}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none drop-shadow-[0_10px_20px_rgba(154,109,72,0.16)]"
+                />
+                <div className="relative z-10">
+                  <p className="text-[13px] font-bold leading-relaxed text-[#4A3728]">
+                    “{currentLine}”
+                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-3 text-[11px] font-bold">
+                    <span className="font-black text-[#5C3D2E]">{assistant.name}</span>
+                    <button
+                      type="button"
+                      onClick={handleCycleAssistant}
+                      className="dessert-chip-pill cursor-pointer rounded-full border-[1.5px] border-[#D6A66D] bg-[#FFF2DB] px-2.5 py-0.5 text-[10px] font-black text-[#5C3D2E] hover:bg-[#FAD6A5]"
+                    >
+                      换看板
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="absolute -bottom-[8px] right-12 h-4 w-4 rotate-45 border-r-[1.5px] border-b-[1.5px] border-[#D4AE88] bg-[#FFFDF9]" />
+            </div>
+
+            <div className="absolute top-[42%] right-[2%] z-[5] w-[15rem] max-w-[30%] -rotate-1">
+              <TrickcalJournalCard as="section" washi="mint" className="p-4">
+                <div className="relative z-10">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="trickcal-display-font text-[20px] text-[#4A2A1B]">今日营业手账</h2>
+                    <img
+                      src={UI_ICONS.victoryCrest}
+                      alt=""
+                      aria-hidden="true"
+                      className="h-7 w-7 object-contain drop-shadow-xs"
+                      draggable={false}
+                    />
+                  </div>
+                  <dl className="trickcal-stat-ledger px-2 py-1 text-[11px]">
+                    <div className="trickcal-stat-cell flex items-center justify-between gap-3 py-2">
+                      <dt className="font-bold text-[#8C6D56]">当前看板</dt>
+                      <dd className="font-black text-[#4A2A1B]">{assistant.name}</dd>
+                    </div>
+                    <div className="trickcal-stat-cell flex items-center justify-between gap-3 py-2">
+                      <dt className="font-bold text-[#8C6D56]">战役进度</dt>
+                      <dd className="font-black tabular-nums text-[#4A2A1B]">{clearedStarStages}/{starStages.length}</dd>
+                    </div>
+                    <div className="trickcal-stat-cell flex items-center justify-between gap-3 py-2">
+                      <dt className="font-bold text-[#8C6D56]">店员档案</dt>
+                      <dd className="font-black tabular-nums text-[#4A2A1B]">{catalog.length}</dd>
+                    </div>
+                    <div className="trickcal-stat-cell flex items-center justify-between gap-3 border-b-0 py-2">
+                      <dt className="font-bold text-[#8C6D56]">剧情收录</dt>
+                      <dd className="font-black tabular-nums text-[#4A2A1B]">{theaterArchiveSummary.unlocked}/{theaterArchiveSummary.total}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#FFF4DC]/85 px-3 py-2 text-[11px] font-black text-[#7B523F]">
+                    <span>代币 {saveData.progressionTokens}</span>
+                    <span>招募券 {saveData.gachaUnlockTickets}</span>
+                  </div>
+                </div>
+              </TrickcalJournalCard>
             </div>
 
             {/* Frameless Grand Interactive Portrait (~96% container height so details pop cleanly) */}
             <button
               type="button"
               onClick={handleTapAssistant}
-              className="group relative z-10 flex h-[96%] w-full cursor-pointer items-end justify-center focus:outline-none"
+              className="group relative z-10 mr-auto flex h-[96%] w-[72%] cursor-pointer items-end justify-center focus:outline-none"
               title="点击立绘触发互动台词"
             >
               <div className="animate-dessert-float flex h-full w-full items-end justify-center transition-transform duration-300 group-hover:scale-[1.02] group-active:scale-[0.99]">
