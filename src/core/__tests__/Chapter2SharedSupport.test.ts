@@ -201,4 +201,167 @@ describe('Chapter 2 shared battle capabilities', () => {
     expect(deployed.computedStats.blockCount.final).toBe(2);
     expect(deployed.buffs).toHaveLength(0);
   });
+
+  it('applies SkillEffects.activationBuff once on activation alongside activationDisplacement without re-triggering on attacks', () => {
+    const ambush = operator('test-cumin-ambush', {
+      atk: 40,
+      attackInterval: 0.5,
+      range: [{ dx: 1, dy: 0 }, { dx: 2, dy: 0 }, { dx: 3, dy: 0 }],
+      skills: [
+        skill(
+          {
+            activationDisplacement: { kind: 'push', force: 1 },
+            activationBuff: {
+              id: 'buff-activation-bind',
+              label: '伏击束缚',
+              duration: 1.2,
+              color: '#EA580C',
+              effects: { bind: true },
+            },
+            damageTypeOverride: 'arts',
+            onHitBuff: {
+              id: 'buff-followup-burn',
+              label: '余烬灼烧',
+              duration: 2.0,
+              color: '#DC2626',
+              effects: { dotPerSec: 20, dotDamageType: 'arts' },
+            },
+          },
+          6,
+        ),
+      ],
+    });
+    const customStage: StageDef = {
+      ...stage,
+      routes: [{ id: 'route', label: '', isAirRoute: false, waypoints: [{ x: 2, y: 2 }, { x: 6, y: 2 }] }],
+      spawns: [{ id: 'target', enemyId: 'enemy-knight', routeId: 'route', startTime: 0, count: 1, interval: 1 }],
+    };
+    const engine = new BattleEngine(customStage, [ambush.id]);
+    const deployed = engine.deployOperator(ambush.id, 1, 2, 'RIGHT')!;
+    engine.step(0.05);
+    engine.consumeEvents();
+
+    expect(engine.activateSkill(deployed.instanceId)).toBe(true);
+    const onActivateEvents = engine.consumeEvents();
+    expect(onActivateEvents.some((event) => event.type === 'displacement')).toBe(true);
+    expect(engine.getSnapshot().enemies[0].buffs.some((buff) => buff.id === 'buff-activation-bind')).toBe(true);
+
+    // Advance past activationBuff's 1.2s duration while the 6s skill stays active; subsequent normal hits
+    // continue dealing arts damage and refreshing hit-dot, without re-applying activationBuff.
+    advance(engine, 1.5);
+    const enemyAfter = engine.getSnapshot().enemies[0];
+    const followEvents = engine.consumeEvents();
+    expect(followEvents.some((event) => event.type === 'hit' && event.damageType === 'arts')).toBe(true);
+    expect(enemyAfter.buffs.some((buff) => buff.id === 'buff-activation-bind')).toBe(false);
+    expect(enemyAfter.buffs.some((buff) => buff.id === 'buff-followup-burn')).toBe(true);
+  });
+
+  it('applies standalone SkillEffects.activationBuff without displacement and only triggers on activation', () => {
+    const controller = operator('test-activation-buff-only', {
+      atk: 20,
+      attackInterval: 0.6,
+      range: [{ dx: 1, dy: 0 }, { dx: 2, dy: 0 }],
+      skills: [
+        skill(
+          {
+            activationBuff: {
+              id: 'buff-pulse-fragile',
+              label: '震荡易伤',
+              duration: 1.0,
+              color: '#F59E0B',
+              effects: { fragile: 0.25 },
+            },
+          },
+          5,
+        ),
+      ],
+    });
+    const customStage: StageDef = {
+      ...stage,
+      routes: [{ id: 'route', label: '', isAirRoute: false, waypoints: [{ x: 2, y: 2 }, { x: 6, y: 2 }] }],
+      spawns: [{ id: 'target', enemyId: 'enemy-knight', routeId: 'route', startTime: 0, count: 1, interval: 1 }],
+    };
+    const engine = new BattleEngine(customStage, [controller.id]);
+    const deployed = engine.deployOperator(controller.id, 1, 2, 'RIGHT')!;
+    engine.step(0.05);
+
+    expect(engine.activateSkill(deployed.instanceId)).toBe(true);
+    expect(engine.getSnapshot().enemies[0].buffs.some((buff) => buff.id === 'buff-pulse-fragile')).toBe(true);
+
+    advance(engine, 1.4);
+    expect(engine.getSnapshot().enemies[0].buffs.some((buff) => buff.id === 'buff-pulse-fragile')).toBe(false);
+  });
+
+  it('settles BuffEffect.hotPctPerSec every 0.5s alone and combined with hotPerSec, clamped to maxHp', () => {
+    const selfHeal = operator('test-hot-pct', {
+      maxHp: 2000,
+      skills: [
+        skill(
+          {
+            selfBuff: {
+              id: 'buff-pct-hot',
+              label: '百分比再生',
+              duration: 3,
+              color: '#10B981',
+              effects: { hotPctPerSec: 0.03 },
+            },
+          },
+          3,
+        ),
+        skill(
+          {
+            selfBuff: {
+              id: 'buff-combined-hot',
+              label: '复合再生',
+              duration: 3,
+              color: '#10B981',
+              effects: { hotPerSec: 40, hotPctPerSec: 0.03 },
+            },
+          },
+          3,
+        ),
+      ],
+    });
+
+    const member1 = buildBattleSquadMember(selfHeal, {
+      ...createDefaultOperatorGrowth(selfHeal),
+      equippedSkillIndices: [0],
+    });
+    const engine1 = new BattleEngine(stage, [member1]);
+    const op1 = engine1.deployOperator(selfHeal.id, 1, 2, 'RIGHT')!;
+    op1.hp = 1000;
+    expect(engine1.activateSkill(op1.instanceId, 0)).toBe(true);
+    engine1.consumeEvents();
+    for (let step = 0; step < 32; step++) engine1.step(0.03125);
+    const heals1 = engine1.consumeEvents().flatMap((e) =>
+      e.type === 'hit' && e.damageType === 'heal' ? [e.amount] : [],
+    );
+    expect(heals1).toEqual([30, 30]);
+    expect(op1.hp).toBe(1060);
+
+    // Clamps to maxHp and stops emitting heal ticks at full HP
+    op1.hp = 1990;
+    for (let step = 0; step < 32; step++) engine1.step(0.03125);
+    expect(op1.hp).toBe(2000);
+    const clampedHeals = engine1.consumeEvents().filter((e) => e.type === 'hit' && e.damageType === 'heal');
+    expect(clampedHeals).toHaveLength(1);
+
+    // Combines flat hotPerSec + hotPctPerSec into a single 0.5s heal tick (20 + 30 = 50)
+    const member2 = buildBattleSquadMember(selfHeal, {
+      ...createDefaultOperatorGrowth(selfHeal),
+      elite: 1,
+      equippedSkillIndices: [1],
+    });
+    const engine2 = new BattleEngine(stage, [member2]);
+    const op2 = engine2.deployOperator(selfHeal.id, 1, 2, 'RIGHT')!;
+    op2.hp = 1000;
+    expect(engine2.activateSkill(op2.instanceId, 0)).toBe(true);
+    engine2.consumeEvents();
+    for (let step = 0; step < 16; step++) engine2.step(0.03125);
+    const heals2 = engine2.consumeEvents().flatMap((e) =>
+      e.type === 'hit' && e.damageType === 'heal' ? [e.amount] : [],
+    );
+    expect(heals2).toEqual([50]);
+    expect(op2.hp).toBe(1050);
+  });
 });

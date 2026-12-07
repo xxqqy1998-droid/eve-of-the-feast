@@ -612,4 +612,53 @@ describe('scaleSkill v2 curves & extended fields', () => {
       activationDisplacement: { force: 5 },
     });
   });
+
+  it('scales hotPctPerSec on selfBuff/allyAura, scales activationBuff, and renders {{hotPct}} / {{activationDuration}}', () => {
+    const pctSkill = makeTestSkill({
+      description: '控 {{activationDuration}} 秒，每秒回 {{hotPct}}% 生命',
+      effects: {
+        selfBuff: {
+          id: 'self-hot-pct',
+          label: '自回',
+          duration: 10,
+          color: '#10B981',
+          effects: { hotPctPerSec: 0.03 },
+        },
+        allyAura: {
+          id: 'aura-hot-pct',
+          label: '光环回血',
+          duration: 0.5,
+          color: '#10B981',
+          effects: { hotPctPerSec: 0.025 },
+        },
+        activationBuff: {
+          id: 'act-fragile',
+          label: '开局震慑',
+          duration: 2,
+          color: '#EA580C',
+          effects: { dotPerSec: 50, fragile: 0.2 },
+        },
+      },
+    });
+
+    const lv1 = scaleSkill(pctSkill, 1, 0);
+    const lv7 = scaleSkill(pctSkill, 7, 0);
+    const m3 = scaleSkill(pctSkill, 7, 3);
+
+    expect(lv1.effects.selfBuff?.effects.hotPctPerSec).toBe(0.03);
+    expect(lv7.effects.selfBuff?.effects.hotPctPerSec).toBe(0.0426);
+    expect(m3.effects.selfBuff?.effects.hotPctPerSec).toBe(0.0552);
+
+    expect(lv7.effects.allyAura?.effects.hotPctPerSec).toBe(0.0355);
+    expect(m3.effects.allyAura?.effects.hotPctPerSec).toBe(0.046);
+
+    expect(m3.effects.activationBuff?.effects).toMatchObject({
+      dotPerSec: 92,
+      fragile: 0.37,
+    });
+
+    expect(formatSkillDescription(lv1)).toBe('控 2 秒，每秒回 3% 生命');
+    expect(formatSkillDescription(lv7)).toBe('控 2 秒，每秒回 4.26% 生命');
+    expect(formatSkillDescription(m3)).toBe('控 2 秒，每秒回 5.52% 生命');
+  });
 });

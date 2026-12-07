@@ -218,6 +218,8 @@ export interface BuffEffect {
   dotDamageType?: Exclude<DamageType, 'heal'>;
   /** Heal over time per second (applied every 0.5s) */
   hotPerSec?: number;
+  /** Percentage of unit max HP healed per second (applied every 0.5s, e.g. 0.03 = 3% max HP/s) */
+  hotPctPerSec?: number;
   /** Fragile bonus multiplier (0.25 = target takes +25% damage from physical, arts, and true attacks) */
   fragile?: number;
   /** Physical-only fragile bonus independent of freeze */
@@ -285,6 +287,8 @@ export interface SkillEffects {
   onHitBuff?: BuffDef;
   /** Buff applied to self upon activation */
   selfBuff?: BuffDef;
+  /** Buff applied once to targets in skill range upon activation (does not trigger on subsequent attacks) */
+  activationBuff?: BuffDef;
   /** Override damage type while active (e.g. 'true') */
   damageTypeOverride?: Exclude<DamageType, 'heal'>;
   /** Flat white shield granted on skill activation */

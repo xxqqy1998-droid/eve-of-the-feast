@@ -109,6 +109,7 @@ export function describeBuffEffects(effects: BuffEffect): string[] {
   if (effects.artsFragile) lines.push(`受到法术伤害 +${percentText(effects.artsFragile)}`);
   if (effects.dotPerSec) lines.push(`每秒 ${numberText(effects.dotPerSec)} 点${DAMAGE_LABELS[effects.dotDamageType ?? 'arts']}持续伤害`);
   if (effects.hotPerSec) lines.push(`每秒恢复 ${numberText(effects.hotPerSec)} 生命`);
+  if (effects.hotPctPerSec) lines.push(`每秒恢复 ${percentText(effects.hotPctPerSec)} 最大生命`);
   if (effects.shieldAmount) lines.push(`护盾 ${numberText(effects.shieldAmount)}`);
   if (effects.elementalBuildup) lines.push(describeElementalBuildup(effects.elementalBuildup));
   return lines;

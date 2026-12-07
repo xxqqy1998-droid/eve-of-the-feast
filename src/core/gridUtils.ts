@@ -31,6 +31,7 @@ export function getSkillRange(skill: SkillDef, attackRange: readonly OffsetPos[]
   const fx = skill.effects;
   const targetsUnits = fx.atkMultiplier !== undefined || fx.aspdBonus !== undefined ||
     fx.maxTargets !== undefined || fx.aoeSplashRadius !== undefined || fx.onHitBuff !== undefined ||
+    fx.activationBuff !== undefined ||
     fx.damageTypeOverride !== undefined || fx.activationDisplacement !== undefined ||
     fx.onHitDisplacement !== undefined || fx.defPenFlat !== undefined || fx.defPenPct !== undefined ||
     fx.resPenFlat !== undefined || fx.resPenPct !== undefined;

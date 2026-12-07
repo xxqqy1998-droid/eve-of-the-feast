@@ -1293,6 +1293,12 @@ export class BattleEngine {
     if (skill.isActive && (skill.def.effects.allyAura || skill.def.effects.enemyAura)) this.syncSkillAuras();
     this.updateStealthAndCamouflageState();
 
+    const activationBuff = skill.def.effects.activationBuff;
+    const instantBuffs = [
+      ...(skill.def.effects.onHitBuff ? [skill.def.effects.onHitBuff] : []),
+      ...(activationBuff ? [activationBuff] : []),
+    ];
+
     if (skill.def.effects.activationDisplacement) {
       const tiles = getOperatorAttackTiles(
         op.gridX,
@@ -1306,7 +1312,8 @@ export class BattleEngine {
       let struckAny = false;
       for (const enemy of this.enemies) {
         // Strict attack-range check (do not push blocked enemies standing behind/outside attackTiles)
-        if (!isEnemyAirborne(enemy) && isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) {
+        if (!isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) continue;
+        if (!isEnemyAirborne(enemy)) {
           struckAny = true;
           const payload = isInstantSkill
             ? this.resolveInstantSkillTargetPayload(skill.def.effects, enemy)
@@ -1321,7 +1328,7 @@ export class BattleEngine {
               dmgType,
               enemy,
               op.computedStats.atk.final * payload.atkMult,
-              skill.def.effects.onHitBuff ? [skill.def.effects.onHitBuff] : [],
+              instantBuffs,
               false,
               false,
               true,
@@ -1331,12 +1338,7 @@ export class BattleEngine {
               payload.onHitElemental,
             );
           } else {
-            if (skill.def.effects.onHitBuff) {
-              this.applyBuffToUnit(enemy, skill.def.effects.onHitBuff, enemy.def, {
-                x: enemy.x,
-                y: enemy.y,
-              });
-            }
+            this.applyBuffsToEnemy(op, enemy, instantBuffs);
             if (payload.onHitElemental) {
               for (const spec of payload.onHitElemental) {
                 this.applyElementalBuildup(
@@ -1357,6 +1359,9 @@ export class BattleEngine {
               op.instanceId,
             );
           }
+        } else if (activationBuff) {
+          struckAny = true;
+          this.applyBuffsToEnemy(op, enemy, [activationBuff]);
         }
       }
       if (struckAny) {
@@ -1414,7 +1419,7 @@ export class BattleEngine {
             dmgType,
             enemy,
             op.computedStats.atk.final * payload.atkMult,
-            skill.def.effects.onHitBuff ? [skill.def.effects.onHitBuff] : [],
+            instantBuffs,
             false,
             false,
             true,
@@ -1449,16 +1454,7 @@ export class BattleEngine {
         getSkillRangeOverride(skill.def) === undefined,
       );
       for (const enemy of enemies) {
-        if (skill.def.effects.onHitBuff) {
-          this.applyBuffToUnit(
-            enemy,
-            skill.def.effects.onHitBuff,
-            enemy.def,
-            { x: enemy.x, y: enemy.y },
-            op.instanceId,
-            op.def.id,
-          );
-        }
+        this.applyBuffsToEnemy(op, enemy, instantBuffs);
         const payload = this.resolveInstantSkillTargetPayload(skill.def.effects, enemy);
         for (const spec of payload.onHitElemental ?? []) {
           this.applyElementalBuildup(
@@ -1472,6 +1468,25 @@ export class BattleEngine {
       }
       if (enemies.length > 0) {
         op.lastTargetX = enemies[0].x;
+        op.attackAnimTimer = Math.max(op.attackAnimTimer, 0.28);
+      }
+    } else if (activationBuff && op.def.damageType !== 'heal') {
+      const tiles = getOperatorAttackTiles(
+        op.gridX,
+        op.gridY,
+        getSkillRangeOverride(skill.def) ?? op.def.range,
+        op.direction,
+        this.stage.cols,
+        this.stage.rows,
+      );
+      let struckAny = false;
+      for (const enemy of this.enemies) {
+        if (isEnemyTargetableByOperator(op, enemy, tiles, this.revealedEnemyIds, false)) {
+          struckAny = true;
+          this.applyBuffsToEnemy(op, enemy, [activationBuff]);
+        }
+      }
+      if (struckAny) {
         op.attackAnimTimer = Math.max(op.attackAnimTimer, 0.28);
       }
     }
@@ -1495,6 +1510,25 @@ export class BattleEngine {
   private consumeAutoSkillCharge(skill: SkillInstance): void {
     if (skill.charges === 0 || skill.charges >= skill.maxCharges) skill.sp = 0;
     skill.charges = Math.max(0, skill.charges - 1);
+  }
+
+  private applyBuffsToEnemy(
+    op: OperatorInstance,
+    enemy: EnemyInstance,
+    buffs: readonly BuffDef[],
+  ): void {
+    if (buffs.length === 0) return;
+    for (const buff of buffs) {
+      this.applyBuffToUnit(
+        enemy,
+        buff,
+        enemy.def,
+        { x: enemy.x, y: enemy.y },
+        op.instanceId,
+        op.def.id,
+      );
+    }
+    this.refreshEnemyStats(enemy);
   }
 
   private emitSkillActivation(op: OperatorInstance, skill: SkillInstance, skillIndex: number): void {
@@ -2484,8 +2518,12 @@ export class BattleEngine {
 
       while (buff.tickTimer <= 0 && buff.remaining > -0.001) {
         buff.tickTimer += 0.5;
-        if (buff.effects.hotPerSec && unit.hp > 0 && unit.hp < unit.maxHp) {
-          const heal = Math.max(1, Math.round(buff.effects.hotPerSec * 0.5));
+        const hasFlatHot = Boolean(buff.effects.hotPerSec && buff.effects.hotPerSec > 0);
+        const hasPctHot = Boolean(buff.effects.hotPctPerSec && buff.effects.hotPctPerSec > 0);
+        if ((hasFlatHot || hasPctHot) && unit.hp > 0 && unit.hp < unit.maxHp) {
+          const flatHeal = hasFlatHot ? Math.round(buff.effects.hotPerSec! * 0.5) : 0;
+          const pctHeal = hasPctHot ? Math.round(unit.maxHp * buff.effects.hotPctPerSec! * 0.5) : 0;
+          const heal = Math.max(1, flatHeal + pctHeal);
           unit.hp = Math.min(unit.maxHp, unit.hp + heal);
           this.pendingEvents.push({
             type: 'hit',

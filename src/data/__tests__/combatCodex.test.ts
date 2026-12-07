@@ -51,6 +51,8 @@ describe('combat codex', () => {
     expect(cayenne?.kind).toBe('operator');
     if (cayenne?.kind !== 'operator') throw new Error('Missing Cayenne');
     expect(matchesCodexEntry(cayenne, `主刀手 ${cayenne.unit.skills[2].name}`)).toBe(true);
+    expect(describeBuffEffects({ hotPctPerSec: 0.03 })).toEqual(['每秒恢复 3% 最大生命']);
+    expect(describeBuffEffects({ hotPctPerSec: 0.0426 })).toEqual(['每秒恢复 4.26% 最大生命']);
   });
 
   it.each([

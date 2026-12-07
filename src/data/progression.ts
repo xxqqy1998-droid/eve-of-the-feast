@@ -264,6 +264,10 @@ function round2(value: number): number {
   return Math.round((value + Math.sign(value) * 1e-12) * 100) / 100;
 }
 
+function round4(value: number): number {
+  return Math.round((value + Math.sign(value) * 1e-12) * 10000) / 10000;
+}
+
 function roundSignedInt(value: number): number {
   if (value === 0) return 0;
   return Math.sign(value) * Math.round(Math.abs(value) + 1e-12);
@@ -271,11 +275,21 @@ function roundSignedInt(value: number): number {
 
 function scaleAuraEffects(effects: BuffEffect, powerScale: number): void {
   if (effects.hotPerSec) effects.hotPerSec = roundSignedInt(effects.hotPerSec * powerScale);
+  if (effects.hotPctPerSec && effects.hotPctPerSec > 0) {
+    effects.hotPctPerSec = Math.min(Math.max(1, effects.hotPctPerSec), round4(effects.hotPctPerSec * powerScale));
+  }
   if (effects.dotPerSec) effects.dotPerSec = roundSignedInt(effects.dotPerSec * powerScale);
   if (effects.aspdBonus) effects.aspdBonus = roundSignedInt(effects.aspdBonus * powerScale);
   if (effects.resFlat) effects.resFlat = roundSignedInt(effects.resFlat * powerScale);
   if (effects.atkPct) effects.atkPct = round2(effects.atkPct * powerScale);
   if (effects.defPct) effects.defPct = round2(effects.defPct * powerScale);
+  if (effects.fragile) effects.fragile = round2(effects.fragile * powerScale);
+  if (effects.physicalFragile) effects.physicalFragile = round2(effects.physicalFragile * powerScale);
+  if (effects.artsFragile) effects.artsFragile = round2(effects.artsFragile * powerScale);
+}
+
+function scaleHitBuffEffects(effects: BuffEffect, powerScale: number): void {
+  if (effects.dotPerSec) effects.dotPerSec = roundSignedInt(effects.dotPerSec * powerScale);
   if (effects.fragile) effects.fragile = round2(effects.fragile * powerScale);
   if (effects.physicalFragile) effects.physicalFragile = round2(effects.physicalFragile * powerScale);
   if (effects.artsFragile) effects.artsFragile = round2(effects.artsFragile * powerScale);
@@ -337,6 +351,9 @@ export function scaleSkill(skill: SkillDef, rank: number, mastery: number): Skil
       if (sbe.aspdBonus) sbe.aspdBonus = roundSignedInt(sbe.aspdBonus * powerScale);
       if (sbe.shieldAmount) sbe.shieldAmount = roundSignedInt(sbe.shieldAmount * powerScale);
       if (sbe.hotPerSec) sbe.hotPerSec = roundSignedInt(sbe.hotPerSec * powerScale);
+      if (sbe.hotPctPerSec && sbe.hotPctPerSec > 0) {
+        sbe.hotPctPerSec = Math.min(Math.max(1, sbe.hotPctPerSec), round4(sbe.hotPctPerSec * powerScale));
+      }
     }
     if (fx.allyAura?.effects) {
       scaleAuraEffects(fx.allyAura.effects, powerScale);
@@ -348,11 +365,10 @@ export function scaleSkill(skill: SkillDef, rank: number, mastery: number): Skil
       fx.onHitElemental.amount = roundSignedInt(fx.onHitElemental.amount * elementalScale);
     }
     if (fx.onHitBuff?.effects) {
-      const ohe = fx.onHitBuff.effects;
-      if (ohe.dotPerSec) ohe.dotPerSec = roundSignedInt(ohe.dotPerSec * powerScale);
-      if (ohe.fragile) ohe.fragile = round2(ohe.fragile * powerScale);
-      if (ohe.physicalFragile) ohe.physicalFragile = round2(ohe.physicalFragile * powerScale);
-      if (ohe.artsFragile) ohe.artsFragile = round2(ohe.artsFragile * powerScale);
+      scaleHitBuffEffects(fx.onHitBuff.effects, powerScale);
+    }
+    if (fx.activationBuff?.effects) {
+      scaleHitBuffEffects(fx.activationBuff.effects, powerScale);
     }
     if (fx.dotMultiplier && fx.dotMultiplier > 1) {
       fx.dotMultiplier = round2(1 + (fx.dotMultiplier - 1) * powerScale);
